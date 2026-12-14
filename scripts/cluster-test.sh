@@ -7,19 +7,8 @@ cd "$tmp"
 trap 'jobs -pr | xargs -r kill 2>/dev/null || true; wait || true; rm -rf "$tmp"' EXIT
 sh "$root/scripts/demo.sh"
 cd .demo
+sed -i "s/:1740/:1840/g" alice.json bob.json archive.json server.json
 export GORACE="atexit_sleep_ms=0 halt_on_error=1"
-members="n1=http://127.0.0.1:17811,n2=http://127.0.0.1:17812,n3=http://127.0.0.1:17813"
-start_member(){
- local i=$1
- client=http://127.0.0.1:1780$i
- peer=http://127.0.0.1:1781$i
- etcd --name "n$i" --data-dir "db$i" --initial-cluster "$members" \
- --listen-peer-urls "$peer" --initial-advertise-peer-urls "$peer" \
- --listen-client-urls "$client" --advertise-client-urls "$client" \
- --log-level error >"n$i.log" 2>&1 &
- member[$i]=$!
-}
-for i in 1 2 3;do start_member "$i";done
 until_ok(){
  for i in $(seq 1 100); do
    if "$@" 2>/dev/null; then return; fi
@@ -29,11 +18,23 @@ until_ok(){
  tail -n 5 ./*.log >&2
  exit 1
 }
-until_ok curl -fsS --max-time 2 http://127.0.0.1:17801/health
-jq 'del(.catalog) | .etcd={cluster:"test",generation:1,endpoints:["http://127.0.0.1:17801","http://127.0.0.1:17802","http://127.0.0.1:17803"]}' server.json > one.json
-jq '.listen="127.0.0.1:17404"' one.json > two.json
-jq 'del(.server)|.servers=["127.0.0.1:17400","127.0.0.1:17404"]' alice.json > a.json
-jq 'del(.server)|.servers=["127.0.0.1:17404","127.0.0.1:17400"]' bob.json > b.json
+base=${MYSQL_BASE:-$(dirname "$(dirname "$(command -v mysqld)")")}
+socket="$tmp/mysql.sock"
+db=(mysqld --no-defaults --basedir="$base" --datadir="$tmp/data" --socket="$socket" --pid-file="$tmp/db.pid" --secure-file-priv=NULL --skip-networking --mysqlx=OFF --skip-log-bin --innodb-buffer-pool-size=64M)
+sql(){ mysql --no-defaults --protocol=SOCKET --socket="$socket" -uroot "$@"; }
+start_database(){
+ "${db[@]}" >>mysql.log 2>&1 & dbpid=$!
+ until_ok sql -e 'SELECT 1'
+}
+# The private temporary database never opens a TCP listener.
+"${db[@]}" --initialize-insecure >mysql.log 2>&1 || { cat mysql.log; exit 1; }
+start_database
+sql -e "CREATE DATABASE bard; CREATE USER 'bard'@'localhost'; GRANT SELECT,INSERT,UPDATE ON bard.* TO 'bard'@'localhost'"
+sql bard < "$root/deploy/mysql.sql"
+jq --arg socket "$socket" 'del(.catalog) | .mysql={cluster:"test",generation:1,socket:$socket,database:"bard",user:"bard"}' server.json > one.json
+jq '.listen="127.0.0.1:18404"' one.json > two.json
+jq 'del(.server)|.servers=["127.0.0.1:18400","127.0.0.1:18404"]' alice.json > a.json
+jq 'del(.server)|.servers=["127.0.0.1:18404","127.0.0.1:18400"]' bob.json > b.json
 rpc(){
  curl -fsS --max-time 5 --noproxy '*' --resolve "registry.bard:$1:127.0.0.1" --cacert ca.pem --cert bob.demo.pem --key bob.demo.key "https://registry.bard:$1/$2" "${@:3}"
 }
@@ -41,41 +42,37 @@ graph(){ rpc "$1" topology -d null | jq -e "$2" >/dev/null; }
 cache(){ ../bard --socket bob.sock topology | jq -e "$1" >/dev/null; }
 ../bard server one.json >one.log 2>&1 & one=$!
 ../bard server two.json >two.log 2>&1 & two=$!
-until_ok rpc 17400 readyz
-until_ok rpc 17404 readyz
-jq '.maxSessionUploadBytes=100|.listen="127.0.0.1:17405"' two.json > conflict.json
+until_ok rpc 18400 readyz
+until_ok rpc 18404 readyz
+jq '.maxSessionUploadBytes=100|.listen="127.0.0.1:18405"' two.json > conflict.json
 if timeout 10 ../bard server conflict.json >conflict.log 2>&1;then exit 1;fi
 grep -q 'cluster policy mismatch' conflict.log
 ../bard archive archive.json &
 ../bard --socket alice.sock daemon a.json & alice=$!
 ../bard --socket bob.sock daemon b.json & bob=$!
 until_ok cache '.sessions["alice/fix"].count==2 and (.edges|length)==2'
-until_ok graph 17400 '.sessions["alice/fix"].count==2 and (.edges|length)==2'
-v=$(rpc 17400 topology -d null | jq -r .version)
-rpc 17404 "topology?since=$v" -d null | jq -e .unchanged
-rpc 17400 renew -d null
+until_ok graph 18400 '.sessions["alice/fix"].count==2 and (.edges|length)==2'
+until_ok graph 18404 '.sessions["alice/fix"].count==2 and (.edges|length)==2'
+v=$(rpc 18400 topology -d null | jq -r .version)
+rpc 18404 "topology?since=$v" -d null | jq -e .unchanged
+rpc 18400 renew -d null
 echo 'Shared revision and cross-replica lease renewal passed'
 kill -KILL "$one"
 wait "$one" || true
 echo '{"type":"user/message","data":{"content":"failover"}}' >> dsh.jsonl
 until_ok cache '.sessions["alice/fix"].count==3 and .stale==false'
 ../bard --socket alice.sock upload alice/fix >/dev/null
-until_ok graph 17404 '.sessions["alice/fix"].retrieval=="http"'
+until_ok graph 18404 '.sessions["alice/fix"].retrieval=="http"'
 echo 'Registry failover and archive publication passed'
-for i in 1 2 3; do
- if curl -fsS "http://127.0.0.1:1780$i/metrics" | grep '^etcd_server_is_leader 1$' >/dev/null; then leader=$i;break;fi
-done
-kill -KILL "${member[$leader]}"
-wait "${member[$leader]}" || true
-echo '{"type":"user/message","data":{"content":"after election"}}' >> dsh.jsonl
+echo '{"type":"user/message","data":{"content":"new live version"}}' >> dsh.jsonl
 until_ok cache '.sessions["alice/fix"].count==4 and .stale==false'
-echo 'etcd leader failover passed'
+echo 'Live version superseded the archive'
 kill "$alice" "$two"
 wait "$alice";wait "$two"
 ../bard server one.json >restarted.log 2>&1 &
-until_ok rpc 17400 readyz
+until_ok rpc 18400 readyz
 until_ok cache '.sessions["alice/fix"].count==4 and .stale==false'
-until_ok graph 17400 '.sessions["alice/fix"].count==4'
+until_ok graph 18400 '.sessions["alice/fix"].count==4'
 echo 'Cold restart restored live lease'
 for i in $(seq 1 65);do
  if cache '.sessions["alice/fix"].count==3 and .sessions["alice/fix"].retrieval=="http" and .stale==false'; then break;fi
@@ -86,17 +83,14 @@ file=$(../bard --socket bob.sock fetch alice/fix | jq -er .path)
 grep -q failover "$file"
 echo 'Expired live lease fell back to persistent archive'
 
-for i in 1 2 3; do
- if [ "$i" != "$leader" ]; then lost=$i; break; fi
-done
-kill -KILL "${member[$lost]}"
-wait "${member[$lost]}" || true
-unready(){ ! rpc 17400 readyz >/dev/null; }
+kill "$dbpid"
+wait "$dbpid"
+unready(){ ! rpc 18400 readyz >/dev/null; }
 until_ok unready
-rpc 17400 livez
+rpc 18400 livez
 until_ok cache '.stale==true'
 ../bard --socket bob.sock fetch alice/fix | jq -e .cached
-start_member "$lost"
-until_ok rpc 17400 readyz
+start_database
+until_ok rpc 18400 readyz
 until_ok cache '.stale==false and .sessions["alice/fix"].retrieval=="http"'
-echo 'Quorum loss, cached discovery and recovery passed'
+echo 'MySQL outage, cached discovery and recovery passed'

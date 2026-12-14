@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"github.com/jobop/bard/internal/daemon"
 	"github.com/jobop/bard/internal/identity"
 	"github.com/jobop/bard/internal/server"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -27,8 +29,15 @@ func serve(mode, file, socket string) error {
 		return e
 	}
 	var c api.Config
-	if e = json.Unmarshal(raw, &c); e != nil {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if mode == "server" {
+		dec.DisallowUnknownFields()
+	}
+	if e = dec.Decode(&c); e != nil {
 		return e
+	}
+	if dec.Decode(new(any)) != io.EOF {
+		return errors.New("invalid trailing config data")
 	}
 	t, e := identity.Load(c)
 	if e != nil {

@@ -4,175 +4,216 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
 
+	"github.com/go-sql-driver/mysql"
 	"github.com/jobop/bard/internal/api"
-	etcd "go.etcd.io/etcd/client/v3"
 )
 
 type cluster struct {
-	client         *etcd.Client
-	prefix, policy string
-	cancel         context.CancelFunc
-	healthy        atomic.Int64
-	// Protected by Registry.mu. Revisions include the keys, so deletes and
-	// cold starts produce the same version on every replica.
-	mods     map[string]map[string]int64
-	versions map[string]string
+	db           *sql.DB
+	name, policy string
+	generation   uint64
+	cancel       context.CancelFunc
+	healthy      atomic.Int64
+	cursor       int64
+	mods         map[string]map[string]int64
+	versions     map[string]string
 }
 
-func clientConfig(c api.Etcd) (etcd.Config, error) {
-	cfg := etcd.Config{Endpoints: c.Endpoints, DialTimeout: 3 * time.Second}
-	if len(c.Endpoints) == 0 || !api.Name.MatchString(c.Cluster) {
-		return cfg, errors.New("etcd requires endpoints and a cluster name")
+func clientConfig(c api.MySQL) (*mysql.Config, error) {
+	if !api.Name.MatchString(c.Cluster) || c.Database == "" || c.User == "" {
+		return nil, errors.New("mysql requires cluster, database and user")
 	}
-	for _, ep := range c.Endpoints {
-		u, err := url.Parse(ep)
-		if err != nil || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
-			return cfg, errors.New("invalid etcd endpoint")
+	cfg := mysql.NewConfig()
+	cfg.User = c.User
+	cfg.DBName = c.Database
+	cfg.Timeout = 2 * time.Second
+	cfg.ReadTimeout = 4 * time.Second
+	cfg.WriteTimeout = 4 * time.Second
+	cfg.ClientFoundRows = true
+	if c.PasswordEnv != "" {
+		cfg.Passwd = os.Getenv(c.PasswordEnv)
+		if cfg.Passwd == "" {
+			return nil, errors.New("missing database password environment variable")
 		}
-		if u.Scheme == "https" {
-			if c.CA == "" || c.Cert == "" || c.Key == "" {
-				return cfg, errors.New("configure dedicated etcd CA, cert and key")
+	}
+	if c.Socket != "" {
+		if !filepath.IsAbs(c.Socket) || c.Address != "" {
+			return nil, errors.New("provide one absolute socket or TCP address")
+		}
+		cfg.Net = "unix"
+		cfg.Addr = c.Socket
+	} else {
+		host, port, e := net.SplitHostPort(c.Address)
+		p, err := strconv.Atoi(port)
+		if e != nil || host == "" || err != nil || p < 1 || p > 65535 {
+			return nil, errors.New("invalid MySQL address")
+		}
+		cfg.Net = "tcp"
+		cfg.Addr = c.Address
+		cfg.TLS = &tls.Config{MinVersion: tls.VersionTLS12, ServerName: host}
+		if c.CA != "" {
+			pem, e := os.ReadFile(c.CA)
+			if e != nil {
+				return nil, e
 			}
-		} else if u.Scheme != "http" || !net.ParseIP(u.Hostname()).IsLoopback() || c.CA != "" || c.Cert != "" || c.Key != "" {
-			return cfg, errors.New("plaintext etcd requires loopback")
+			roots := x509.NewCertPool()
+			if !roots.AppendCertsFromPEM(pem) {
+				return nil, errors.New("invalid mysql CA")
+			}
+			cfg.TLS.RootCAs = roots
 		}
-	}
-	if c.CA != "" {
-		pem, e := os.ReadFile(c.CA)
-		if e != nil {
-			return cfg, e
-		}
-		roots := x509.NewCertPool()
-		if !roots.AppendCertsFromPEM(pem) {
-			return cfg, errors.New("invalid etcd CA")
-		}
-		pair, e := tls.LoadX509KeyPair(c.Cert, c.Key)
-		if e != nil {
-			return cfg, e
-		}
-		cfg.TLS = &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots, Certificates: []tls.Certificate{pair}}
 	}
 	return cfg, nil
 }
 
-// Fence replicas using different ACLs, routing or upload policy.
-func (c *cluster) claim(ctx context.Context, generation uint64) error {
-	k := c.prefix + "policy"
-	got, err := c.client.Get(ctx, k)
-	if err != nil {
-		return err
-	}
-	var rev int64
-	if len(got.Kvs) > 0 {
-		kv := got.Kvs[0]
-		rev = kv.ModRevision
-		if string(kv.Value) == c.policy {
-			return nil
-		}
-		var old uint64
-		if _, err := fmt.Sscanf(string(kv.Value), "%d:", &old); err != nil || generation <= old {
-			return errors.New("cluster policy mismatch; check config and generation")
-		}
-	}
-	txn, err := c.client.Txn(ctx).If(etcd.Compare(etcd.ModRevision(k), "=", rev)).Then(etcd.OpPut(k, c.policy)).Else(etcd.OpGet(k)).Commit()
-	if err != nil {
-		return err
-	}
-	if !txn.Succeeded {
-		rows := txn.Responses[0].GetResponseRange().Kvs
-		if len(rows) != 1 || string(rows[0].Value) != c.policy {
-			return errors.New("cluster policy changed during startup")
-		}
-	}
-	return nil
-}
 func (s *Registry) startCluster() error {
-	c := s.cfg.Etcd
-	config, err := clientConfig(*c)
-	if err != nil {
-		return err
-	}
 	if s.cfg.Catalog != "" {
-		return errors.New("etcd mode cannot use a local catalog")
+		return errors.New("mysql mode cannot use a local catalog")
 	}
-	cli, err := etcd.New(config)
+	conf := s.cfg.MySQL
+	cfg, err := clientConfig(*conf)
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	data, _ := json.Marshal([]any{s.cfg.Nodes, s.cfg.Edges, s.cfg.Archives, s.uploadLimit})
-	shared := &cluster{client: cli, prefix: "/bard/" + c.Cluster + "/", policy: fmt.Sprintf("%d:%s", c.Generation, api.Digest(data)), cancel: cancel}
-	initCtx, done := context.WithTimeout(ctx, 8*time.Second)
-	defer done()
-	if err = shared.claim(initCtx, c.Generation); err != nil {
-		cancel()
-		cli.Close()
+	connector, err := mysql.NewConnector(cfg)
+	if err != nil {
 		return err
 	}
-	s.shared = shared
+	db := sql.OpenDB(connector)
+	db.SetMaxOpenConns(24)
+	db.SetMaxIdleConns(6)
+	db.SetConnMaxLifetime(5 * time.Minute)
+	data, _ := json.Marshal([]any{s.cfg.Nodes, s.cfg.Edges, s.cfg.Archives, s.uploadLimit})
+	ctx, cancel := context.WithCancel(context.Background())
+	c := &cluster{db: db, name: conf.Cluster, generation: conf.Generation, policy: api.Digest(data), cancel: cancel}
+	initial, done := context.WithTimeout(ctx, 6*time.Second)
+	defer done()
+	if err = c.claim(initial); err != nil {
+		cancel()
+		db.Close()
+		return err
+	}
+	s.shared = c
 	go s.follow(ctx)
 	return nil
 }
 func (s *Registry) Close() {
 	if s.shared != nil {
 		s.shared.cancel()
-		s.shared.client.Close()
+		s.shared.db.Close()
 	}
 }
-func (c *cluster) ready() bool     { return time.Since(time.Unix(0, c.healthy.Load())) < 8*time.Second }
-func (c *cluster) guard() etcd.Cmp { return etcd.Compare(etcd.Value(c.prefix+"policy"), "=", c.policy) }
-func (c *cluster) put(w http.ResponseWriter, r *http.Request, key string, v any, id etcd.LeaseID) {
-	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-	defer cancel()
-	b, _ := json.Marshal(v)
-	var opts []etcd.OpOption
-	if id != 0 {
-		opts = append(opts, etcd.WithLease(id))
+func (c *cluster) ready() bool { return time.Since(time.Unix(0, c.healthy.Load())) < 8*time.Second }
+
+var mismatch = errors.New("cluster policy mismatch; check config and generation")
+
+func (c *cluster) claim(ctx context.Context) error {
+	tx, e := c.db.BeginTx(ctx, nil)
+	if e != nil {
+		return e
 	}
-	res, err := c.client.Txn(ctx).If(c.guard()).Then(etcd.OpPut(c.prefix+key, string(b), opts...)).Commit()
-	if err != nil || !res.Succeeded {
+	defer tx.Rollback()
+	_, e = tx.ExecContext(ctx, `INSERT INTO bard_clusters(cluster_id,policy_generation,policy_hash) VALUES(?,?,?)
+ ON DUPLICATE KEY UPDATE cluster_id=cluster_id`, c.name, c.generation, c.policy)
+	if e != nil {
+		return e
+	}
+	var generation uint64
+	var hash string
+	if e = tx.QueryRowContext(ctx, "SELECT policy_generation,policy_hash FROM bard_clusters WHERE cluster_id=? FOR UPDATE", c.name).Scan(&generation, &hash); e != nil {
+		return e
+	}
+	if c.generation < generation || c.generation == generation && hash != c.policy {
+		return mismatch
+	}
+	if c.generation > generation {
+		if _, e = tx.ExecContext(ctx, "UPDATE bard_clusters SET policy_generation=?,policy_hash=? WHERE cluster_id=?", c.generation, c.policy, c.name); e != nil {
+			return e
+		}
+	}
+	return tx.Commit()
+}
+
+// Serialize only directory changes. A revision cannot become visible before
+// earlier writes commit, even when several replicas update the same topic.
+func (c *cluster) change(ctx context.Context, key string, payload []byte) error {
+	tx, e := c.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if e != nil {
+		return e
+	}
+	defer tx.Rollback()
+	var rev int64
+	e = tx.QueryRowContext(ctx, `SELECT revision FROM bard_clusters WHERE cluster_id=? AND policy_generation=? AND policy_hash=? FOR UPDATE`, c.name, c.generation, c.policy).Scan(&rev)
+	if e != nil {
+		return e
+	}
+	rev++
+	if key == "" {
+		// Keep tombstones so a disconnected replica can catch up after expiry.
+		r, err := tx.ExecContext(ctx, `UPDATE bard_directory SET revision=?,payload=NULL,expires_at=NULL
+ WHERE cluster_id=? AND expires_at<=UTC_TIMESTAMP(6) LIMIT 512`, rev, c.name)
+		if err != nil {
+			return err
+		}
+		if n, _ := r.RowsAffected(); n == 0 {
+			return nil
+		}
+	} else {
+		live := strings.HasPrefix(key, "nodes/")
+		_, e = tx.ExecContext(ctx, `INSERT INTO bard_directory(cluster_id,entry_key,revision,payload,expires_at)
+ VALUES(?,?,?,?,IF(?,UTC_TIMESTAMP(6)+INTERVAL 45 SECOND,NULL))
+ ON DUPLICATE KEY UPDATE revision=?,payload=?,expires_at=IF(?,UTC_TIMESTAMP(6)+INTERVAL 45 SECOND,NULL)`,
+			c.name, key, rev, payload, live, rev, payload, live)
+		if e != nil {
+			return e
+		}
+	}
+	if _, e = tx.ExecContext(ctx, "UPDATE bard_clusters SET revision=? WHERE cluster_id=?", rev, c.name); e != nil {
+		return e
+	}
+	return tx.Commit()
+}
+func (c *cluster) put(w http.ResponseWriter, r *http.Request, key string, v any) {
+	ctx, stop := context.WithTimeout(r.Context(), 3*time.Second)
+	defer stop()
+	b, _ := json.Marshal(v)
+	if e := c.change(ctx, key, b); e != nil {
 		http.Error(w, "shared store unavailable", 503)
 		return
 	}
 	api.Reply(w, true)
 }
 func (c *cluster) update(w http.ResponseWriter, r *http.Request, n, t string, reg api.Registration) {
-	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-	defer cancel()
 	key := "nodes/" + t + "/" + n
 	if r.URL.Path == "/register" {
-		lease, err := c.client.Grant(ctx, 45)
-		if err != nil {
-			http.Error(w, "cannot grant lease", 503)
-			return
-		}
-		c.put(w, r.WithContext(ctx), key, reg, lease.ID)
+		c.put(w, r, key, reg)
 		return
 	}
-	res, err := c.client.Txn(ctx).If(c.guard()).Then(etcd.OpGet(c.prefix+key, etcd.WithKeysOnly())).Commit()
-	if err != nil || !res.Succeeded {
-		http.Error(w, "cannot read lease", 503)
-		return
-	}
-	keys := res.Responses[0].GetResponseRange().Kvs
-	if len(keys) == 0 {
-		http.Error(w, "register again", 409)
-		return
-	}
-	if _, err = c.client.KeepAliveOnce(ctx, etcd.LeaseID(keys[0].Lease)); err != nil {
+	ctx, stop := context.WithTimeout(r.Context(), 3*time.Second)
+	defer stop()
+	// Use database time. Heartbeats never invalidate the topology cache.
+	result, e := c.db.ExecContext(ctx, `UPDATE bard_directory d JOIN bard_clusters c ON d.cluster_id=c.cluster_id
+ SET d.expires_at=UTC_TIMESTAMP(6)+INTERVAL 45 SECOND
+ WHERE d.cluster_id=? AND d.entry_key=? AND d.expires_at>UTC_TIMESTAMP(6) AND c.policy_generation=? AND c.policy_hash=?`, c.name, key, c.generation, c.policy)
+	if e != nil {
 		http.Error(w, "cannot renew lease", 503)
+		return
+	}
+	if count, _ := result.RowsAffected(); count == 0 {
+		http.Error(w, "register again", 409)
 		return
 	}
 	api.Reply(w, true)
@@ -187,31 +228,8 @@ func (c *cluster) version(t string) string {
 	return v
 }
 
-func (s *Registry) follow(ctx context.Context) {
-	for ctx.Err() == nil {
-		err := s.watch(ctx)
-		s.shared.healthy.Store(0)
-		if ctx.Err() != nil {
-			return
-		}
-		log.Printf("registry cache resync: %v", err)
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(time.Second):
-		}
-	}
-}
-
 func (s *Registry) apply(key string, value []byte, rev int64, deleted bool) error {
 	c := s.shared
-	key = strings.TrimPrefix(key, c.prefix)
-	if key == "policy" {
-		if deleted || string(value) != c.policy {
-			return errors.New("replica policy is obsolete")
-		}
-		return nil
-	}
 	kind, suffix, _ := strings.Cut(key, "/")
 	topic, id, _ := strings.Cut(suffix, "/")
 	switch kind {
@@ -253,87 +271,106 @@ func (s *Registry) apply(key string, value []byte, rev int64, deleted bool) erro
 	return nil
 }
 
-// Start at snapshot revision + 1 to cover writes racing with startup.
-// A canceled or compacted watch rebuilds the entire local view.
-func (s *Registry) watch(parent context.Context) error {
-	ctx, cancel := context.WithCancel(parent)
-	defer cancel()
+type rowChange struct {
+	key  string
+	rev  int64
+	data []byte
+}
+
+func (s *Registry) syncDirectory(ctx context.Context, full bool) error {
 	c := s.shared
-	initial, stop := context.WithTimeout(ctx, 5*time.Second)
-	res, err := c.client.Txn(initial).If(c.guard()).Then(etcd.OpGet(c.prefix, etcd.WithPrefix())).Commit()
-	stop()
-	if err != nil {
-		return err
+	var expired bool
+	if e := c.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM bard_directory WHERE cluster_id=? AND expires_at<=UTC_TIMESTAMP(6))`, c.name).Scan(&expired); e != nil {
+		return e
 	}
-	if !res.Succeeded {
-		return errors.New("policy fence rejected replica")
+	if expired {
+		if e := c.change(ctx, "", nil); e != nil {
+			return e
+		}
+	}
+	// Read the cursor and its rows in the same consistent snapshot.
+	tx, e := c.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if e != nil {
+		return e
+	}
+	defer tx.Rollback()
+	var head int64
+	e = tx.QueryRowContext(ctx, `SELECT revision FROM bard_clusters WHERE cluster_id=? AND policy_generation=? AND policy_hash=? AND @@global.read_only=0`, c.name, c.generation, c.policy).Scan(&head)
+	if errors.Is(e, sql.ErrNoRows) {
+		return errors.New("policy mismatch or read-only database")
+	}
+	if e != nil {
+		return e
+	}
+	if head < c.cursor {
+		full = true
+	}
+	if !full && head == c.cursor {
+		return tx.Commit()
+	}
+	since := c.cursor
+	if full {
+		since = 0
+	}
+	rows, e := tx.QueryContext(ctx, `SELECT entry_key,revision,payload FROM bard_directory WHERE cluster_id=? AND revision>?`, c.name, since)
+	if e != nil {
+		return e
+	}
+	defer rows.Close()
+	var delta []rowChange
+	for rows.Next() {
+		var row rowChange
+		if e = rows.Scan(&row.key, &row.rev, &row.data); e != nil {
+			return e
+		}
+		delta = append(delta, row)
+	}
+	if e = rows.Err(); e != nil {
+		return e
+	}
+	if e = tx.Commit(); e != nil {
+		return e
 	}
 	s.mu.Lock()
-	s.nodes = map[string]lease{}
-	s.saved = map[string]api.Meta{}
-	c.mods = map[string]map[string]int64{}
-	c.versions = map[string]string{}
-	for _, kv := range res.Responses[0].GetResponseRange().Kvs {
-		if err = s.apply(string(kv.Key), kv.Value, kv.ModRevision, false); err != nil {
-			break
+	defer s.mu.Unlock()
+	if full {
+		s.nodes = map[string]lease{}
+		s.saved = map[string]api.Meta{}
+		c.mods = map[string]map[string]int64{}
+		c.versions = map[string]string{}
+	}
+	for _, row := range delta {
+		if e = s.apply(row.key, row.data, row.rev, row.data == nil); e != nil {
+			c.healthy.Store(0)
+			return e
 		}
 	}
-	s.mu.Unlock()
-	if err != nil {
-		return err
-	}
-	applied := res.Header.Revision
-	stream := c.client.Watch(etcd.WithRequireLeader(ctx), c.prefix, etcd.WithPrefix(), etcd.WithRev(applied+1))
-	c.healthy.Store(time.Now().UnixNano())
-	ticker := time.NewTicker(2 * time.Second)
+	c.cursor = head
+	return nil
+}
+func (s *Registry) follow(parent context.Context) {
+	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
-	var target int64
+	full := true
 	for {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-ticker.C:
-			if !c.ready() {
-				return errors.New("watch behind quorum")
+		ctx, stop := context.WithTimeout(parent, 3*time.Second)
+		err := s.syncDirectory(ctx, full)
+		stop()
+		if err != nil {
+			s.shared.healthy.Store(0)
+			if parent.Err() != nil {
+				return
 			}
-			// One quorum probe per replica, not per discovery request.
-			probe, done := context.WithTimeout(ctx, 2*time.Second)
-			got, e := c.client.Get(probe, c.prefix+"policy")
-			if e == nil && (len(got.Kvs) != 1 || string(got.Kvs[0].Value) != c.policy) {
-				e = errors.New("policy changed")
-			}
-			if e == nil && target == 0 {
-				target = got.Header.Revision
-				if applied < target {
-					e = c.client.RequestProgress(probe)
-				}
-			}
-			done()
-			if e != nil {
-				return e
-			}
-		case batch, ok := <-stream:
-			if !ok {
-				return errors.New("watch closed")
-			}
-			if batch.Err() != nil {
-				return batch.Err()
-			}
-			s.mu.Lock()
-			for _, ev := range batch.Events {
-				if err = s.apply(string(ev.Kv.Key), ev.Kv.Value, ev.Kv.ModRevision, ev.Type == etcd.EventTypeDelete); err != nil {
-					break
-				}
-			}
-			s.mu.Unlock()
-			if err != nil {
-				return err
-			}
-			applied = batch.Header.Revision
+			log.Printf("directory sync: %v", err)
+			full = true
+		} else {
+			s.shared.healthy.Store(time.Now().UnixNano())
+			full = false
 		}
-		if target > 0 && applied >= target {
-			c.healthy.Store(time.Now().UnixNano())
-			target = 0
+		select {
+		case <-parent.Done():
+			return
+		case <-ticker.C:
 		}
 	}
 }

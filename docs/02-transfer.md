@@ -40,7 +40,7 @@ sleep 3
 ../bard --socket bob.sock fetch alice/fix --version "$version"
 ```
 
-Server 配置 archives（Topic 到 host:port 的映射），单机模式配置 catalog，集群模式配置 etcd，发布和消费节点配置 archive（对应 host:port）。示例见 [demo.sh](../scripts/demo.sh)。archive.json 中的 storage 可选以下两种。
+Server 配置 archives（Topic 到 host:port 的映射），单机模式配置 catalog，集群模式配置 mysql，发布和消费节点配置 archive（对应 host:port）。示例见 [demo.sh](../scripts/demo.sh)。archive.json 中的 storage 可选以下两种。
 
 ```json
 {"type":"memory"}

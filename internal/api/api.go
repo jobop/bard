@@ -22,13 +22,12 @@ type Storage struct {
 	Type, Endpoint, Bucket, Region string
 	Insecure                       bool
 }
-type Etcd struct {
-	Endpoints              []string
-	Cluster, CA, Cert, Key string
-	Generation             uint64
+type MySQL struct {
+	Cluster, Address, Socket, Database, User, PasswordEnv, CA string
+	Generation                                                uint64
 }
 type Config struct {
-	Etcd                                                  *Etcd
+	MySQL                                                 *MySQL
 	Servers                                               []string
 	MaxSessionUploadBytes                                 *int `json:"maxSessionUploadBytes,omitempty"`
 	CacheDir                                              string

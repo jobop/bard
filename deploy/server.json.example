@@ -3,20 +3,28 @@
   "ca": "/etc/bard/bard-ca.pem",
   "cert": "/etc/bard/registry.pem",
   "key": "/etc/bard/registry.key",
-  "etcd": {
+  "maxSessionUploadBytes": 1048576,
+  "nodes": {
+    "alice": "demo",
+    "bob": "demo"
+  },
+  "archives": {
+    "demo": "archive.internal:7401"
+  },
+  "edges": [
+    [
+      "alice/fix",
+      "hands_off",
+      "bob/check"
+    ]
+  ],
+  "mysql": {
     "cluster": "production",
     "generation": 1,
-    "endpoints": [
-      "https://etcd-a.internal:2379",
-      "https://etcd-b.internal:2379",
-      "https://etcd-c.internal:2379"
-    ],
-    "ca": "/etc/bard/etcd-ca.pem",
-    "cert": "/etc/bard/etcd-client.pem",
-    "key": "/etc/bard/etcd-client.key"
-  },
-  "maxSessionUploadBytes": 1048576,
-  "nodes": {"alice":"demo","bob":"demo"},
-  "archives": {"demo":"archive.internal:7401"},
-  "edges": [["alice/fix","hands_off","bob/check"]]
+    "address": "mysql-writer.internal:3306",
+    "database": "bard",
+    "user": "bard",
+    "passwordEnv": "BARD_MYSQL_PASSWORD",
+    "ca": "/etc/bard/mysql-ca.pem"
+  }
 }

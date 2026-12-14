@@ -8,6 +8,7 @@ StartLimitIntervalSec=0
 Type=simple
 User=bard
 Group=bard
+EnvironmentFile=-/etc/bard/server.env
 ExecStart=/usr/local/bin/bard server /etc/bard/server.json
 Restart=always
 RestartSec=4s

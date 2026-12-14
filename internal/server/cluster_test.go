@@ -6,8 +6,8 @@ import (
 )
 
 func TestClusterTransport(t *testing.T) {
-	for _, ep := range []string{"http://example.org:2379", "https://example.org:2379", "file:///etc", ""} {
-		if _, e := clientConfig(api.Etcd{Cluster: "a", Endpoints: []string{ep}}); e == nil {
+	for _, ep := range []string{"host", "host:0", "file:///etc", ""} {
+		if _, e := clientConfig(api.MySQL{Cluster: "a", Address: ep, Database: "bard", User: "bard"}); e == nil {
 			t.Fatal("invalid endpoint accepted", ep)
 		}
 	}
