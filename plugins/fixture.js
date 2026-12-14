@@ -5,10 +5,11 @@ function client(port, harness, parent) {
   process.env.BARD_TRACEPARENT = parent?.BARD_TRACEPARENT || ''
   return setup(harness)
 }
-const root = client('19431', 'opencode')
-const first = client('19431', 'dsh', root.shell('review', 'one'))
+const [portA = '19431', portB = '19432'] = process.argv.slice(2)
+const root = client(portA, 'opencode')
+const first = client(portA, 'dsh', root.shell('review', 'one'))
 first.open('fix')
 root.receive('review', 'one')
-const last = client('19432', 'pi', root.shell('review', 'two'))
+const last = client(portB, 'pi', root.shell('review', 'two'))
 last.open('demo')
 await Promise.all([root.flush(), first.flush(), last.flush()])

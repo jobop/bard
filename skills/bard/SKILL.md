@@ -16,10 +16,8 @@ Never combine separate invocations or infer dependencies from timestamps.
 A prior result is a candidate, not proof it was used. Allow one sync interval
 for discovery. Skip fetch for observed-only entries and unreadable sessions.
 
-- hands_off: compare the predecessor's last actions with the workspace.
 - delegates: check the delegator's scope and constraints.
 - depends_on: inspect each relevant branch and investigate conflicting evidence.
-- forked_from: check the parent's assumptions before the fork.
 
 ## Fetch one authorized snapshot
 

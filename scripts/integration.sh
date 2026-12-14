@@ -27,15 +27,15 @@ pids="$pids $alice"
 pids="$pids $bob"
 poll(){
   for i in $(seq 1 60); do
-    if ../bard upstream 2>/dev/null | jq -e "$1" >/dev/null; then return; fi
+    if ../bard topology 2>/dev/null | jq -e "$1" >/dev/null; then return; fi
     sleep 0.2
   done
   exit 1
 }
 poll '.sessions["alice/fix"].readable and (.sessions["alice/review"].readable==false)'
-../bard upstream | jq -e '.sessions["alice/fix"].harness=="dsh" and .sessions["alice/review"].harness=="opencode"'
+../bard topology | jq -e '.sessions["alice/fix"].harness=="dsh" and .sessions["alice/review"].harness=="opencode"'
 ../bard local | jq -e '.["bob/check"].harness=="pi"'
-deny=$(../bard upstream | jq -r '.sessions["alice/review"].version')
+deny=$(../bard topology | jq -r '.sessions["alice/review"].version')
 if ../bard fetch alice/review --version "$deny"; then exit 1; fi
 file=$(../bard fetch alice/fix | jq -er 'select(.harness=="dsh" and .provider==.harness and .harnessVersion=="0.3.0-rc.2" and .format=="native-jsonl" and .cached==false) | .path')
 cmp "$file" dsh.jsonl

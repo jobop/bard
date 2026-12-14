@@ -11,13 +11,6 @@
   "archives": {
     "demo": "archive.internal:7401"
   },
-  "edges": [
-    [
-      "alice/fix",
-      "hands_off",
-      "bob/check"
-    ]
-  ],
   "mysql": {
     "cluster": "production",
     "generation": 1,

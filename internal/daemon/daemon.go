@@ -135,25 +135,6 @@ func (d *Daemon) topology() (api.Graph, error) {
 	return g, nil
 }
 
-// Upstream follows dependency direction, which can be opposite to the arrow.
-func upstream(g api.Graph, current string) api.Graph {
-	out := api.Graph{MaxSessionUploadBytes: g.MaxSessionUploadBytes, Version: g.Version, Stale: g.Stale, SyncedAt: g.SyncedAt, Sessions: map[string]api.Meta{}}
-	for _, e := range g.Edges {
-		a, b := e[0], e[2]
-		switch e[1] {
-		case "depends_on", "forked_from":
-			a, b = b, a
-		case "delegates", "hands_off":
-		default:
-			continue
-		}
-		if b == current {
-			out.Sessions[a] = g.Sessions[a]
-			out.Edges = append(out.Edges, e)
-		}
-	}
-	return out
-}
 func (d *Daemon) dispatch(q api.Query) (any, error) {
 	c := d.lib.cfg
 	switch q.Op {
@@ -167,13 +148,7 @@ func (d *Daemon) dispatch(q api.Query) (any, error) {
 			return nil, e
 		}
 		if q.Op == "upstream" {
-			if e := selectCall(&g, &q); e != nil {
-				return nil, e
-			}
-			if _, ok := g.Sessions[q.Current]; !ok || !strings.HasPrefix(q.Current, c.Node+"/") {
-				return nil, fmt.Errorf("unknown current session")
-			}
-			return upstream(g, q.Current), nil
+			return upstream(g, q, c.Node)
 		}
 		if q.Since == g.Version {
 			return api.Graph{MaxSessionUploadBytes: g.MaxSessionUploadBytes, Version: g.Version, Stale: g.Stale, SyncedAt: g.SyncedAt, Unchanged: true}, nil

@@ -8,7 +8,7 @@ import (
 
 func TestUpstreamCache(t *testing.T) {
 	d := &Daemon{interval: time.Second, fetched: time.Now().Add(-time.Minute)}
-	d.graph = api.Graph{Version: "1", Edges: [][3]string{{"a/x", "delegates", "b/y"}, {"b/y", "depends_on", "c/z"}, {"b/y", "hands_off", "d/w"}}, Sessions: map[string]api.Meta{"b/y": {}}}
+	d.graph = api.Graph{Version: "1", Calls: map[string]api.Invocation{"first": {Caller: "a/x", Callee: "b/y", Prior: []string{"c/z"}}, "next": {Caller: "b/y", Callee: "d/w"}}, Sessions: map[string]api.Meta{"b/y": {}}}
 	d.lib.cfg.Node = "b"
 	for range 100 {
 		result, e := d.dispatch(api.Query{Op: "upstream", Current: "b/y"})

@@ -161,13 +161,6 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.Readers = nil
 		g.Sessions[id] = m
 	}
-	for _, e := range s.cfg.Edges {
-		_, a := g.Sessions[e[0]]
-		_, b := g.Sessions[e[2]]
-		if a && b {
-			g.Edges = append(g.Edges, e)
-		}
-	}
 	api.Reply(w, g)
 }
 

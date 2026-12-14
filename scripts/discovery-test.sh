@@ -14,12 +14,14 @@ cd "$tmp"
 sh "$root/scripts/demo.sh"
 cd .demo
 for f in server.json alice.json bob.json; do sed "s/:1740/:1940/g" "$f" >"$f.new"; mv "$f.new" "$f"; done
-jq '.edges=[]' server.json >registry.cfg
 jq '.otlpListen="127.0.0.1:19431"|.sessions.review.nativeId="review"|.sessions.fix.nativeId="fix"' alice.json >a.cfg
 jq '.otlpListen="127.0.0.1:19432"|.sessions.check.nativeId="demo"' bob.json >b.cfg
 export GORACE="atexit_sleep_ms=0 halt_on_error=1"
 export BARD_SOCKET=$PWD/bob.sock
-../bard server registry.cfg & pids="$!"
+jq '.edges=[]' server.json >legacy.json
+if ../bard server legacy.json >legacy.log 2>&1; then exit 1; fi
+jq -e '.error | contains("unknown field") and contains("edges")' legacy.log
+../bard server server.json & pids="$!"
 ../bard --socket alice.sock daemon a.cfg & pids="$pids $!"
 ../bard daemon b.cfg & pids="$pids $!"
 poll(){

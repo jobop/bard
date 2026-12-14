@@ -37,12 +37,12 @@ export BARD_OTLP_PORT=4318
 ## 查看当前调用
 
 ```sh
-bard topology | jq '{calls, edges, sessions}'
+bard topology | jq '{calls, sessions}'
 bard upstream
 bard upstream bob/check
 ```
 
-动态 calls 以 TRACE/SPAN 为键，值含 caller、callee 和可选 prior。静态 edges 继续表达手动指定的依赖、分叉或交接。upstream 对当前调用合并二者，将 caller 表达为 delegates，将 prior 表达为 depends_on。并行兄弟不会自动成为上游，显式配置的边仍有效。
+动态 calls 以 TRACE/SPAN 为键，值含 caller、callee 和可选 prior。upstream 根据当前调用生成结果中的 edges。caller 对应 delegates，prior 对应 depends_on。并行分支互不列为上游。只注册会话且没有调用证据时，按会话查询得到空列表。
 
 插件为工具 Shell 指定当前调用的 BARD_INVOCATION 或 DSH_BARD_INVOCATION。多次调用同一会话时，用 `bard upstream bob/check TRACE/SPAN` 指定实际的调用键。缓存尚未同步或证据缺失时可能查不到调用，先核对 topology 的 synced_at 和 stale。不要合并多次调用的历史。
 
@@ -83,3 +83,16 @@ Daemon 仅提取 bard.discovery 作用域下的 bard.open、bard.dispatch 和 ba
 | Pi 先等 OpenCode 返回再启动 dsh | 2 | Pi、OpenCode |
 
 另测 OpenCode 原生 Task，发现一条父子调用。dsh 作为跨 Harness Shell 发起方尚未通过沙箱端到端验证。
+
+## 真实模型端到端验证
+
+在同一台机器启动一个 Server、两个 Daemon。OpenCode 1.19.6 和 dsh 0.3.0-rc.2 连接 Alice，Pi 0.73.1 连接 Bob。三个客户端通过本机模型代理调用硅基流动的 `deepseek-ai/DeepSeek-V4.1-Flash`。代理负责模型名映射和认证，工具选择与回答由模型生成。测试预先指定分工、启动命令和顺序，给 Pi 明确的 CLI 使用提示。预先创建 dsh 会话并绑定原生文件，授权 Bob 读取。没有预设协作关系。
+
+| 场景 | 实际观测 |
+| --- | --- |
+| 串行 | OpenCode 等 dsh 返回后启动 Pi。Pi 的 upstream 包含 OpenCode 和 dsh，只有 dsh 可读。Pi 通过 fetch 下载 55,635 字节原生快照，SHA-256 与发现时一致。 |
+| 并行 | OpenCode 的两个 Bash 调用重叠 4,808 毫秒。Pi 查询上游时仅返回 OpenCode。同一 Topic 中的 dsh 仍有读取授权，但没有出现在本次上游列表。 |
+
+串行任务要求 Pi 实现订单网关重试函数。dsh 的回复只确认策略并给出编号 CONTRACT-R7。Pi 从 dsh 原始输入中检索该编号，恢复具体规则后生成 Go 代码。独立测试遍历 HTTP 状态码 100–599。429 总计尝试 3 次，502 总计尝试 2 次，两者间隔均为 137 毫秒。其余状态码只尝试 1 次，间隔为 0。500 个输入全部通过。
+
+每组各执行一次。500 个输入检查同一份生成代码。实验只验证指定分工下的发现、授权拉取和使用过程，没有测量自主发现工具的概率、可靠性或 Token 节省。

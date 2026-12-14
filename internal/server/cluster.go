@@ -96,7 +96,7 @@ func (s *Registry) startCluster() error {
 	db.SetMaxOpenConns(24)
 	db.SetMaxIdleConns(6)
 	db.SetConnMaxLifetime(5 * time.Minute)
-	data, _ := json.Marshal([]any{s.cfg.Nodes, s.cfg.Edges, s.cfg.Archives, s.uploadLimit})
+	data, _ := json.Marshal([]any{s.cfg.Nodes, s.cfg.Archives, s.uploadLimit})
 	ctx, cancel := context.WithCancel(context.Background())
 	c := &cluster{db: db, name: conf.Cluster, generation: conf.Generation, policy: api.Digest(data), cancel: cancel}
 	initial, done := context.WithTimeout(ctx, 6*time.Second)

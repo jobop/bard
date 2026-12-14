@@ -33,8 +33,8 @@ sql -e "CREATE DATABASE bard; CREATE USER 'bard'@'localhost'; GRANT SELECT,INSER
 sql bard < "$root/deploy/mysql.sql"
 jq --arg socket "$socket" 'del(.catalog) | .mysql={cluster:"test",generation:1,socket:$socket,database:"bard",user:"bard"}' server.json > one.json
 jq '.listen="127.0.0.1:18404"' one.json > two.json
-jq 'del(.server)|.servers=["127.0.0.1:18400","127.0.0.1:18404"]' alice.json > a.json
-jq 'del(.server)|.servers=["127.0.0.1:18404","127.0.0.1:18400"]' bob.json > b.json
+jq '.otlpListen="127.0.0.1:18431"|.sessions.fix.nativeId="fix"|.sessions.review.nativeId="review"|del(.server)|.servers=["127.0.0.1:18400","127.0.0.1:18404"]' alice.json > a.json
+jq '.otlpListen="127.0.0.1:18432"|.sessions.check.nativeId="demo"|del(.server)|.servers=["127.0.0.1:18404","127.0.0.1:18400"]' bob.json > b.json
 rpc(){
  curl -fsS --max-time 5 --noproxy '*' --resolve "registry.bard:$1:127.0.0.1" --cacert ca.pem --cert bob.demo.pem --key bob.demo.key "https://registry.bard:$1/$2" "${@:3}"
 }
@@ -50,9 +50,11 @@ grep -q 'cluster policy mismatch' conflict.log
 ../bard archive archive.json &
 ../bard --socket alice.sock daemon a.json & alice=$!
 ../bard --socket bob.sock daemon b.json & bob=$!
-until_ok cache '.sessions["alice/fix"].count==2 and (.edges|length)==2'
-until_ok graph 18400 '.sessions["alice/fix"].count==2 and (.edges|length)==2'
-until_ok graph 18404 '.sessions["alice/fix"].count==2 and (.edges|length)==2'
+until_ok cache '(.sessions|length)==3 and (.calls|length)==0'
+node "$root/plugins/fixture.js" 18431 18432
+until_ok cache '.sessions["alice/fix"].count==2 and (.calls|length)==2 and ([.calls[].prior[]?]==["alice/fix"])'
+until_ok graph 18400 '.sessions["alice/fix"].count==2 and (.calls|length)==2 and ([.calls[].prior[]?]==["alice/fix"])'
+until_ok graph 18404 '.sessions["alice/fix"].count==2 and (.calls|length)==2 and ([.calls[].prior[]?]==["alice/fix"])'
 v=$(rpc 18400 topology -d null | jq -r .version)
 rpc 18404 "topology?since=$v" -d null | jq -e .unchanged
 rpc 18400 renew -d null
@@ -72,13 +74,14 @@ wait "$alice";wait "$two"
 ../bard server one.json >restarted.log 2>&1 &
 until_ok rpc 18400 readyz
 until_ok cache '.sessions["alice/fix"].count==4 and .stale==false'
-until_ok graph 18400 '.sessions["alice/fix"].count==4'
+until_ok graph 18400 '.sessions["alice/fix"].count==4 and (.calls|length)==2'
 echo 'Cold restart restored live lease'
 for i in $(seq 1 65);do
  if cache '.sessions["alice/fix"].count==3 and .sessions["alice/fix"].retrieval=="http" and .stale==false'; then break;fi
  sleep 1
 done
 cache '.sessions["alice/fix"].retrieval=="http" and .stale==false'
+until_ok cache '(.calls|length)==0'
 file=$(../bard --socket bob.sock fetch alice/fix | jq -er .path)
 grep -q failover "$file"
 echo 'Expired live lease fell back to persistent archive'

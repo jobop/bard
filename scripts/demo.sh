@@ -11,8 +11,7 @@ for id in registry alice.demo bob.demo archive.demo; do
 done
 cat > server.json <<JSON
 {"listen":"127.0.0.1:17400","cert":"registry.pem","key":"registry.key","ca":"ca.pem",
- "archives":{"demo":"127.0.0.1:17403"},"catalog":"catalog.json","nodes":{"alice":"demo","bob":"demo"},
- "edges":[["alice/fix","hands_off","bob/check"],["bob/check","depends_on","alice/review"]]}
+ "archives":{"demo":"127.0.0.1:17403"},"catalog":"catalog.json","nodes":{"alice":"demo","bob":"demo"}}
 JSON
 cat > alice.json <<JSON
 {"node":"alice","topic":"demo","listen":"127.0.0.1:17401","advertise":"127.0.0.1:17401","server":"127.0.0.1:17400",

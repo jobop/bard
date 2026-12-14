@@ -21,7 +21,7 @@ Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发
 }}}
 ```
 
-租约 45 秒。中心失去注册记录时返回 409 register again，Daemon 重新注册。Server 从同 Topic 活跃租约的 observations 构建[动态 calls](05-otel.md)。管理员可在 Server 的 edges 中补充静态关系。两端会话都可发现时才显示边。
+租约 45 秒。中心失去注册记录时返回 409 register again，Daemon 重新注册。Server 从同 Topic 活跃租约的 observations 构建[动态 calls](05-otel.md)。仅注册会话不会创建协作关系。升级时删除旧 Server 配置中的 `edges` 字段，保留该字段会导致启动失败。
 
 ## 登记归档
 

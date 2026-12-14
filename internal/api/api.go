@@ -43,7 +43,6 @@ type Config struct {
 	Node, Topic, Listen, Advertise, Server, Cert, Key, CA string
 	Sessions                                              map[string]Spec
 	Nodes                                                 map[string]string
-	Edges                                                 [][3]string
 }
 type Meta struct {
 	Format         string   `json:"format,omitempty"`

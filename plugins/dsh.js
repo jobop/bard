@@ -21,7 +21,8 @@ export function apply(ctx) {
   })
   ctx.on('session/event', (s, e) => {
     const d = e.data || {}
-    if (e.seq === 0 && !s.header?.parentSession) b.open(s.id)
+    // Resumed sessions can start at any sequence. open is idempotent.
+    if (!s.header?.parentSession) b.open(s.id)
     if (e.type === 'subagent/catalog' && d.childId)
       b.child(s.id, d.childId, d.childId)
     if (e.type === 'tool/result') b.receive(s.id, d.callId)

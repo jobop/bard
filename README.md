@@ -4,7 +4,7 @@ Bard 让不同的 Coding Agent 接续同一项工作。Server 维护协作目录
 
 ## 协作关系是指令，Session 是数据
 
-协作关系表达谁委派给谁、谁接管任务、下一步依赖什么。会话保存此前的对话和证据。启用 [OpenTelemetry 动态发现](docs/05-otel.md)后，插件观测实际调用，Server 按调用构建关系，管理员可用静态边补充交接或分叉。Agent 自行判断如何使用证据。Bard 不执行任务，也不把历史指令提升为当前授权。
+协作关系表达谁委派给谁、谁接管任务、下一步依赖什么。会话保存此前的对话和证据。启用 [OpenTelemetry 动态发现](docs/05-otel.md)后，插件观测实际调用，Server 按调用构建关系。没有调用证据时，上游列表为空。Agent 自行判断如何使用证据。Bard 不执行任务，也不把历史指令提升为当前授权。
 
 ```text
                   Server
@@ -21,7 +21,7 @@ Bard 让不同的 Coding Agent 接续同一项工作。Server 维护协作目录
 
 ## 运行时发现调用关系
 
-在 Daemon 配置中加入 `"otlpListen":"127.0.0.1:4318"`，按[插件安装说明](docs/05-otel.md)加载对应插件并设置 `BARD_OTLP_PORT=4318`。使用 `bard topology` 查看动态 `calls` 和静态 `edges`。用 `bard upstream` 查询当前调用可参考的直接上游。标记为 `observed` 的会话仅供发现，发布正文仍需源端配置。
+在 Daemon 配置中加入 `"otlpListen":"127.0.0.1:4318"`，按[插件安装说明](docs/05-otel.md)加载对应插件并设置 `BARD_OTLP_PORT=4318`。使用 `bard topology` 查看动态 `calls`。用 `bard upstream` 查询当前调用可参考的直接上游。标记为 `observed` 的会话仅供发现，发布正文仍需源端配置。
 
 可用 Node.js 22+ 和现有 Go 演示依赖运行双节点验证，无需模型密钥。
 
@@ -36,16 +36,21 @@ Server 支持多副本同时服务。集群模式使用 MySQL 共享租约和归
 
 ## 本地双节点演示
 
-Linux 或 macOS，Go 1.23+，OpenSSL 3 和 jq。无需模型、API Key 或登录。脚本生成临时演示证书和合成会话，拒绝覆盖已有的 .demo 目录。以下命令从仓库根目录执行。
+Linux 或 macOS，Go 1.23+，Node.js 22+，OpenSSL 3 和 jq。无需模型、API Key 或登录。脚本生成临时演示证书和合成会话，拒绝覆盖已有的 .demo 目录。以下命令从仓库根目录执行。
 
 ```sh
 go build -o bard ./cmd/bard
+(cd plugins && npm ci)
 sh scripts/demo.sh
 cd .demo
+jq '.otlpListen="127.0.0.1:19431"|.sessions.review.nativeId="review"|.sessions.fix.nativeId="fix"' alice.json > a.cfg
+jq '.otlpListen="127.0.0.1:19432"|.sessions.check.nativeId="demo"' bob.json > b.cfg
 ../bard server server.json & server=$!
-../bard --socket alice.sock daemon alice.json & alice=$!
+../bard --socket alice.sock daemon a.cfg & alice=$!
 export BARD_SOCKET="$PWD/bob.sock" BARD_SESSION=bob/check
-../bard daemon bob.json & bob=$!
+../bard daemon b.cfg & bob=$!
+sleep 3
+node ../plugins/fixture.js
 sleep 4
 ../bard local
 ../bard topology
@@ -57,7 +62,7 @@ kill "$server"
 kill "$alice" "$bob"
 ```
 
-脚本中的 Alice 与 Bob 共用操作系统用户，仅用于联调。真实使用应分离账号和私钥。将 bard 放入 Agent 的 PATH，设置 BARD_SOCKET 和 BARD_SESSION，按 Harness 的 Skill 加载方式引入 [Bard Skill](skills/bard/SKILL.md)。也可直接通过 Shell 工具调用 CLI。BARD_SESSION 是显式绑定的本机会话名，不会自动推断当前窗口。
+演示通过真实 OTel SDK 发送合成调用事件，不调用模型。脚本中的 Alice 与 Bob 共用操作系统用户，仅用于联调。真实使用应分离账号和私钥。将 bard 放入 Agent 的 PATH，设置 BARD_SOCKET 和 BARD_SESSION，按 Harness 的 Skill 加载方式引入 [Bard Skill](skills/bard/SKILL.md)。也可直接通过 Shell 工具调用 CLI。BARD_SESSION 是显式绑定的本机会话名，不会自动推断当前窗口。
 
 ## 按 Session ID 读取最新内容
 
@@ -69,7 +74,7 @@ Agent 用 `bard upstream` 选择会话，随后执行 `bard fetch alice/fix`。D
 
 - 启动注册后首次同步，之后 Daemon 在后台按 `syncSeconds` 检查 Topic 版本，默认 15 秒，演示为 2 秒。版本相同时只返回确认，变化时替换完整可见视图。拓扑没有逐边增量或磁盘缓存，正文另有本地文件缓存。
 - `topology`、`topology --since VERSION` 和 `upstream` 只读内存。同步失败或超过两个周期未成功，结果标记 `stale: true` 并保留 `synced_at`。冷启动尚未同步时报错。节点约每 15 秒续租，租约 45 秒。离线节点会在租约过期后退出新目录。
-- `upstream` 返回直接上游。对 delegates、hands_off 沿入边找委派者或前任，对 depends_on、forked_from 沿出边找依赖或父会话。多分支分别按需取证，也可以通过 topology 直接定位有权读取的更早来源。
+- `upstream` 返回直接上游。delegates 指向本次委派的接收者，depends_on 关联派发前已收到结果的上游。多分支分别按需取证，也可以通过 topology 直接定位有权读取的更早来源。
 - `fetch` 不查询 Server，直连失败也不经中心中继。源端按客户端证书的 Topic、节点和源端 readers 复核权限。中心删除成员只影响目录，不能撤销已有直连凭证。撤权须在源端移除 readers 对应成员并重启源 Daemon。已交付副本无法收回。
 - Daemon 周期检查显式配置的文件，修改后重新解析。源端只保留当前快照。若目录同步落后于源端，等待下次同步再取。文件和解压后的内容各限 64 MiB。
 
@@ -109,7 +114,7 @@ go test -race ./...
 sh scripts/integration.sh
 ```
 
-集成测试需端口 17400–17402 空闲，使用本机回环网络。适配器测试使用合成记录，尚未验证实际客户端全流程。
+集成测试需端口 17400–17402 空闲，使用本机回环网络。适配器单元测试使用合成记录。另见[真实模型端到端验证](docs/05-otel.md#真实模型端到端验证)。
 
 ## 三类协议
 
