@@ -1,0 +1,146 @@
+// Package discovery reduces local OTLP spans to bounded, typed observations.
+package discovery
+
+import (
+	"context"
+	"fmt"
+	"net/netip"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jobop/bard/internal/api"
+	"go.opentelemetry.io/collector/component"
+	"go.opentelemetry.io/collector/consumer"
+	"go.opentelemetry.io/collector/pdata/pcommon"
+	"go.opentelemetry.io/collector/pdata/ptrace"
+	"go.opentelemetry.io/collector/receiver"
+	"go.opentelemetry.io/collector/receiver/otlpreceiver"
+	"go.opentelemetry.io/otel/metric/noop"
+	tracenoop "go.opentelemetry.io/otel/trace/noop"
+	"go.uber.org/zap"
+)
+
+type Buffer struct {
+	mu     sync.Mutex
+	cfg    api.Config
+	events []api.Observation
+	dirty  bool
+}
+
+func New(c api.Config) *Buffer                                        { return &Buffer{cfg: c} }
+func (b *Buffer) GetExtensions() map[component.ID]component.Component { return nil }
+
+func (b *Buffer) Start(ctx context.Context) (component.Component, error) {
+	addr, err := netip.ParseAddrPort(b.cfg.OTLPListen)
+	if err != nil || !addr.Addr().IsLoopback() || addr.Port() == 0 {
+		return nil, fmt.Errorf("otlpListen requires a loopback IP and port")
+	}
+	f := otlpreceiver.NewFactory()
+	cfg := f.CreateDefaultConfig().(*otlpreceiver.Config)
+	cfg.GRPC = nil
+	cfg.HTTP.ServerConfig.Endpoint = addr.String()
+	cfg.HTTP.ServerConfig.ReadHeaderTimeout = 5 * time.Second
+	cfg.HTTP.ServerConfig.MaxRequestBodySize = 4 << 20
+	sink, err := consumer.NewTraces(b.consume)
+	if err != nil {
+		return nil, err
+	}
+	set := receiver.Settings{ID: component.NewID(f.Type()), TelemetrySettings: component.TelemetrySettings{
+		Logger: zap.NewNop(), TracerProvider: tracenoop.NewTracerProvider(), MeterProvider: noop.NewMeterProvider(), Resource: pcommon.NewResource()}}
+	r, err := f.CreateTraces(ctx, set, cfg, sink)
+	if err != nil {
+		return nil, err
+	}
+	return r, r.Start(ctx, b)
+}
+
+func (b *Buffer) Snapshot() ([]api.Observation, bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	dirty := b.dirty
+	b.dirty = false
+	return slices.Clone(b.events), dirty
+}
+
+func (b *Buffer) consume(_ context.Context, t ptrace.Traces) error {
+	rs := t.ResourceSpans()
+	for i := 0; i < rs.Len(); i++ {
+		ss := rs.At(i).ScopeSpans()
+		for j := 0; j < ss.Len(); j++ {
+			scope := ss.At(j)
+			if scope.Scope().Name() != "bard.discovery" {
+				continue
+			}
+			spans := scope.Spans()
+			for k := 0; k < spans.Len(); k++ {
+				b.observe(spans.At(k))
+			}
+		}
+	}
+	return nil
+}
+
+func (b *Buffer) observe(s ptrace.Span) {
+	if !strings.HasPrefix(s.Name(), "bard.") {
+		return
+	}
+	h, ok := s.Attributes().Get("bard.harness")
+	if !ok {
+		return
+	}
+	id, ok := s.Attributes().Get("gen_ai.conversation.id")
+	if !ok {
+		return
+	}
+	native := id.Str()
+	if native == "" || len(native) > 256 {
+		return
+	}
+	alias := "otel-" + api.Digest([]byte(h.Str() + "\x00" + native))[:32]
+	for a, spec := range b.cfg.Sessions {
+		if spec.Harness == h.Str() && spec.NativeID == native {
+			alias = a
+			break
+		}
+	}
+	e := api.Observation{Kind: strings.TrimPrefix(s.Name(), "bard."), Harness: h.Str(), Session: b.cfg.Node + "/" + alias, Trace: s.TraceID().String(), Span: s.SpanID().String()}
+	if !s.ParentSpanID().IsEmpty() {
+		e.Parent = s.ParentSpanID().String()
+	}
+	for i := 0; i < s.Links().Len() && len(e.Links) < api.MaxLinks; i++ {
+		l := s.Links().At(i)
+		if l.TraceID() == s.TraceID() {
+			e.Links = append(e.Links, l.SpanID().String())
+		}
+	}
+	if !e.Valid(b.cfg.Node) {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	root := -1
+	for i, old := range b.events {
+		if old.Trace != e.Trace {
+			continue
+		}
+		if old.Span == e.Span {
+			return
+		}
+		// Keep the open span of a long-running caller in the bounded window.
+		if e.Kind == "dispatch" && old.Kind == "open" && old.Session == e.Session && old.Span == e.Parent {
+			root = i
+		}
+	}
+	if root >= 0 {
+		old := b.events[root]
+		copy(b.events[root:], b.events[root+1:])
+		b.events[len(b.events)-1] = old
+	}
+	if len(b.events) == api.MaxObservations {
+		b.events = b.events[1:]
+	}
+	b.events = append(b.events, e)
+	b.dirty = true
+}

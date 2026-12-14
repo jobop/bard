@@ -6,7 +6,7 @@ CLI 是机器接口，[Skill](../skills/bard/SKILL.md) 提供使用策略。通�
 | --- | --- |
 | bard local | 本地 Session 到元数据的映射 |
 | bard topology [--since VERSION] | 本地目录缓存，含同步时间和过期标志 |
-| bard upstream [NODE/ALIAS] | 从本地目录筛选直接上游，省略时读 BARD_SESSION |
+| bard upstream [NODE/ALIAS [TRACE/SPAN]] | 按调用筛选直接上游，省略参数时优先使用插件传入的调用标识，再读 BARD_SESSION |
 | bard fetch NODE/ALIAS | 校验整份快照并返回本机路径，默认使用当前本地或拓扑快照 |
 | bard upload NODE/ALIAS | 重新解析已配置的本地文件，上报并登记，返回 session 与 meta |
 

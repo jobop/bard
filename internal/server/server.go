@@ -71,6 +71,16 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "invalid registration", 400)
 			return
 		}
+		if len(reg.Observations) > api.MaxObservations {
+			http.Error(w, "too many observations", 400)
+			return
+		}
+		for _, event := range reg.Observations {
+			if !event.Valid(n) {
+				http.Error(w, "invalid observation", 400)
+				return
+			}
+		}
 		for id, m := range reg.Sessions {
 			if !api.ValidID(id) || !strings.HasPrefix(id, n+"/") || !m.Valid() {
 				http.Error(w, "invalid session", 400)
@@ -128,10 +138,12 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g := api.Graph{MaxSessionUploadBytes: s.uploadLimit, Version: version, Sessions: map[string]api.Meta{}}
+	var observations []api.Observation
 	for owner, l := range s.nodes {
 		if s.cfg.Nodes[owner] != t {
 			continue
 		}
+		observations = append(observations, l.Observations...)
 		for id, m := range l.Sessions {
 			m.Readable = owner == n || slices.Contains(m.Readers, n)
 			m.Retrieval = "daemon"
@@ -143,6 +155,8 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.archives(g, n, t)
+	s.mu.Unlock()
+	discover(&g, observations)
 	for id, m := range g.Sessions {
 		m.Readers = nil
 		g.Sessions[id] = m
@@ -154,7 +168,6 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			g.Edges = append(g.Edges, e)
 		}
 	}
-	s.mu.Unlock()
 	api.Reply(w, g)
 }
 

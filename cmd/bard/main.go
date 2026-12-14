@@ -75,7 +75,15 @@ func serve(mode, file, socket string) error {
 		if !api.Name.MatchString(c.Node) || !api.Name.MatchString(c.Topic) || c.SyncSeconds < 0 || c.SyncSeconds > 3600 {
 			return fmt.Errorf("invalid daemon configuration")
 		}
-		for alias := range c.Sessions {
+		bindings := map[[2]string]bool{}
+		for alias, spec := range c.Sessions {
+			if spec.NativeID != "" {
+				key := [2]string{spec.Harness, spec.NativeID}
+				if bindings[key] || len(spec.NativeID) > 256 {
+					return fmt.Errorf("invalid or duplicate nativeId")
+				}
+				bindings[key] = true
+			}
 			if !api.Name.MatchString(alias) {
 				return fmt.Errorf("invalid alias")
 			}
@@ -97,6 +105,13 @@ func serve(mode, file, socket string) error {
 			c.CacheDir = socket + ".cache"
 		}
 		d := daemon.New(c, t)
+		if c.OTLPListen != "" {
+			r, err := d.Discovery.Start(context.Background())
+			if err != nil {
+				return err
+			}
+			defer r.Shutdown(context.Background())
+		}
 		d.Run()
 		handler = http.HandlerFunc(d.Remote)
 		go func() {
@@ -138,7 +153,16 @@ func run() error {
 	case "upstream":
 		q.Current = flag.Arg(1)
 		if q.Current == "" {
-			q.Current = os.Getenv("BARD_SESSION")
+			q.Invocation = os.Getenv("DSH_BARD_INVOCATION")
+			if q.Invocation == "" {
+				q.Invocation = os.Getenv("BARD_INVOCATION")
+			}
+			if q.Invocation == "" {
+				q.Current = os.Getenv("BARD_SESSION")
+			}
+		}
+		if flag.NArg() > 2 {
+			q.Invocation = flag.Arg(2)
 		}
 	case "topology":
 		f.StringVar(&q.Since, "since", "", "cached graph version")
@@ -161,7 +185,7 @@ func run() error {
 			return fmt.Errorf("unexpected fetch arguments")
 		}
 	default:
-		return fmt.Errorf("usage: bard [--socket PATH] server CONFIG | archive CONFIG | upload NODE/ALIAS | daemon CONFIG | local | topology | upstream [NODE/ALIAS] | fetch NODE/ALIAS [--version HASH]")
+		return fmt.Errorf("usage: bard [--socket PATH] server CONFIG | archive CONFIG | upload NODE/ALIAS | daemon CONFIG | local | topology | upstream [NODE/ALIAS [TRACE/SPAN]] | fetch NODE/ALIAS [--version HASH]")
 	}
 	client := &http.Client{Timeout: 110 * time.Second, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", sock)

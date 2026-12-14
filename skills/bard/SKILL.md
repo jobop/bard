@@ -5,10 +5,16 @@ description: Find and inspect upstream session files when resuming delegated wor
 
 ## Discover
 
-Use the shell to run `bard upstream` with BARD_SESSION set by the operator,
+Run `bard upstream` in the instrumented shell. It uses the current invocation when available. Otherwise use BARD_SESSION set by the operator,
 or `bard upstream NODE/ALIAS` with their explicit local session ID. Use
 `bard topology` for the wider graph. Both read a local cache. If stale,
 verify current assignments separately. An edge never grants permission.
+
+Dynamic calls appear in `topology.calls`, keyed by TRACE/SPAN. For a reused
+session pass `bard upstream NODE/ALIAS TRACE/SPAN` with the confirmed call.
+Never combine separate invocations or infer dependencies from timestamps.
+A prior result is a candidate, not proof it was used. Allow one sync interval
+for discovery. Skip fetch for observed-only entries and unreadable sessions.
 
 - hands_off: compare the predecessor's last actions with the workspace.
 - delegates: check the delegator's scope and constraints.

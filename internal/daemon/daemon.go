@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"fmt"
 	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/discovery"
 	"github.com/jobop/bard/internal/identity"
 	"log"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 )
 
 type Daemon struct {
+	Discovery  *discovery.Buffer
 	preferred  atomic.Uint32
 	uploadMu   sync.Mutex
 	fetchLocks [64]sync.Mutex
@@ -34,7 +36,7 @@ func New(c api.Config, t *tls.Config) *Daemon {
 	if interval <= 0 {
 		interval = 15 * time.Second
 	}
-	return &Daemon{interval: interval, lib: library{cfg: c, items: map[string]*snapshot{}}, control: identity.Client(t, "registry"), tls: t}
+	return &Daemon{Discovery: discovery.New(c), interval: interval, lib: library{cfg: c, items: map[string]*snapshot{}}, control: identity.Client(t, "registry"), tls: t}
 }
 func (d *Daemon) Run() {
 	c := d.lib.cfg
@@ -43,13 +45,15 @@ func (d *Daemon) Run() {
 		delay := time.Second
 		dirty := false
 		for {
+			events, changed := d.Discovery.Snapshot()
+			dirty = changed || dirty
 			dirty = d.lib.refresh() || dirty
 			if time.Now().After(retry) && (dirty || renew.IsZero() || time.Since(renew) > 15*time.Second) {
 				path := "/renew"
 				var payload any
 				if dirty || renew.IsZero() {
 					path = "/register"
-					payload = api.Registration{Address: c.Advertise, Sessions: d.lib.catalog()}
+					payload = api.Registration{Observations: events, Address: c.Advertise, Sessions: d.lib.catalog()}
 				}
 				var ok bool
 				err := d.registry(path, payload, &ok)
@@ -163,6 +167,9 @@ func (d *Daemon) dispatch(q api.Query) (any, error) {
 			return nil, e
 		}
 		if q.Op == "upstream" {
+			if e := selectCall(&g, &q); e != nil {
+				return nil, e
+			}
 			if _, ok := g.Sessions[q.Current]; !ok || !strings.HasPrefix(q.Current, c.Node+"/") {
 				return nil, fmt.Errorf("unknown current session")
 			}

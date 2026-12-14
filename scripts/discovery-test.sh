@@ -1,0 +1,40 @@
+#!/bin/sh
+set -eu
+root=$PWD
+tmp=$(mktemp -d)
+pids=""
+cleanup(){
+  for pid in $pids; do kill "$pid" 2>/dev/null || true; done
+  wait
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+go build -race -buildvcs=false -o "$tmp/bard" ./cmd/bard
+cd "$tmp"
+sh "$root/scripts/demo.sh"
+cd .demo
+for f in server.json alice.json bob.json; do sed "s/:1740/:1940/g" "$f" >"$f.new"; mv "$f.new" "$f"; done
+jq '.edges=[]' server.json >registry.cfg
+jq '.otlpListen="127.0.0.1:19431"|.sessions.review.nativeId="review"|.sessions.fix.nativeId="fix"' alice.json >a.cfg
+jq '.otlpListen="127.0.0.1:19432"|.sessions.check.nativeId="demo"' bob.json >b.cfg
+export GORACE="atexit_sleep_ms=0 halt_on_error=1"
+export BARD_SOCKET=$PWD/bob.sock
+../bard server registry.cfg & pids="$!"
+../bard --socket alice.sock daemon a.cfg & pids="$pids $!"
+../bard daemon b.cfg & pids="$pids $!"
+poll(){
+ for i in $(seq 1 60); do
+   if ../bard topology 2>/dev/null | jq -e "$1" >/dev/null; then return; fi
+   sleep .2
+ done
+ exit 1
+}
+poll '.sessions|length==3'
+../bard upstream bob/check | jq -e '(.edges|length)==0'
+node "$root/plugins/fixture.js"
+poll '(.calls|length)==2'
+../bard upstream bob/check | jq -e '.sessions["alice/fix"].readable and (.sessions["alice/review"].readable==false) and (.edges|length)==2'
+if ../bard fetch alice/review; then exit 1; fi
+file=$(../bard fetch alice/fix | jq -er .path)
+cmp "$file" dsh.jsonl
+echo "OTLP discovery, scoped upstream, ACL and direct fetch passed"

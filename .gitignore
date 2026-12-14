@@ -6,3 +6,7 @@
 *.jsonl
 *.zstd
 *.json
+/plugins/node_modules/
+/plugins/dist/
+!/plugins/package.json
+!/plugins/package-lock.json

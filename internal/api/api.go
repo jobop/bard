@@ -13,6 +13,7 @@ import (
 )
 
 type Spec struct {
+	NativeID       string `json:"nativeId,omitempty"`
 	Native         bool
 	Harness        string `json:"harness"`
 	HarnessVersion string `json:"harnessVersion,omitempty"`
@@ -29,6 +30,7 @@ type MySQL struct {
 	Generation                                                uint64
 }
 type Config struct {
+	OTLPListen                                            string `json:"otlpListen,omitempty"`
 	MySQL                                                 *MySQL
 	Servers                                               []string
 	MaxSessionUploadBytes                                 *int `json:"maxSessionUploadBytes,omitempty"`
@@ -57,24 +59,27 @@ type Meta struct {
 	Address        string   `json:"address,omitempty"`
 }
 type Registration struct {
-	Address  string          `json:"address"`
-	Sessions map[string]Meta `json:"sessions"`
+	Observations []Observation   `json:"observations,omitempty"`
+	Address      string          `json:"address"`
+	Sessions     map[string]Meta `json:"sessions"`
 }
 type Graph struct {
-	MaxSessionUploadBytes int             `json:"max_session_upload_bytes"`
-	SyncedAt              string          `json:"synced_at,omitempty"`
-	Stale                 bool            `json:"stale"`
-	Version               string          `json:"version"`
-	Sessions              map[string]Meta `json:"sessions,omitempty"`
-	Edges                 [][3]string     `json:"edges,omitempty"`
-	Unchanged             bool            `json:"unchanged,omitempty"`
+	Calls                 map[string]Invocation `json:"calls,omitempty"`
+	MaxSessionUploadBytes int                   `json:"max_session_upload_bytes"`
+	SyncedAt              string                `json:"synced_at,omitempty"`
+	Stale                 bool                  `json:"stale"`
+	Version               string                `json:"version"`
+	Sessions              map[string]Meta       `json:"sessions,omitempty"`
+	Edges                 [][3]string           `json:"edges,omitempty"`
+	Unchanged             bool                  `json:"unchanged,omitempty"`
 }
 type Query struct {
-	Op      string `json:"op,omitempty"`
-	Session string `json:"session,omitempty"`
-	Version string `json:"version,omitempty"`
-	Since   string `json:"since,omitempty"`
-	Current string `json:"current,omitempty"`
+	Invocation string `json:"invocation,omitempty"`
+	Op         string `json:"op,omitempty"`
+	Session    string `json:"session,omitempty"`
+	Version    string `json:"version,omitempty"`
+	Since      string `json:"since,omitempty"`
+	Current    string `json:"current,omitempty"`
 }
 type Record struct {
 	Role   string `json:"role"`

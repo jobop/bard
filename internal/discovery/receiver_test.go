@@ -1,0 +1,53 @@
+package discovery
+
+import (
+	"context"
+	"encoding/binary"
+	"testing"
+
+	"github.com/jobop/bard/internal/api"
+	"go.opentelemetry.io/collector/pdata/pcommon"
+	"go.opentelemetry.io/collector/pdata/ptrace"
+)
+
+func TestReceiver(t *testing.T) {
+	b := New(api.Config{Node: "n", OTLPListen: "0.0.0.0:4318", Sessions: map[string]api.Spec{"local": {Harness: "pi", NativeID: "id"}}})
+	if _, e := b.Start(context.Background()); e == nil {
+		t.Fatal("public listener")
+	}
+	tr := ptrace.NewTraces()
+	scope := tr.ResourceSpans().AppendEmpty().ScopeSpans().AppendEmpty()
+	s := scope.Spans().AppendEmpty()
+	s.SetName("bard.open")
+	s.SetTraceID(pcommon.TraceID{1})
+	s.SetSpanID(pcommon.SpanID{2})
+	s.Attributes().PutStr("gen_ai.conversation.id", "id")
+	s.Attributes().PutStr("bard.harness", "pi")
+	s.Attributes().PutStr("ai.prompt", "secret")
+	b.consume(context.Background(), tr)
+	if _, dirty := b.Snapshot(); dirty {
+		t.Fatal("accepted unrelated scope")
+	}
+	scope.Scope().SetName("bard.discovery")
+	b.consume(context.Background(), tr)
+	rows, dirty := b.Snapshot()
+	if !dirty || len(rows) != 1 || rows[0].Session != "n/local" {
+		t.Fatal(rows)
+	}
+	b.consume(context.Background(), tr)
+	if _, dirty = b.Snapshot(); dirty {
+		t.Fatal("duplicate")
+	}
+	s.SetName("bard.dispatch")
+	s.SetParentSpanID(s.SpanID())
+	for i := 1; i <= api.MaxObservations+1; i++ {
+		var id pcommon.SpanID
+		binary.BigEndian.PutUint64(id[:], uint64(i))
+		s.SetSpanID(id)
+		b.observe(s)
+	}
+	rows, _ = b.Snapshot()
+	if len(rows) != api.MaxObservations || rows[len(rows)-2].Kind != "open" {
+		t.Fatal("lost active caller")
+	}
+}

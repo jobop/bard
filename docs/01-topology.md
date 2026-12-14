@@ -4,7 +4,7 @@ Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发
 
 | 路径 | 请求 | 成功响应 |
 | --- | --- | --- |
-| /register | address 和 sessions，整体替换本节点实时目录 | true |
+| /register | address、sessions 和可选 observations，整体替换本节点实时目录 | true |
 | /renew | null，约每 15 秒续租 | true |
 | /publish | session 和 meta，登记已上传的 HTTP 快照 | true |
 | /topology?since=VERSION | null，首次省略 since | 当前视图，或 version 与 unchanged=true |
@@ -21,7 +21,7 @@ Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发
 }}}
 ```
 
-租约 45 秒。中心失去注册记录时返回 409 register again，Daemon 重新注册。管理员在 Server 的 edges 中配置有向关系。两端会话都可发现时才显示边。
+租约 45 秒。中心失去注册记录时返回 409 register again，Daemon 重新注册。Server 从同 Topic 活跃租约的 observations 构建[动态 calls](05-otel.md)。管理员可在 Server 的 edges 中补充静态关系。两端会话都可发现时才显示边。
 
 ## 登记归档
 

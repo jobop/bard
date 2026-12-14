@@ -4,7 +4,7 @@ Bard 让不同的 Coding Agent 接续同一项工作。Server 维护协作目录
 
 ## 协作关系是指令，Session 是数据
 
-协作关系表达谁委派给谁、谁接管任务、下一步依赖什么。会话保存此前的对话和证据。当前版本由管理员配置关系，Agent 自行判断如何使用证据。Bard 不执行任务，也不把历史指令提升为当前授权。
+协作关系表达谁委派给谁、谁接管任务、下一步依赖什么。会话保存此前的对话和证据。启用 [OpenTelemetry 动态发现](docs/05-otel.md)后，插件观测实际调用，Server 按调用构建关系，管理员可用静态边补充交接或分叉。Agent 自行判断如何使用证据。Bard 不执行任务，也不把历史指令提升为当前授权。
 
 ```text
                   Server
@@ -18,6 +18,17 @@ Bard 让不同的 Coding Agent 接续同一项工作。Server 维护协作目录
 ```
 
 假设 Alice 的 dsh 已经停了，Bob 的 Pi 接手测试排查。Pi 用 Shell 工具调用 `bard upstream`，在本地缓存中找到 Alice 的快照版本。随后调用 `bard fetch`，Bob 的 Daemon 将整个授权快照下载到本地。Pi 得到文件路径，再自行搜索、阅读相关片段。Alice 的模型无需在线。只有工具实际返回给 Pi 的片段才可能进入模型窗口。Pi 可以把这些记录与工作区对照，独立判断还缺什么。
+
+## 运行时发现调用关系
+
+在 Daemon 配置中加入 `"otlpListen":"127.0.0.1:4318"`，按[插件安装说明](docs/05-otel.md)加载对应插件并设置 `BARD_OTLP_PORT=4318`。使用 `bard topology` 查看动态 `calls` 和静态 `edges`。用 `bard upstream` 查询当前调用可参考的直接上游。标记为 `observed` 的会话仅供发现，发布正文仍需源端配置。
+
+可用 Node.js 22+ 和现有 Go 演示依赖运行双节点验证，无需模型密钥。
+
+```sh
+(cd plugins && npm ci && npm run build && npm test)
+sh scripts/discovery-test.sh
+```
 
 ## 集群部署
 

@@ -1,0 +1,34 @@
+import { setup } from './sdk.js'
+export const Bard = async () => {
+  const b = setup('opencode')
+  if (!b) return {}
+  return {
+    event: async ({ event }) => {
+      const p = event.properties
+      if (event.type === 'session.created' && !p.info.parentID)
+        b.open(p.info.id)
+      const t = p?.part
+      if (
+        event.type === 'message.part.updated' &&
+        t.type === 'tool' &&
+        t.tool === 'task' &&
+        t.state.status === 'running' &&
+        t.state.metadata?.sessionId
+      )
+        b.child(t.sessionID, t.callID, t.state.metadata.sessionId)
+    },
+    'tool.execute.before': async (i) => {
+      if (i.tool === 'task') b.dispatch(i.sessionID, i.callID)
+    },
+    'shell.env': async (i, o) => {
+      if (i.sessionID && i.callID)
+        Object.assign(o.env, b.shell(i.sessionID, i.callID))
+    },
+    'tool.execute.after': async (i, o) => {
+      if (i.tool === 'task' && o.metadata?.sessionId)
+        b.child(i.sessionID, i.callID, o.metadata.sessionId)
+      if (i.tool === 'task' || i.tool === 'bash')
+        b.receive(i.sessionID, i.callID)
+    },
+  }
+}
