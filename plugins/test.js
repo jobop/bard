@@ -46,3 +46,38 @@ test('local logical order survives delayed child confirmation', async () => {
   assert.deepEqual(native.map((s) => s.name), ['bard.dispatch', 'bard.receive'])
   assert.ok(notes[2].end < native[0].attributes['bard.sequence'])
 })
+
+test('reused native child gets one entry per dispatch, duplicate hooks are idempotent', async () => {
+  const out = new InMemorySpanExporter()
+  const a = instrumentation('opencode', out)
+  for (const call of ['round-1', 'round-2']) {
+    a.child('parent', call, 'worker')
+    a.child('parent', call, 'worker')
+    a.receive('parent', call)
+  }
+  await a.flush()
+  const spans = out.getFinishedSpans()
+  const entries = spans.filter((s) => s.name === 'bard.open' && s.attributes['gen_ai.conversation.id'] === 'worker')
+  assert.equal(entries.length, 2)
+  assert.notEqual(entries[0].parentSpanContext.spanId, entries[1].parentSpanContext.spanId)
+})
+
+test('a delivered publication links exactly one activation without a parent', async () => {
+  const out = new InMemorySpanExporter()
+  const source = instrumentation('dsh', out)
+  const ref = source.publish('a')
+  const b = instrumentation('pi', out, undefined, undefined, [ref, ref])
+  b.open('b')
+  b.open('other')
+  const env = b.shell('b', 'query')
+  await Promise.all([source.flush(), b.flush()])
+  const linked = out.getFinishedSpans().filter((s) => s.links.length)
+  assert.equal(env.BARD_SOURCE_CONTEXTS, '')
+  assert.equal(linked.length, 1)
+  assert.equal(linked[0].links.length, 1)
+  assert.equal(linked[0].links[0].context.spanId, ref.split('-')[2])
+  assert.equal(linked[0].parentSpanContext, undefined)
+  const { traceId, spanId } = linked[0].spanContext()
+  assert.equal(env.BARD_INVOCATION, traceId + '/' + spanId)
+  assert.throws(() => instrumentation('pi', out, undefined, undefined, ['invalid']))
+})

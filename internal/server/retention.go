@@ -101,6 +101,10 @@ func related(id string, rows []api.Observation) []api.Observation {
 	for _, e := range rows {
 		k := key{e.Trace, e.Span}
 		byID[k] = e
+		if e.Kind == "publish" && e.Session == id {
+			keep[k] = true
+			keep[key{e.Trace, e.Parent}] = true
+		}
 		if e.Kind == "open" {
 			if e.Session == id {
 				keep[k] = true

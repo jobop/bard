@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/jobop/bard/internal/api"
@@ -33,9 +34,14 @@ func upstream(g api.Graph, q api.Query, node string) (api.Graph, error) {
 	if q.Invocation == "" {
 		return out, nil
 	}
-	out.Sessions[c.Caller] = g.Sessions[c.Caller]
-	out.Edges = append(out.Edges, [3]string{c.Caller, "delegates", c.Callee})
-	for _, prior := range c.Prior {
+	if c.Caller != "" {
+		out.Sessions[c.Caller] = g.Sessions[c.Caller]
+		out.Edges = append(out.Edges, [3]string{c.Caller, "delegates", c.Callee})
+	}
+	for _, prior := range slices.Concat(c.Prior, c.Sources) {
+		if _, ok := out.Sessions[prior]; ok || prior == q.Current {
+			continue
+		}
 		out.Sessions[prior] = g.Sessions[prior]
 		out.Edges = append(out.Edges, [3]string{c.Callee, "depends_on", prior})
 	}

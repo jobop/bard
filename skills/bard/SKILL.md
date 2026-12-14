@@ -23,7 +23,10 @@ expand to the entire topology when the direct evidence is already available.
 Dynamic calls appear in `topology.calls`, keyed by TRACE/SPAN. For a reused
 session pass `bard upstream NODE/ALIAS TRACE/SPAN` with the confirmed call.
 Never combine separate invocations or infer dependencies from timestamps.
-A prior result is a candidate, not proof it was used. Allow one sync interval
+A prior result is a candidate, not proof it was used. A source-only activation
+may have no caller. Treat delivered publications in sources as evidence
+references. Do not assume a subscription grants access to a publisher's history.
+For a shared artifact, check its version independently of the session digest. Allow one sync interval
 for discovery. If a call is still starting or a source is observed-only, retry discovery briefly. Skip fetch for entries that remain unreadable.
 
 - delegates: check the delegator's scope and constraints.

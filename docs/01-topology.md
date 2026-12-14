@@ -23,6 +23,10 @@ Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发
 
 租约 45 秒。中心失去注册记录时返回 409 register again，Daemon 重新注册。Server 从同 Topic 的实时 observations 和归档证据 构建[动态 calls](05-otel.md)。仅注册会话不会创建协作关系。升级时删除旧 Server 配置中的 `edges` 字段，保留该字段会导致启动失败。
 
+### 跨 Trace 来源
+
+`publish` 观测的 parent 为发布者的 open。消费方 open 的可选 sources 数组保存发布事件的 TRACE/SPAN。只解析当前 Topic 内匹配的事件。目录 calls 中的 sources 则是去重后的 NODE/ALIAS。没有直接委派者时 caller 可省略，使用消费方的 open 作为调用键。详见[来源传播](05-otel.md)。
+
 ## 登记归档
 
 上传得到版本确认后，发布方调用 /publish。Server 从节点身份确定 Topic，要求 address 与配置 archives[topic] 完全相同。Server 不下载或校验正文，信任发布节点的元数据声明。

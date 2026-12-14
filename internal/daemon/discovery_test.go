@@ -24,3 +24,11 @@ func TestSeparateCalls(t *testing.T) {
 		}
 	}
 }
+
+func TestLinkedSourceACLAndDedup(t *testing.T) {
+	g := api.Graph{Calls: map[string]api.Invocation{"message": {Callee: "b/y", Sources: []string{"a/x", "a/x", "b/y"}}}, Sessions: map[string]api.Meta{"b/y": {}, "a/x": {Readable: false}}}
+	got, err := upstream(g, api.Query{Invocation: "message"}, "b")
+	if err != nil || len(got.Sessions) != 1 || len(got.Edges) != 1 || got.Edges[0] != [3]string{"b/y", "depends_on", "a/x"} || got.Sessions["a/x"].Readable {
+		t.Fatal(got, err)
+	}
+}

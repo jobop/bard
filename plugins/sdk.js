@@ -43,10 +43,11 @@ export function setup(harness) {
     exporter,
     process.env.DSH_BARD_TRACEPARENT || process.env.BARD_TRACEPARENT,
     journal(port),
+    (process.env.BARD_SOURCE_CONTEXTS || '').split(',').filter(Boolean),
   )
 }
 
-export function instrumentation(harness, exporter, incoming, local) {
+export function instrumentation(harness, exporter, incoming, local, sources = []) {
   const provider = new BasicTracerProvider({
     sampler: new AlwaysOnSampler(),
     spanProcessors: [new SimpleSpanProcessor(exporter)],
@@ -59,10 +60,11 @@ export function instrumentation(harness, exporter, incoming, local) {
     defaultTextMapGetter,
   )
   const sessions = new Map()
-  function emit(id, kind, parent, sequence = 0) {
+  function emit(id, kind, parent, sequence = 0, links = []) {
     const span = tracer.startSpan(
       'bard.' + kind,
       {
+        links,
         attributes: {
           'gen_ai.conversation.id': id,
           'bard.harness': harness,
@@ -74,11 +76,25 @@ export function instrumentation(harness, exporter, incoming, local) {
     span.end()
     return trace.setSpan(parent, span)
   }
+  // Source carriers belong to a single activation, never to all descendants.
+  const links = [...new Set(sources)].map((traceparent) => {
+    const ctx = propagator.extract(ROOT_CONTEXT, { traceparent }, defaultTextMapGetter)
+    const context = trace.getSpanContext(ctx)
+    if (!context) throw new Error('Invalid source traceparent')
+    return { context }
+  })
+  if (links.length > 16) throw new Error('At most 16 source contexts per activation')
+  function publish(id) {
+    const carrier = {}
+    propagator.inject(emit(id, 'publish', open(id).root), carrier, defaultTextMapSetter)
+    return carrier.traceparent
+  }
   function open(id, parent = outer) {
     if (!sessions.has(id)) {
       if (sessions.size >= 256) sessions.delete(sessions.keys().next().value)
       sessions.set(id, {
-        root: emit(id, 'open', parent),
+        linked: links.length > 0,
+        root: emit(id, 'open', parent, 0, links.splice(0)),
         pending: new Map(),
         sequence: 0,
         parent,
@@ -101,15 +117,22 @@ export function instrumentation(harness, exporter, incoming, local) {
   function shell(id, call) {
     const carrier = {}
     propagator.inject(dispatch(id, call, true), carrier, defaultTextMapSetter)
-    const parent = trace.getSpanContext(open(id).parent)
+    const s = open(id)
+    const parent = trace.getSpanContext(s.parent) || (s.linked && trace.getSpanContext(s.root))
     return {
+      // A downstream process must receive its own delivery contexts.
+      BARD_SOURCE_CONTEXTS: '',
       BARD_TRACEPARENT: carrier.traceparent,
       BARD_INVOCATION: parent ? parent.traceId + '/' + parent.spanId : '',
     }
   }
   function child(id, call, childID) {
-    if (id && call && childID && childID !== id)
-      open(childID, dispatch(id, call))
+    if (!id || !call || !childID || childID === id) return
+    const parent = dispatch(id, call)
+    const old = sessions.get(childID)
+    // Reusing a native session in a new round needs a fresh invocation.
+    if (old && old.parent !== parent) sessions.delete(childID)
+    open(childID, parent)
   }
   function receive(id, call) {
     const s = sessions.get(id)
@@ -121,6 +144,7 @@ export function instrumentation(harness, exporter, incoming, local) {
   }
   return {
     open,
+    publish,
     child,
     dispatch,
     shell,

@@ -10,7 +10,7 @@ export default function (pi) {
     const env = b.shell(ctx.sessionManager.getSessionId(), e.toolCallId)
     // Only SDK-generated hex identifiers are inserted into the shell.
     e.input.command =
-      'export BARD_TRACEPARENT=' +
+      'unset BARD_SOURCE_CONTEXTS; export BARD_TRACEPARENT=' +
       env.BARD_TRACEPARENT +
       ' BARD_INVOCATION=' +
       env.BARD_INVOCATION +

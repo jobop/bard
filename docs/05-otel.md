@@ -42,13 +42,31 @@ bard upstream
 bard upstream bob/check
 ```
 
-动态 calls 以 TRACE/SPAN 为键，值含 caller、callee 和可选 prior。upstream 根据当前调用生成结果中的 edges。caller 对应 delegates，prior 对应 depends_on。并行分支互不列为上游。只注册会话且没有调用证据时，按会话查询得到空列表。
+动态 calls 以 TRACE/SPAN 为键，值含 callee、可选 caller、prior 和 sources。upstream 根据当前调用生成结果中的 edges。caller 对应 delegates，prior 和 sources 对应 depends_on。并行分支互不列为上游。只注册会话且没有调用证据时，按会话查询得到空列表。
 
 插件为工具 Shell 指定当前调用的 BARD_INVOCATION 或 DSH_BARD_INVOCATION。多次调用同一会话时，用 `bard upstream bob/check TRACE/SPAN` 指定实际的调用键。缓存尚未同步或证据缺失时可能查不到调用，先核对 topology 的 synced_at 和 stale。不要合并多次调用的历史。
 
+## 消息与共享空间可以携带多个来源
+
+有些接续没有直接委派者。发布端用插件 SDK 的 `publish(nativeSessionId)` 生成一个带本地会话入口的发布事件，并把返回的 W3C traceparent 随消息或产物版本记录送到消费端。它只标记一次证据发布，不会自动上传 Session 正文。消费端适配器从实际收到的消息或实际读过的版本中提取引用，启动插件前将这些值用逗号拼接到 `BARD_SOURCE_CONTEXTS`。不要把所有频道的来源写入全局环境变量。
+
+```js
+// Producer adapter, after setting BARD_OTLP_PORT.
+const producer = setup('dsh')
+const source = producer.publish(nativeSessionId)
+await producer.flush()
+await channel.send({ artifactVersion, source })
+```
+
+消费端插件只将来源作为首次 open 的 OTel Span Links，支持跨 Trace。一次最多接收 16 个不同的有效 W3C 上下文。这里的限制只针对一次显式交付，与 Shell 回执无关。收到新一轮消息时，样例启动新的消费进程和入口。没有自动监听公共频道、解析任意文件或对接外部消息系统。
+
+Server 在同一 Topic 内匹配来源发布事件，要求发布者的会话入口、Harness 与会话标识一致。找不到对应事件时不补边。只有来源、没有派工的入口使用自身 open 的 TRACE/SPAN 作为调用键，省略 caller。同时有派工与来源时使用原派工键。相同来源会话只展开一次，不递归遍历网状环路。来源只代表可核查的线索，无法证明模型已读过原文，也不会改变 readers。需要恢复跨 Trace 关联时请归档发布方和消费方，待双方的证据登记完成再销毁节点。
+
+完整示例见 [mesh、pubsub 与 blackboard](../samples/cases.mjs)。升级前请更新所有 Server 和 Daemon，旧版无法解码新的来源字段。
+
 ## 发布边界
 
-在 Trace 中，Daemon 仅提取 bard.discovery 作用域下的 bard.open、bard.dispatch 和 bard.receive。正文、提示词、工具参数及任意其他 Span 属性均不进入 Server。Daemon 用 bard.harness 和 gen_ai.conversation.id 匹配本地配置。未绑定的会话使用 otel- 加 SHA-256(harness + NUL + nativeId) 的前 32 个十六进制字符作为别名。未配置[自动发布](06-auto-publish.md)或尚无可用快照时显示 retrieval=observed、readable=false。拓扑协议不发送原生 ID，原生正文中仍可能包含它。
+在 Trace 中，Daemon 仅提取 bard.discovery 作用域下的 bard.open、bard.dispatch、bard.receive 和 bard.publish。正文、提示词、工具参数及任意其他 Span 属性均不进入 Server。Daemon 用 bard.harness 和 gen_ai.conversation.id 匹配本地配置。未绑定的会话使用 otel- 加 SHA-256(harness + NUL + nativeId) 的前 32 个十六进制字符作为别名。未配置[自动发布](06-auto-publish.md)或尚无可用快照时显示 retrieval=observed、readable=false。拓扑协议不发送原生 ID，原生正文中仍可能包含它。
 
 要让已授权节点获取正文，在源端 sessions 配置中为已有文件别名加入 nativeId。下例中的 ID 必须替换为真实原生会话 ID，路径必须指向对应的文件。OpenCode 需要导出文件。Daemon 不会根据遥测提供的路径读取文件。
 

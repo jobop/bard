@@ -58,7 +58,7 @@ func (d *Daemon) archivePass(states map[string]*archiveState) {
 		// Track relevant calls only; publication itself changes the graph version.
 		calls := map[string]api.Invocation{}
 		for key, c := range g.Calls {
-			if c.Caller == id || c.Callee == id || slices.Contains(c.Prior, id) {
+			if c.Caller == id || c.Callee == id || slices.Contains(c.Prior, id) || slices.Contains(c.Sources, id) {
 				calls[key] = c
 			}
 		}

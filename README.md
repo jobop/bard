@@ -2,6 +2,15 @@
 
 Bard 让不同的 Coding Agent 接续同一项工作。Server 维护协作目录，Daemon 支持直连和独立 HTTP 归档服务。Agent 通过 CLI 选择需要的证据。Go 原型支持 DeepSeek Harness（dsh）、OpenCode 和 Pi。
 
+## 运行协作拓扑样例
+
+[11 组可运行样例](samples/README.md)覆盖链式、星型、树型、网状、发布订阅、共享空间，以及串行、汇合、反馈、Swarm 交接和辩论复核。默认使用真实 OTel SDK、两个 Daemon、Server 和 Archive，不调用模型。加 `--live` 可用真实 Pi 验证末端的证据消费。另有三个真实 Harness 的串行与 Swarm 实验。
+
+```bash
+(cd plugins && npm ci)
+bash samples/run.sh serial swarm
+```
+
 ## 协作关系是指令，Session 是数据
 
 协作关系表达谁委派给谁、谁接管任务、下一步依赖什么。会话保存此前的对话和证据。启用 [OpenTelemetry 动态发现](docs/05-otel.md)后，插件观测实际调用，Server 按调用构建关系。没有调用证据时，上游列表为空。Agent 自行判断如何使用证据。Bard 不执行任务，也不把历史指令提升为当前授权。

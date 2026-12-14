@@ -125,9 +125,14 @@ func (b *Buffer) observe(s ptrace.Span) {
 	if !s.ParentSpanID().IsEmpty() {
 		e.Parent = s.ParentSpanID().String()
 	}
-	for i := 0; i < s.Links().Len() && len(e.Links) < api.MaxLinks; i++ {
+	if s.Links().Len() > api.MaxLinks {
+		return
+	}
+	for i := 0; i < s.Links().Len(); i++ {
 		l := s.Links().At(i)
-		if l.TraceID() == s.TraceID() {
+		if e.Kind == "open" {
+			e.Sources = append(e.Sources, l.TraceID().String()+"/"+l.SpanID().String())
+		} else if l.TraceID() == s.TraceID() {
 			e.Links = append(e.Links, l.SpanID().String())
 		}
 	}

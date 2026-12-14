@@ -15,27 +15,32 @@ func discover(g *api.Graph, observations []api.Observation) {
 		if m, ok := g.Sessions[e.Session]; ok && m.Harness != e.Harness {
 			continue
 		}
-		if e.Kind == "open" {
-			if _, ok := g.Sessions[e.Session]; !ok {
-				g.Sessions[e.Session] = api.Meta{Harness: e.Harness, Provider: e.Harness, Retrieval: "observed"}
-			}
-			if e.Parent != "" {
-				k := e.Trace + "/" + e.Parent
-				if old, ok := children[k]; ok && old != e.Session {
-					children[k] = ""
-				} else {
-					children[k] = e.Session
-				}
-			}
-		}
 		k := e.Trace + "/" + e.Span
 		if old, ok := events[k]; ok {
-			if old.Sequence == e.Sequence && old.Session == e.Session && old.Kind == e.Kind && old.Parent == e.Parent && old.Harness == e.Harness && slices.Equal(old.Links, e.Links) {
+			if slices.Equal(old.Sources, e.Sources) && old.Sequence == e.Sequence && old.Session == e.Session && old.Kind == e.Kind && old.Parent == e.Parent && old.Harness == e.Harness && slices.Equal(old.Links, e.Links) {
 				continue
 			}
 			events[k] = api.Observation{}
 		} else {
 			events[k] = e
+		}
+	}
+	// Deduplicate live and archived spans before matching children. Distinct
+	// activations under a single dispatch are ambiguous even for the same ID.
+	for _, e := range events {
+		if e.Kind != "open" {
+			continue
+		}
+		if _, ok := g.Sessions[e.Session]; !ok {
+			g.Sessions[e.Session] = api.Meta{Harness: e.Harness, Provider: e.Harness, Retrieval: "observed"}
+		}
+		if e.Parent != "" {
+			k := e.Trace + "/" + e.Parent
+			if _, ok := children[k]; ok {
+				children[k] = ""
+			} else {
+				children[k] = e.Session
+			}
 		}
 	}
 	for k, child := range children {
@@ -65,6 +70,7 @@ func discover(g *api.Graph, observations []api.Observation) {
 		}
 		g.Calls[k] = c
 	}
+	joinSources(g, events)
 }
 
 // Return only orphan parent IDs on traces with a local caller. The node must
