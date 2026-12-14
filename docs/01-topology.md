@@ -38,6 +38,8 @@ Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发
 
 ## 发现
 
+完整拓扑响应可含 `pending_parents`，值为同一 Topic 下其他节点子会话中尚未匹配的 TRACE/SPAN 列表，仅返回本节点已有入口的 Trace。Daemon 用它确认本地待定派工，在缓存 CLI 视图前移除这个字段。只有关联成功的调用才进入 calls。该字段不携带读权限，也不产生额外的轮询接口。
+
 同 Topic 可发现，只有所有者或 readers 成员才看到读取地址。目录隐藏读者列表。目录版本用于缓存比较，不能用作正文版本。示例为一项可读条目。
 
 ```json

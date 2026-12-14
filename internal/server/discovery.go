@@ -2,6 +2,7 @@ package server
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/jobop/bard/internal/api"
 )
@@ -64,4 +65,30 @@ func discover(g *api.Graph, observations []api.Observation) {
 		}
 		g.Calls[k] = c
 	}
+}
+
+// Return only orphan parent IDs on traces with a local caller. The node must
+// still match the full trace/span pair to its own pending shell invocation.
+func unmatchedParents(rows []api.Observation, node string) []string {
+	roots, known := map[string]bool{}, map[string]bool{}
+	for _, e := range rows {
+		if e.Kind == "open" && strings.HasPrefix(e.Session, node+"/") {
+			roots[e.Trace] = true
+		}
+		if e.Kind == "dispatch" {
+			known[e.Trace+"/"+e.Span] = true
+		}
+	}
+	var out []string
+	for _, e := range rows {
+		if e.Kind != "open" || e.Parent == "" || !roots[e.Trace] || strings.HasPrefix(e.Session, node+"/") {
+			continue
+		}
+		key := e.Trace + "/" + e.Parent
+		if !known[key] {
+			out = append(out, key)
+			known[key] = true
+		}
+	}
+	return out
 }

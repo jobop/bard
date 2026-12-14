@@ -1,10 +1,10 @@
-# 调用树记录委派，Span Link 区分串行与并行
+# 子会话确认委派，回执顺序区分串行与并行
 
-A 发起 B 和 C 时，两种执行方式的调用树相同。只有 A 在派发 C 前收到 B 的结果，C 才能从这次派发发现 B。插件在派发时记录已收到的结果引用。Server 只连接有明确证据的调用，不使用注册顺序、时间戳或模型推理补边。这个 Happens-Before 条件只说明结果当时已返回，不能证明下游实际读过它。
+A 发起 B 和 C 时，两种执行方式的调用树相同。只有 A 在派发 C 前收到 B 的结果，C 才能从这次派发发现 B。插件在同一会话入口中记录派发和收到结果的逻辑顺序。Server 只连接有明确证据的调用，不使用注册顺序、时间戳或模型推理补边。这个 Happens-Before 条件只说明结果当时已返回，不能证明下游实际读过它。
 
 ## 启用
 
-先升级所有 Server，再启用新版 Daemon 的监听。旧 Server 会拒绝新注册字段。在每个节点原有的 Daemon JSON 顶层添加以下字段，保留节点身份、证书和 Server 地址。
+先升级所有 Server，再升级 Daemon，最后重新构建并安装插件。只更新 Server 无法过滤旧插件已经生成的 Shell Span。旧 Server 会拒绝新注册字段。在每个节点原有的 Daemon JSON 顶层添加以下字段，保留节点身份、证书和 Server 地址。
 
 ```json
 {
@@ -13,7 +13,7 @@ A 发起 B 和 C 时，两种执行方式的调用树相同。只有 A 在派发
 }
 ```
 
-不配置监听时保持原行为。Daemon 嵌入官方 Collector OTLP HTTP Receiver，接受 /v1/traces 的 Protobuf 和 JSON。只允许回环 IP。插件使用 IPv4，端口需与本机配置一致。回环端口不鉴别本机进程，请在可信的单用户环境或隔离的网络命名空间内使用。多个本地 Daemon 分别使用不同端口。跨节点注册仍使用原有 mTLS。
+不配置监听时保持原行为。Daemon 嵌入官方 Collector OTLP HTTP Receiver，在同一端口接受 /v1/traces 和 /v1/logs 的 Protobuf 和 JSON。只允许回环 IP。插件使用 IPv4，端口需与本机配置一致。回环端口不鉴别本机进程，请在可信的单用户环境或隔离的网络命名空间内使用。多个本地 Daemon 分别使用不同端口。跨节点注册仍使用原有 mTLS。
 
 在仓库根目录执行以下命令。
 
@@ -32,7 +32,7 @@ export BARD_OTLP_PORT=4318
       name: bard-otel
 ```
 
-插件使用独立 OTel SDK Provider，元数据 Span 独立采样，保留应用自己的全局 Provider、Exporter 和请求头。Shell 子进程通过 BARD_TRACEPARENT 或 dsh 的 DSH_BARD_TRACEPARENT 继承 W3C traceparent 值。启动脚本需要保留变量并加载目标插件。每次派发对应一次子调用。一个 Shell 同时启动多个子进程且无法区分时，Server 放弃关联。没有共同上下文时只展示各自的会话。HTTP、RPC、MCP 和消息队列的自动适配尚未实现。
+插件使用独立 OTel SDK Provider，元数据 Span 独立采样，保留应用自己的全局 Provider、Exporter 和请求头。Shell 子进程通过 BARD_TRACEPARENT 或 dsh 的 DSH_BARD_TRACEPARENT 继承 W3C traceparent 值。启动脚本需要保留变量并加载目标插件。每次派发最多关联一个子会话。一个 Shell 同时启动多个子进程且无法区分时，Server 放弃关联。没有共同上下文时只展示各自的会话。HTTP、RPC、MCP 和消息队列的自动适配尚未实现。
 
 ## 查看当前调用
 
@@ -48,7 +48,7 @@ bard upstream bob/check
 
 ## 发布边界
 
-Daemon 仅提取 bard.discovery 作用域下的 bard.open、bard.dispatch 和 bard.receive。正文、提示词、工具参数及任意其他 Span 属性均不进入 Server。Daemon 用 bard.harness 和 gen_ai.conversation.id 匹配本地配置。未绑定的会话使用 otel- 加 SHA-256(harness + NUL + nativeId) 的前 32 个十六进制字符作为别名。未配置[自动发布](06-auto-publish.md)或尚无可用快照时显示 retrieval=observed、readable=false。拓扑协议不发送原生 ID，原生正文中仍可能包含它。
+在 Trace 中，Daemon 仅提取 bard.discovery 作用域下的 bard.open、bard.dispatch 和 bard.receive。正文、提示词、工具参数及任意其他 Span 属性均不进入 Server。Daemon 用 bard.harness 和 gen_ai.conversation.id 匹配本地配置。未绑定的会话使用 otel- 加 SHA-256(harness + NUL + nativeId) 的前 32 个十六进制字符作为别名。未配置[自动发布](06-auto-publish.md)或尚无可用快照时显示 retrieval=observed、readable=false。拓扑协议不发送原生 ID，原生正文中仍可能包含它。
 
 要让已授权节点获取正文，在源端 sessions 配置中为已有文件别名加入 nativeId。下例中的 ID 必须替换为真实原生会话 ID，路径必须指向对应的文件。OpenCode 需要导出文件。Daemon 不会根据遥测提供的路径读取文件。
 
@@ -69,9 +69,20 @@ Daemon 仅提取 bard.discovery 作用域下的 bard.open、bard.dispatch 和 ba
 
 ## 事件生命周期
 
-每个 open 是一次会话入口。dispatch 的父 Span 是调用方入口。子会话 open 和调用方 receive 都指向对应 dispatch。新版插件在同一个 open 内为 dispatch 和 receive 递增记录 bard.sequence。Server 只考虑有子会话 open 的派工，要求上次派工序号小于其回执序号，且回执序号小于本次派工序号。普通 Shell 仍传递 Trace 以发现新 Agent，没有子会话的命令无法成为候选。并发派工先启动的分支在另一次派工前尚未返回时，两者互不作为上游。结果是否有用，由消费 Agent 判断。旧插件仍按原有 Span Link 解析，受最近 16 条回执的限制。Server 检查 Trace、调用方和入口一致性，并按 Topic 隔离。窗口满时优先淘汰较早且未确认存在子会话的工具事件，保留本地发现或已由目录确认的调用。新近四分之一的记录留给仍可能乱序到达的事件。若较早记录全部受保护，退回先进先出。Daemon 在内存中最多保留 256 条观测，随注册整体替换。注册总量仍受 1 MiB 限制。租约失效、进程退出前导出失败、窗口淘汰或 Daemon 重启都可能使关系缺失。成功登记 HTTP 快照时，关联调用证据会与目录记录一起保存。后续未登记的变化仍可能丢失。
+每个 open 是一次会话入口。原生子 Agent 委派直接生成 dispatch，结果返回时生成 receive。两者都带有当前入口的逻辑序号。Server 要求同一 Trace、调用方和入口，并检查上次派工早于回执、回执早于本次派工。只有先启动但尚未返回的并行分支不会进入上游。业务相关性由消费端判断。旧版的 Span Link 仍可解析。
+
+### Shell 先传播标识，确认后才登记
+
+1. 插件给 Shell 注入 W3C traceparent，使用非记录型上下文。插件不分析命令名，也不为普通命令创建完整的派工和回执 Span。通过本机 OTLP Logs 的 bard.shell 作用域批量暂存 Trace ID、Span ID、调用入口 ID 和派发及回执序号。回执重复携带派发信息，允许乱序到达。
+2. 本地出现匹配的子会话 open 时，Daemon 确认派工。跨节点时，Server 将尚未匹配的子会话父标识捎带在同 Topic、同 Trace 的调用方目录响应中。源 Daemon 必须匹配本机暂存的完整 Trace 和 Span，才会登记派工及已收到的回执。确认时间不改变原始先后顺序。
+3. 未确认记录不触发重新注册，不进入调用证据或归档证据摘要。每个 Daemon 最多暂存 4096 条，最后一次有效更新后保留约 10 分钟，容量不足时先淘汰最早加入的记录。跨节点发现需要等待目录同步和重新注册，可能多等几个同步周期。若首次查询过早，请稍后重查。父节点过早销毁或事件丢失会导致漏识别。
+4. 该过滤只影响拓扑事件。Shell 行为可能仍会写进 Harness 的原生会话。开启自动发布时，正文变化仍可触发快照更新、元数据登记和已授权的归档上传。
+
+Daemon 最多保留 256 条正式观测，注册总量仍受 1 MiB 限制。租约失效、插件退出前导出失败、窗口淘汰或 Daemon 重启都可能使关系缺失。关联调用证据随归档目录保存。自动归档会在看到相关调用变化后补登记，正文版本相同时复用已确认的上传。销毁前需确认归档和预期关系均已登记。
 
 ## 本地验证
+
+`bash scripts/cluster-test.sh` 检查 MySQL 中两个节点的注册载荷。三个会话、两次委派且均已返回，中间穿插 300 次普通 Shell，最终只有 3 条 open、2 条 dispatch、2 条 receive。这里统计的是注册记录中的事件数，不代表网络请求数。`sh scripts/discovery-test.sh` 复用同一组会话分别验证串行和并行。`sh scripts/automatic-test.sh` 验证停掉实时节点后的恢复。
 
 `sh scripts/discovery-test.sh` 通过三份 SDK 实例、两个 Daemon 和一个 Server 验证动态上游、读取拒绝和授权直拉，运行前先在 plugins 目录执行 npm ci。另用三个真实客户端、模拟模型在本机进行了以下验证。每组是功能检查，不能用于估算生产可靠性或上下文节省量。
 

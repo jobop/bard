@@ -39,4 +39,8 @@ poll '(.calls|length)==2'
 if ../bard fetch alice/review; then exit 1; fi
 file=$(../bard fetch alice/fix | jq -er .path)
 cmp "$file" dsh.jsonl
+# Use the same sessions under a new invocation, this time without a prior result.
+call=$(node "$root/plugins/fixture.js" 19431 19432 parallel)
+poll '(.calls|length)==4'
+../bard upstream bob/check "$call" | jq -e '(.sessions|keys)==["alice/review"] and (.edges|length)==1'
 echo "OTLP discovery, scoped upstream, ACL and direct fetch passed"

@@ -23,6 +23,8 @@ import (
 )
 
 type Buffer struct {
+	shell    shellWindow
+	remote   map[string]bool
 	calls    map[string]api.Invocation
 	bindings []Binding
 	mu       sync.Mutex
@@ -55,12 +57,21 @@ func (b *Buffer) Start(ctx context.Context) (component.Component, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The OTLP factory shares one HTTP receiver for this config pointer.
+	logs, err := consumer.NewLogs(b.consumeLogs)
+	if err != nil {
+		return nil, err
+	}
+	if _, err = f.CreateLogs(ctx, set, cfg, logs); err != nil {
+		return nil, err
+	}
 	return r, r.Start(ctx, b)
 }
 
 func (b *Buffer) Snapshot() ([]api.Observation, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.promote()
 	dirty := b.dirty
 	b.dirty = false
 	return slices.Clone(b.events), dirty
@@ -125,6 +136,9 @@ func (b *Buffer) observe(s ptrace.Span) {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.record(e, native)
+}
+func (b *Buffer) record(e api.Observation, native string) {
 	root := -1
 	for i, old := range b.events {
 		if old.Trace != e.Trace {
@@ -145,6 +159,9 @@ func (b *Buffer) observe(s ptrace.Span) {
 	}
 	if len(b.events) == api.MaxObservations {
 		b.evict(e)
+	}
+	if e.Kind == "open" {
+		b.shell.changed = true
 	}
 	b.remember(e, native)
 	b.events = append(b.events, e)

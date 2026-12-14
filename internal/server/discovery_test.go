@@ -44,3 +44,20 @@ func TestCausalJoin(t *testing.T) {
 		t.Fatal("joined unrelated traces")
 	}
 }
+
+func TestConfirmationScope(t *testing.T) {
+	rows := []api.Observation{
+		{Trace: "t", Kind: "open", Session: "a/root"},
+		{Trace: "t", Kind: "open", Session: "a/local", Parent: "local"},
+		{Trace: "t", Kind: "open", Session: "b/child", Parent: "d"},
+		{Trace: "t", Kind: "open", Session: "b/child", Parent: "d"},
+		{Trace: "other", Kind: "open", Session: "b/other", Parent: "d"},
+	}
+	if !slices.Equal(unmatchedParents(rows, "a"), []string{"t/d"}) {
+		t.Fatal("incorrect confirmation scope")
+	}
+	rows = append(rows, api.Observation{Kind: "dispatch", Trace: "t", Span: "d"})
+	if len(unmatchedParents(rows, "a")) != 0 {
+		t.Fatal("already confirmed")
+	}
+}

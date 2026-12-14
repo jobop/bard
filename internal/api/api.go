@@ -73,6 +73,7 @@ type Registration struct {
 	Sessions     map[string]Meta `json:"sessions"`
 }
 type Graph struct {
+	PendingParents        []string              `json:"pending_parents,omitempty"`
 	Calls                 map[string]Invocation `json:"calls,omitempty"`
 	MaxSessionUploadBytes int                   `json:"max_session_upload_bytes"`
 	SyncedAt              string                `json:"synced_at,omitempty"`

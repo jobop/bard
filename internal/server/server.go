@@ -157,6 +157,7 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.archives(g, n, t, &observations)
 	s.mu.Unlock()
 	discover(&g, observations)
+	g.PendingParents = unmatchedParents(observations, n)
 	for id, m := range g.Sessions {
 		if !m.Readable {
 			m.Description = ""

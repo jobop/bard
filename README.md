@@ -23,6 +23,8 @@ Bard 让不同的 Coding Agent 接续同一项工作。Server 维护协作目录
 
 ## 运行时发现调用关系
 
+普通 Shell 命令只在本机暂存关联标识。出现匹配的子会话后，Daemon 才向 Server 登记这次派工和回执。原生子 Agent 委派直接登记。升级时依次更新 Server、Daemon 和插件。
+
 在 Daemon 配置中加入 `"otlpListen":"127.0.0.1:4318"`，按[插件安装说明](docs/05-otel.md)加载对应插件并设置 `BARD_OTLP_PORT=4318`。使用 `bard topology` 查看动态 `calls`。用 `bard upstream` 查询当前调用可参考的直接上游。标记为 `observed` 的会话仅供发现，发布正文仍需源端授权。
 
 可以按 Harness 配置一次 [自动发布与沙箱归档](docs/06-auto-publish.md)。插件发现新会话后，Daemon 从指定目录或 SQLite 生成快照，无需预填每个 Session ID。文档包含真实模型的三 Agent 接续实验和复现步骤。

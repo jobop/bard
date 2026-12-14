@@ -55,6 +55,10 @@ node "$root/plugins/fixture.js" 18431 18432
 until_ok cache '.sessions["alice/fix"].count==2 and (.calls|length)==2 and ([.calls[].prior[]?]==["alice/fix"])'
 until_ok graph 18400 '.sessions["alice/fix"].count==2 and (.calls|length)==2 and ([.calls[].prior[]?]==["alice/fix"])'
 until_ok graph 18404 '.sessions["alice/fix"].count==2 and (.calls|length)==2 and ([.calls[].prior[]?]==["alice/fix"])'
+# Inspect the actual registrations accepted by MySQL, including a fast return.
+sql bard -N -B --raw -e "SELECT payload FROM bard_directory WHERE entry_key LIKE 'nodes/%'" | jq -es '
+  [.[].observations[] | .kind] | sort == ["dispatch","dispatch","open","open","open","receive","receive"]'
+echo "300 ordinary shells, only 7 collaboration observations registered"
 v=$(rpc 18400 topology -d null | jq -r .version)
 rpc 18404 "topology?since=$v" -d null | jq -e .unchanged
 rpc 18400 renew -d null

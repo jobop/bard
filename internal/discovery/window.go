@@ -4,10 +4,15 @@ import "github.com/jobop/bard/internal/api"
 
 // Calls observed by other nodes can identify a local shell as a delegation.
 // The graph is immutable after publication. A missing match is inconclusive.
-func (b *Buffer) Confirm(calls map[string]api.Invocation) {
+func (b *Buffer) Confirm(calls map[string]api.Invocation, parents ...string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.shell.changed = true
 	b.calls = calls
+	b.remote = make(map[string]bool, len(parents))
+	for _, key := range parents {
+		b.remote[key] = true
+	}
 }
 
 // Reserve the newest quarter for events that may still arrive out of order.

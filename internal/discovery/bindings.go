@@ -37,6 +37,7 @@ func (b *Buffer) Bindings() []Binding {
 func (b *Buffer) Evidence(id string) []api.Observation {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.promote()
 	traces := map[string]bool{}
 	for _, e := range b.events {
 		if e.Session == id && e.Kind == "open" {

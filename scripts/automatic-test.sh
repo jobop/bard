@@ -38,6 +38,11 @@ poll '(.sessions|length)==0'
 node "$root/plugins/fixture.js" 21431 21432
 ready='(.calls|length)==2 and ([.sessions[] |select(.retrieval=="http")]|length)==2'
 poll "$ready"
+# The topology can be live one sync before the archive stores the new edge.
+for i in $(seq 1 100);do
+ if jq -e '[.[] | .evidence[]? |select(.kind=="dispatch")|.span]|unique|length==2' catalog.json >/dev/null;then break;fi
+ sleep .2
+done
 call=$(../bard topology | jq -er '.calls |to_entries[]|select(.value.callee|startswith("bob/"))|.key')
 if grep -q 'Check staging' catalog.json;then exit 1;fi
 kill "$server" "$alice" "$bob"

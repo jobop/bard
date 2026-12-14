@@ -1,3 +1,4 @@
+import { candidate, journal } from './shell.js'
 import {
   ROOT_CONTEXT,
   trace,
@@ -41,10 +42,11 @@ export function setup(harness) {
     harness,
     exporter,
     process.env.DSH_BARD_TRACEPARENT || process.env.BARD_TRACEPARENT,
+    journal(port),
   )
 }
 
-export function instrumentation(harness, exporter, incoming) {
+export function instrumentation(harness, exporter, incoming, local) {
   const provider = new BasicTracerProvider({
     sampler: new AlwaysOnSampler(),
     spanProcessors: [new SimpleSpanProcessor(exporter)],
@@ -84,17 +86,21 @@ export function instrumentation(harness, exporter, incoming) {
     }
     return sessions.get(id)
   }
-  function dispatch(id, call) {
+  function dispatch(id, call, shell = false) {
     const s = open(id)
     if (!s.pending.has(call)) {
       if (s.pending.size >= 256) s.pending.delete(s.pending.keys().next().value)
-      s.pending.set(call, emit(id, 'dispatch', s.root, ++s.sequence))
+      const entry = shell
+        ? candidate(s.root, ++s.sequence)
+        : { context: emit(id, 'dispatch', s.root, ++s.sequence) }
+      s.pending.set(call, entry)
+      if (entry.spanId) local?.note(entry)
     }
-    return s.pending.get(call)
+    return s.pending.get(call).context
   }
   function shell(id, call) {
     const carrier = {}
-    propagator.inject(dispatch(id, call), carrier, defaultTextMapSetter)
+    propagator.inject(dispatch(id, call, true), carrier, defaultTextMapSetter)
     const parent = trace.getSpanContext(open(id).parent)
     return {
       BARD_TRACEPARENT: carrier.traceparent,
@@ -110,8 +116,8 @@ export function instrumentation(harness, exporter, incoming) {
     const parent = s?.pending.get(call)
     if (!parent) return
     s.pending.delete(call)
-    // The registry can distinguish a shell from a delegated agent after open.
-    emit(id, 'receive', parent, ++s.sequence)
+    if (parent.spanId) local?.note(parent, ++s.sequence)
+    else emit(id, 'receive', parent.context, ++s.sequence)
   }
   return {
     open,
@@ -119,6 +125,6 @@ export function instrumentation(harness, exporter, incoming) {
     dispatch,
     shell,
     receive,
-    flush: () => provider.forceFlush().catch(() => {}),
+    flush: () => Promise.all([provider.forceFlush().catch(() => {}), local?.flush()]),
   }
 }
