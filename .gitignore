@@ -1,0 +1,11 @@
+__pycache__/
+*.egg-info/
+build/
+dist/
+.venv/
+.demo/
+*.sock
+*.json
+*.jsonl
+*.pem
+*.key
