@@ -10,20 +10,22 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
 type Daemon struct {
-	uploadMu sync.Mutex
-	lib      library
-	control  *http.Client
-	tls      *tls.Config
-	mu       sync.Mutex
-	graph    api.Graph
-	fetched  time.Time
-	failed   bool
-	interval time.Duration
-	peers    sync.Map
+	preferred atomic.Uint32
+	uploadMu  sync.Mutex
+	lib       library
+	control   *http.Client
+	tls       *tls.Config
+	mu        sync.Mutex
+	graph     api.Graph
+	fetched   time.Time
+	failed    bool
+	interval  time.Duration
+	peers     sync.Map
 }
 
 func New(c api.Config, t *tls.Config) *Daemon {
@@ -49,7 +51,7 @@ func (d *Daemon) Run() {
 					payload = api.Registration{Address: c.Advertise, Sessions: d.lib.catalog()}
 				}
 				var ok bool
-				err := api.Call(d.control, "https://"+c.Server+path, payload, &ok)
+				err := d.registry(path, payload, &ok)
 				if err != nil {
 					log.Println("registry:", err)
 					d.mu.Lock()
@@ -100,7 +102,7 @@ func (d *Daemon) syncGraph() bool {
 	version := d.graph.Version
 	d.mu.Unlock()
 	var g api.Graph
-	err := api.Call(d.control, "https://"+d.lib.cfg.Server+"/topology?since="+url.QueryEscape(version), nil, &g)
+	err := d.registry("/topology?since="+url.QueryEscape(version), nil, &g)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.failed = err != nil

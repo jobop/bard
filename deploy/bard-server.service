@@ -1,0 +1,21 @@
+[Unit]
+Description=Bard session registry
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=bard
+Group=bard
+ExecStart=/usr/local/bin/bard server /etc/bard/server.json
+Restart=always
+RestartSec=4s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -3,7 +3,7 @@ package api
 import (
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
+
 	"fmt"
 	"io"
 	"net/http"
@@ -22,7 +22,14 @@ type Storage struct {
 	Type, Endpoint, Bucket, Region string
 	Insecure                       bool
 }
+type Etcd struct {
+	Endpoints              []string
+	Cluster, CA, Cert, Key string
+	Generation             uint64
+}
 type Config struct {
+	Etcd                                                  *Etcd
+	Servers                                               []string
 	MaxSessionUploadBytes                                 *int `json:"maxSessionUploadBytes,omitempty"`
 	CacheDir                                              string
 	Archive                                               string
@@ -93,6 +100,13 @@ func Decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	}
 	return true
 }
+
+type HTTPError struct {
+	Status  int
+	Message string
+}
+
+func (e *HTTPError) Error() string { return e.Message }
 func Call(client *http.Client, url string, in, out any) error {
 	b, err := json.Marshal(in)
 	if err != nil {
@@ -105,7 +119,7 @@ func Call(client *http.Client, url string, in, out any) error {
 	defer r.Body.Close()
 	if r.StatusCode != 200 {
 		msg, _ := io.ReadAll(io.LimitReader(r.Body, 256))
-		return errors.New(strings.TrimSpace(string(msg)))
+		return &HTTPError{Status: r.StatusCode, Message: strings.TrimSpace(string(msg))}
 	}
 	return json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(out)
 }

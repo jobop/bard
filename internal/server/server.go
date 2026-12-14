@@ -18,6 +18,7 @@ type lease struct {
 	until time.Time
 }
 type Registry struct {
+	shared      *cluster
 	uploadLimit int
 	write       sync.Mutex
 	saved       map[string]api.Meta
@@ -39,8 +40,20 @@ func New(c api.Config) (*Registry, error) {
 	return &Registry{uploadLimit: limit, cfg: c, nodes: map[string]lease{}, revisions: map[string]uint64{}}, nil
 }
 func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method == "GET" && r.URL.Path == "/livez" {
+		api.Reply(w, true)
+		return
+	}
+	if s.shared != nil && !s.shared.ready() {
+		http.Error(w, "registry not synchronized", 503)
+		return
+	}
+	if r.Method == "GET" && r.URL.Path == "/readyz" {
+		api.Reply(w, true)
+		return
+	}
 	n, t := identity.Peer(r)
-	if n == "" || s.cfg.Nodes[n] != t || r.Method != "POST" {
+	if !api.Name.MatchString(n) || !api.Name.MatchString(t) || s.cfg.Nodes[n] != t || r.Method != "POST" {
 		http.Error(w, "denied", 403)
 		return
 	}
@@ -69,6 +82,10 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if s.shared != nil && r.URL.Path != "/topology" {
+		s.shared.update(w, r, n, t, reg)
+		return
+	}
 	s.mu.Lock()
 	now := time.Now()
 	if r.URL.Path != "/topology" {
@@ -87,7 +104,7 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		api.Reply(w, true)
 		return
 	}
-	if now.Sub(s.lastSweep) >= time.Second {
+	if s.shared == nil && now.Sub(s.lastSweep) >= time.Second {
 		s.lastSweep = now
 		for id, l := range s.nodes {
 			if now.After(l.until) {
@@ -102,6 +119,9 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	version := fmt.Sprintf("%d-%d", epoch, s.revisions[t])
+	if s.shared != nil {
+		version = s.shared.version(t)
+	}
 	if version == r.URL.Query().Get("since") {
 		s.mu.Unlock()
 		api.Reply(w, api.Graph{MaxSessionUploadBytes: s.uploadLimit, Version: version, Unchanged: true})

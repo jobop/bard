@@ -15,6 +15,9 @@ import (
 
 // Archive metadata survives node lease expiry. Never persist session bodies here.
 func (s *Registry) LoadCatalog() error {
+	if s.cfg.Etcd != nil {
+		return s.startCluster()
+	}
 	s.saved = map[string]api.Meta{}
 	if len(s.cfg.Archives) == 0 {
 		return nil
@@ -66,6 +69,10 @@ func (s *Registry) publish(w http.ResponseWriter, r *http.Request, n, t string) 
 		return
 	}
 	p.Meta.Retrieval = "http"
+	if s.shared != nil {
+		s.shared.put(w, r, "archives/"+t+"/"+p.Session, p.Meta, 0)
+		return
+	}
 	s.write.Lock()
 	defer s.write.Unlock()
 	next := maps.Clone(s.saved)

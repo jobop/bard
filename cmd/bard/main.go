@@ -48,6 +48,7 @@ func serve(mode, file, socket string) error {
 		if e := registry.LoadCatalog(); e != nil {
 			return e
 		}
+		defer registry.Close()
 		handler = registry
 	} else if mode == "archive" {
 		if !api.Name.MatchString(c.Topic) {
@@ -59,6 +60,9 @@ func serve(mode, file, socket string) error {
 		}
 		handler = archive.Service{Topic: c.Topic, Store: store}
 	} else {
+		if err := daemon.ValidateServers(c); err != nil {
+			return err
+		}
 		if !api.Name.MatchString(c.Node) || !api.Name.MatchString(c.Topic) || c.SyncSeconds < 0 || c.SyncSeconds > 3600 {
 			return fmt.Errorf("invalid daemon configuration")
 		}

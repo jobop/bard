@@ -65,7 +65,7 @@ func (d *Daemon) upload(id string) (api.Publication, error) {
 	pub.Meta.Retrieval = "http"
 	pub.Meta.Address = c.Archive
 	var success bool
-	if err := api.Call(d.control, "https://"+c.Server+"/publish", pub, &success); err != nil || !success {
+	if err := d.registry("/publish", pub, &success); err != nil || !success {
 		return pub, fmt.Errorf("snapshot stored but registration failed, retry upload: %v", err)
 	}
 	return pub, nil

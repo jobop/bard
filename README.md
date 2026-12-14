@@ -19,9 +19,13 @@ Bard 让不同的 Coding Agent 接续同一项工作。Server 维护协作目录
 
 假设 Alice 的 dsh 已经停了，Bob 的 Pi 接手测试排查。Pi 用 Shell 工具调用 `bard upstream`，在本地缓存中找到 Alice 的快照版本。随后调用 `bard fetch`，Bob 的 Daemon 将整个授权快照下载到本地。Pi 得到文件路径，再自行搜索、阅读相关片段。Alice 的模型无需在线。只有工具实际返回给 Pi 的片段才可能进入模型窗口。Pi 可以把这些记录与工作区对照，独立判断还缺什么。
 
+## 集群部署
+
+Server 支持多副本同时服务。集群模式使用 etcd 共享租约和归档目录，每个副本通过 Watch 更新本地缓存。Daemon 可配置多个 Server 地址自动切换。参见[部署和故障演练](docs/04-cluster.md)及[配置示例](deploy/server.json.example)。单机模式无需 etcd。
+
 ## 本地双节点演示
 
-Linux 或 macOS，Go 1.23+，OpenSSL 3 和 jq。无需模型、API Key 或登录。脚本生成临时演示证书和合成会话，拒绝覆盖已有的 .demo 目录。以下命令从仓库根目录执行。
+Linux 或 macOS，Go 1.24+，OpenSSL 3 和 jq。无需模型、API Key 或登录。脚本生成临时演示证书和合成会话，拒绝覆盖已有的 .demo 目录。以下命令从仓库根目录执行。
 
 ```sh
 go build -o bard ./cmd/bard
