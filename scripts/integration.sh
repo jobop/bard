@@ -6,6 +6,8 @@ go build -race -buildvcs=false -o "$tmp/bard" ./cmd/bard
 cd "$tmp"
 sh "$root/scripts/demo.sh"
 cd .demo
+jq '.sessions.fix.harnessVersion="0.3.0-rc.2"' alice.json > new.json
+mv new.json alice.json
 # Exercise a single line beyond common tool output and scanner limits.
 jq -nc '{type:"tool/result",data:{text:("x"*300000)}}' >> dsh.jsonl
 pids=""
@@ -31,10 +33,11 @@ poll(){
   exit 1
 }
 poll '.sessions["alice/fix"].readable and (.sessions["alice/review"].readable==false)'
-version=$(../bard upstream | jq -r '.sessions["alice/fix"].version')
+../bard upstream | jq -e '.sessions["alice/fix"].harness=="dsh" and .sessions["alice/review"].harness=="opencode"'
+../bard local | jq -e '.["bob/check"].harness=="pi"'
 deny=$(../bard upstream | jq -r '.sessions["alice/review"].version')
 if ../bard fetch alice/review --version "$deny"; then exit 1; fi
-file=$(../bard fetch alice/fix --version "$version" | jq -er 'select(.format=="native-jsonl" and .cached==false) | .path')
+file=$(../bard fetch alice/fix | jq -er 'select(.harness=="dsh" and .provider==.harness and .harnessVersion=="0.3.0-rc.2" and .format=="native-jsonl" and .cached==false) | .path')
 cmp "$file" dsh.jsonl
 ../bard fetch alice/fix | jq -e '.cached==true'
 printf 'damaged' > "$file"
@@ -50,7 +53,11 @@ poll '.stale==true'
 cmp "$file" old.jsonl
 new=$(../bard fetch alice/fix | jq -er '.path')
 cmp "$new" dsh.jsonl
-test "$new" != "$file"
+test "$new" = "$file"
+test "$(find bob.sock.cache -type f | wc -l)" -eq 1
+../bard fetch alice/fix | jq -e '.cached==true'
+if ../bard fetch alice/fix --version "$(sha256sum old.jsonl | cut -d' ' -f1)"; then exit 1; fi
+cmp "$file" dsh.jsonl
 ../bard server server.json & srv=$!
 pids="$pids $srv"
 poll '.stale==false and .sessions["alice/fix"].count==4'

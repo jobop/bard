@@ -15,17 +15,18 @@ import (
 )
 
 type Daemon struct {
-	preferred atomic.Uint32
-	uploadMu  sync.Mutex
-	lib       library
-	control   *http.Client
-	tls       *tls.Config
-	mu        sync.Mutex
-	graph     api.Graph
-	fetched   time.Time
-	failed    bool
-	interval  time.Duration
-	peers     sync.Map
+	preferred  atomic.Uint32
+	uploadMu   sync.Mutex
+	fetchLocks [64]sync.Mutex
+	lib        library
+	control    *http.Client
+	tls        *tls.Config
+	mu         sync.Mutex
+	graph      api.Graph
+	fetched    time.Time
+	failed     bool
+	interval   time.Duration
+	peers      sync.Map
 }
 
 func New(c api.Config, t *tls.Config) *Daemon {

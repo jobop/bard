@@ -13,10 +13,12 @@ import (
 )
 
 type Spec struct {
-	Native   bool
-	Provider string
-	Path     string
-	Readers  []string
+	Native         bool
+	Harness        string `json:"harness"`
+	HarnessVersion string `json:"harnessVersion,omitempty"`
+	Provider       string `json:"provider,omitempty"`
+	Path           string
+	Readers        []string
 }
 type Storage struct {
 	Type, Endpoint, Bucket, Region string
@@ -42,15 +44,17 @@ type Config struct {
 	Edges                                                 [][3]string
 }
 type Meta struct {
-	Format    string   `json:"format,omitempty"`
-	Size      int      `json:"size,omitempty"`
-	Retrieval string   `json:"retrieval,omitempty"`
-	Provider  string   `json:"provider"`
-	Version   string   `json:"version"`
-	Count     int      `json:"count"`
-	Readers   []string `json:"readers,omitempty"`
-	Readable  bool     `json:"readable"`
-	Address   string   `json:"address,omitempty"`
+	Format         string   `json:"format,omitempty"`
+	Size           int      `json:"size,omitempty"`
+	Retrieval      string   `json:"retrieval,omitempty"`
+	Harness        string   `json:"harness"`
+	HarnessVersion string   `json:"harnessVersion,omitempty"`
+	Provider       string   `json:"provider"`
+	Version        string   `json:"version"`
+	Count          int      `json:"count"`
+	Readers        []string `json:"readers,omitempty"`
+	Readable       bool     `json:"readable"`
+	Address        string   `json:"address,omitempty"`
 }
 type Registration struct {
 	Address  string          `json:"address"`

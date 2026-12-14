@@ -17,6 +17,9 @@ type Publication struct {
 }
 
 func (m Meta) Valid() bool {
+	if normalizeHarness(&m.Harness, &m.Provider, m.HarnessVersion) != nil {
+		return false
+	}
 	if !Version.MatchString(m.Version) || m.Count < 1 || len(m.Readers) > 512 || m.Size < 0 || m.Size > MaxFile {
 		return false
 	}
@@ -38,7 +41,7 @@ func (m Meta) Valid() bool {
 	default:
 		return false
 	}
-	return m.Provider == "opencode" || m.Provider == "pi" || m.Provider == "dsh"
+	return true
 }
 
 // SendFile must only be called after authorizing the requesting node.

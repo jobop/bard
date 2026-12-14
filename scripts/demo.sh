@@ -17,7 +17,7 @@ JSON
 cat > alice.json <<JSON
 {"node":"alice","topic":"demo","listen":"127.0.0.1:17401","advertise":"127.0.0.1:17401","server":"127.0.0.1:17400",
  "archive":"127.0.0.1:17403","syncSeconds":2,"cert":"alice.demo.pem","key":"alice.demo.key","ca":"ca.pem",
- "sessions":{"fix":{"provider":"dsh","native":true,"path":"dsh.jsonl","readers":["bob"]},"review":{"provider":"opencode","path":"export.json","readers":[]}}}
+ "sessions":{"fix":{"harness":"dsh","native":true,"path":"dsh.jsonl","readers":["bob"]},"review":{"harness":"opencode","path":"export.json","readers":[]}}}
 JSON
 cat > bob.json <<JSON
 {"node":"bob","topic":"demo","listen":"127.0.0.1:17402","advertise":"127.0.0.1:17402","server":"127.0.0.1:17400",

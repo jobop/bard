@@ -9,7 +9,10 @@ import (
 
 // File keeps the existing text-only disclosure policy unless the owner opts in.
 func File(s api.Spec) ([]byte, api.Meta, error) {
-	m := api.Meta{Provider: s.Provider, Readers: s.Readers, Format: "visible-json"}
+	if err := s.Normalize(); err != nil {
+		return nil, api.Meta{}, err
+	}
+	m := api.Meta{Harness: s.Provider, HarnessVersion: s.HarnessVersion, Provider: s.Provider, Readers: s.Readers, Format: "visible-json"}
 	var data []byte
 	if s.Native {
 		raw, e := rawFile(s)

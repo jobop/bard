@@ -7,7 +7,7 @@ Daemon 与归档服务采用相同的 HTTPS GET。只有归档服务接受 PUT�
 请求体是完整文件字节，Content-Type 为 application/octet-stream，Bard-Meta 请求头为紧凑 JSON。以下用占位符表示摘要。
 
 ```json
-{"provider":"dsh","format":"native-jsonl","size":168,"count":2,"version":"<64 hex>","readers":["bob"]}
+{"harness":"dsh","provider":"dsh","format":"native-jsonl","size":168,"count":2,"version":"<64 hex>","readers":["bob"]}
 ```
 
 - 原生模式按文件字节计算版本。dsh 压缩日志先解压。JSONL 完整记录保留原字节，未换行且无法解析的最后一行视为写入中，暂不发布。销毁沙箱前应结束写入并检查上传结果。OpenCode 使用 messages 导出 JSON。不会收集外部附件。
@@ -18,7 +18,7 @@ Daemon 与归档服务采用相同的 HTTPS GET。只有归档服务接受 PUT�
 
 服务端复核证书、所属 Topic 和 readers。版本不符返回 409。成功返回 200、带双引号的 ETag、Content-Length 和二进制文件。消费端校验已有缓存后可发送 If-None-Match，源端鉴权通过且版本匹配才返回 304。错误包括 400 格式错误、403 拒绝、404 无归档、502 存储失败。旧版分页端点已移除。
 
-下载写入本机私有目录中的临时文件。大小和摘要验证成功后才原子重命名。缓存按版本命名，不随拓扑刷新删除。来源不可用时 fetch 报错，已经交付的本地文件仍可使用。
+下载写入本机私有目录中的临时文件。大小和摘要验证成功后才原子重命名。消费端按 Topic、本机节点和 Session ID 确定固定的 .snapshot 路径。单个 Daemon 串行处理同一会话的读取。拓扑刷新不触发正文下载。校验失败保留已有文件。来源不可用时 fetch 报错，已经交付的本地文件仍可使用。
 
 ## 参考实现
 
@@ -34,10 +34,10 @@ Daemon 与归档服务采用相同的 HTTPS GET。只有归档服务接受 PUT�
 在另一个终端的 .demo 下执行以下命令。演示环境同步周期为 2 秒，确认 retrieval 已为 http 后可停止 Alice 再读取。
 
 ```sh
-version=$(../bard --socket alice.sock upload alice/fix | jq -er '.meta.version')
+../bard --socket alice.sock upload alice/fix
 sleep 3
 ../bard --socket bob.sock topology
-../bard --socket bob.sock fetch alice/fix --version "$version"
+../bard --socket bob.sock fetch alice/fix
 ```
 
 Server 配置 archives（Topic 到 host:port 的映射），单机模式配置 catalog，集群模式配置 mysql，发布和消费节点配置 archive（对应 host:port）。示例见 [demo.sh](../scripts/demo.sh)。archive.json 中的 storage 可选以下两种。

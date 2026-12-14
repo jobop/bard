@@ -39,15 +39,20 @@ sleep 4
 ../bard local
 ../bard topology
 ../bard upstream
-version=$(../bard upstream | jq -r '.sessions["alice/fix"].version')
-file=$(../bard fetch alice/fix --version "$version" | jq -er '.path')
+file=$(../bard fetch alice/fix | jq -er '.path')
 jq -r '.type' "$file" | tail -n 10
 kill "$server"
-../bard fetch alice/fix --version "$version"
+../bard fetch alice/fix
 kill "$alice" "$bob"
 ```
 
 脚本中的 Alice 与 Bob 共用操作系统用户，仅用于联调。真实使用应分离账号和私钥。将 bard 放入 Agent 的 PATH，设置 BARD_SOCKET 和 BARD_SESSION，按 Harness 的 Skill 加载方式引入 [Bard Skill](skills/bard/SKILL.md)。也可直接通过 Shell 工具调用 CLI。BARD_SESSION 是显式绑定的本机会话名，不会自动推断当前窗口。
+
+## 按 Session ID 读取最新内容
+
+Agent 用 `bard upstream` 选择会话，随后执行 `bard fetch alice/fix`。Daemon 根据摘要判断是否下载正文。重复读取仍需来源鉴权。打开的文件描述符继续读取原内容，重新打开同一路径可能读到新内容。
+
+`harness` 标明会话由哪个客户端产生，`harnessVersion` 可选，由发布方填写。旧配置的 `provider` 仍可使用。升级时先更新所有 Server，再更新 Daemon，旧 Server 会拒绝含新字段的注册请求。
 
 ## 拓扑缓存与正文独立更新
 
@@ -55,13 +60,13 @@ kill "$alice" "$bob"
 - `topology`、`topology --since VERSION` 和 `upstream` 只读内存。同步失败或超过两个周期未成功，结果标记 `stale: true` 并保留 `synced_at`。冷启动尚未同步时报错。节点约每 15 秒续租，租约 45 秒。离线节点会在租约过期后退出新目录。
 - `upstream` 返回直接上游。对 delegates、hands_off 沿入边找委派者或前任，对 depends_on、forked_from 沿出边找依赖或父会话。多分支分别按需取证，也可以通过 topology 直接定位有权读取的更早来源。
 - `fetch` 不查询 Server，直连失败也不经中心中继。源端按客户端证书的 Topic、节点和源端 readers 复核权限。中心删除成员只影响目录，不能撤销已有直连凭证。撤权须在源端移除 readers 对应成员并重启源 Daemon。已交付副本无法收回。
-- Daemon 周期检查显式配置的文件，修改后重新解析。当前版本及最近一个旧版本保存在源端内存，旧版本最多保留一分钟。连续更新可能提前淘汰旧快照。版本过期时请刷新目录并重新确认。文件和解压后的内容各限 64 MiB。
+- Daemon 周期检查显式配置的文件，修改后重新解析。源端只保留当前快照。若目录同步落后于源端，等待下次同步再取。文件和解压后的内容各限 64 MiB。
 
 ## 接入真实会话
 
-参考 [演示配置生成脚本](scripts/demo.sh)。在节点配置的 sessions 中设置别名、provider、path 和 readers。相对路径以 Daemon 工作目录为准。只发布经审查的记录，文本里也可能有密钥。默认延续旧配置的可见文本范围，跳过工具结果与推理块。下表描述默认模式。
+参考 [演示配置生成脚本](scripts/demo.sh)。在节点配置的 sessions 中设置别名、harness、path 和 readers。相对路径以 Daemon 工作目录为准。只发布经审查的记录，文本里也可能有密钥。默认延续旧配置的可见文本范围，跳过工具结果与推理块。下表描述默认模式。
 
-| provider | 输入与范围 |
+| harness | 输入与范围 |
 | --- | --- |
 | dsh | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的 .jsonl 或 .jsonl.zstd，解析 user/message 与 assistant/message 事件。按日志顺序读取，不还原撤回和压缩后的界面状态 |
 | opencode | `opencode session export SESSION_ID > export.json`，旧版用 `opencode export SESSION_ID`。读取 messages 中的可见 text。要获取后续消息需更新导出文件 |
@@ -72,12 +77,12 @@ kill "$alice" "$bob"
 在发布节点的 sessions 中逐个启用。例如以下配置允许 bob 获取 dsh 的原生记录。
 
 ```json
-{"sessions":{"fix":{"provider":"dsh","path":"dsh.jsonl","native":true,"readers":["bob"]}}}
+{"sessions":{"fix":{"harness":"dsh","path":"dsh.jsonl","native":true,"readers":["bob"]}}}
 ```
 
 **启用前检查完整文件。** 原生模式会包含工具记录、提示词、内部元数据和 Pi 其他分支等文件中已有的数据。外部日志仅保留引用。dsh 的 .zstd 先解压，Pi 和 dsh 保留完整 JSONL 记录，OpenCode 保留导出 JSON 格式。
 
-`bard fetch alice/fix` 只输出路径、格式、版本等元数据。缓存默认位于 socket 路径加 .cache 的目录，可通过 Daemon 的 cacheDir 指定。Agent 必须能访问同一路径，沙箱可将该私有目录只读挂载到相同位置。缓存不会自动过期，按保留策略清理。再次 fetch 仍会向来源复核权限，已经交付的文件可以直接离线阅读。
+`bard fetch alice/fix` 只输出路径、格式、版本等元数据。缓存默认位于 socket 路径加 .cache 的目录，可通过 Daemon 的 cacheDir 指定。Agent 必须能访问同一路径，沙箱可将该私有目录只读挂载到相同位置。每个会话使用固定路径。内容相同则复用，变化时校验通过后原子覆盖。旧版按哈希命名的缓存需自行清理。再次 fetch 仍会向来源复核权限，已经交付的文件可以直接离线阅读。
 
 **升级**：文件协议 v2 替代旧分页接口和 read 命令。请一起升级 Server、Daemon、Archive 和 Skill。旧配置不自动扩大共享范围。已有 v1 归档可按可见文本 JSON 数组下载。
 

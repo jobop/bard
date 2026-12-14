@@ -11,11 +11,13 @@ Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发
 
 ## 注册实时会话
 
+`harness` 标识生成会话的客户端，取值为 dsh、opencode 或 pi。同一模型可以运行在不同客户端中。`harnessVersion` 可省略，最多 128 字节。`format` 描述交付内容的编码，`retrieval` 描述读取方式。旧字段 `provider` 作为 harness 的兼容别名继续输出。输入支持其中任一字段，两者同时出现时必须相同。
+
 会话标识为 NODE/ALIAS，两部分均匹配 `^[a-z0-9][a-z0-9_-]{0,47}$`。一次至多 128 项。服务端仅接受所属节点的会话。下例的 version 用占位符表示正文摘要。
 
 ```json
 {"address":"127.0.0.1:17401","sessions":{"alice/fix":{
-  "provider":"dsh","format":"native-jsonl","size":168,"version":"<64 hex>","count":2,"readers":["bob"]
+  "harness":"dsh","provider":"dsh","format":"native-jsonl","size":168,"version":"<64 hex>","count":2,"readers":["bob"]
 }}}
 ```
 
@@ -27,17 +29,17 @@ Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发
 
 ```json
 {"session":"alice/fix","meta":{"retrieval":"http","address":"127.0.0.1:17403",
- "provider":"dsh","format":"native-jsonl","size":168,"version":"<64 hex>","count":2,"readers":["bob"]}}
+ "harness":"dsh","provider":"dsh","format":"native-jsonl","size":168,"version":"<64 hex>","count":2,"readers":["bob"]}}
 ```
 
-归档元数据写入 catalog 指定的独立文件，随服务重启恢复，不随租约删除。本地文件仅支持单个 Server 写入。集群模式将归档元数据写入共享 MySQL，见[集群部署](04-cluster.md)。若实时快照与归档的版本或读者列表不同，在线期间显示实时条目，租约失效后显示最后归档。相同时优先归档。归档位置可发现不保证存储仍可用。
+归档元数据写入 catalog 指定的独立文件，随服务重启恢复，不随租约删除。本地文件仅支持单个 Server 写入。集群模式将归档元数据写入共享 MySQL，见[集群部署](04-cluster.md)。若实时快照与归档的摘要、Harness、Harness 版本、格式或读者列表不同，在线期间显示实时条目，租约失效后显示最后归档。相同时优先归档。归档位置可发现不保证存储仍可用。
 
 ## 发现
 
 同 Topic 可发现，只有所有者或 readers 成员才看到读取地址。目录隐藏读者列表。目录版本用于缓存比较，不能用作正文版本。示例为一项可读条目。
 
 ```json
-{"version":"123-4","sessions":{"alice/fix":{"retrieval":"http","provider":"dsh",
+{"version":"123-4","sessions":{"alice/fix":{"retrieval":"http","harness":"dsh","provider":"dsh",
  "format":"native-jsonl","size":168,"version":"<64 hex>","count":2,"readable":true,"address":"127.0.0.1:17403"}}}
 ```
 

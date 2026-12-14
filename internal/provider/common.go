@@ -83,6 +83,9 @@ func rawFile(s api.Spec) ([]byte, error) {
 	return raw, nil
 }
 func Load(s api.Spec) ([]api.Record, error) {
+	if err := s.Normalize(); err != nil {
+		return nil, err
+	}
 	raw, e := rawFile(s)
 	if e != nil {
 		return nil, e

@@ -17,13 +17,15 @@ import (
 )
 
 type File struct {
-	Session  string `json:"session"`
-	Version  string `json:"version"`
-	Path     string `json:"path"`
-	Provider string `json:"provider"`
-	Format   string `json:"format"`
-	Size     int64  `json:"size"`
-	Cached   bool   `json:"cached"`
+	Session        string `json:"session"`
+	Version        string `json:"version"`
+	Path           string `json:"path"`
+	Harness        string `json:"harness"`
+	HarnessVersion string `json:"harnessVersion,omitempty"`
+	Provider       string `json:"provider"`
+	Format         string `json:"format"`
+	Size           int64  `json:"size"`
+	Cached         bool   `json:"cached"`
 }
 
 func (d *Daemon) fetch(q api.Query) (File, error) {
@@ -32,6 +34,11 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 		return out, fmt.Errorf("invalid session or version")
 	}
 	c := d.lib.cfg
+	// Serialize selection and replacement for a session without retaining a lock per ID.
+	key := sha256.Sum256([]byte(c.Topic + "/" + c.Node + "/" + q.Session))
+	lock := &d.fetchLocks[int(key[0])%len(d.fetchLocks)]
+	lock.Lock()
+	defer lock.Unlock()
 	owner, _, _ := strings.Cut(q.Session, "/")
 	var local *snapshot
 	var m api.Meta
@@ -88,11 +95,7 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 	if e != nil || !st.IsDir() || st.Mode().Perm()&077 != 0 || int(st.Sys().(*syscall.Stat_t).Uid) != os.Getuid() {
 		return out, fmt.Errorf("cache directory must be private")
 	}
-	ext := ".json"
-	if m.Format == "native-jsonl" {
-		ext = ".jsonl"
-	}
-	out = File{Session: q.Session, Version: m.Version, Provider: m.Provider, Format: m.Format, Path: filepath.Join(dir, m.Version+ext)}
+	out = File{Session: q.Session, Version: m.Version, Harness: m.Provider, HarnessVersion: m.HarnessVersion, Provider: m.Provider, Format: m.Format, Path: filepath.Join(dir, fmt.Sprintf("%x.snapshot", key))}
 	out.Size, out.Cached = validCache(out.Path, m)
 	var body io.Reader
 	if local != nil {
@@ -122,6 +125,9 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 		defer resp.Body.Close()
 		if resp.StatusCode == 304 && out.Cached && resp.Header.Get("ETag") == tag {
 			return out, nil
+		}
+		if resp.StatusCode == http.StatusConflict {
+			return File{}, fmt.Errorf("stale version: wait for topology refresh and retry")
 		}
 		if resp.StatusCode != 200 {
 			return File{}, fmt.Errorf("fetch failed: %s", resp.Status)

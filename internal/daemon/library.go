@@ -8,15 +8,12 @@ import (
 	"os"
 	"slices"
 	"sync"
-	"time"
 )
 
 type snapshot struct {
-	meta   api.Meta
-	data   []byte
-	info   os.FileInfo
-	prior  *snapshot
-	expiry time.Time
+	meta api.Meta
+	data []byte
+	info os.FileInfo
 }
 type library struct {
 	sync.RWMutex
@@ -28,12 +25,9 @@ func (l *library) refresh() bool {
 	changed := false
 	for alias, s := range l.cfg.Sessions {
 		id := l.cfg.Node + "/" + alias
-		l.Lock()
+		l.RLock()
 		old := l.items[id]
-		if old != nil && time.Now().After(old.expiry) {
-			old.prior = nil
-		}
-		l.Unlock()
+		l.RUnlock()
 		info, err := os.Stat(s.Path)
 		if err == nil && old != nil && os.SameFile(info, old.info) && info.Size() == old.info.Size() && info.ModTime() == old.info.ModTime() {
 			continue
@@ -59,11 +53,6 @@ func (l *library) refresh() bool {
 		if old != nil && old.meta.Version == meta.Version {
 			old.info = info
 		} else {
-			if old != nil {
-				old.prior = nil
-				next.prior = old
-				next.expiry = time.Now().Add(time.Minute)
-			}
 			l.items[id] = next
 			changed = true
 		}
@@ -88,10 +77,7 @@ func (l *library) read(node string, q api.Query) (*snapshot, error) {
 		return nil, fmt.Errorf("access denied")
 	}
 	if q.Version != "" && q.Version != s.meta.Version {
-		if time.Now().After(s.expiry) || s.prior == nil || q.Version != s.prior.meta.Version {
-			return nil, fmt.Errorf("stale version")
-		}
-		s = s.prior
+		return nil, fmt.Errorf("stale version")
 	}
 	return s, nil
 }

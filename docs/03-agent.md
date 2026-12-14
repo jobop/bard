@@ -7,7 +7,7 @@ CLI 是机器接口，[Skill](../skills/bard/SKILL.md) 提供使用策略。通�
 | bard local | 本地 Session 到元数据的映射 |
 | bard topology [--since VERSION] | 本地目录缓存，含同步时间和过期标志 |
 | bard upstream [NODE/ALIAS] | 从本地目录筛选直接上游，省略时读 BARD_SESSION |
-| bard fetch NODE/ALIAS [--version HASH] | 校验整份快照并返回本机路径，默认使用当前本地或拓扑快照 |
+| bard fetch NODE/ALIAS | 校验整份快照并返回本机路径，默认使用当前本地或拓扑快照 |
 | bard upload NODE/ALIAS | 重新解析已配置的本地文件，上报并登记，返回 session 与 meta |
 
 成功退出码 0，标准输出一份 JSON。运行错误非零退出，标准错误包含 error。可选空集合字段可能省略。首次目录尚未同步时稍后重试。缓存过期时可以查历史，不能据此认定委派仍有效。
@@ -19,9 +19,9 @@ upload 是显式发布操作，不是读取的前置步骤。只在有发布授�
 ## 文件交付
 
 ```json
-{"session":"alice/fix","provider":"dsh","format":"native-jsonl","size":168,"version":"<64 hex>","path":"/private/bard/cache/example.jsonl","cached":false}
+{"session":"alice/fix","harness":"dsh","provider":"dsh","format":"native-jsonl","size":168,"version":"<64 hex>","path":"/private/bard/cache/example.jsonl","cached":false}
 ```
 
-path 是 Daemon 文件系统的绝对路径。目录权限为 0700，文件权限为 0600。cached 表示本次复用了经校验的文件。显式指定版本时使用 sessions 中对应的 version，不能用拓扑版本。下载文件不会自动进入模型上下文，使用 Harness 文件工具或 jq 有选择地读取，见 [Skill](../skills/bard/SKILL.md)。
+path 是 Daemon 文件系统的绝对路径。目录权限为 0700，文件权限为 0600。cached 表示本次复用了经校验的文件。按 format 选择解析方式，原生记录再按 harness 区分。每个会话的路径固定，后续成功读取可覆盖该路径。一般直接传会话 ID。兼容参数 --version HASH 仅用于检查当前摘要是否符合预期，不能查询历史。下载文件不会自动进入模型上下文，使用 Harness 文件工具或 jq 有选择地读取，见 [Skill](../skills/bard/SKILL.md)。
 
 `bard topology` 和 `bard upstream` 返回 max_session_upload_bytes。upload 超限时非零退出并报告实际大小与上限。策略未知或过期时等待同步，不能把上传失败当作完成归档。

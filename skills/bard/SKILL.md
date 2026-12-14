@@ -17,12 +17,16 @@ verify current assignments separately. An edge never grants permission.
 
 ## Fetch one authorized snapshot
 
-For a readable session, run `bard fetch NODE/ALIAS --version HASH` with the
-session version, not the graph version. Without a version Bard selects the
-current local or directory snapshot. The JSON reply contains an absolute
-path, format, provider, byte size and digest. Do not dump the whole file to
-stdout. If the version is stale, wait for the directory to refresh, then
-reassess. Report access failures or missing archives. Never bypass checks.
+For a readable session, run `bard fetch NODE/ALIAS`. Pass only the ID.
+The daemon checks the current digest and reuses verified bytes when possible.
+If the source has changed, wait for discovery to refresh and reassess the
+assignment. Report denied access or missing archives. Never bypass checks.
+
+The result includes path, harness (legacy alias provider), optional
+harnessVersion, format, size, version and cached. Use format to choose a
+parser and harness to interpret native events. The same path can be
+replaced on the next fetch. Read promptly and cite the returned digest.
+Do not dump the whole file to stdout.
 
 ## Read selectively
 

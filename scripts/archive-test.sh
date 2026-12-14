@@ -62,7 +62,7 @@ pids="$pids $bob"
 poll '.sessions["alice/fix"].retrieval=="http"'
 file=$(../bard fetch alice/fix --version "$version" | jq -er '.path')
 cmp "$file" original.jsonl
-../bard fetch alice/fix | jq -e '.cached==true'
+../bard fetch alice/fix | jq -e '.harness=="dsh" and .cached==true'
 if ../bard fetch alice/fix --version wrong; then exit 1; fi
 status=$(curl --silent --noproxy '*' --resolve archive.demo.bard:17403:127.0.0.1 --cacert ca.pem --cert bob.demo.pem --key bob.demo.key -o /dev/null -w '%{http_code}' https://archive.demo.bard:17403/v2/sessions/alice/review)
 test "$status" = 403

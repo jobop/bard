@@ -94,7 +94,7 @@ func (s *Registry) archives(g api.Graph, n, t string) {
 		if topic != t || s.cfg.Nodes[owner] != t || m.Address != s.cfg.Archives[t] {
 			continue
 		}
-		if live, ok := g.Sessions[id]; ok && (live.Version != m.Version || !slices.Equal(live.Readers, m.Readers)) {
+		if live, ok := g.Sessions[id]; ok && (live.Version != m.Version || live.Provider != m.Provider || live.HarnessVersion != m.HarnessVersion || live.Format != m.Format || !slices.Equal(live.Readers, m.Readers)) {
 			continue
 		}
 		m.Readable = n == owner || slices.Contains(m.Readers, n)
