@@ -1,6 +1,6 @@
 # Bard
 
-Bard 让不同的 Coding Agent 接续同一项工作。Server 维护协作目录，Daemon 保存本机快照并相互直连。Agent 通过 CLI 选择需要的证据。Go 原型支持 DeepSeek Harness（dsh）、OpenCode 和 Pi。
+Bard 让不同的 Coding Agent 接续同一项工作。Server 维护协作目录，Daemon 支持直连和独立 HTTP 归档服务。Agent 通过 CLI 选择需要的证据。Go 原型支持 DeepSeek Harness（dsh）、OpenCode 和 Pi。
 
 ## 协作关系是指令，Session 是数据
 
@@ -75,3 +75,11 @@ sh scripts/integration.sh
 ```
 
 集成测试需端口 17400–17402 空闲，使用本机回环网络。适配器测试使用合成记录，尚未验证实际客户端全流程。
+
+## 三类协议
+
+1. [Session 拓扑注册与发现](docs/01-topology.md)管理在线租约、持久归档引用和目录版本。
+2. [Session 上报与拉取](docs/02-transfer.md)定义快照上传和分页读取。独立的 `bard archive` 支持内存和 S3 兼容对象存储。可用 `sh scripts/archive-test.sh` 测试归档与恢复。
+3. [Agent CLI 与 Skill](docs/03-agent.md)定义工具输入输出和上下文消费策略。
+
+一次性沙箱可在销毁前执行 `bard upload NODE/ALIAS`。下游继续调用 `bard read`，正文不经过拓扑 Server。归档副本有独立的读者列表，撤权时还要重新上传更新后的权限。

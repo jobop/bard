@@ -92,13 +92,5 @@ func (l *library) read(node string, q api.Query) (api.Page, error) {
 		}
 		s = s.prior
 	}
-	if q.Size < 1 || q.Size > 16 || q.Start < 0 || q.Start > len(s.records) {
-		return api.Page{}, fmt.Errorf("invalid page")
-	}
-	end := min(q.Start+q.Size, len(s.records))
-	p := api.Page{Session: q.Session, Version: q.Version, Records: s.records[q.Start:end]}
-	if end < len(s.records) {
-		p.Next = &end
-	}
-	return p, nil
+	return api.Slice(q, s.records)
 }

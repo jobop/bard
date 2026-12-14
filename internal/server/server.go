@@ -1,4 +1,4 @@
-// Package server holds only leased directory metadata.
+// Package server holds live and archived directory metadata.
 package server
 
 import (
@@ -18,6 +18,8 @@ type lease struct {
 	until time.Time
 }
 type Registry struct {
+	write     sync.Mutex
+	saved     map[string]api.Meta
 	lastSweep time.Time
 	mu        sync.Mutex
 	cfg       api.Config
@@ -36,6 +38,9 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	var reg api.Registration
 	switch r.URL.Path {
+	case "/publish":
+		s.publish(w, r, n, t)
+		return
 	case "/register":
 		if !api.Decode(w, r, &reg) {
 			return
@@ -46,7 +51,7 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for id, m := range reg.Sessions {
-			if !api.ValidID(id) || !strings.HasPrefix(id, n+"/") || len(m.Version) != 64 || m.Count < 1 || (m.Provider != "pi" && m.Provider != "dsh" && m.Provider != "opencode") {
+			if !api.ValidID(id) || !strings.HasPrefix(id, n+"/") || !m.Valid() {
 				http.Error(w, "invalid session", 400)
 				return
 			}
@@ -101,13 +106,18 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		for id, m := range l.Sessions {
 			m.Readable = owner == n || slices.Contains(m.Readers, n)
-			m.Readers = nil
+			m.Retrieval = "daemon"
 			m.Address = ""
 			if m.Readable {
 				m.Address = l.Address
 			}
 			g.Sessions[id] = m
 		}
+	}
+	s.archives(g, n, t)
+	for id, m := range g.Sessions {
+		m.Readers = nil
+		g.Sessions[id] = m
 	}
 	for _, e := range s.cfg.Edges {
 		_, a := g.Sessions[e[0]]

@@ -17,7 +17,15 @@ type Spec struct {
 	Path     string
 	Readers  []string
 }
+type Storage struct {
+	Type, Endpoint, Bucket, Region string
+	Insecure                       bool
+}
 type Config struct {
+	Archive                                               string
+	Archives                                              map[string]string
+	Catalog                                               string
+	Storage                                               Storage
 	SyncSeconds                                           int
 	Node, Topic, Listen, Advertise, Server, Cert, Key, CA string
 	Sessions                                              map[string]Spec
@@ -25,16 +33,17 @@ type Config struct {
 	Edges                                                 [][3]string
 }
 type Meta struct {
-	Provider string   `json:"provider"`
-	Version  string   `json:"version"`
-	Count    int      `json:"count"`
-	Readers  []string `json:"readers,omitempty"`
-	Readable bool     `json:"readable"`
-	Address  string   `json:"address,omitempty"`
+	Retrieval string   `json:"retrieval,omitempty"`
+	Provider  string   `json:"provider"`
+	Version   string   `json:"version"`
+	Count     int      `json:"count"`
+	Readers   []string `json:"readers,omitempty"`
+	Readable  bool     `json:"readable"`
+	Address   string   `json:"address,omitempty"`
 }
 type Registration struct {
-	Address  string
-	Sessions map[string]Meta
+	Address  string          `json:"address"`
+	Sessions map[string]Meta `json:"sessions"`
 }
 type Graph struct {
 	SyncedAt  string          `json:"synced_at,omitempty"`
@@ -45,8 +54,13 @@ type Graph struct {
 	Unchanged bool            `json:"unchanged,omitempty"`
 }
 type Query struct {
-	Op, Session, Version, Since, Current string
-	Start, Size                          int
+	Op      string `json:"op,omitempty"`
+	Session string `json:"session,omitempty"`
+	Version string `json:"version,omitempty"`
+	Since   string `json:"since,omitempty"`
+	Current string `json:"current,omitempty"`
+	Start   int    `json:"start,omitempty"`
+	Size    int    `json:"size,omitempty"`
 }
 type Record struct {
 	Role   string `json:"role"`

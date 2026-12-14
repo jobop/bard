@@ -1,0 +1,44 @@
+# 1 · Session 拓扑注册与发现
+
+Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发的节点证书仅含一个 DNS SAN，格式为 NODE.TOPIC.bard。中心证书为 registry.bard。Server 检查 nodes 中的节点与 Topic 对应关系。请求和成功响应为 JSON，失败为非 200 状态和文本。注册与发布请求上限 1 MiB。
+
+| 路径 | 请求 | 成功响应 |
+| --- | --- | --- |
+| /register | address 和 sessions，整体替换本节点实时目录 | true |
+| /renew | null，约每 15 秒续租 | true |
+| /publish | session 和 meta，登记已上传的 HTTP 快照 | true |
+| /topology?since=VERSION | null，首次省略 since | 当前视图，或 version 与 unchanged=true |
+
+## 注册实时会话
+
+会话标识为 NODE/ALIAS，两部分均匹配 `^[a-z0-9][a-z0-9_-]{0,47}$`。一次至多 128 项。服务端仅接受所属节点的会话。下例的 version 用占位符表示正文摘要。
+
+```json
+{"address":"127.0.0.1:17401","sessions":{"alice/fix":{
+  "provider":"dsh","version":"<64 hex>","count":2,"readers":["bob"]
+}}}
+```
+
+租约 45 秒。中心失去注册记录时返回 409 register again，Daemon 重新注册。管理员在 Server 的 edges 中配置有向关系。两端会话都可发现时才显示边。
+
+## 登记归档
+
+上传得到版本确认后，发布方调用 /publish。Server 从节点身份确定 Topic，要求 address 与配置 archives[topic] 完全相同。Server 不下载或校验正文，信任发布节点的元数据声明。
+
+```json
+{"session":"alice/fix","meta":{"retrieval":"http","address":"127.0.0.1:17403",
+ "provider":"dsh","version":"<64 hex>","count":2,"readers":["bob"]}}
+```
+
+归档元数据写入 catalog 指定的独立文件，随服务重启恢复，不随租约删除。当前仅支持单个 Server 写入。若实时快照与归档的版本或读者列表不同，在线期间显示实时条目，租约失效后显示最后归档。相同时优先归档。归档位置可发现不保证存储仍可用。
+
+## 发现
+
+同 Topic 可发现，只有所有者或 readers 成员才看到读取地址。目录隐藏读者列表。目录版本用于缓存比较，不能用作正文版本。示例为一项可读条目。
+
+```json
+{"version":"123-4","sessions":{"alice/fix":{"retrieval":"http","provider":"dsh",
+ "version":"<64 hex>","count":2,"readable":true,"address":"127.0.0.1:17403"}}}
+```
+
+版本改变时返回完整视图。Daemon 在本地加上 synced_at 与 stale。关系决定发现方向，不能授予读取或执行权。中心移除节点也不能收回旧的直连权限。需在源端更新 readers 并重启，已归档的内容须重新上传以同步权限。

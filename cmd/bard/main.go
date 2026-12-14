@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/archive"
 	"github.com/jobop/bard/internal/daemon"
 	"github.com/jobop/bard/internal/identity"
 	"github.com/jobop/bard/internal/server"
@@ -40,7 +41,20 @@ func serve(mode, file, socket string) error {
 	defer listener.Close()
 	var handler http.Handler
 	if mode == "server" {
-		handler = server.New(c)
+		registry := server.New(c)
+		if e := registry.LoadCatalog(); e != nil {
+			return e
+		}
+		handler = registry
+	} else if mode == "archive" {
+		if !api.Name.MatchString(c.Topic) {
+			return fmt.Errorf("invalid archive topic")
+		}
+		store, err := archive.Open(c.Storage)
+		if err != nil {
+			return err
+		}
+		handler = archive.Service{Topic: c.Topic, Store: store}
 	} else {
 		if !api.Name.MatchString(c.Node) || !api.Name.MatchString(c.Topic) || c.SyncSeconds < 0 || c.SyncSeconds > 3600 {
 			return fmt.Errorf("invalid daemon configuration")
@@ -67,13 +81,19 @@ func serve(mode, file, socket string) error {
 		d.Run()
 		handler = http.HandlerFunc(d.Remote)
 		go func() {
-			if e := api.HTTP(http.HandlerFunc(d.Local)).Serve(local); e != nil && !errors.Is(e, net.ErrClosed) && e != http.ErrServerClosed {
+			localAPI := api.HTTP(http.HandlerFunc(d.Local))
+			localAPI.WriteTimeout = 110 * time.Second
+			if e := localAPI.Serve(local); e != nil && !errors.Is(e, net.ErrClosed) && e != http.ErrServerClosed {
 				log.Print(e)
 			}
 		}()
 	}
 	srv := api.HTTP(handler)
 	srv.TLSConfig = t.Clone()
+	if mode == "archive" || mode == "daemon" {
+		srv.WriteTimeout = 110 * time.Second
+		srv.ReadTimeout = 95 * time.Second
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() { <-ctx.Done(); srv.Close() }()
@@ -94,7 +114,7 @@ func run() error {
 	q := api.Query{Op: flag.Arg(0)}
 	f := flag.NewFlagSet(q.Op, flag.ContinueOnError)
 	switch q.Op {
-	case "daemon", "server":
+	case "daemon", "server", "archive":
 		return serve(q.Op, flag.Arg(1), sock)
 	case "upstream":
 		q.Current = flag.Arg(1)
@@ -106,6 +126,8 @@ func run() error {
 		if e := f.Parse(flag.Args()[1:]); e != nil {
 			return e
 		}
+	case "upload":
+		q.Session = flag.Arg(1)
 	case "local":
 	case "read":
 		if flag.NArg() < 2 {
@@ -122,9 +144,9 @@ func run() error {
 			return fmt.Errorf("missing --version")
 		}
 	default:
-		return fmt.Errorf("usage: bard [--socket PATH] server CONFIG | daemon CONFIG | local | topology | upstream [NODE/ALIAS] | read NODE/ALIAS --version HASH")
+		return fmt.Errorf("usage: bard [--socket PATH] server CONFIG | archive CONFIG | upload NODE/ALIAS | daemon CONFIG | local | topology | upstream [NODE/ALIAS] | read NODE/ALIAS --version HASH")
 	}
-	client := &http.Client{Timeout: 12 * time.Second, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+	client := &http.Client{Timeout: 110 * time.Second, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", sock)
 	}}}
 	var result json.RawMessage

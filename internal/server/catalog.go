@@ -1,0 +1,95 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"github.com/jobop/bard/internal/api"
+	"maps"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+// Archive metadata survives node lease expiry. Never persist session bodies here.
+func (s *Registry) LoadCatalog() error {
+	s.saved = map[string]api.Meta{}
+	if len(s.cfg.Archives) == 0 {
+		return nil
+	}
+	if s.cfg.Catalog == "" {
+		return fmt.Errorf("archive catalog path required")
+	}
+	data, e := os.ReadFile(s.cfg.Catalog)
+	if errors.Is(e, os.ErrNotExist) {
+		return nil
+	}
+	if e != nil {
+		return e
+	}
+	if json.Unmarshal(data, &s.saved) != nil || s.saved == nil {
+		return fmt.Errorf("invalid archive catalog")
+	}
+	return nil
+}
+func save(path string, rows map[string]api.Meta) error {
+	f, e := os.CreateTemp(filepath.Dir(path), ".catalog-*")
+	if e != nil {
+		return e
+	}
+	defer os.Remove(f.Name())
+	err := json.NewEncoder(f).Encode(rows)
+	if err == nil {
+		err = f.Sync()
+	}
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
+func (s *Registry) publish(w http.ResponseWriter, r *http.Request, n, t string) {
+	var p api.Publication
+	if !api.Decode(w, r, &p) {
+		return
+	}
+	if s.cfg.Archives[t] == "" || p.Meta.Address != s.cfg.Archives[t] || !api.ValidID(p.Session) || !strings.HasPrefix(p.Session, n+"/") || !p.Meta.Valid() {
+		http.Error(w, "invalid publication", 400)
+		return
+	}
+	p.Meta.Retrieval = "http"
+	s.write.Lock()
+	defer s.write.Unlock()
+	next := maps.Clone(s.saved)
+	next[t+"/"+p.Session] = p.Meta
+	if save(s.cfg.Catalog, next) != nil {
+		http.Error(w, "catalog save failed", 500)
+		return
+	}
+	s.mu.Lock()
+	s.saved = next
+	s.revisions[t]++
+	s.mu.Unlock()
+	api.Reply(w, true)
+}
+func (s *Registry) archives(g api.Graph, n, t string) {
+	for key, m := range s.saved {
+		topic, id, _ := strings.Cut(key, "/")
+		owner, _, _ := strings.Cut(id, "/")
+		if topic != t || s.cfg.Nodes[owner] != t || m.Address != s.cfg.Archives[t] {
+			continue
+		}
+		if live, ok := g.Sessions[id]; ok && (live.Version != m.Version || !slices.Equal(live.Readers, m.Readers)) {
+			continue
+		}
+		m.Readable = n == owner || slices.Contains(m.Readers, n)
+		if !m.Readable {
+			m.Address = ""
+		}
+		g.Sessions[id] = m
+	}
+}

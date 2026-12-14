@@ -14,6 +14,7 @@ import (
 )
 
 type Daemon struct {
+	uploadMu sync.Mutex
 	lib      library
 	control  *http.Client
 	tls      *tls.Config
@@ -145,6 +146,8 @@ func upstream(g api.Graph, current string) api.Graph {
 func (d *Daemon) dispatch(q api.Query) (any, error) {
 	c := d.lib.cfg
 	switch q.Op {
+	case "upload":
+		return d.upload(q.Session)
 	case "local":
 		return d.lib.catalog(), nil
 	case "topology", "upstream":
@@ -167,7 +170,10 @@ func (d *Daemon) dispatch(q api.Query) (any, error) {
 			return nil, fmt.Errorf("invalid session")
 		}
 		owner, _, _ := strings.Cut(q.Session, "/")
-		if owner == c.Node {
+		d.lib.RLock()
+		_, present := d.lib.items[q.Session]
+		d.lib.RUnlock()
+		if owner == c.Node && present {
 			return d.lib.read(owner, q)
 		}
 		// Never call the registry on the data path.
@@ -180,12 +186,20 @@ func (d *Daemon) dispatch(q api.Query) (any, error) {
 		if !m.Readable {
 			return nil, fmt.Errorf("access denied")
 		}
+		path := "/read"
+		if m.Retrieval == "http" {
+			if m.Address == "" || m.Address != c.Archive {
+				return nil, fmt.Errorf("untrusted archive endpoint")
+			}
+			owner = "archive"
+			path = "/v1/read"
+		}
 		client, ok := d.peers.Load(owner)
 		if !ok {
 			client, _ = d.peers.LoadOrStore(owner, identity.Client(d.tls, owner+"."+c.Topic))
 		}
 		var p api.Page
-		err := api.Call(client.(*http.Client), "https://"+m.Address+"/read", q, &p)
+		err := api.Call(client.(*http.Client), "https://"+m.Address+path, q, &p)
 		if err != nil {
 			return nil, err
 		}
