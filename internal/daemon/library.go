@@ -12,11 +12,11 @@ import (
 )
 
 type snapshot struct {
-	meta    api.Meta
-	records []api.Record
-	info    os.FileInfo
-	prior   *snapshot
-	expiry  time.Time
+	meta   api.Meta
+	data   []byte
+	info   os.FileInfo
+	prior  *snapshot
+	expiry time.Time
 }
 type library struct {
 	sync.RWMutex
@@ -38,9 +38,10 @@ func (l *library) refresh() bool {
 		if err == nil && old != nil && os.SameFile(info, old.info) && info.Size() == old.info.Size() && info.ModTime() == old.info.ModTime() {
 			continue
 		}
-		var rows []api.Record
+		var data []byte
+		var meta api.Meta
 		if err == nil {
-			rows, err = provider.Load(s)
+			data, meta, err = provider.File(s)
 		}
 		if err != nil {
 			log.Printf("cannot load %s: %v", id, err)
@@ -52,8 +53,8 @@ func (l *library) refresh() bool {
 			}
 			continue
 		}
-		meta := api.Meta{Provider: s.Provider, Version: api.Hash(rows), Count: len(rows), Readers: s.Readers}
-		next := &snapshot{meta: meta, records: rows, info: info}
+
+		next := &snapshot{meta: meta, data: data, info: info}
 		l.Lock()
 		if old != nil && old.meta.Version == meta.Version {
 			old.info = info
@@ -79,18 +80,18 @@ func (l *library) catalog() map[string]api.Meta {
 	}
 	return out
 }
-func (l *library) read(node string, q api.Query) (api.Page, error) {
+func (l *library) read(node string, q api.Query) (*snapshot, error) {
 	l.RLock()
 	defer l.RUnlock()
 	s := l.items[q.Session]
 	if s == nil || node != l.cfg.Node && !slices.Contains(s.meta.Readers, node) {
-		return api.Page{}, fmt.Errorf("access denied")
+		return nil, fmt.Errorf("access denied")
 	}
-	if q.Version != s.meta.Version {
+	if q.Version != "" && q.Version != s.meta.Version {
 		if time.Now().After(s.expiry) || s.prior == nil || q.Version != s.prior.meta.Version {
-			return api.Page{}, fmt.Errorf("stale version")
+			return nil, fmt.Errorf("stale version")
 		}
 		s = s.prior
 	}
-	return api.Slice(q, s.records)
+	return s, nil
 }

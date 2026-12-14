@@ -77,6 +77,9 @@ func serve(mode, file, socket string) error {
 			return e
 		}
 		defer local.Close()
+		if c.CacheDir == "" {
+			c.CacheDir = socket + ".cache"
+		}
 		d := daemon.New(c, t)
 		d.Run()
 		handler = http.HandlerFunc(d.Remote)
@@ -129,22 +132,20 @@ func run() error {
 	case "upload":
 		q.Session = flag.Arg(1)
 	case "local":
-	case "read":
+	case "fetch":
 		if flag.NArg() < 2 {
 			return fmt.Errorf("missing session")
 		}
 		q.Session = flag.Arg(1)
 		f.StringVar(&q.Version, "version", "", "snapshot version")
-		f.IntVar(&q.Start, "start", 0, "record offset")
-		f.IntVar(&q.Size, "size", 8, "page size")
 		if e := f.Parse(flag.Args()[2:]); e != nil {
 			return e
 		}
-		if q.Version == "" {
-			return fmt.Errorf("missing --version")
+		if f.NArg() != 0 {
+			return fmt.Errorf("unexpected fetch arguments")
 		}
 	default:
-		return fmt.Errorf("usage: bard [--socket PATH] server CONFIG | archive CONFIG | upload NODE/ALIAS | daemon CONFIG | local | topology | upstream [NODE/ALIAS] | read NODE/ALIAS --version HASH")
+		return fmt.Errorf("usage: bard [--socket PATH] server CONFIG | archive CONFIG | upload NODE/ALIAS | daemon CONFIG | local | topology | upstream [NODE/ALIAS] | fetch NODE/ALIAS [--version HASH]")
 	}
 	client := &http.Client{Timeout: 110 * time.Second, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", sock)

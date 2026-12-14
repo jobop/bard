@@ -17,7 +17,7 @@ Bard 让不同的 Coding Agent 接续同一项工作。Server 维护协作目录
            dsh               Pi
 ```
 
-假设 Alice 的 dsh 已经停了，Bob 的 Pi 接手测试排查。Pi 用 Shell 工具调用 `bard upstream`，在本地缓存中找到 Alice 的快照版本。随后调用 `bard read`，Bob 的 Daemon 直接向 Alice 的 Daemon 取指定页。Alice 的模型无需在线。只有工具实际返回给 Pi 的片段才可能进入模型窗口。Pi 可以把这些记录与工作区对照，独立判断还缺什么。
+假设 Alice 的 dsh 已经停了，Bob 的 Pi 接手测试排查。Pi 用 Shell 工具调用 `bard upstream`，在本地缓存中找到 Alice 的快照版本。随后调用 `bard fetch`，Bob 的 Daemon 将整个授权快照下载到本地。Pi 得到文件路径，再自行搜索、阅读相关片段。Alice 的模型无需在线。只有工具实际返回给 Pi 的片段才可能进入模型窗口。Pi 可以把这些记录与工作区对照，独立判断还缺什么。
 
 ## 本地双节点演示
 
@@ -36,9 +36,10 @@ sleep 4
 ../bard topology
 ../bard upstream
 version=$(../bard upstream | jq -r '.sessions["alice/fix"].version')
-../bard read alice/fix --version "$version" --size 1
+file=$(../bard fetch alice/fix --version "$version" | jq -er '.path')
+jq -r '.type' "$file" | tail -n 10
 kill "$server"
-../bard read alice/fix --version "$version" --start 1
+../bard fetch alice/fix --version "$version"
 kill "$alice" "$bob"
 ```
 
@@ -46,21 +47,35 @@ kill "$alice" "$bob"
 
 ## 拓扑缓存与正文独立更新
 
-- 启动注册后首次同步，之后 Daemon 在后台按 `syncSeconds` 检查 Topic 版本，默认 15 秒，演示为 2 秒。版本相同时只返回确认，变化时替换完整可见视图。当前没有逐边增量或磁盘缓存。
+- 启动注册后首次同步，之后 Daemon 在后台按 `syncSeconds` 检查 Topic 版本，默认 15 秒，演示为 2 秒。版本相同时只返回确认，变化时替换完整可见视图。拓扑没有逐边增量或磁盘缓存，正文另有本地文件缓存。
 - `topology`、`topology --since VERSION` 和 `upstream` 只读内存。同步失败或超过两个周期未成功，结果标记 `stale: true` 并保留 `synced_at`。冷启动尚未同步时报错。节点约每 15 秒续租，租约 45 秒。离线节点会在租约过期后退出新目录。
 - `upstream` 返回直接上游。对 delegates、hands_off 沿入边找委派者或前任，对 depends_on、forked_from 沿出边找依赖或父会话。多分支分别按需取证，也可以通过 topology 直接定位有权读取的更早来源。
-- `read` 不查询 Server，直连失败也不经中心中继。源端按客户端证书的 Topic、节点和源端 readers 复核权限。中心删除成员只影响目录，不能撤销已有直连凭证。撤权须在源端移除 readers 对应成员并重启源 Daemon。已交付副本无法收回。
-- Daemon 周期检查显式配置的文件，修改后重新解析。当前版本及最近一个旧版本保存在源端内存，旧版本最多保留一分钟。连续更新可能提前淘汰旧快照。每段最多 4096 字符，每页 1–16 段。按 next 翻页，遇到 stale version 需重新确认版本。文件和解压后的内容各限 64 MiB。
+- `fetch` 不查询 Server，直连失败也不经中心中继。源端按客户端证书的 Topic、节点和源端 readers 复核权限。中心删除成员只影响目录，不能撤销已有直连凭证。撤权须在源端移除 readers 对应成员并重启源 Daemon。已交付副本无法收回。
+- Daemon 周期检查显式配置的文件，修改后重新解析。当前版本及最近一个旧版本保存在源端内存，旧版本最多保留一分钟。连续更新可能提前淘汰旧快照。版本过期时请刷新目录并重新确认。文件和解压后的内容各限 64 MiB。
 
 ## 接入真实会话
 
-参考 [演示配置生成脚本](scripts/demo.sh)。在节点配置的 sessions 中设置别名、provider、path 和 readers。相对路径以 Daemon 工作目录为准。只发布经审查的记录，文本里也可能有密钥。当前提供用户和助手的文本视图，跳过工具结果与推理块，不提供原始文件下载。
+参考 [演示配置生成脚本](scripts/demo.sh)。在节点配置的 sessions 中设置别名、provider、path 和 readers。相对路径以 Daemon 工作目录为准。只发布经审查的记录，文本里也可能有密钥。默认延续旧配置的可见文本范围，跳过工具结果与推理块。下表描述默认模式。
 
 | provider | 输入与范围 |
 | --- | --- |
 | dsh | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的 .jsonl 或 .jsonl.zstd，解析 user/message 与 assistant/message 事件。按日志顺序读取，不还原撤回和压缩后的界面状态 |
 | opencode | `opencode session export SESSION_ID > export.json`，旧版用 `opencode export SESSION_ID`。读取 messages 中的可见 text。要获取后续消息需更新导出文件 |
 | pi | Pi 会话 JSONL，沿最后一个完整条目的 parentId 回溯，排除旁支。若界面切换分支尚未写入新条目，视图可能不同 |
+
+### 显式共享原生文件
+
+在发布节点的 sessions 中逐个启用。例如以下配置允许 bob 获取 dsh 的原生记录。
+
+```json
+{"sessions":{"fix":{"provider":"dsh","path":"dsh.jsonl","native":true,"readers":["bob"]}}}
+```
+
+**启用前检查完整文件。** 原生模式会包含工具记录、提示词、内部元数据和 Pi 其他分支等文件中已有的数据。外部日志仅保留引用。dsh 的 .zstd 先解压，Pi 和 dsh 保留完整 JSONL 记录，OpenCode 保留导出 JSON 格式。
+
+`bard fetch alice/fix` 只输出路径、格式、版本等元数据。缓存默认位于 socket 路径加 .cache 的目录，可通过 Daemon 的 cacheDir 指定。Agent 必须能访问同一路径，沙箱可将该私有目录只读挂载到相同位置。缓存不会自动过期，按保留策略清理。再次 fetch 仍会向来源复核权限，已经交付的文件可以直接离线阅读。
+
+**升级**：文件协议 v2 替代旧分页接口和 read 命令。请一起升级 Server、Daemon、Archive 和 Skill。旧配置不自动扩大共享范围。已有 v1 归档可按可见文本 JSON 数组下载。
 
 跨机需要互通地址，例如同一局域网或 VPN。listen 是监听地址，advertise 是对端可达的 host:port，server 为目录地址。使用独立私有 CA 签发单一 DNS SAN 证书，中心为 registry.bard，节点为 NODE.TOPIC.bard。每端只分发 CA 公钥证书、自身证书和私钥。演示 CA 私钥不得分发。当前不支持 NAT 穿透、证书吊销列表、同一节点内的 Agent 权限隔离或动态编排。旧 Python 配置需要按新示例迁移。
 
@@ -79,7 +94,7 @@ sh scripts/integration.sh
 ## 三类协议
 
 1. [Session 拓扑注册与发现](docs/01-topology.md)管理在线租约、持久归档引用和目录版本。
-2. [Session 上报与拉取](docs/02-transfer.md)定义快照上传和分页读取。独立的 `bard archive` 支持内存和 S3 兼容对象存储。可用 `sh scripts/archive-test.sh` 测试归档与恢复。
+2. [Session 上报与拉取](docs/02-transfer.md)定义整份快照的上传、校验和下载。独立的 `bard archive` 支持内存和 S3 兼容对象存储。可用 `sh scripts/archive-test.sh` 测试归档与恢复。
 3. [Agent CLI 与 Skill](docs/03-agent.md)定义工具输入输出和上下文消费策略。
 
-一次性沙箱可在销毁前执行 `bard upload NODE/ALIAS`。下游继续调用 `bard read`，正文不经过拓扑 Server。归档副本有独立的读者列表，撤权时还要重新上传更新后的权限。
+一次性沙箱可在销毁前执行 `bard upload NODE/ALIAS`。下游继续调用 `bard fetch`，正文不经过拓扑 Server。归档副本有独立的读者列表，撤权时还要重新上传更新后的权限。

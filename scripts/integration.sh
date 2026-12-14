@@ -6,6 +6,8 @@ go build -race -buildvcs=false -o "$tmp/bard" ./cmd/bard
 cd "$tmp"
 sh "$root/scripts/demo.sh"
 cd .demo
+# Exercise a single line beyond common tool output and scanner limits.
+jq -nc '{type:"tool/result",data:{text:("x"*300000)}}' >> dsh.jsonl
 pids=""
 cleanup(){
   for p in $pids; do kill "$p" 2>/dev/null || true; done
@@ -31,16 +33,25 @@ poll(){
 poll '.sessions["alice/fix"].readable and (.sessions["alice/review"].readable==false)'
 version=$(../bard upstream | jq -r '.sessions["alice/fix"].version')
 deny=$(../bard upstream | jq -r '.sessions["alice/review"].version')
-if ../bard read alice/review --version "$deny"; then exit 1; fi
-../bard read alice/fix --version "$version" --size 1 | jq -e '.next==1'
+if ../bard fetch alice/review --version "$deny"; then exit 1; fi
+file=$(../bard fetch alice/fix --version "$version" | jq -er 'select(.format=="native-jsonl" and .cached==false) | .path')
+cmp "$file" dsh.jsonl
+../bard fetch alice/fix | jq -e '.cached==true'
+printf 'damaged' > "$file"
+../bard fetch alice/fix | jq -e '.cached==false'
+cmp "$file" dsh.jsonl
+cp dsh.jsonl old.jsonl
 echo '{"type":"user/message","data":{"content":"more"}}' >> dsh.jsonl
-poll '.sessions["alice/fix"].count==3'
+poll '.sessions["alice/fix"].count==4'
 kill "$srv"
 wait "$srv"
 pids="$alice $bob"
 poll '.stale==true'
-../bard read alice/fix --version "$version" --start 1 | jq -e '.records[0].text=="Check staging config" and .next==null'
+cmp "$file" old.jsonl
+new=$(../bard fetch alice/fix | jq -er '.path')
+cmp "$new" dsh.jsonl
+test "$new" != "$file"
 ../bard server server.json & srv=$!
 pids="$pids $srv"
-poll '.stale==false and .sessions["alice/fix"].count==3'
+poll '.stale==false and .sessions["alice/fix"].count==4'
 echo "Direct read, automatic refresh, stale cache and recovery passed"

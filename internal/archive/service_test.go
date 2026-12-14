@@ -2,11 +2,13 @@ package archive
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"github.com/jobop/bard/internal/api"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 )
 
@@ -16,31 +18,43 @@ func TestArchivePolicy(t *testing.T) {
 		t.Fatal(e)
 	}
 	s := Service{Topic: "demo", Store: store}
-	check := func(peer, path string, v any, status int) {
+	raw := []byte("{\"role\":\"assistant\"}\n")
+	m := api.Meta{Provider: "pi", Readers: []string{"bob"}, Count: 1, Version: api.Digest(raw), Format: "native-jsonl", Size: len(raw)}
+	check := func(peer, method, etag string, status int) {
 		t.Helper()
-		b, _ := json.Marshal(v)
-		r := httptest.NewRequest("POST", path, bytes.NewReader(b))
+		r := httptest.NewRequest(method, api.Files+"alice/fix", bytes.NewReader(raw))
 		r.TLS = &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{{DNSNames: []string{peer + ".bard"}}}}}
+		header, _ := json.Marshal(m)
+		r.Header.Set("Bard-Meta", string(header))
+		r.Header.Set("If-None-Match", etag)
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, r)
 		if w.Code != status {
-			t.Fatalf("%v %v: got %v want %v", peer, path, w.Code, status)
+			t.Fatalf("%v %v: got %v want %v", peer, method, w.Code, status)
+		}
+		if method == "GET" && status == 200 && !bytes.Equal(w.Body.Bytes(), raw) {
+			t.Fatal("changed bytes")
 		}
 	}
-	rows := []api.Record{{Role: "assistant", Text: "test"}}
-	doc := api.Snapshot{Session: "alice/fix", Records: rows, Meta: api.Meta{Count: 1, Provider: "pi", Readers: []string{"bob"}, Version: api.Hash(rows)}}
-	q := api.Query{Session: doc.Session, Version: doc.Meta.Version, Size: 1}
-	const put = "/v1/snapshots"
-	const read = "/v1/read"
-	check("bob.demo", put, doc, 403)
-	check("alice.demo", put, doc, 200)
-	check("alice.demo", put, doc, 200)
-	check("bob.other", read, q, 403)
-	check("bob.demo", read, q, 200)
-	doc.Meta.Readers = nil
-	check("alice.demo", put, doc, 200)
-	check("bob.demo", read, q, 403)
-	doc.Records[0].Text = "modified"
-	check("alice.demo", put, doc, 400)
-	check("alice.demo", read, q, 200)
+	tag := strconv.Quote(m.Version)
+	check("bob.demo", "PUT", "", 403)
+	check("alice.demo", "PUT", "", 200)
+	check("bob.other", "GET", "", 403)
+	check("bob.demo", "GET", "", 200)
+	check("bob.demo", "GET", tag, 304)
+	m.Readers = nil
+	check("alice.demo", "PUT", "", 200)
+	check("bob.demo", "GET", tag, 403)
+	m.Version = api.Digest(nil)
+	check("alice.demo", "PUT", "", 400)
+	check("alice.demo", "GET", "", 200)
+	raw = []byte(`[{"role":"assistant","text":"test","index":0,"offset":0}]`)
+	m.Format = ""
+	m.Size = 0
+	m.Version = api.Digest(raw)
+	old, _ := json.Marshal(map[string]any{"session": "alice/fix", "meta": m, "records": json.RawMessage(raw)})
+	if e := store.Put(context.Background(), key("demo", "alice/fix"), old); e != nil {
+		t.Fatal(e)
+	}
+	check("alice.demo", "GET", "", 200)
 }

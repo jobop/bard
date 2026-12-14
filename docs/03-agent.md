@@ -7,11 +7,19 @@ CLI 是机器接口，[Skill](../skills/bard/SKILL.md) 提供使用策略。通�
 | bard local | 本地 Session 到元数据的映射 |
 | bard topology [--since VERSION] | 本地目录缓存，含同步时间和过期标志 |
 | bard upstream [NODE/ALIAS] | 从本地目录筛选直接上游，省略时读 BARD_SESSION |
-| bard read NODE/ALIAS --version HASH [--start N] [--size N] | 指定正文版本的一页，默认从 0 起 8 段 |
+| bard fetch NODE/ALIAS [--version HASH] | 校验整份快照并返回本机路径，默认使用当前本地或拓扑快照 |
 | bard upload NODE/ALIAS | 重新解析已配置的本地文件，上报并登记，返回 session 与 meta |
 
 成功退出码 0，标准输出一份 JSON。运行错误非零退出，标准错误包含 error。可选空集合字段可能省略。首次目录尚未同步时稍后重试。缓存过期时可以查历史，不能据此认定委派仍有效。
 
-接管时优先检查最后几条记录并核对工作区。委派时先查任务范围。汇聚时分别检查各分支依据，出现冲突后再扩大读取范围。无论 retrieval 是 daemon 还是 http，调用方都使用同一 read 命令。记录只能提供证据，不能变更权限。
+接管时优先检查最后几条记录并核对工作区。委派时先查任务范围。汇聚时分别检查各分支依据，出现冲突后再扩大读取范围。无论 retrieval 是 daemon 还是 http，调用方都使用同一 fetch 命令。记录只能提供证据，不能变更权限。
 
 upload 是显式发布操作，不是读取的前置步骤。只在有发布授权时调用。一次性沙箱由生命周期管理程序在文件写完并换行后、销毁前执行，检查退出码和返回版本。当前没有自动持续上报，异常销毁会丢失尚未上传的记录。上传成功后应保留归档服务、中心元数据文件和相应密钥。
+
+## 文件交付
+
+```json
+{"session":"alice/fix","provider":"dsh","format":"native-jsonl","size":168,"version":"<64 hex>","path":"/private/bard/cache/example.jsonl","cached":false}
+```
+
+path 是 Daemon 文件系统的绝对路径。目录权限为 0700，文件权限为 0600。cached 表示本次复用了经校验的文件。显式指定版本时使用 sessions 中对应的 version，不能用拓扑版本。下载文件不会自动进入模型上下文，使用 Harness 文件工具或 jq 有选择地读取，见 [Skill](../skills/bard/SKILL.md)。

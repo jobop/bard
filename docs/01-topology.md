@@ -15,7 +15,7 @@ Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发
 
 ```json
 {"address":"127.0.0.1:17401","sessions":{"alice/fix":{
-  "provider":"dsh","version":"<64 hex>","count":2,"readers":["bob"]
+  "provider":"dsh","format":"native-jsonl","size":168,"version":"<64 hex>","count":2,"readers":["bob"]
 }}}
 ```
 
@@ -27,7 +27,7 @@ Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发
 
 ```json
 {"session":"alice/fix","meta":{"retrieval":"http","address":"127.0.0.1:17403",
- "provider":"dsh","version":"<64 hex>","count":2,"readers":["bob"]}}
+ "provider":"dsh","format":"native-jsonl","size":168,"version":"<64 hex>","count":2,"readers":["bob"]}}
 ```
 
 归档元数据写入 catalog 指定的独立文件，随服务重启恢复，不随租约删除。当前仅支持单个 Server 写入。若实时快照与归档的版本或读者列表不同，在线期间显示实时条目，租约失效后显示最后归档。相同时优先归档。归档位置可发现不保证存储仍可用。
@@ -38,7 +38,10 @@ Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发
 
 ```json
 {"version":"123-4","sessions":{"alice/fix":{"retrieval":"http","provider":"dsh",
- "version":"<64 hex>","count":2,"readable":true,"address":"127.0.0.1:17403"}}}
+ "format":"native-jsonl","size":168,"version":"<64 hex>","count":2,"readable":true,"address":"127.0.0.1:17403"}}}
 ```
 
 版本改变时返回完整视图。Daemon 在本地加上 synced_at 与 stale。关系决定发现方向，不能授予读取或执行权。中心移除节点也不能收回旧的直连权限。需在源端更新 readers 并重启，已归档的内容须重新上传以同步权限。
+
+
+正文版本是交付文件字节的 SHA-256。size 是字节数，format 标识 native-jsonl、native-json 或 visible-json。count 分别表示非空记录行数、导出消息数或文本段数，仅供预览。旧归档可能缺少 size 和 format。不得根据 count 推算文件偏移或模型窗口占用。

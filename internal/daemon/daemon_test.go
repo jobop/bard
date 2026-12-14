@@ -26,7 +26,7 @@ func TestUpstreamCache(t *testing.T) {
 }
 func TestSourcePolicy(t *testing.T) {
 	l := library{cfg: api.Config{Node: "a"}, items: map[string]*snapshot{"a/x": {meta: api.Meta{Version: "v", Readers: []string{"b"}}}}}
-	q := api.Query{Session: "a/x", Version: "v", Size: 1}
+	q := api.Query{Session: "a/x", Version: "v"}
 	if _, e := l.read("b", q); e != nil {
 		t.Fatal(e)
 	}

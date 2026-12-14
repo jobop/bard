@@ -1,29 +1,23 @@
 package api
 
 import (
-	"fmt"
-	"unicode/utf8"
+	"net/http"
+	"regexp"
+	"strconv"
 )
 
-type Snapshot struct {
-	Session string   `json:"session"`
-	Meta    Meta     `json:"meta"`
-	Records []Record `json:"records"`
+const Files = "/v2/sessions/"
+const MaxFile = 64 << 20
+
+var Version = regexp.MustCompile("^[a-f0-9]{64}$")
+
+type Publication struct {
+	Session string `json:"session"`
+	Meta    Meta   `json:"meta"`
 }
 
-func (s Snapshot) Valid() bool {
-	if !ValidID(s.Session) || !s.Meta.Valid() || s.Meta.Count != len(s.Records) || Hash(s.Records) != s.Meta.Version {
-		return false
-	}
-	for _, r := range s.Records {
-		if (r.Role != "user" && r.Role != "assistant") || utf8.RuneCountInString(r.Text) > 4096 {
-			return false
-		}
-	}
-	return true
-}
 func (m Meta) Valid() bool {
-	if len(m.Version) != 64 || m.Count < 1 || len(m.Readers) > 512 {
+	if !Version.MatchString(m.Version) || m.Count < 1 || len(m.Readers) > 512 || m.Size < 0 || m.Size > MaxFile {
 		return false
 	}
 	for _, n := range m.Readers {
@@ -31,21 +25,36 @@ func (m Meta) Valid() bool {
 			return false
 		}
 	}
+	switch m.Format {
+	case "", "visible-json":
+	case "native-json":
+		if m.Provider != "opencode" {
+			return false
+		}
+	case "native-jsonl":
+		if m.Provider == "opencode" {
+			return false
+		}
+	default:
+		return false
+	}
 	return m.Provider == "opencode" || m.Provider == "pi" || m.Provider == "dsh"
 }
-func Slice(q Query, rows []Record) (Page, error) {
-	if q.Size < 1 || q.Size > 16 || q.Start < 0 || q.Start > len(rows) {
-		return Page{}, fmt.Errorf("invalid page")
-	}
-	end := min(q.Start+q.Size, len(rows))
-	p := Page{Session: q.Session, Version: q.Version, Records: rows[q.Start:end]}
-	if end < len(rows) {
-		p.Next = &end
-	}
-	return p, nil
-}
 
-type Publication struct {
-	Session string `json:"session"`
-	Meta    Meta   `json:"meta"`
+// SendFile must only be called after authorizing the requesting node.
+func SendFile(w http.ResponseWriter, r *http.Request, m Meta, data []byte) {
+	if v := r.URL.Query().Get("version"); v != "" && v != m.Version {
+		http.Error(w, "stale version", 409)
+		return
+	}
+	tag := strconv.Quote(m.Version)
+	w.Header().Set("ETag", tag)
+	w.Header().Set("Cache-Control", "private, no-cache")
+	if r.Header.Get("If-None-Match") == tag {
+		w.WriteHeader(304)
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	w.Write(data)
 }

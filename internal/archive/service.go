@@ -16,70 +16,76 @@ type Service struct {
 	Store Store
 }
 
+// Body and ACL are replaced together, including when only readers change.
+type stored struct {
+	api.Publication
+	Data    []byte          `json:"data,omitempty"`
+	Records json.RawMessage `json:"records,omitempty"` // Legacy v1 text snapshots.
+}
+
 func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	n, t := identity.Peer(r)
 	if n == "" || t != s.Topic {
 		http.Error(w, "access denied", 403)
 		return
 	}
-	switch {
-	case r.Method == "POST" && r.URL.Path == "/v1/snapshots":
-		var doc api.Snapshot
-		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
-		dec.DisallowUnknownFields()
-		if dec.Decode(&doc) != nil || dec.Decode(new(any)) != io.EOF || !doc.Valid() {
-			http.Error(w, "invalid snapshot", 400)
-			return
-		}
-		if !strings.HasPrefix(doc.Session, n+"/") {
+	id, ok := strings.CutPrefix(r.URL.Path, api.Files)
+	if !ok || !api.ValidID(id) {
+		http.NotFound(w, r)
+		return
+	}
+	owner := strings.HasPrefix(id, n+"/")
+	switch r.Method {
+	case "PUT":
+		if !owner {
 			http.Error(w, "access denied", 403)
 			return
 		}
-		data, _ := json.Marshal(doc)
+		var m api.Meta
+		if json.Unmarshal([]byte(r.Header.Get("Bard-Meta")), &m) != nil || !m.Valid() || m.Size == 0 || m.Format == "" {
+			http.Error(w, "invalid metadata", 400)
+			return
+		}
+		b, e := io.ReadAll(http.MaxBytesReader(w, r.Body, int64(m.Size)))
+		if e != nil || len(b) != m.Size || api.Digest(b) != m.Version {
+			http.Error(w, "invalid snapshot", 400)
+			return
+		}
+		data, _ := json.Marshal(stored{Publication: api.Publication{Session: id, Meta: m}, Data: b})
 		if len(data) > maxBody {
 			http.Error(w, "snapshot too large", 413)
 			return
 		}
-		if err := s.Store.Put(r.Context(), key(t, doc.Session), data); err != nil {
+		if err := s.Store.Put(r.Context(), key(t, id), data); err != nil {
 			http.Error(w, "storage write failed", 502)
 			return
 		}
-		api.Reply(w, doc.Meta.Version)
-	case r.Method == "POST" && r.URL.Path == "/v1/read":
-		var q api.Query
-		if !api.Decode(w, r, &q) {
-			return
-		}
-		if !api.ValidID(q.Session) {
-			http.Error(w, "invalid session", 400)
-			return
-		}
-		b, e := s.Store.Get(r.Context(), key(t, q.Session))
+		api.Reply(w, m.Version)
+	case "GET":
+		b, e := s.Store.Get(r.Context(), key(t, id))
 		if errors.Is(e, missing) {
 			http.Error(w, "snapshot unavailable", 404)
 			return
 		}
-		var doc api.Snapshot
-		if e != nil || json.Unmarshal(b, &doc) != nil || doc.Session != q.Session || !doc.Valid() {
+		var doc stored
+		if e != nil || json.Unmarshal(b, &doc) != nil || doc.Session != id || !doc.Meta.Valid() {
 			http.Error(w, "storage read failed", 502)
 			return
 		}
-		if !strings.HasPrefix(q.Session, n+"/") && !slices.Contains(doc.Meta.Readers, n) {
+		if !owner && !slices.Contains(doc.Meta.Readers, n) {
 			http.Error(w, "access denied", 403)
 			return
 		}
-		if q.Version != doc.Meta.Version {
-			http.Error(w, "stale version", 409)
+		if doc.Meta.Format == "" {
+			doc.Data = doc.Records
+		}
+		if len(doc.Data) > api.MaxFile || api.Digest(doc.Data) != doc.Meta.Version {
+			http.Error(w, "corrupt snapshot", 502)
 			return
 		}
-		page, e := api.Slice(q, doc.Records)
-		if e != nil {
-			http.Error(w, e.Error(), 400)
-			return
-		}
-		api.Reply(w, page)
+		api.SendFile(w, r, doc.Meta, doc.Data)
 	default:
-		http.NotFound(w, r)
+		http.Error(w, "unsupported method", 405)
 	}
 }
 func key(topic, sid string) string { return "bard/v1/" + topic + "/" + sid + ".json" }

@@ -79,20 +79,21 @@ func (d *Daemon) Run() {
 }
 func (d *Daemon) Remote(w http.ResponseWriter, r *http.Request) {
 	n, t := identity.Peer(r)
-	if n == "" || t != d.lib.cfg.Topic || r.Method != "POST" || r.URL.Path != "/read" {
+	id := strings.TrimPrefix(r.URL.Path, api.Files)
+	if n == "" || t != d.lib.cfg.Topic || id == r.URL.Path || !api.ValidID(id) || r.Method != "GET" {
 		http.Error(w, "denied", 403)
 		return
 	}
-	var q api.Query
-	if !api.Decode(w, r, &q) {
-		return
-	}
-	p, e := d.lib.read(n, q)
+	item, e := d.lib.read(n, api.Query{Session: id, Version: r.URL.Query().Get("version")})
 	if e != nil {
-		http.Error(w, e.Error(), 403)
+		if e.Error() == "stale version" {
+			http.Error(w, e.Error(), 409)
+		} else {
+			http.Error(w, e.Error(), 403)
+		}
 		return
 	}
-	api.Reply(w, p)
+	api.SendFile(w, r, item.meta, item.data)
 }
 func (d *Daemon) syncGraph() bool {
 	d.mu.Lock()
@@ -165,48 +166,8 @@ func (d *Daemon) dispatch(q api.Query) (any, error) {
 			return api.Graph{Version: g.Version, Stale: g.Stale, SyncedAt: g.SyncedAt, Unchanged: true}, nil
 		}
 		return g, nil
-	case "read":
-		if !api.ValidID(q.Session) {
-			return nil, fmt.Errorf("invalid session")
-		}
-		owner, _, _ := strings.Cut(q.Session, "/")
-		d.lib.RLock()
-		_, present := d.lib.items[q.Session]
-		d.lib.RUnlock()
-		if owner == c.Node && present {
-			return d.lib.read(owner, q)
-		}
-		// Never call the registry on the data path.
-		d.mu.Lock()
-		m, ok := d.graph.Sessions[q.Session]
-		d.mu.Unlock()
-		if !ok {
-			return nil, fmt.Errorf("session missing from topology cache")
-		}
-		if !m.Readable {
-			return nil, fmt.Errorf("access denied")
-		}
-		path := "/read"
-		if m.Retrieval == "http" {
-			if m.Address == "" || m.Address != c.Archive {
-				return nil, fmt.Errorf("untrusted archive endpoint")
-			}
-			owner = "archive"
-			path = "/v1/read"
-		}
-		client, ok := d.peers.Load(owner)
-		if !ok {
-			client, _ = d.peers.LoadOrStore(owner, identity.Client(d.tls, owner+"."+c.Topic))
-		}
-		var p api.Page
-		err := api.Call(client.(*http.Client), "https://"+m.Address+path, q, &p)
-		if err != nil {
-			return nil, err
-		}
-		if p.Version != q.Version || p.Session != q.Session {
-			return nil, fmt.Errorf("unexpected response")
-		}
-		return p, nil
+	case "fetch":
+		return d.fetch(q)
 	}
 	return nil, fmt.Errorf("unknown operation")
 }

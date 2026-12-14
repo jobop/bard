@@ -13,6 +13,7 @@ import (
 )
 
 type Spec struct {
+	Native   bool
 	Provider string
 	Path     string
 	Readers  []string
@@ -22,6 +23,7 @@ type Storage struct {
 	Insecure                       bool
 }
 type Config struct {
+	CacheDir                                              string
 	Archive                                               string
 	Archives                                              map[string]string
 	Catalog                                               string
@@ -33,6 +35,8 @@ type Config struct {
 	Edges                                                 [][3]string
 }
 type Meta struct {
+	Format    string   `json:"format,omitempty"`
+	Size      int      `json:"size,omitempty"`
 	Retrieval string   `json:"retrieval,omitempty"`
 	Provider  string   `json:"provider"`
 	Version   string   `json:"version"`
@@ -59,20 +63,12 @@ type Query struct {
 	Version string `json:"version,omitempty"`
 	Since   string `json:"since,omitempty"`
 	Current string `json:"current,omitempty"`
-	Start   int    `json:"start,omitempty"`
-	Size    int    `json:"size,omitempty"`
 }
 type Record struct {
 	Role   string `json:"role"`
 	Text   string `json:"text"`
 	Index  int    `json:"index"`
 	Offset int    `json:"offset"`
-}
-type Page struct {
-	Session string   `json:"session"`
-	Version string   `json:"version"`
-	Records []Record `json:"records"`
-	Next    *int     `json:"next"`
 }
 
 var Name = regexp.MustCompile("^[a-z0-9][a-z0-9_-]{0,47}$")
@@ -81,7 +77,7 @@ func ValidID(id string) bool {
 	n, a, _ := strings.Cut(id, "/")
 	return Name.MatchString(n) && Name.MatchString(a)
 }
-func Hash(v any) string { b, _ := json.Marshal(v); return fmt.Sprintf("%x", sha256.Sum256(b)) }
+func Digest(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
 func Reply(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(v)

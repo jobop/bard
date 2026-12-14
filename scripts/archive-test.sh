@@ -54,8 +54,10 @@ start server
 ../bard daemon bob.json & bob=$!
 pids="$pids $bob"
 poll '.sessions["alice/fix"].retrieval=="http"'
-../bard read alice/fix --version "$version" --start 1 | jq -e '.records[0].text=="Check staging config"'
-if ../bard read alice/fix --version wrong; then exit 1; fi
-status=$(curl --silent --noproxy '*' --resolve archive.demo.bard:17403:127.0.0.1 --cacert ca.pem --cert bob.demo.pem --key bob.demo.key -o /dev/null -w '%{http_code}' -d '{"Session":"alice/review","Version":"wrong","Size":1}' https://archive.demo.bard:17403/v1/read)
+file=$(../bard fetch alice/fix --version "$version" | jq -er '.path')
+cmp "$file" dsh.jsonl
+../bard fetch alice/fix | jq -e '.cached==true'
+if ../bard fetch alice/fix --version wrong; then exit 1; fi
+status=$(curl --silent --noproxy '*' --resolve archive.demo.bard:17403:127.0.0.1 --cacert ca.pem --cert bob.demo.pem --key bob.demo.key -o /dev/null -w '%{http_code}' https://archive.demo.bard:17403/v2/sessions/alice/review)
 test "$status" = 403
 echo "Archive recovery and permissions passed"

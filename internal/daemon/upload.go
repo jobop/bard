@@ -1,10 +1,14 @@
 package daemon
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"github.com/jobop/bard/internal/api"
 	"github.com/jobop/bard/internal/identity"
 	"github.com/jobop/bard/internal/provider"
+	"io"
+	"net/http"
 	"strings"
 	"time"
 )
@@ -23,20 +27,30 @@ func (d *Daemon) upload(id string) (api.Publication, error) {
 		return pub, fmt.Errorf("unknown local snapshot")
 	}
 	// Read the file at upload time so a final append is not lost between polls.
-	rows, err := provider.Load(spec)
+	data, meta, err := provider.File(spec)
 	if err != nil {
 		return pub, err
 	}
-	meta := api.Meta{Provider: spec.Provider, Readers: spec.Readers, Version: api.Hash(rows), Count: len(rows)}
-	doc := api.Snapshot{Session: id, Meta: meta, Records: rows}
 	cl := identity.Client(d.tls, "archive."+c.Topic)
 	defer cl.CloseIdleConnections()
 	cl.Timeout = 90 * time.Second
-	var version string
-	if err := api.Call(cl, "https://"+c.Archive+"/v1/snapshots", doc, &version); err != nil {
+	req, err := http.NewRequest(http.MethodPut, "https://"+c.Archive+api.Files+id, bytes.NewReader(data))
+	if err != nil {
 		return pub, err
 	}
-	if version != meta.Version {
+	header, _ := json.Marshal(meta)
+	req.Header.Set("Bard-Meta", string(header))
+	req.Header.Set("Content-Type", "application/octet-stream")
+	resp, err := cl.Do(req)
+	if err != nil {
+		return pub, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return pub, fmt.Errorf("upload failed: %s", resp.Status)
+	}
+	var version string
+	if json.NewDecoder(io.LimitReader(resp.Body, 256)).Decode(&version) != nil || version != meta.Version {
 		return pub, fmt.Errorf("unconfirmed snapshot")
 	}
 	pub = api.Publication{Session: id, Meta: meta}

@@ -53,7 +53,7 @@ func lines(raw []byte, fn func([]byte) error) error {
 		}
 	}
 }
-func Load(s api.Spec) ([]api.Record, error) {
+func rawFile(s api.Spec) ([]byte, error) {
 	f, e := os.Open(s.Path)
 	if e != nil {
 		return nil, e
@@ -79,6 +79,13 @@ func Load(s api.Spec) ([]api.Record, error) {
 	}
 	if len(raw) > max {
 		return nil, fmt.Errorf("session too large")
+	}
+	return raw, nil
+}
+func Load(s api.Spec) ([]api.Record, error) {
+	raw, e := rawFile(s)
+	if e != nil {
+		return nil, e
 	}
 	parse := map[string]func([]byte, emit) error{"pi": pi, "dsh": dsh, "opencode": opencode}[s.Provider]
 	if parse == nil {
