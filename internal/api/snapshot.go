@@ -12,8 +12,9 @@ const MaxFile = 64 << 20
 var Version = regexp.MustCompile("^[a-f0-9]{64}$")
 
 type Publication struct {
-	Session string `json:"session"`
-	Meta    Meta   `json:"meta"`
+	Evidence []Observation `json:"evidence,omitempty"`
+	Session  string        `json:"session"`
+	Meta     Meta          `json:"meta"`
 }
 
 func (m Meta) Valid() bool {

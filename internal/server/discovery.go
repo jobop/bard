@@ -28,7 +28,10 @@ func discover(g *api.Graph, observations []api.Observation) {
 			}
 		}
 		k := e.Trace + "/" + e.Span
-		if _, ok := events[k]; ok {
+		if old, ok := events[k]; ok {
+			if old.Session == e.Session && old.Kind == e.Kind && old.Parent == e.Parent && old.Harness == e.Harness && slices.Equal(old.Links, e.Links) {
+				continue
+			}
 			events[k] = api.Observation{}
 		} else {
 			events[k] = e

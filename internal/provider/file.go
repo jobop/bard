@@ -12,13 +12,16 @@ func File(s api.Spec) ([]byte, api.Meta, error) {
 	if err := s.Normalize(); err != nil {
 		return nil, api.Meta{}, err
 	}
+	raw, e := rawFile(s)
+	if e != nil {
+		return nil, api.Meta{}, e
+	}
+	return encode(s, raw)
+}
+func encode(s api.Spec, raw []byte) ([]byte, api.Meta, error) {
 	m := api.Meta{Harness: s.Provider, HarnessVersion: s.HarnessVersion, Provider: s.Provider, Readers: s.Readers, Format: "visible-json"}
 	var data []byte
 	if s.Native {
-		raw, e := rawFile(s)
-		if e != nil {
-			return nil, m, e
-		}
 		data = raw
 		switch s.Provider {
 		case "opencode":
@@ -48,7 +51,7 @@ func File(s api.Spec) ([]byte, api.Meta, error) {
 			}
 		}
 	} else {
-		rows, e := Load(s)
+		rows, e := parseRecords(s, raw)
 		if e != nil {
 			return nil, m, e
 		}

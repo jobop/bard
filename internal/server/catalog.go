@@ -18,7 +18,7 @@ func (s *Registry) LoadCatalog() error {
 	if s.cfg.MySQL != nil {
 		return s.startCluster()
 	}
-	s.saved = map[string]api.Meta{}
+	s.saved = map[string]archived{}
 	if len(s.cfg.Archives) == 0 {
 		return nil
 	}
@@ -37,7 +37,7 @@ func (s *Registry) LoadCatalog() error {
 	}
 	return nil
 }
-func save(path string, rows map[string]api.Meta) error {
+func save(path string, rows map[string]archived) error {
 	f, e := os.CreateTemp(filepath.Dir(path), ".catalog-*")
 	if e != nil {
 		return e
@@ -69,14 +69,19 @@ func (s *Registry) publish(w http.ResponseWriter, r *http.Request, n, t string) 
 		return
 	}
 	p.Meta.Retrieval = "http"
+	record, valid := s.retain(p, n, t)
+	if !valid {
+		http.Error(w, "invalid archive evidence", 400)
+		return
+	}
 	if s.shared != nil {
-		s.shared.put(w, r, "archives/"+t+"/"+p.Session, p.Meta)
+		s.shared.put(w, r, "archives/"+t+"/"+p.Session, record)
 		return
 	}
 	s.write.Lock()
 	defer s.write.Unlock()
 	next := maps.Clone(s.saved)
-	next[t+"/"+p.Session] = p.Meta
+	next[t+"/"+p.Session] = record
 	if save(s.cfg.Catalog, next) != nil {
 		http.Error(w, "catalog save failed", 500)
 		return
@@ -87,8 +92,9 @@ func (s *Registry) publish(w http.ResponseWriter, r *http.Request, n, t string) 
 	s.mu.Unlock()
 	api.Reply(w, true)
 }
-func (s *Registry) archives(g api.Graph, n, t string) {
-	for key, m := range s.saved {
+func (s *Registry) archives(g api.Graph, n, t string, events *[]api.Observation) {
+	for key, record := range s.saved {
+		m := record.Meta
 		topic, id, _ := strings.Cut(key, "/")
 		owner, _, _ := strings.Cut(id, "/")
 		if topic != t || s.cfg.Nodes[owner] != t || m.Address != s.cfg.Archives[t] {
@@ -97,6 +103,7 @@ func (s *Registry) archives(g api.Graph, n, t string) {
 		if live, ok := g.Sessions[id]; ok && (live.Version != m.Version || live.Provider != m.Provider || live.HarnessVersion != m.HarnessVersion || live.Format != m.Format || !slices.Equal(live.Readers, m.Readers)) {
 			continue
 		}
+		s.restore(t, record, events)
 		m.Readable = n == owner || slices.Contains(m.Readers, n)
 		if !m.Readable {
 			m.Address = ""

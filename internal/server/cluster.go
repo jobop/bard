@@ -250,7 +250,7 @@ func (s *Registry) apply(key string, value []byte, rev int64, deleted bool) erro
 		if deleted {
 			delete(s.saved, suffix)
 		} else {
-			var m api.Meta
+			var m archived
 			if err := json.Unmarshal(value, &m); err != nil {
 				return err
 			}
@@ -335,7 +335,7 @@ func (s *Registry) syncDirectory(ctx context.Context, full bool) error {
 	defer s.mu.Unlock()
 	if full {
 		s.nodes = map[string]lease{}
-		s.saved = map[string]api.Meta{}
+		s.saved = map[string]archived{}
 		c.mods = map[string]map[string]int64{}
 		c.versions = map[string]string{}
 	}

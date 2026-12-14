@@ -10,7 +10,7 @@ Daemon 与归档服务采用相同的 HTTPS GET。只有归档服务接受 PUT�
 {"harness":"dsh","provider":"dsh","format":"native-jsonl","size":168,"count":2,"version":"<64 hex>","readers":["bob"]}
 ```
 
-- 原生模式按文件字节计算版本。dsh 压缩日志先解压。JSONL 完整记录保留原字节，未换行且无法解析的最后一行视为写入中，暂不发布。销毁沙箱前应结束写入并检查上传结果。OpenCode 使用 messages 导出 JSON。不会收集外部附件。
+- 原生模式按文件字节计算版本。dsh 压缩日志先解压。JSONL 完整记录保留原字节，未换行且无法解析的最后一行视为写入中，暂不发布。销毁沙箱前应结束写入并检查上传结果。OpenCode 可读取 messages 导出 JSON。[自动发布](06-auto-publish.md)通过只读 SQLite 查询生成该会话的消息和部件快照，哈希针对生成的 JSON。不会收集外部附件。
 - 默认模式为 visible-json，内容是可见文本段组成的 JSON 数组，包含 role、text、index、offset。旧 v1 对象直接取 records 数组。每个文件最多 64 MiB。
 - 仅允许证书所属节点发布自身会话。服务端校验 size 和 SHA-256，成功返回 200 与版本字符串。按 Topic 和 Session 覆盖最近一份正文及 ACL。重复 PUT 同一版本可以更新 readers。成功后另行登记 [拓扑](01-topology.md)。两步不具备事务性，登记失败须重试。
 

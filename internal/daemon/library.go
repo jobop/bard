@@ -11,6 +11,7 @@ import (
 )
 
 type snapshot struct {
+	auto *automatic
 	meta api.Meta
 	data []byte
 	info os.FileInfo

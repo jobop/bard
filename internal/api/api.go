@@ -29,8 +29,15 @@ type MySQL struct {
 	Cluster, Address, Socket, Database, User, PasswordEnv, CA string
 	Generation                                                uint64
 }
+type Source struct {
+	Path        string
+	Readers     []string
+	Native      bool
+	AutoArchive bool
+}
 type Config struct {
-	OTLPListen                                            string `json:"otlpListen,omitempty"`
+	AutoPublish                                           map[string]Source `json:"autoPublish,omitempty"`
+	OTLPListen                                            string            `json:"otlpListen,omitempty"`
 	MySQL                                                 *MySQL
 	Servers                                               []string
 	MaxSessionUploadBytes                                 *int `json:"maxSessionUploadBytes,omitempty"`

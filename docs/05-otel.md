@@ -48,7 +48,7 @@ bard upstream bob/check
 
 ## 发布边界
 
-Daemon 仅提取 bard.discovery 作用域下的 bard.open、bard.dispatch 和 bard.receive。正文、提示词、工具参数及任意其他 Span 属性均不进入 Server。Daemon 用 bard.harness 和 gen_ai.conversation.id 匹配本地配置。未绑定的会话使用 otel- 加 SHA-256(harness + NUL + nativeId) 的前 32 个十六进制字符作为别名，显示 retrieval=observed、readable=false。原生 ID 留在本机。
+Daemon 仅提取 bard.discovery 作用域下的 bard.open、bard.dispatch 和 bard.receive。正文、提示词、工具参数及任意其他 Span 属性均不进入 Server。Daemon 用 bard.harness 和 gen_ai.conversation.id 匹配本地配置。未绑定的会话使用 otel- 加 SHA-256(harness + NUL + nativeId) 的前 32 个十六进制字符作为别名。未配置[自动发布](06-auto-publish.md)或尚无可用快照时显示 retrieval=observed、readable=false。拓扑协议不发送原生 ID，原生正文中仍可能包含它。
 
 要让已授权节点获取正文，在源端 sessions 配置中为已有文件别名加入 nativeId。下例中的 ID 必须替换为真实原生会话 ID，路径必须指向对应的文件。OpenCode 需要导出文件。Daemon 不会根据遥测提供的路径读取文件。
 
@@ -69,7 +69,7 @@ Daemon 仅提取 bard.discovery 作用域下的 bard.open、bard.dispatch 和 ba
 
 ## 事件生命周期
 
-每个 open 是一次会话入口。dispatch 的父 Span 是调用方入口。子会话 open 和调用方 receive 都指向对应 dispatch。后续 dispatch 最多链接 16 个近期 receive。Server 检查 Trace、调用方和入口一致性，并按 Topic 隔离。优先保持活跃调用方的入口，Daemon 在内存中最多保留 256 条观测，随注册整体替换。注册总量仍受 1 MiB 限制。租约失效、进程退出前导出失败、窗口淘汰或 Daemon 重启都可能使关系缺失。HTTP 快照的持久化独立于实时调用关系。
+每个 open 是一次会话入口。dispatch 的父 Span 是调用方入口。子会话 open 和调用方 receive 都指向对应 dispatch。后续 dispatch 最多链接 16 个近期 receive。Server 检查 Trace、调用方和入口一致性，并按 Topic 隔离。优先保持活跃调用方的入口，Daemon 在内存中最多保留 256 条观测，随注册整体替换。注册总量仍受 1 MiB 限制。租约失效、进程退出前导出失败、窗口淘汰或 Daemon 重启都可能使关系缺失。成功登记 HTTP 快照时，关联调用证据会与目录记录一起保存。后续未登记的变化仍可能丢失。
 
 ## 本地验证
 

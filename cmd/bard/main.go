@@ -11,6 +11,7 @@ import (
 	"github.com/jobop/bard/internal/archive"
 	"github.com/jobop/bard/internal/daemon"
 	"github.com/jobop/bard/internal/identity"
+	"github.com/jobop/bard/internal/provider"
 	"github.com/jobop/bard/internal/server"
 	"io"
 	"log"
@@ -74,6 +75,9 @@ func serve(mode, file, socket string) error {
 		}
 		if !api.Name.MatchString(c.Node) || !api.Name.MatchString(c.Topic) || c.SyncSeconds < 0 || c.SyncSeconds > 3600 {
 			return fmt.Errorf("invalid daemon configuration")
+		}
+		if err := provider.ValidateSources(c); err != nil {
+			return err
 		}
 		bindings := map[[2]string]bool{}
 		for alias, spec := range c.Sessions {

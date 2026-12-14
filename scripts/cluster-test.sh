@@ -81,7 +81,7 @@ for i in $(seq 1 65);do
  sleep 1
 done
 cache '.sessions["alice/fix"].retrieval=="http" and .stale==false'
-until_ok cache '(.calls|length)==0'
+until_ok cache '(.calls|length)==2 and ([.calls[].prior[]?]==["alice/fix"])'
 file=$(../bard --socket bob.sock fetch alice/fix | jq -er .path)
 grep -q failover "$file"
 echo 'Expired live lease fell back to persistent archive'

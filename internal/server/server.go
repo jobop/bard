@@ -21,7 +21,7 @@ type Registry struct {
 	shared      *cluster
 	uploadLimit int
 	write       sync.Mutex
-	saved       map[string]api.Meta
+	saved       map[string]archived
 	lastSweep   time.Time
 	mu          sync.Mutex
 	cfg         api.Config
@@ -154,7 +154,7 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			g.Sessions[id] = m
 		}
 	}
-	s.archives(g, n, t)
+	s.archives(g, n, t, &observations)
 	s.mu.Unlock()
 	discover(&g, observations)
 	for id, m := range g.Sessions {

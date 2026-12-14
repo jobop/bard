@@ -21,7 +21,9 @@ Bard 让不同的 Coding Agent 接续同一项工作。Server 维护协作目录
 
 ## 运行时发现调用关系
 
-在 Daemon 配置中加入 `"otlpListen":"127.0.0.1:4318"`，按[插件安装说明](docs/05-otel.md)加载对应插件并设置 `BARD_OTLP_PORT=4318`。使用 `bard topology` 查看动态 `calls`。用 `bard upstream` 查询当前调用可参考的直接上游。标记为 `observed` 的会话仅供发现，发布正文仍需源端配置。
+在 Daemon 配置中加入 `"otlpListen":"127.0.0.1:4318"`，按[插件安装说明](docs/05-otel.md)加载对应插件并设置 `BARD_OTLP_PORT=4318`。使用 `bard topology` 查看动态 `calls`。用 `bard upstream` 查询当前调用可参考的直接上游。标记为 `observed` 的会话仅供发现，发布正文仍需源端授权。
+
+可以按 Harness 配置一次 [自动发布与沙箱归档](docs/06-auto-publish.md)。插件发现新会话后，Daemon 从指定目录或 SQLite 生成快照，无需预填每个 Session ID。文档包含真实模型的三 Agent 接续实验和复现步骤。
 
 可用 Node.js 22+ 和现有 Go 演示依赖运行双节点验证，无需模型密钥。
 
@@ -73,7 +75,7 @@ Agent 用 `bard upstream` 选择会话，随后执行 `bard fetch alice/fix`。D
 ## 拓扑缓存与正文独立更新
 
 - 启动注册后首次同步，之后 Daemon 在后台按 `syncSeconds` 检查 Topic 版本，默认 15 秒，演示为 2 秒。版本相同时只返回确认，变化时替换完整可见视图。拓扑没有逐边增量或磁盘缓存，正文另有本地文件缓存。
-- `topology`、`topology --since VERSION` 和 `upstream` 只读内存。同步失败或超过两个周期未成功，结果标记 `stale: true` 并保留 `synced_at`。冷启动尚未同步时报错。节点约每 15 秒续租，租约 45 秒。离线节点会在租约过期后退出新目录。
+- `topology` 只读内存。`upstream` 带具体调用标识且本地无法解析时可触发一次限频刷新。同步失败或超过两个周期未成功，结果标记 `stale: true` 并保留 `synced_at`。冷启动尚未同步时报错。节点约每 15 秒续租，租约 45 秒。租约过期后移除实时记录，保留已登记的归档及关联调用证据。
 - `upstream` 返回直接上游。delegates 指向本次委派的接收者，depends_on 关联派发前已收到结果的上游。多分支分别按需取证，也可以通过 topology 直接定位有权读取的更早来源。
 - `fetch` 不查询 Server，直连失败也不经中心中继。源端按客户端证书的 Topic、节点和源端 readers 复核权限。中心删除成员只影响目录，不能撤销已有直连凭证。撤权须在源端移除 readers 对应成员并重启源 Daemon。已交付副本无法收回。
 - Daemon 周期检查显式配置的文件，修改后重新解析。源端只保留当前快照。若目录同步落后于源端，等待下次同步再取。文件和解压后的内容各限 64 MiB。

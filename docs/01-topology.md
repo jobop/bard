@@ -21,7 +21,7 @@ Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发
 }}}
 ```
 
-租约 45 秒。中心失去注册记录时返回 409 register again，Daemon 重新注册。Server 从同 Topic 活跃租约的 observations 构建[动态 calls](05-otel.md)。仅注册会话不会创建协作关系。升级时删除旧 Server 配置中的 `edges` 字段，保留该字段会导致启动失败。
+租约 45 秒。中心失去注册记录时返回 409 register again，Daemon 重新注册。Server 从同 Topic 的实时 observations 和归档证据 构建[动态 calls](05-otel.md)。仅注册会话不会创建协作关系。升级时删除旧 Server 配置中的 `edges` 字段，保留该字段会导致启动失败。
 
 ## 登记归档
 
@@ -31,6 +31,8 @@ Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发
 {"session":"alice/fix","meta":{"retrieval":"http","address":"127.0.0.1:17403",
  "harness":"dsh","provider":"dsh","format":"native-jsonl","size":168,"version":"<64 hex>","count":2,"readers":["bob"]}}
 ```
+
+/publish 可附带 evidence 数组，格式同 observations，最多 256 条。提交者只能提供本节点事件，每个 Trace 必须包含目标会话及对应 Harness 的 open。Server 结合本 Topic 已知事件，保留与目标会话关联的调用及判定先后所需的回执。归档与实时观测按 Trace 和 Span 去重。
 
 归档元数据写入 catalog 指定的独立文件，随服务重启恢复，不随租约删除。本地文件仅支持单个 Server 写入。集群模式将归档元数据写入共享 MySQL，见[集群部署](04-cluster.md)。若实时快照与归档的摘要、Harness、Harness 版本、格式或读者列表不同，在线期间显示实时条目，租约失效后显示最后归档。相同时优先归档。归档位置可发现不保证存储仍可用。
 

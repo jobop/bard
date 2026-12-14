@@ -23,10 +23,11 @@ import (
 )
 
 type Buffer struct {
-	mu     sync.Mutex
-	cfg    api.Config
-	events []api.Observation
-	dirty  bool
+	bindings []Binding
+	mu       sync.Mutex
+	cfg      api.Config
+	events   []api.Observation
+	dirty    bool
 }
 
 func New(c api.Config) *Buffer                                        { return &Buffer{cfg: c} }
@@ -141,6 +142,7 @@ func (b *Buffer) observe(s ptrace.Span) {
 	if len(b.events) == api.MaxObservations {
 		b.events = b.events[1:]
 	}
+	b.remember(e, native)
 	b.events = append(b.events, e)
 	b.dirty = true
 }

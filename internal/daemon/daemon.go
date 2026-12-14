@@ -16,19 +16,21 @@ import (
 )
 
 type Daemon struct {
-	Discovery  *discovery.Buffer
-	preferred  atomic.Uint32
-	uploadMu   sync.Mutex
-	fetchLocks [64]sync.Mutex
-	lib        library
-	control    *http.Client
-	tls        *tls.Config
-	mu         sync.Mutex
-	graph      api.Graph
-	fetched    time.Time
-	failed     bool
-	interval   time.Duration
-	peers      sync.Map
+	syncMu, missMu sync.Mutex
+	lastMiss       time.Time
+	Discovery      *discovery.Buffer
+	preferred      atomic.Uint32
+	uploadMu       sync.Mutex
+	fetchLocks     [64]sync.Mutex
+	lib            library
+	control        *http.Client
+	tls            *tls.Config
+	mu             sync.Mutex
+	graph          api.Graph
+	fetched        time.Time
+	failed         bool
+	interval       time.Duration
+	peers          sync.Map
 }
 
 func New(c api.Config, t *tls.Config) *Daemon {
@@ -40,6 +42,12 @@ func New(c api.Config, t *tls.Config) *Daemon {
 }
 func (d *Daemon) Run() {
 	c := d.lib.cfg
+	for _, src := range c.AutoPublish {
+		if src.AutoArchive {
+			go d.archiveLoop()
+			break
+		}
+	}
 	go func() {
 		var renew, nextSync, retry time.Time
 		delay := time.Second
@@ -47,6 +55,7 @@ func (d *Daemon) Run() {
 		for {
 			events, changed := d.Discovery.Snapshot()
 			dirty = changed || dirty
+			dirty = d.lib.refreshAuto(d.Discovery.Bindings()) || dirty
 			dirty = d.lib.refresh() || dirty
 			if time.Now().After(retry) && (dirty || renew.IsZero() || time.Since(renew) > 15*time.Second) {
 				path := "/renew"
@@ -67,6 +76,9 @@ func (d *Daemon) Run() {
 					retry = time.Now().Add(delay)
 					delay = min(delay*2, 15*time.Second)
 				} else {
+					if dirty {
+						nextSync = time.Time{}
+					}
 					renew = time.Now()
 					dirty = false
 					delay = time.Second
@@ -103,6 +115,8 @@ func (d *Daemon) Remote(w http.ResponseWriter, r *http.Request) {
 	api.SendFile(w, r, item.meta, item.data)
 }
 func (d *Daemon) syncGraph() bool {
+	d.syncMu.Lock()
+	defer d.syncMu.Unlock()
 	d.mu.Lock()
 	version := d.graph.Version
 	d.mu.Unlock()
@@ -136,19 +150,17 @@ func (d *Daemon) topology() (api.Graph, error) {
 }
 
 func (d *Daemon) dispatch(q api.Query) (any, error) {
-	c := d.lib.cfg
 	switch q.Op {
 	case "upload":
 		return d.upload(q.Session)
 	case "local":
 		return d.lib.catalog(), nil
-	case "topology", "upstream":
+	case "upstream":
+		return d.current(q)
+	case "topology":
 		g, e := d.topology()
 		if e != nil {
 			return nil, e
-		}
-		if q.Op == "upstream" {
-			return upstream(g, q, c.Node)
 		}
 		if q.Since == g.Version {
 			return api.Graph{MaxSessionUploadBytes: g.MaxSessionUploadBytes, Version: g.Version, Stale: g.Stale, SyncedAt: g.SyncedAt, Unchanged: true}, nil

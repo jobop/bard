@@ -59,6 +59,9 @@ func rawFile(s api.Spec) ([]byte, error) {
 		return nil, e
 	}
 	defer f.Close()
+	return readFile(s, f)
+}
+func readFile(s api.Spec, f *os.File) ([]byte, error) {
 	const max = 64 << 20
 	info, e := f.Stat()
 	if e != nil || !info.Mode().IsRegular() || info.Size() > max {
@@ -90,13 +93,16 @@ func Load(s api.Spec) ([]api.Record, error) {
 	if e != nil {
 		return nil, e
 	}
+	return parseRecords(s, raw)
+}
+func parseRecords(s api.Spec, raw []byte) ([]api.Record, error) {
 	parse := map[string]func([]byte, emit) error{"pi": pi, "dsh": dsh, "opencode": opencode}[s.Provider]
 	if parse == nil {
 		return nil, fmt.Errorf("invalid provider")
 	}
 	var records []api.Record
 	i := 0
-	e = parse(raw, func(role, text string) {
+	e := parse(raw, func(role, text string) {
 		if role != "user" && role != "assistant" {
 			return
 		}

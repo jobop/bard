@@ -1,0 +1,167 @@
+package server
+
+import (
+	"encoding/json"
+	"strings"
+
+	"github.com/jobop/bard/internal/api"
+)
+
+// Store discovery evidence in the same atomic record as its archive pointer.
+type archived struct {
+	Meta     api.Meta          `json:"meta"`
+	Evidence []api.Observation `json:"evidence,omitempty"`
+}
+
+// Older catalogs and MySQL rows contain the bare metadata.
+func (a *archived) UnmarshalJSON(raw []byte) error {
+	type plain archived
+	var v plain
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return err
+	}
+	if v.Meta.Version == "" {
+		if err := json.Unmarshal(raw, &v.Meta); err != nil {
+			return err
+		}
+	}
+	*a = archived(v)
+	return nil
+}
+
+func (s *Registry) retain(p api.Publication, node, topic string) (archived, bool) {
+	if len(p.Evidence) > api.MaxObservations {
+		return archived{}, false
+	}
+	traces := map[string]bool{}
+	for _, e := range p.Evidence {
+		if !e.Valid(node) {
+			return archived{}, false
+		}
+		if e.Session == p.Session && e.Kind == "open" && e.Harness == p.Meta.Harness {
+			traces[e.Trace] = true
+		}
+	}
+	for _, e := range p.Evidence {
+		if !traces[e.Trace] {
+			return archived{}, false
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	record := archived{Meta: p.Meta}
+	// Cover an explicit upload racing the publisher's first registration.
+	for _, e := range s.nodes[node].Observations {
+		if e.Session == p.Session && e.Kind == "open" && e.Harness == p.Meta.Harness {
+			traces[e.Trace] = true
+		}
+	}
+	seen := map[string]bool{}
+	add := func(events []api.Observation) {
+		for _, e := range events {
+			key := e.Trace + "/" + e.Span
+			if traces[e.Trace] && !seen[key] {
+				seen[key] = true
+				record.Evidence = append(record.Evidence, e)
+			}
+		}
+	}
+	add(p.Evidence)
+	for n, l := range s.nodes {
+		if s.cfg.Nodes[n] == topic {
+			add(l.Observations)
+		}
+	}
+	if old, ok := s.saved[topic+"/"+p.Session]; ok && old.Meta.Harness == p.Meta.Harness && old.Meta.Address == p.Meta.Address {
+		if len(traces) == 0 && old.Meta.Version == p.Meta.Version {
+			return archived{Meta: p.Meta, Evidence: old.Evidence}, true
+		}
+		add(old.Evidence)
+	}
+	record.Evidence = related(p.Session, record.Evidence)
+	return record, true
+}
+
+func (s *Registry) restore(topic string, record archived, events *[]api.Observation) {
+	for _, e := range record.Evidence {
+		owner, _, _ := strings.Cut(e.Session, "/")
+		if s.cfg.Nodes[owner] == topic && e.Valid(owner) {
+			*events = append(*events, e)
+		}
+	}
+}
+
+// Keep only the calls involving this session and the receipts needed to
+// interpret their prior results. Ordinary shell commands have no child open.
+func related(id string, rows []api.Observation) []api.Observation {
+	type key struct{ trace, span string }
+	byID := map[key]api.Observation{}
+	children := map[key][]key{}
+	keep := map[key]bool{}
+	for _, e := range rows {
+		k := key{e.Trace, e.Span}
+		byID[k] = e
+		if e.Kind == "open" {
+			if e.Session == id {
+				keep[k] = true
+			}
+			if e.Parent != "" {
+				p := key{e.Trace, e.Parent}
+				children[p] = append(children[p], k)
+			}
+		}
+	}
+	involves := func(k key) bool {
+		if byID[k].Session == id {
+			return true
+		}
+		for _, c := range children[k] {
+			if byID[c].Session == id {
+				return true
+			}
+		}
+		return false
+	}
+	mark := func(k key) {
+		if d := byID[k]; d.Kind == "dispatch" {
+			keep[k] = true
+			keep[key{k.trace, d.Parent}] = true
+			for _, c := range children[k] {
+				keep[c] = true
+			}
+		}
+	}
+	for k := range children {
+		d := byID[k]
+		if d.Kind != "dispatch" {
+			continue
+		}
+		matched := involves(k)
+		for _, link := range d.Links {
+			r := byID[key{k.trace, link}]
+			if r.Kind == "receive" && involves(key{k.trace, r.Parent}) {
+				matched = true
+			}
+		}
+		if !matched {
+			continue
+		}
+		mark(k)
+		for _, link := range d.Links {
+			rk := key{k.trace, link}
+			r := byID[rk]
+			previous := key{k.trace, r.Parent}
+			if r.Kind == "receive" && len(children[previous]) > 0 {
+				keep[rk] = true
+				mark(previous)
+			}
+		}
+	}
+	out := make([]api.Observation, 0, len(keep))
+	for _, e := range rows {
+		if keep[key{e.Trace, e.Span}] {
+			out = append(out, e)
+		}
+	}
+	return out
+}
