@@ -1,0 +1,141 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/daemon"
+	"github.com/jobop/bard/internal/identity"
+	"github.com/jobop/bard/internal/server"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+)
+
+func serve(mode, file, socket string) error {
+	raw, e := os.ReadFile(file)
+	if e != nil {
+		return e
+	}
+	var c api.Config
+	if e = json.Unmarshal(raw, &c); e != nil {
+		return e
+	}
+	t, e := identity.Load(c)
+	if e != nil {
+		return e
+	}
+	listener, e := net.Listen("tcp", c.Listen)
+	if e != nil {
+		return e
+	}
+	defer listener.Close()
+	var handler http.Handler
+	if mode == "server" {
+		handler = server.New(c)
+	} else {
+		if !api.Name.MatchString(c.Node) || !api.Name.MatchString(c.Topic) || c.SyncSeconds < 0 || c.SyncSeconds > 3600 {
+			return fmt.Errorf("invalid daemon configuration")
+		}
+		for alias := range c.Sessions {
+			if !api.Name.MatchString(alias) {
+				return fmt.Errorf("invalid alias")
+			}
+		}
+		dir := filepath.Dir(socket)
+		if e = os.MkdirAll(dir, 0700); e != nil {
+			return e
+		}
+		info, e := os.Stat(dir)
+		if e != nil || info.Mode().Perm()&077 != 0 || int(info.Sys().(*syscall.Stat_t).Uid) != os.Getuid() {
+			return fmt.Errorf("use a private socket directory (0700)")
+		}
+		local, e := net.Listen("unix", socket)
+		if e != nil {
+			return e
+		}
+		defer local.Close()
+		d := daemon.New(c, t)
+		d.Run()
+		handler = http.HandlerFunc(d.Remote)
+		go func() {
+			if e := api.HTTP(http.HandlerFunc(d.Local)).Serve(local); e != nil && !errors.Is(e, net.ErrClosed) && e != http.ErrServerClosed {
+				log.Print(e)
+			}
+		}()
+	}
+	srv := api.HTTP(handler)
+	srv.TLSConfig = t.Clone()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() { <-ctx.Done(); srv.Close() }()
+	e = srv.ServeTLS(listener, "", "")
+	if e == http.ErrServerClosed {
+		return nil
+	}
+	return e
+}
+func run() error {
+	sock := os.Getenv("BARD_SOCKET")
+	if sock == "" {
+		home, _ := os.UserHomeDir()
+		sock = filepath.Join(home, ".bard", "agent.sock")
+	}
+	flag.StringVar(&sock, "socket", sock, "local daemon Unix socket")
+	flag.Parse()
+	q := api.Query{Op: flag.Arg(0)}
+	f := flag.NewFlagSet(q.Op, flag.ContinueOnError)
+	switch q.Op {
+	case "daemon", "server":
+		return serve(q.Op, flag.Arg(1), sock)
+	case "upstream":
+		q.Current = flag.Arg(1)
+		if q.Current == "" {
+			q.Current = os.Getenv("BARD_SESSION")
+		}
+	case "topology":
+		f.StringVar(&q.Since, "since", "", "cached graph version")
+		if e := f.Parse(flag.Args()[1:]); e != nil {
+			return e
+		}
+	case "local":
+	case "read":
+		if flag.NArg() < 2 {
+			return fmt.Errorf("missing session")
+		}
+		q.Session = flag.Arg(1)
+		f.StringVar(&q.Version, "version", "", "snapshot version")
+		f.IntVar(&q.Start, "start", 0, "record offset")
+		f.IntVar(&q.Size, "size", 8, "page size")
+		if e := f.Parse(flag.Args()[2:]); e != nil {
+			return e
+		}
+		if q.Version == "" {
+			return fmt.Errorf("missing --version")
+		}
+	default:
+		return fmt.Errorf("usage: bard [--socket PATH] server CONFIG | daemon CONFIG | local | topology | upstream [NODE/ALIAS] | read NODE/ALIAS --version HASH")
+	}
+	client := &http.Client{Timeout: 12 * time.Second, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", sock)
+	}}}
+	var result json.RawMessage
+	if e := api.Call(client, "http://localhost/", q, &result); e != nil {
+		return e
+	}
+	return json.NewEncoder(os.Stdout).Encode(result)
+}
+func main() {
+	if e := run(); e != nil {
+		json.NewEncoder(os.Stderr).Encode(map[string]string{"error": e.Error()})
+		os.Exit(1)
+	}
+}

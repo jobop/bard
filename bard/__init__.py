@@ -1,1 +1,0 @@
-"""Bard session sharing."""

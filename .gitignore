@@ -1,11 +1,8 @@
-__pycache__/
-*.egg-info/
-build/
-dist/
-.venv/
-.demo/
+/bard
+/.demo/
 *.sock
-*.json
-*.jsonl
-*.pem
 *.key
+*.pem
+*.jsonl
+*.zstd
+*.json

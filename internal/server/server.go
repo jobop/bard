@@ -1,0 +1,123 @@
+// Package server holds only leased directory metadata.
+package server
+
+import (
+	"fmt"
+	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/identity"
+	"net"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+)
+
+type lease struct {
+	api.Registration
+	until time.Time
+}
+type Registry struct {
+	lastSweep time.Time
+	mu        sync.Mutex
+	cfg       api.Config
+	nodes     map[string]lease
+	revisions map[string]uint64
+}
+
+func New(c api.Config) *Registry {
+	return &Registry{cfg: c, nodes: map[string]lease{}, revisions: map[string]uint64{}}
+}
+func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	n, t := identity.Peer(r)
+	if n == "" || s.cfg.Nodes[n] != t || r.Method != "POST" {
+		http.Error(w, "denied", 403)
+		return
+	}
+	var reg api.Registration
+	switch r.URL.Path {
+	case "/register":
+		if !api.Decode(w, r, &reg) {
+			return
+		}
+		_, _, err := net.SplitHostPort(reg.Address)
+		if err != nil || len(reg.Sessions) > 128 || strings.ContainsAny(reg.Address, "/@?#") {
+			http.Error(w, "invalid registration", 400)
+			return
+		}
+		for id, m := range reg.Sessions {
+			if !api.ValidID(id) || !strings.HasPrefix(id, n+"/") || len(m.Version) != 64 || m.Count < 1 || (m.Provider != "pi" && m.Provider != "dsh" && m.Provider != "opencode") {
+				http.Error(w, "invalid session", 400)
+				return
+			}
+		}
+	case "/renew", "/topology":
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	s.mu.Lock()
+	now := time.Now()
+	if r.URL.Path != "/topology" {
+		l, ok := s.nodes[n]
+		if r.URL.Path == "/register" {
+			l.Registration = reg
+			s.revisions[t]++
+		} else if !ok || now.After(l.until) {
+			s.mu.Unlock()
+			http.Error(w, "register again", 409)
+			return
+		}
+		l.until = now.Add(45 * time.Second)
+		s.nodes[n] = l
+		s.mu.Unlock()
+		api.Reply(w, true)
+		return
+	}
+	if now.Sub(s.lastSweep) >= time.Second {
+		s.lastSweep = now
+		for id, l := range s.nodes {
+			if now.After(l.until) {
+				delete(s.nodes, id)
+				s.revisions[s.cfg.Nodes[id]]++
+			}
+		}
+	}
+	if _, ok := s.nodes[n]; !ok {
+		s.mu.Unlock()
+		http.Error(w, "register again", 409)
+		return
+	}
+	version := fmt.Sprintf("%d-%d", epoch, s.revisions[t])
+	if version == r.URL.Query().Get("since") {
+		s.mu.Unlock()
+		api.Reply(w, api.Graph{Version: version, Unchanged: true})
+		return
+	}
+	g := api.Graph{Version: version, Sessions: map[string]api.Meta{}}
+	for owner, l := range s.nodes {
+		if s.cfg.Nodes[owner] != t {
+			continue
+		}
+		for id, m := range l.Sessions {
+			m.Readable = owner == n || slices.Contains(m.Readers, n)
+			m.Readers = nil
+			m.Address = ""
+			if m.Readable {
+				m.Address = l.Address
+			}
+			g.Sessions[id] = m
+		}
+	}
+	for _, e := range s.cfg.Edges {
+		_, a := g.Sessions[e[0]]
+		_, b := g.Sessions[e[2]]
+		if a && b {
+			g.Edges = append(g.Edges, e)
+		}
+	}
+	s.mu.Unlock()
+	api.Reply(w, g)
+}
+
+var epoch = time.Now().UnixNano()
