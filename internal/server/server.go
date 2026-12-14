@@ -18,17 +18,25 @@ type lease struct {
 	until time.Time
 }
 type Registry struct {
-	write     sync.Mutex
-	saved     map[string]api.Meta
-	lastSweep time.Time
-	mu        sync.Mutex
-	cfg       api.Config
-	nodes     map[string]lease
-	revisions map[string]uint64
+	uploadLimit int
+	write       sync.Mutex
+	saved       map[string]api.Meta
+	lastSweep   time.Time
+	mu          sync.Mutex
+	cfg         api.Config
+	nodes       map[string]lease
+	revisions   map[string]uint64
 }
 
-func New(c api.Config) *Registry {
-	return &Registry{cfg: c, nodes: map[string]lease{}, revisions: map[string]uint64{}}
+func New(c api.Config) (*Registry, error) {
+	limit := 1 << 20
+	if c.MaxSessionUploadBytes != nil {
+		limit = *c.MaxSessionUploadBytes
+	}
+	if limit < 1 || limit > api.MaxFile {
+		return nil, fmt.Errorf("maxSessionUploadBytes must be between 1 and %d", api.MaxFile)
+	}
+	return &Registry{uploadLimit: limit, cfg: c, nodes: map[string]lease{}, revisions: map[string]uint64{}}, nil
 }
 func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	n, t := identity.Peer(r)
@@ -96,10 +104,10 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	version := fmt.Sprintf("%d-%d", epoch, s.revisions[t])
 	if version == r.URL.Query().Get("since") {
 		s.mu.Unlock()
-		api.Reply(w, api.Graph{Version: version, Unchanged: true})
+		api.Reply(w, api.Graph{MaxSessionUploadBytes: s.uploadLimit, Version: version, Unchanged: true})
 		return
 	}
-	g := api.Graph{Version: version, Sessions: map[string]api.Meta{}}
+	g := api.Graph{MaxSessionUploadBytes: s.uploadLimit, Version: version, Sessions: map[string]api.Meta{}}
 	for owner, l := range s.nodes {
 		if s.cfg.Nodes[owner] != t {
 			continue

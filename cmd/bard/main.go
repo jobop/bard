@@ -41,7 +41,10 @@ func serve(mode, file, socket string) error {
 	defer listener.Close()
 	var handler http.Handler
 	if mode == "server" {
-		registry := server.New(c)
+		registry, err := server.New(c)
+		if err != nil {
+			return err
+		}
 		if e := registry.LoadCatalog(); e != nil {
 			return e
 		}

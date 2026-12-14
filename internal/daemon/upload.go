@@ -31,6 +31,14 @@ func (d *Daemon) upload(id string) (api.Publication, error) {
 	if err != nil {
 		return pub, err
 	}
+	// Measure exactly the bytes that would be sent, after decompression or filtering.
+	graph, err := d.topology()
+	if err != nil || graph.Stale || graph.MaxSessionUploadBytes < 1 || graph.MaxSessionUploadBytes > api.MaxFile {
+		return pub, fmt.Errorf("upload policy unavailable or stale; wait for server synchronization")
+	}
+	if len(data) > graph.MaxSessionUploadBytes {
+		return pub, fmt.Errorf("session %s is %d bytes, exceeding the server upload limit of %d bytes", id, len(data), graph.MaxSessionUploadBytes)
+	}
 	cl := identity.Client(d.tls, "archive."+c.Topic)
 	defer cl.CloseIdleConnections()
 	cl.Timeout = 90 * time.Second

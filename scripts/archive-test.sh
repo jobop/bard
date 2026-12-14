@@ -39,10 +39,16 @@ poll(){
  exit 1
 }
 poll '.sessions["alice/fix"].retrieval=="daemon"'
+poll '.max_session_upload_bytes==1048576'
 version=$(../bard --socket alice.sock upload alice/fix | jq -er '.meta.version')
 ../bard --socket alice.sock upload alice/review
 if grep -q staging catalog.json; then exit 1; fi
 poll '.sessions["alice/fix"].retrieval=="http"'
+# A failed upload must not replace the previous archive object.
+cp dsh.jsonl original.jsonl
+jq -nc '{type:"tool/result",data:{text:("x"*1048576)}}' >> dsh.jsonl
+if ../bard --socket alice.sock upload alice/fix 2> rejected; then exit 1; fi
+grep -q 'server upload limit of 1048576 bytes' rejected
 kill "$alice" "$srv" "$bob"
 wait "$alice"; wait "$srv"; wait "$bob"
 pids="$store"
@@ -55,7 +61,7 @@ start server
 pids="$pids $bob"
 poll '.sessions["alice/fix"].retrieval=="http"'
 file=$(../bard fetch alice/fix --version "$version" | jq -er '.path')
-cmp "$file" dsh.jsonl
+cmp "$file" original.jsonl
 ../bard fetch alice/fix | jq -e '.cached==true'
 if ../bard fetch alice/fix --version wrong; then exit 1; fi
 status=$(curl --silent --noproxy '*' --resolve archive.demo.bard:17403:127.0.0.1 --cacert ca.pem --cert bob.demo.pem --key bob.demo.key -o /dev/null -w '%{http_code}' https://archive.demo.bard:17403/v2/sessions/alice/review)

@@ -23,3 +23,5 @@ upload 是显式发布操作，不是读取的前置步骤。只在有发布授�
 ```
 
 path 是 Daemon 文件系统的绝对路径。目录权限为 0700，文件权限为 0600。cached 表示本次复用了经校验的文件。显式指定版本时使用 sessions 中对应的 version，不能用拓扑版本。下载文件不会自动进入模型上下文，使用 Harness 文件工具或 jq 有选择地读取，见 [Skill](../skills/bard/SKILL.md)。
+
+`bard topology` 和 `bard upstream` 返回 max_session_upload_bytes。upload 超限时非零退出并报告实际大小与上限。策略未知或过期时等待同步，不能把上传失败当作完成归档。

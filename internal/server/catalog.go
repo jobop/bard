@@ -61,6 +61,10 @@ func (s *Registry) publish(w http.ResponseWriter, r *http.Request, n, t string) 
 		http.Error(w, "invalid publication", 400)
 		return
 	}
+	if p.Meta.Size < 1 || p.Meta.Size > s.uploadLimit {
+		http.Error(w, fmt.Sprintf("session upload size must be between 1 and %d bytes", s.uploadLimit), http.StatusRequestEntityTooLarge)
+		return
+	}
 	p.Meta.Retrieval = "http"
 	s.write.Lock()
 	defer s.write.Unlock()

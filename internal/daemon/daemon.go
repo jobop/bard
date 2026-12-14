@@ -107,7 +107,10 @@ func (d *Daemon) syncGraph() bool {
 	if err != nil {
 		return err.Error() == "register again"
 	}
-	if !g.Unchanged {
+	// Policy is refreshed even when the graph revision has not changed.
+	if g.Unchanged {
+		d.graph.MaxSessionUploadBytes = g.MaxSessionUploadBytes
+	} else {
 		d.graph = g
 	}
 	d.fetched = time.Now()
@@ -127,7 +130,7 @@ func (d *Daemon) topology() (api.Graph, error) {
 
 // Upstream follows dependency direction, which can be opposite to the arrow.
 func upstream(g api.Graph, current string) api.Graph {
-	out := api.Graph{Version: g.Version, Stale: g.Stale, SyncedAt: g.SyncedAt, Sessions: map[string]api.Meta{}}
+	out := api.Graph{MaxSessionUploadBytes: g.MaxSessionUploadBytes, Version: g.Version, Stale: g.Stale, SyncedAt: g.SyncedAt, Sessions: map[string]api.Meta{}}
 	for _, e := range g.Edges {
 		a, b := e[0], e[2]
 		switch e[1] {
@@ -163,7 +166,7 @@ func (d *Daemon) dispatch(q api.Query) (any, error) {
 			return upstream(g, q.Current), nil
 		}
 		if q.Since == g.Version {
-			return api.Graph{Version: g.Version, Stale: g.Stale, SyncedAt: g.SyncedAt, Unchanged: true}, nil
+			return api.Graph{MaxSessionUploadBytes: g.MaxSessionUploadBytes, Version: g.Version, Stale: g.Stale, SyncedAt: g.SyncedAt, Unchanged: true}, nil
 		}
 		return g, nil
 	case "fetch":

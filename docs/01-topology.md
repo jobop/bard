@@ -45,3 +45,13 @@ Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发
 
 
 正文版本是交付文件字节的 SHA-256。size 是字节数，format 标识 native-jsonl、native-json 或 visible-json。count 分别表示非空记录行数、导出消息数或文本段数，仅供预览。旧归档可能缺少 size 和 format。不得根据 count 推算文件偏移或模型窗口占用。
+
+## 上报策略
+
+Server 从配置 maxSessionUploadBytes 读取单份快照上限。省略时为 1048576，允许 1 至 67108864 字节。首次同步和条件同步都携带 max_session_upload_bytes，包括目录没有变更的响应。
+
+```json
+{"version":"123-4","unchanged":true,"max_session_upload_bytes":1048576}
+```
+
+Daemon 独立刷新该值，未取得有效策略或同步状态过期时拒绝 upload。升级时先更新 Server。/publish 对申报的 size 再次检查，缺失或超过上限的有效元数据返回 413。/register 仍可登记更大的直连会话。此策略与控制面请求体的 1 MiB 限制相互独立。

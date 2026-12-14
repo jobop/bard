@@ -56,3 +56,7 @@ locations. Leave compression and context selection to the local harness.
 Only run `bard upload NODE/ALIAS` with authorization to share the configured
 scope with its readers. Native files may contain secrets, hidden metadata
 and unrelated branches. Verify the exit code and returned version.
+
+Check max_session_upload_bytes in the topology before publishing. If the
+policy is stale, wait for synchronization. If a snapshot exceeds the limit,
+report the actual size and limit. Do not silently truncate or split it.

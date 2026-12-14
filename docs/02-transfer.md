@@ -53,3 +53,9 @@ Server 配置 archives（Topic 到 host:port 的映射）和 catalog（可持久
 ```
 
 预先创建私有桶。仅为 archive 进程设置 AWS_ACCESS_KEY_ID、AWS_SECRET_ACCESS_KEY 和可选的 AWS_SESSION_TOKEN。只需对应前缀的 GetObject、PutObject 权限。对象键为 bard/v1/TOPIC/NODE/ALIAS.json。默认 HTTPS，只有回环 IP 可配置 insecure=true。归档服务为校验 ACL 和版本仍会读取整个存储对象。304 省去归档到消费端的正文流量，S3 侧仍会产生读取。
+
+## 上传前检查
+
+Daemon 在发送 PUT 前，以解压或过滤后的实际请求体字节数与 Server 下发的 max_session_upload_bytes 比较。默认 1 MiB，等于上限可上传。超限直接失败，保留原文件和先前归档。不要自动截断或拆分上传。
+
+此限制由 Daemon 执行，Server 只校验发布元数据。独立 Archive 不订阅中心策略，仍使用 64 MiB 文件硬上限。直接调用 Archive 或在策略变更尚未同步时，可能先写入对象再被 Server 拒绝登记。该策略不提供存储端的强制配额。

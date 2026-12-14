@@ -23,6 +23,7 @@ type Storage struct {
 	Insecure                       bool
 }
 type Config struct {
+	MaxSessionUploadBytes                                 *int `json:"maxSessionUploadBytes,omitempty"`
 	CacheDir                                              string
 	Archive                                               string
 	Archives                                              map[string]string
@@ -50,12 +51,13 @@ type Registration struct {
 	Sessions map[string]Meta `json:"sessions"`
 }
 type Graph struct {
-	SyncedAt  string          `json:"synced_at,omitempty"`
-	Stale     bool            `json:"stale"`
-	Version   string          `json:"version"`
-	Sessions  map[string]Meta `json:"sessions,omitempty"`
-	Edges     [][3]string     `json:"edges,omitempty"`
-	Unchanged bool            `json:"unchanged,omitempty"`
+	MaxSessionUploadBytes int             `json:"max_session_upload_bytes"`
+	SyncedAt              string          `json:"synced_at,omitempty"`
+	Stale                 bool            `json:"stale"`
+	Version               string          `json:"version"`
+	Sessions              map[string]Meta `json:"sessions,omitempty"`
+	Edges                 [][3]string     `json:"edges,omitempty"`
+	Unchanged             bool            `json:"unchanged,omitempty"`
 }
 type Query struct {
 	Op      string `json:"op,omitempty"`

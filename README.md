@@ -98,3 +98,9 @@ sh scripts/integration.sh
 3. [Agent CLI 与 Skill](docs/03-agent.md)定义工具输入输出和上下文消费策略。
 
 一次性沙箱可在销毁前执行 `bard upload NODE/ALIAS`。下游继续调用 `bard fetch`，正文不经过拓扑 Server。归档副本有独立的读者列表，撤权时还要重新上传更新后的权限。
+
+## 设置单次 Session 上报上限
+
+在 server.json 顶层设置 `"maxSessionUploadBytes": 1048576`，单位为字节。省略时默认 1 MiB，可设为 1 至 67108864。修改后重启 Server，Daemon 下次同步拓扑时自动更新。用 `bard topology | jq .max_session_upload_bytes` 核对当前值。
+
+Daemon 按实际上传的文件大小检查，等于上限允许上传。超限时拒绝整份上传并报告大小，不截断。尚未同步或策略过期时暂停上传。限制只作用于归档上报，直连发现、读取和已有归档仍受各自的权限与文件限制约束。
