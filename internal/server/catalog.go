@@ -100,7 +100,7 @@ func (s *Registry) archives(g api.Graph, n, t string, events *[]api.Observation)
 		if topic != t || s.cfg.Nodes[owner] != t || m.Address != s.cfg.Archives[t] {
 			continue
 		}
-		if live, ok := g.Sessions[id]; ok && (live.Version != m.Version || live.Provider != m.Provider || live.HarnessVersion != m.HarnessVersion || live.Format != m.Format || !slices.Equal(live.Readers, m.Readers)) {
+		if live, ok := g.Sessions[id]; ok && (live.Description != m.Description || live.Version != m.Version || live.Provider != m.Provider || live.HarnessVersion != m.HarnessVersion || live.Format != m.Format || !slices.Equal(live.Readers, m.Readers)) {
 			continue
 		}
 		s.restore(t, record, events)

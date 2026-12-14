@@ -13,6 +13,7 @@ import (
 )
 
 type Spec struct {
+	Description    string `json:"description,omitempty"`
 	NativeID       string `json:"nativeId,omitempty"`
 	Native         bool
 	Harness        string `json:"harness"`
@@ -30,6 +31,7 @@ type MySQL struct {
 	Generation                                                uint64
 }
 type Source struct {
+	Description string `json:"description,omitempty"`
 	Path        string
 	Readers     []string
 	Native      bool
@@ -52,6 +54,7 @@ type Config struct {
 	Nodes                                                 map[string]string
 }
 type Meta struct {
+	Description    string   `json:"description,omitempty"`
 	Format         string   `json:"format,omitempty"`
 	Size           int      `json:"size,omitempty"`
 	Retrieval      string   `json:"retrieval,omitempty"`

@@ -29,7 +29,7 @@ func discover(g *api.Graph, observations []api.Observation) {
 		}
 		k := e.Trace + "/" + e.Span
 		if old, ok := events[k]; ok {
-			if old.Session == e.Session && old.Kind == e.Kind && old.Parent == e.Parent && old.Harness == e.Harness && slices.Equal(old.Links, e.Links) {
+			if old.Sequence == e.Sequence && old.Session == e.Session && old.Kind == e.Kind && old.Parent == e.Parent && old.Harness == e.Harness && slices.Equal(old.Links, e.Links) {
 				continue
 			}
 			events[k] = api.Observation{}
@@ -48,9 +48,10 @@ func discover(g *api.Graph, observations []api.Observation) {
 		}
 		g.Calls[k] = api.Invocation{Caller: d.Session, Callee: child}
 	}
+	index := receipts(observations)
 	for k, c := range g.Calls {
 		d := events[k]
-		for _, link := range d.Links {
+		for _, link := range index.before(d) {
 			r := events[d.Trace+"/"+link]
 			previous := d.Trace + "/" + r.Parent
 			p, ok := g.Calls[previous]

@@ -4,6 +4,9 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 const Files = "/v2/sessions/"
@@ -17,7 +20,13 @@ type Publication struct {
 	Meta     Meta          `json:"meta"`
 }
 
+func ValidDescription(s string) bool {
+	return utf8.ValidString(s) && len(s) <= 256 && strings.IndexFunc(s, unicode.IsControl) < 0
+}
 func (m Meta) Valid() bool {
+	if !ValidDescription(m.Description) {
+		return false
+	}
 	if normalizeHarness(&m.Harness, &m.Provider, m.HarnessVersion) != nil {
 		return false
 	}

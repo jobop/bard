@@ -19,6 +19,8 @@ Bard 让不同的 Coding Agent 接续同一项工作。Server 维护协作目录
 
 假设 Alice 的 dsh 已经停了，Bob 的 Pi 接手测试排查。Pi 用 Shell 工具调用 `bard upstream`，在本地缓存中找到 Alice 的快照版本。随后调用 `bard fetch`，Bob 的 Daemon 将整个授权快照下载到本地。Pi 得到文件路径，再自行搜索、阅读相关片段。Alice 的模型无需在线。只有工具实际返回给 Pi 的片段才可能进入模型窗口。Pi 可以把这些记录与工作区对照，独立判断还缺什么。
 
+可在 sessions 的单条配置或 autoPublish 的来源配置里填写 `description` 描述 Agent 职责。消费端可先看职责再选取快照。参见[大文件接续实验](docs/07-large-sessions.md)。
+
 ## 运行时发现调用关系
 
 在 Daemon 配置中加入 `"otlpListen":"127.0.0.1:4318"`，按[插件安装说明](docs/05-otel.md)加载对应插件并设置 `BARD_OTLP_PORT=4318`。使用 `bard topology` 查看动态 `calls`。用 `bard upstream` 查询当前调用可参考的直接上游。标记为 `observed` 的会话仅供发现，发布正文仍需源端授权。

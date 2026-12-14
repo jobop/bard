@@ -18,7 +18,7 @@ mkdir -p source/fix target
 echo '{"type":"session","version":4,"id":"fix"}' >source/fix/session.v4.jsonl
 cat dsh.jsonl >>source/fix/session.v4.jsonl
 cp pi.jsonl target/time_demo.jsonl
-jq --arg path "$PWD/source" '.sessions={} | .otlpListen="127.0.0.1:21431"|.autoPublish={dsh:{path:$path,readers:["bob"],native:true,autoArchive:true}}' alice.json >a.cfg
+jq --arg path "$PWD/source" '.sessions={} | .otlpListen="127.0.0.1:21431"|.autoPublish={dsh:{path:$path,description:"Release owner",readers:["bob"],native:true,autoArchive:true}}' alice.json >a.cfg
 jq --arg path "$PWD/target" '.sessions={} | .otlpListen="127.0.0.1:21432"|.autoPublish={pi:{path:$path,readers:[],autoArchive:true}}' bob.json >b.cfg
 export GORACE="atexit_sleep_ms=0 halt_on_error=1"
 export BARD_SOCKET=$PWD/bob.sock
@@ -47,7 +47,7 @@ pids="$store"
 export BARD_SOCKET=$PWD/cold.sock BARD_INVOCATION=$call
 ../bard daemon b.cfg & pids="$pids $!"
 poll "$ready"
-id=$(../bard upstream | jq -er '.sessions | to_entries[] | select(.value.harness=="dsh" and .value.readable)|.key')
+id=$(../bard upstream | jq -er '.sessions | to_entries[] | select(.value.harness=="dsh" and .value.description=="Release owner" and .value.readable)|.key')
 file=$(../bard fetch "$id" | jq -er 'select(.cached==false)|.path')
 cmp source/fix/session.v4.jsonl "$file"
 echo "Automatic publication and archive-only recovery passed"

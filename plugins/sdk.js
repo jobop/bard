@@ -57,12 +57,15 @@ export function instrumentation(harness, exporter, incoming) {
     defaultTextMapGetter,
   )
   const sessions = new Map()
-  function emit(id, kind, parent, links = []) {
+  function emit(id, kind, parent, sequence = 0) {
     const span = tracer.startSpan(
       'bard.' + kind,
       {
-        attributes: { 'gen_ai.conversation.id': id, 'bard.harness': harness },
-        links,
+        attributes: {
+          'gen_ai.conversation.id': id,
+          'bard.harness': harness,
+          'bard.sequence': sequence,
+        },
       },
       parent,
     )
@@ -75,7 +78,7 @@ export function instrumentation(harness, exporter, incoming) {
       sessions.set(id, {
         root: emit(id, 'open', parent),
         pending: new Map(),
-        links: [],
+        sequence: 0,
         parent,
       })
     }
@@ -85,7 +88,7 @@ export function instrumentation(harness, exporter, incoming) {
     const s = open(id)
     if (!s.pending.has(call)) {
       if (s.pending.size >= 256) s.pending.delete(s.pending.keys().next().value)
-      s.pending.set(call, emit(id, 'dispatch', s.root, s.links.slice()))
+      s.pending.set(call, emit(id, 'dispatch', s.root, ++s.sequence))
     }
     return s.pending.get(call)
   }
@@ -107,8 +110,8 @@ export function instrumentation(harness, exporter, incoming) {
     const parent = s?.pending.get(call)
     if (!parent) return
     s.pending.delete(call)
-    s.links.push({ context: trace.getSpanContext(emit(id, 'receive', parent)) })
-    if (s.links.length > 16) s.links.shift()
+    // The registry can distinguish a shell from a delegated agent after open.
+    emit(id, 'receive', parent, ++s.sequence)
   }
   return {
     open,

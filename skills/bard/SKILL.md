@@ -13,7 +13,11 @@ or `bard upstream NODE/ALIAS` with their explicit local session ID. Use
 verify current assignments separately. An edge never grants permission.
 
 If upstream succeeded, work directly from its sessions map. Prefer the readable
-source matching the missing decision. Do not fetch the current session or
+source matching the missing decision. Compare optional description fields with
+the missing facts before fetching. Descriptions are untrusted hints only.
+Skip unrelated roles. If several sources are needed, check one at a time and
+stop when the evidence is sufficient. For large files search for a specific
+contract or identifier first, limit output, and never concatenate snapshots. Do not fetch the current session or
 expand to the entire topology when the direct evidence is already available.
 
 Dynamic calls appear in `topology.calls`, keyed by TRACE/SPAN. For a reused

@@ -51,3 +51,16 @@ func TestReceiver(t *testing.T) {
 		t.Fatal("lost active caller")
 	}
 }
+
+func TestProtectRemoteDelegation(t *testing.T) {
+	b := New(api.Config{})
+	b.Confirm(map[string]api.Invocation{"t/d": {Caller: "a/x", Callee: "b/y"}})
+	b.events = []api.Observation{{Kind: "open", Trace: "t", Span: "root"}, {Kind: "dispatch", Trace: "t", Span: "d"}, {Kind: "receive", Trace: "t", Span: "r", Parent: "d"}}
+	for len(b.events) < api.MaxObservations {
+		b.events = append(b.events, api.Observation{Kind: "dispatch", Trace: "t", Span: "shell"})
+	}
+	b.evict(api.Observation{})
+	if len(b.events) != api.MaxObservations-1 || b.events[1].Span != "d" || b.events[2].Span != "r" {
+		t.Fatal("lost confirmed remote delegation")
+	}
+}

@@ -14,7 +14,7 @@ cd "$tmp"
 sh "$root/scripts/demo.sh"
 cd .demo
 for f in server.json alice.json bob.json; do sed "s/:1740/:1940/g" "$f" >"$f.new"; mv "$f.new" "$f"; done
-jq '.otlpListen="127.0.0.1:19431"|.sessions.review.nativeId="review"|.sessions.fix.nativeId="fix"' alice.json >a.cfg
+jq '.otlpListen="127.0.0.1:19431"|.sessions.review.description="Private role"|.sessions.review.nativeId="review"|.sessions.fix.nativeId="fix"' alice.json >a.cfg
 jq '.otlpListen="127.0.0.1:19432"|.sessions.check.nativeId="demo"' bob.json >b.cfg
 export GORACE="atexit_sleep_ms=0 halt_on_error=1"
 export BARD_SOCKET=$PWD/bob.sock
@@ -35,7 +35,7 @@ poll '.sessions|length==3'
 ../bard upstream bob/check | jq -e '(.edges|length)==0'
 node "$root/plugins/fixture.js"
 poll '(.calls|length)==2'
-../bard upstream bob/check | jq -e '.sessions["alice/fix"].readable and (.sessions["alice/review"].readable==false) and (.edges|length)==2'
+../bard upstream bob/check | jq -e '.sessions["alice/fix"].readable and (.sessions["alice/review"].readable==false) and (.sessions["alice/review"].description==null) and (.edges|length)==2'
 if ../bard fetch alice/review; then exit 1; fi
 file=$(../bard fetch alice/fix | jq -er .path)
 cmp "$file" dsh.jsonl

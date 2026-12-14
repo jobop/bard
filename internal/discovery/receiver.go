@@ -23,6 +23,7 @@ import (
 )
 
 type Buffer struct {
+	calls    map[string]api.Invocation
 	bindings []Binding
 	mu       sync.Mutex
 	cfg      api.Config
@@ -107,6 +108,9 @@ func (b *Buffer) observe(s ptrace.Span) {
 		}
 	}
 	e := api.Observation{Kind: strings.TrimPrefix(s.Name(), "bard."), Harness: h.Str(), Session: b.cfg.Node + "/" + alias, Trace: s.TraceID().String(), Span: s.SpanID().String()}
+	if seq, ok := s.Attributes().Get("bard.sequence"); ok {
+		e.Sequence = seq.Int()
+	}
 	if !s.ParentSpanID().IsEmpty() {
 		e.Parent = s.ParentSpanID().String()
 	}
@@ -140,7 +144,7 @@ func (b *Buffer) observe(s ptrace.Span) {
 		b.events[len(b.events)-1] = old
 	}
 	if len(b.events) == api.MaxObservations {
-		b.events = b.events[1:]
+		b.evict(e)
 	}
 	b.remember(e, native)
 	b.events = append(b.events, e)

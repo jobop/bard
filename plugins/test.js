@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace-base'
 import { instrumentation } from './sdk.js'
 
-test('only a dispatch after receipt links to that result', async () => {
+test('logical order distinguishes concurrent and subsequent dispatches', async () => {
   const out = new InMemorySpanExporter()
   const a = instrumentation('opencode', out)
   const one = a.shell('a', 'one')
@@ -22,9 +22,9 @@ test('only a dispatch after receipt links to that result', async () => {
   )
   assert.equal(child.parentSpanContext.spanId, first.spanContext().spanId)
   assert.equal(child.spanContext().traceId, first.spanContext().traceId)
-  assert.equal(concurrent.links.length, 0)
-  assert.equal(
-    next.links[0].context.spanId,
-    spans.find((s) => s.name === 'bard.receive').spanContext().spanId,
-  )
+  const seq = (s) => s.attributes['bard.sequence']
+  const receipt = spans.find((s) => s.name === 'bard.receive')
+  assert.ok(seq(first) < seq(concurrent))
+  assert.ok(seq(concurrent) < seq(receipt))
+  assert.ok(seq(receipt) < seq(next))
 })

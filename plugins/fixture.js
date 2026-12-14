@@ -10,6 +10,12 @@ const root = client(portA, 'opencode')
 const first = client(portA, 'dsh', root.shell('review', 'one'))
 first.open('fix')
 root.receive('review', 'one')
+// A long shell burst must not displace the completed delegation.
+for (let i = 0; i < 300; i++) {
+  root.shell('review', 'shell' + i)
+  root.receive('review', 'shell' + i)
+  if (i % 5 === 0) await root.flush()
+}
 const last = client(portB, 'pi', root.shell('review', 'two'))
 last.open('demo')
 await Promise.all([root.flush(), first.flush(), last.flush()])

@@ -8,19 +8,23 @@ import (
 
 // Observation is the complete allowlist for live trace metadata.
 type Observation struct {
-	Session string   `json:"session"`
-	Harness string   `json:"harness"`
-	Kind    string   `json:"kind"`
-	Trace   string   `json:"trace"`
-	Span    string   `json:"span"`
-	Parent  string   `json:"parent,omitempty"`
-	Links   []string `json:"links,omitempty"`
+	Sequence int64    `json:"sequence,omitempty"`
+	Session  string   `json:"session"`
+	Harness  string   `json:"harness"`
+	Kind     string   `json:"kind"`
+	Trace    string   `json:"trace"`
+	Span     string   `json:"span"`
+	Parent   string   `json:"parent,omitempty"`
+	Links    []string `json:"links,omitempty"`
 }
 
 const MaxObservations = 256
 const MaxLinks = 16
 
 func (e Observation) Valid(node string) bool {
+	if e.Sequence < 0 || e.Sequence > 1<<53-1 || e.Sequence != 0 && (e.Kind == "open" || len(e.Links) > 0) {
+		return false
+	}
 	if !ValidID(e.Session) || !strings.HasPrefix(e.Session, node+"/") || len(e.Links) > MaxLinks {
 		return false
 	}

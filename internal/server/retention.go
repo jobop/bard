@@ -131,13 +131,15 @@ func related(id string, rows []api.Observation) []api.Observation {
 			}
 		}
 	}
+	index := receipts(rows)
 	for k := range children {
 		d := byID[k]
 		if d.Kind != "dispatch" {
 			continue
 		}
+		links := index.before(d)
 		matched := involves(k)
-		for _, link := range d.Links {
+		for _, link := range links {
 			r := byID[key{k.trace, link}]
 			if r.Kind == "receive" && involves(key{k.trace, r.Parent}) {
 				matched = true
@@ -147,7 +149,7 @@ func related(id string, rows []api.Observation) []api.Observation {
 			continue
 		}
 		mark(k)
-		for _, link := range d.Links {
+		for _, link := range links {
 			rk := key{k.trace, link}
 			r := byID[rk]
 			previous := key{k.trace, r.Parent}

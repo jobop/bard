@@ -69,7 +69,7 @@ Daemon 仅提取 bard.discovery 作用域下的 bard.open、bard.dispatch 和 ba
 
 ## 事件生命周期
 
-每个 open 是一次会话入口。dispatch 的父 Span 是调用方入口。子会话 open 和调用方 receive 都指向对应 dispatch。后续 dispatch 最多链接 16 个近期 receive。Server 检查 Trace、调用方和入口一致性，并按 Topic 隔离。优先保持活跃调用方的入口，Daemon 在内存中最多保留 256 条观测，随注册整体替换。注册总量仍受 1 MiB 限制。租约失效、进程退出前导出失败、窗口淘汰或 Daemon 重启都可能使关系缺失。成功登记 HTTP 快照时，关联调用证据会与目录记录一起保存。后续未登记的变化仍可能丢失。
+每个 open 是一次会话入口。dispatch 的父 Span 是调用方入口。子会话 open 和调用方 receive 都指向对应 dispatch。新版插件在同一个 open 内为 dispatch 和 receive 递增记录 bard.sequence。Server 只考虑有子会话 open 的派工，要求上次派工序号小于其回执序号，且回执序号小于本次派工序号。普通 Shell 仍传递 Trace 以发现新 Agent，没有子会话的命令无法成为候选。并发派工先启动的分支在另一次派工前尚未返回时，两者互不作为上游。结果是否有用，由消费 Agent 判断。旧插件仍按原有 Span Link 解析，受最近 16 条回执的限制。Server 检查 Trace、调用方和入口一致性，并按 Topic 隔离。窗口满时优先淘汰较早且未确认存在子会话的工具事件，保留本地发现或已由目录确认的调用。新近四分之一的记录留给仍可能乱序到达的事件。若较早记录全部受保护，退回先进先出。Daemon 在内存中最多保留 256 条观测，随注册整体替换。注册总量仍受 1 MiB 限制。租约失效、进程退出前导出失败、窗口淘汰或 Daemon 重启都可能使关系缺失。成功登记 HTTP 快照时，关联调用证据会与目录记录一起保存。后续未登记的变化仍可能丢失。
 
 ## 本地验证
 

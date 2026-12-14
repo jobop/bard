@@ -20,11 +20,16 @@ import (
 
 // Source paths are operator-controlled. A span can only select a native ID.
 func ValidateSources(c api.Config) error {
+	for _, s := range c.Sessions {
+		if !api.ValidDescription(s.Description) {
+			return fmt.Errorf("invalid session description")
+		}
+	}
 	if len(c.Sessions) > 128 {
 		return fmt.Errorf("too many configured sessions")
 	}
 	for h, p := range c.AutoPublish {
-		if c.OTLPListen == "" || !filepath.IsAbs(p.Path) || len(p.Readers) > 512 || p.AutoArchive && c.Archive == "" {
+		if !api.ValidDescription(p.Description) || c.OTLPListen == "" || !filepath.IsAbs(p.Path) || len(p.Readers) > 512 || p.AutoArchive && c.Archive == "" {
 			return fmt.Errorf("invalid autoPublish policy for %s", h)
 		}
 		switch h {
@@ -76,7 +81,7 @@ func Locate(h, id string, p api.Source) (string, error) {
 }
 
 func Automatic(h, id, path string, p api.Source) ([]byte, api.Meta, error) {
-	s := api.Spec{Harness: h, Provider: h, Native: p.Native, Readers: p.Readers, Path: path}
+	s := api.Spec{Description: p.Description, Harness: h, Provider: h, Native: p.Native, Readers: p.Readers, Path: path}
 	if h == "opencode" {
 		raw, err := readSQLite(path, id)
 		if err != nil {

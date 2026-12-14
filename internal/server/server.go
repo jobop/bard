@@ -158,6 +158,9 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	discover(&g, observations)
 	for id, m := range g.Sessions {
+		if !m.Readable {
+			m.Description = ""
+		}
 		m.Readers = nil
 		g.Sessions[id] = m
 	}

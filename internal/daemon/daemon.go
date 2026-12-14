@@ -133,6 +133,9 @@ func (d *Daemon) syncGraph() bool {
 		d.graph.MaxSessionUploadBytes = g.MaxSessionUploadBytes
 	} else {
 		d.graph = g
+		if d.Discovery != nil {
+			d.Discovery.Confirm(g.Calls)
+		}
 	}
 	d.fetched = time.Now()
 	return false
