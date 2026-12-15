@@ -1,0 +1,159 @@
+# Bard 操作指南
+
+[项目首页](../README.zh-CN.md) · [英文首页](../README.md)
+
+## 本机快速启动
+
+使用 Go 1.23+ 和 Node.js 22+。在仓库根目录构建，按各 Harness 的方式安装[插件](05-otel.md)和 [Skill](../skills/bard/SKILL.md)。启动 Daemon 后再打开 Agent，确保启动 Agent 的终端也能从 PATH 找到 bard。
+
+```bash
+go build -o bard ./cmd/bard
+export PATH="$PWD:$PATH"
+(cd plugins && npm ci && npm run build)
+bard daemon
+```
+
+本机模式内置目录，按插件事件自动定位 dsh、OpenCode、Pi 的默认会话，无需证书、角色表、端口变量或单独启动 Server。仅在本机提供可见文本。跨机共享需显式选择来源。参阅[本机与可信网络](08-trusted.md)。
+
+## 运行协作拓扑样例
+
+[11 组可运行样例](../samples/README.md)覆盖链式、星型、树型、网状、发布订阅、共享空间，以及串行、汇合、反馈、Swarm 交接和辩论复核。默认使用真实 OTel SDK、两个 Daemon、Server 和 Archive，不调用模型。加 `--live` 可用真实 Pi 验证末端的证据消费。加 [`--full`](../samples/full/README.md) 让每个角色调用模型，逐项检查工具记录、调用关系、证据内容和归档恢复。跨 Harness 另有 OpenCode、dsh、Pi 的串行与 Swarm 实验。
+
+```bash
+(cd plugins && npm ci)
+bash samples/run.sh serial swarm
+```
+
+## 协作关系是指令，Session 是数据
+
+协作关系表达谁委派给谁、谁接管任务、下一步依赖什么。会话保存此前的对话和证据。启用 [OpenTelemetry 动态发现](05-otel.md)后，插件观测实际调用，Server 按调用构建关系。没有调用证据时，上游列表为空。Agent 自行判断如何使用证据。Bard 不执行任务，也不把历史指令提升为当前授权。
+
+```text
+                  Server
+     注册 / 续租 ↗      ↖ 注册 / 续租
+     拓扑同步   ↙        ↘ 拓扑同步
+         Daemon A ← mTLS → Daemon B
+            ↕                ↕
+          CLI A            CLI B
+            ↕                ↕
+           dsh               Pi
+```
+
+假设 Alice 的 dsh 已经停了，Bob 的 Pi 接手测试排查。Pi 用 Shell 工具调用 `bard upstream`，在本地缓存中找到 Alice 的快照版本。随后调用 `bard fetch`，Bob 的 Daemon 将整个授权快照下载到本地。Pi 得到文件路径，再自行搜索、阅读相关片段。Alice 的模型无需在线。只有工具实际返回给 Pi 的片段才可能进入模型窗口。Pi 可以把这些记录与工作区对照，独立判断还缺什么。
+
+可在 sessions 的单条配置或 autoPublish 的来源配置里填写 `description` 描述 Agent 职责。消费端可先看职责再选取快照。参见[大文件接续实验](07-large-sessions.md)。
+
+## 运行时发现调用关系
+
+普通 Shell 命令只在本机暂存关联标识。出现匹配的子会话后，Daemon 才向 Server 登记这次派工和回执。原生子 Agent 委派直接登记。升级时依次更新 Server、Daemon 和插件。
+
+无参数本机模式已开启发现。使用 JSON 配置时，在 Daemon 配置中加入 `"otlpListen":"127.0.0.1:4318"`，按[插件安装说明](05-otel.md)加载对应插件，插件默认从本机 socket 旁读取端口。使用 `bard topology` 查看动态 `calls`。用 `bard upstream` 查询当前调用可参考的直接上游。标记为 `observed` 的会话仅供发现，发布正文仍需源端授权。
+
+可以按 Harness 配置一次 [自动发布与沙箱归档](06-auto-publish.md)。插件发现新会话后，Daemon 从指定目录或 SQLite 生成快照，无需预填每个 Session ID。文档包含真实模型的三 Agent 接续实验和复现步骤。
+
+可用 Node.js 22+ 和现有 Go 演示依赖运行双节点验证，无需模型密钥。
+
+```sh
+(cd plugins && npm ci && npm run build && npm test)
+sh scripts/discovery-test.sh
+```
+
+## 集群部署
+
+Server 支持多副本同时服务。集群模式使用 MySQL 共享租约和归档目录，每个副本按版本增量更新本地缓存。Daemon 可配置多个 Server 地址自动切换。参见[部署和故障演练](04-cluster.md)及[配置示例](../deploy/server.json.example)。单机模式无需数据库。
+
+## 本地双节点演示
+
+Linux 或 macOS，Go 1.23+，Node.js 22+，OpenSSL 3 和 jq。无需模型、API Key 或登录。脚本生成临时演示证书和合成会话，拒绝覆盖已有的 .demo 目录。以下命令从仓库根目录执行。
+
+```sh
+go build -o bard ./cmd/bard
+(cd plugins && npm ci)
+sh scripts/demo.sh
+cd .demo
+jq '.otlpListen="127.0.0.1:19431"|.sessions.review.nativeId="review"|.sessions.fix.nativeId="fix"' alice.json > a.cfg
+jq '.otlpListen="127.0.0.1:19432"|.sessions.check.nativeId="demo"' bob.json > b.cfg
+../bard server server.json & server=$!
+../bard --socket alice.sock daemon a.cfg & alice=$!
+export BARD_SOCKET="$PWD/bob.sock" BARD_SESSION=bob/check
+../bard daemon b.cfg & bob=$!
+sleep 3
+node ../plugins/fixture.js
+sleep 4
+../bard local
+../bard topology
+../bard upstream
+file=$(../bard fetch alice/fix | jq -er '.path')
+jq -r '.type' "$file" | tail -n 10
+kill "$server"
+../bard fetch alice/fix
+kill "$alice" "$bob"
+```
+
+演示通过真实 OTel SDK 发送合成调用事件，不调用模型。脚本中的 Alice 与 Bob 共用操作系统用户，仅用于联调。真实使用应分离账号和私钥。将 bard 放入 Agent 的 PATH，设置 BARD_SOCKET 和 BARD_SESSION，按 Harness 的 Skill 加载方式引入 [Bard Skill](../skills/bard/SKILL.md)。也可直接通过 Shell 工具调用 CLI。BARD_SESSION 是显式绑定的本机会话名，不会自动推断当前窗口。
+
+## 按 Session ID 读取最新内容
+
+Agent 用 `bard upstream` 选择会话，随后执行 `bard fetch alice/fix`。Daemon 根据摘要判断是否下载正文。重复读取仍需来源鉴权。打开的文件描述符继续读取原内容，重新打开同一路径可能读到新内容。
+
+`harness` 标明会话由哪个客户端产生，`harnessVersion` 可选，由发布方填写。旧配置的 `provider` 仍可使用。升级时先更新所有 Server，再更新 Daemon，旧 Server 会拒绝含新字段的注册请求。
+
+## 拓扑缓存与正文独立更新
+
+- 启动注册后首次同步，之后 Daemon 在后台按 `syncSeconds` 检查 Topic 版本。JSON 省略该参数时为 15 秒，本机快速启动为 1 秒，跨机快速启动为 2 秒。版本相同时只返回确认，变化时替换完整可见视图。拓扑没有逐边增量或磁盘缓存，正文另有本地文件缓存。
+- `topology` 只读内存。`upstream` 带具体调用标识且本地无法解析时可触发一次限频刷新。同步失败或超过两个周期未成功，结果标记 `stale: true` 并保留 `synced_at`。冷启动尚未同步时报错。节点约每 15 秒续租，租约 45 秒。租约过期后移除实时记录，保留已登记的归档及关联调用证据。
+- `upstream` 返回直接上游。delegates 指向本次委派的接收者，depends_on 关联派发前已收到结果的上游。多分支分别按需取证，也可以通过 topology 直接定位有权读取的更早来源。
+- `fetch` 不查询 Server，直连失败也不经中心中继。在 mTLS 部署中，源端按客户端证书的 Topic、节点和源端 readers 复核权限。中心删除成员只影响目录，不能撤销已有直连凭证。撤权须在源端移除 readers 对应成员并重启源 Daemon。已交付副本无法收回。
+- Daemon 周期检查显式配置的文件，修改后重新解析。源端只保留当前快照。若目录同步落后于源端，等待下次同步再取。文件和解压后的内容各限 64 MiB。
+
+## 在 mTLS 部署中显式绑定真实会话
+
+参考 [演示配置生成脚本](../scripts/demo.sh)。在节点配置的 sessions 中设置别名、harness、path 和 readers。相对路径以 Daemon 工作目录为准。只发布经审查的记录，文本里也可能有密钥。默认延续旧配置的可见文本范围，跳过工具结果与推理块。下表描述默认模式。
+
+| harness | 输入与范围 |
+| --- | --- |
+| dsh | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的 .jsonl 或 .jsonl.zstd，解析 user/message 与 assistant/message 事件。按日志顺序读取，不还原撤回和压缩后的界面状态 |
+| opencode | `opencode session export SESSION_ID > export.json`，旧版用 `opencode export SESSION_ID`。读取 messages 中的可见 text。要获取后续消息需更新导出文件 |
+| pi | Pi 会话 JSONL，沿最后一个完整条目的 parentId 回溯，排除旁支。若界面切换分支尚未写入新条目，视图可能不同 |
+
+### 显式共享原生文件
+
+在发布节点的 sessions 中逐个启用。例如以下配置允许 bob 获取 dsh 的原生记录。
+
+```json
+{"sessions":{"fix":{"harness":"dsh","path":"dsh.jsonl","native":true,"readers":["bob"]}}}
+```
+
+**启用前检查完整文件。** 原生模式会包含工具记录、提示词、内部元数据和 Pi 其他分支等文件中已有的数据。外部日志仅保留引用。dsh 的 .zstd 先解压，Pi 和 dsh 保留完整 JSONL 记录，OpenCode 保留导出 JSON 格式。
+
+`bard fetch alice/fix` 只输出路径、格式、版本等元数据。缓存默认位于 socket 路径加 .cache 的目录，可通过 Daemon 的 cacheDir 指定。Agent 必须能访问同一路径，沙箱可将该私有目录只读挂载到相同位置。每个会话使用固定路径。内容相同则复用，变化时校验通过后原子覆盖。旧版按哈希命名的缓存需自行清理。再次 fetch 仍会向来源复核权限，已经交付的文件可以直接离线阅读。
+
+**升级**：文件协议 v2 替代旧分页接口和 read 命令。请一起升级 Server、Daemon、Archive 和 Skill。旧配置不自动扩大共享范围。已有 v1 归档可按可见文本 JSON 数组下载。
+
+跨机需要互通地址，例如同一局域网或 VPN。listen 是监听地址，advertise 是对端可达的 host:port，server 为目录地址。使用独立私有 CA 签发单一 DNS SAN 证书，中心为 registry.bard，节点为 NODE.TOPIC.bard。每端只分发 CA 公钥证书、自身证书和私钥。演示 CA 私钥不得分发。当前不支持 NAT 穿透、证书吊销列表、同一节点内的 Agent 权限隔离或动态编排。旧 Python 配置需要按新示例迁移。
+
+## 代码与验证
+
+cmd/bard 是统一入口。internal/server 处理注册与拓扑，internal/daemon 负责同步、快照与点对点读取，internal/provider 分格式解析，internal/identity 和 internal/api 管理身份与协议。
+
+```sh
+go vet ./...
+go test -race ./...
+sh scripts/integration.sh
+```
+
+集成测试需端口 17400–17402 空闲，使用本机回环网络。适配器单元测试使用合成记录。另见[真实模型端到端验证](05-otel.md#真实模型端到端验证)。
+
+## 三类协议
+
+1. [Session 拓扑注册与发现](01-topology.md)管理在线租约、持久归档引用和目录版本。
+2. [Session 上报与拉取](02-transfer.md)定义整份快照的上传、校验和下载。独立的 `bard archive` 支持内存和 S3 兼容对象存储。可用 `sh scripts/archive-test.sh` 测试归档与恢复。
+3. [Agent CLI 与 Skill](03-agent.md)定义工具输入输出和上下文消费策略。
+
+一次性沙箱可在销毁前执行 `bard upload NODE/ALIAS`。下游继续调用 `bard fetch`，正文不经过拓扑 Server。归档副本有独立的读者列表，撤权时还要重新上传更新后的权限。
+
+## 设置单次 Session 上报上限
+
+在 server.json 顶层设置 `"maxSessionUploadBytes": 1048576`，单位为字节。省略时默认 1 MiB，可设为 1 至 67108864。修改后重启 Server，Daemon 下次同步拓扑时自动更新。用 `bard topology | jq .max_session_upload_bytes` 核对当前值。
+
+Daemon 按实际上传的文件大小检查，等于上限允许上传。超限时拒绝整份上传并报告大小，不截断。尚未同步或策略过期时暂停上传。限制只作用于归档上报，直连发现、读取和已有归档仍受各自的权限与文件限制约束。
