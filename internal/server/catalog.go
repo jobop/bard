@@ -105,7 +105,7 @@ func (s *Registry) archives(g api.Graph, n, t string, events *[]api.Observation)
 		if topic != t || !s.accepts(owner, t) || m.Address != s.cfg.Archives[t] {
 			continue
 		}
-		if live, ok := g.Sessions[id]; ok && (live.Description != m.Description || live.Version != m.Version || live.Provider != m.Provider || live.HarnessVersion != m.HarnessVersion || live.Format != m.Format || !slices.Equal(live.Readers, m.Readers)) {
+		if live, ok := g.Sessions[id]; ok && (!maps.Equal(live.Metadata, m.Metadata) || live.Description != m.Description || live.Version != m.Version || live.Provider != m.Provider || live.HarnessVersion != m.HarnessVersion || live.Format != m.Format || !slices.Equal(live.Readers, m.Readers)) {
 			continue
 		}
 		s.restore(t, record, events)

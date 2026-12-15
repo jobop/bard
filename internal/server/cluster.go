@@ -102,6 +102,9 @@ func (s *Registry) startCluster() error {
 	if s.cfg.Auth.None() {
 		policy = append(policy, "none")
 	}
+	if len(s.cfg.TopologyFilters) > 0 {
+		policy = append(policy, s.cfg.TopologyFilters)
+	}
 	data, _ := json.Marshal(policy)
 	ctx, cancel := context.WithCancel(context.Background())
 	c := &cluster{db: db, name: conf.Cluster, generation: conf.Generation, policy: api.Digest(data), cancel: cancel}

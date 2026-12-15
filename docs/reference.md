@@ -131,6 +131,61 @@ Check the upload exit code, confirm `retrieval` is `http`, compare the directory
 
 [Automatic publication](06-auto-publish.md) · [Archive protocol](02-transfer.md) · [Network and authentication](08-trusted.md) · [MySQL failover](04-cluster.md)
 
+## Session metadata and topology plugins
+
+Alice publishes research sessions. Bob wants upstream evidence from project red. Merge the following fragments into the corresponding mTLS configurations and restart each process. All chains are optional and run in array order.
+
+**Publishing Daemon** adds a project, role and issue to registrations and archive publications.
+
+```json
+{
+  "metadata": {"project":"red"},
+  "otlpListen": "127.0.0.1:4318",
+  "autoPublish": {
+    "pi": {
+      "path": "/srv/job/.pi/agent/sessions",
+      "readers": ["bob"],
+      "metadata": {"role":"research"}
+    }
+  },
+  "reportPlugins": [
+    {"name":"set","options":{"harness":"pi","values":{"issue":"B-42"}}}
+  ]
+}
+```
+
+For local use, try `bard daemon --metadata project=red --metadata role=research`. Later values win. Precedence from lowest to highest is top-level `metadata`, CLI flags, `sessions.<alias>.metadata` or `autoPublish.<harness>.metadata`, then `reportPlugins`. Inspect the result with `bard local`.
+
+**Server** checks permissions and redacts descriptions and metadata from unreadable sessions before building each view. These rules apply only to bob and retain his own sessions so `bard upstream` can locate the current invocation.
+
+```json
+{
+  "topologyFilters": [
+    {"name":"filter","options":{"node":"bob","mode":"include","match":{"project":"red"},"keepLocal":true}},
+    {"name":"set","options":{"node":"bob","match":{"role":"research"},"values":{"scope":"team"}}}
+  ]
+}
+```
+
+**Consuming Daemon** labels team sources after downloading a changed topology and before replacing its cache.
+
+```json
+{
+  "topologyPostprocessors": [
+    {"name":"set","options":{"match":{"scope":"team"},"values":{"local":"yes"}}}
+  ]
+}
+```
+
+On Bob's node, run `bard topology`. Alice's Pi session should show `project`, `role`, `issue`, `scope` and `local`. The first three fields follow the descriptor through the existing directory leases and archive retention rules. The last two exist only in the respective views. Metadata edits leave the snapshot hash unchanged.
+
+- `node` selects the reporting or requesting node and `topic` selects the collaboration scope. A mismatch skips that step. `match` requires exact equality on every specified field and combines with `harness`. The `set` plugin merges `values` into reports or readable sessions.
+- Topology stages also support `filter`. Choose `include` or `exclude` and provide at least one of nonempty `match`, `harness` or boolean `readable`. Removing a session prunes related references. Keep read authorization separate from filtering. Never grant access based on self-reported metadata.
+- Each session allows up to 32 string pairs and 2048 bytes of encoded JSON. Keys match `^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,63}$`. Values allow up to 256 bytes of UTF-8 without control characters. Keep secrets out of metadata.
+- Upgrade Server, Archive and all Daemons before enabling the fields. Keep filters identical across MySQL replicas and increment `mysql.generation` for policy changes. Processing errors block unfiltered responses. The Daemon marks the last good cache stale until a successful sync.
+
+Built-ins ship in the binary. Custom Go extensions require registration and a rebuild. See the [developer guide](../internal/extension/README.md).
+
 ## Add a harness
 
 The [adapter guide](../internal/harness/README.md) covers detection, plugin and Skill installation, and session sources. Built-in adapters ship with the Bard executable.

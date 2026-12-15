@@ -131,6 +131,61 @@ bard topology
 
 [自动发布](06-auto-publish.md) · [归档协议](02-transfer.md) · [网络与认证](08-trusted.md) · [MySQL 故障切换](04-cluster.md)
 
+## 自定义 Session 元数据与拓扑
+
+假设 Alice 负责调研，Bob 只想看 red 项目的上游。把下面三段分别合入现有双向 TLS 配置，重启相应进程。所有插件均可选，按数组顺序执行。
+
+**发布端 Daemon** 在注册和归档时添加项目、角色和工单号。
+
+```json
+{
+  "metadata": {"project":"red"},
+  "otlpListen": "127.0.0.1:4318",
+  "autoPublish": {
+    "pi": {
+      "path": "/srv/job/.pi/agent/sessions",
+      "readers": ["bob"],
+      "metadata": {"role":"research"}
+    }
+  },
+  "reportPlugins": [
+    {"name":"set","options":{"harness":"pi","values":{"issue":"B-42"}}}
+  ]
+}
+```
+
+也可以直接运行 `bard daemon --metadata project=red --metadata role=research`。重复键由后者覆盖。优先级从低到高为顶层 `metadata`、命令行、`sessions.<alias>.metadata` 或 `autoPublish.<harness>.metadata`、`reportPlugins`。用 `bard local` 核对实际值。
+
+**Server** 先检查权限并移除不可读会话的描述和元数据，再为请求者生成视图。下面的规则只影响 bob，保留他自己的会话，便于 `bard upstream` 定位当前调用。
+
+```json
+{
+  "topologyFilters": [
+    {"name":"filter","options":{"node":"bob","mode":"include","match":{"project":"red"},"keepLocal":true}},
+    {"name":"set","options":{"node":"bob","match":{"role":"research"},"values":{"scope":"team"}}}
+  ]
+}
+```
+
+**消费端 Daemon** 收到新拓扑后、更新缓存前，给团队来源加本地标记。
+
+```json
+{
+  "topologyPostprocessors": [
+    {"name":"set","options":{"match":{"scope":"team"},"values":{"local":"yes"}}}
+  ]
+}
+```
+
+在 Bob 端用 `bard topology` 查看该 Pi 会话，应看到 `project`、`role`、`issue`、`scope` 和 `local`。只有前三项随 Session 描述符存入目录和归档，沿用原有租约与持久化策略。后两项仅存在于相应视图中。修改这些字段不会改变正文哈希。
+
+- `node` 匹配上报者或请求者，`topic` 限定协作范围。两者不匹配时跳过该步骤。`match` 要求所有指定字段精确匹配，可与 `harness` 组合。`set` 写入 `values`，在拓扑中只修改可读项。
+- `filter` 仅用于拓扑，支持 `include`、`exclude`，至少指定一个条件（非空 `match`、`harness`、布尔值 `readable`）。删除 Session 会同步清理相关引用。过滤不能替代读取权限，来源自报的标签不能用于授予访问权。
+- 每个 Session 最多 32 对字符串，JSON 编码后总计不超过 2048 字节。键匹配 `^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,63}$`，值为无控制字符的 UTF-8 文本，最多 256 字节。请勿写入密钥。
+- 新旧版本混用时先升级 Server、Archive 和所有 Daemon，再启用字段。MySQL 集群的过滤配置应在各副本保持一致，修改时递增 `mysql.generation`。处理失败时不会返回未过滤的结果，Daemon 保留上一份有效缓存并标记过期。
+
+内置插件随二进制分发。自定义 Go 扩展需注册并重新构建，参见[开发指南](../internal/extension/README.md)。
+
 ## 扩展 Harness
 
 [适配器开发指南](../internal/harness/README.md)说明如何接入新的探测机制、插件、Skill 和 Session 来源。内置适配器随 Bard 一起构建。

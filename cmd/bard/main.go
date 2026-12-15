@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -27,7 +28,7 @@ import (
 	"github.com/jobop/bard/internal/server"
 )
 
-func serve(mode, file, socket string, args []string, setupMode string) error {
+func serve(mode, file, socket string, args []string, setupMode string, metadata api.Metadata) error {
 	var c api.Config
 	standalone := mode == "daemon" && args == nil && file == ""
 	if standalone {
@@ -57,6 +58,17 @@ func serve(mode, file, socket string, args []string, setupMode string) error {
 		if dec.Decode(new(any)) != io.EOF {
 			return errors.New("invalid trailing config data")
 		}
+	}
+	if mode != "server" && len(c.TopologyFilters) > 0 {
+		return errors.New("topologyFilters belong on the server")
+	}
+	if mode != "daemon" && (len(c.Metadata) > 0 || len(c.ReportPlugins) > 0 || len(c.TopologyPostprocessors) > 0) {
+		return errors.New("metadata, reportPlugins and topologyPostprocessors belong on the daemon")
+	}
+	if c.Metadata == nil {
+		c.Metadata = metadata
+	} else {
+		maps.Copy(c.Metadata, metadata)
 	}
 	if c.Auth.None() {
 		if c.Topic == "" {
@@ -164,9 +176,14 @@ func serve(mode, file, socket string, args []string, setupMode string) error {
 			}
 			defer reg.Close()
 			handler = reg
-			d = daemon.NewLocal(c, addr)
+			d, e = daemon.NewLocal(c, addr)
 		} else {
-			d = daemon.New(c, t)
+			d, e = daemon.New(c, t)
+		}
+		if e != nil {
+			return e
+		}
+		if !standalone {
 			handler = http.HandlerFunc(d.Remote)
 		}
 		if err := os.Remove(socket + ".otlp"); err != nil && !os.IsNotExist(err) {
@@ -247,9 +264,27 @@ func run() error {
 	case "daemon", "server", "archive":
 		args := flag.Args()[1:]
 		policy := "prompt"
+		metadata := api.Metadata{}
 		if q.Op == "daemon" {
 			var rest []string
-			for _, arg := range args {
+			for i := 0; i < len(args); i++ {
+				arg := args[i]
+				if arg == "--metadata" || strings.HasPrefix(arg, "--metadata=") {
+					pair := strings.TrimPrefix(arg, "--metadata=")
+					if arg == "--metadata" {
+						i++
+						if i == len(args) {
+							return fmt.Errorf("expected --metadata key=value")
+						}
+						pair = args[i]
+					}
+					k, v, ok := strings.Cut(pair, "=")
+					if !ok || k == "" {
+						return fmt.Errorf("expected --metadata key=value")
+					}
+					metadata[k] = v
+					continue
+				}
 				if arg == "--auto-install" || arg == "--no-install" {
 					if policy != "prompt" {
 						return fmt.Errorf("choose one installation policy")
@@ -264,16 +299,16 @@ func run() error {
 			}
 			args = rest
 			if len(args) == 0 {
-				return serve(q.Op, "", sock, nil, policy)
+				return serve(q.Op, "", sock, nil, policy, metadata)
 			}
 		}
 		if len(args) > 0 && strings.HasPrefix(args[0], "-") {
-			return serve(q.Op, "", sock, args, policy)
+			return serve(q.Op, "", sock, args, policy, metadata)
 		}
 		if len(args) != 1 {
 			return fmt.Errorf("expected a config file or startup flags")
 		}
-		return serve(q.Op, args[0], sock, nil, policy)
+		return serve(q.Op, args[0], sock, nil, policy, metadata)
 	case "upstream":
 		q.Current = flag.Arg(1)
 		if q.Current == "" {
@@ -306,7 +341,7 @@ func run() error {
 			return fmt.Errorf("unexpected fetch arguments")
 		}
 	default:
-		return fmt.Errorf("usage: bard [--socket PATH] version | server CONFIG | archive CONFIG | upload NODE/ALIAS | daemon [--auto-install | --no-install] [CONFIG | --server HOST:PORT] | doctor | install [HARNESS...] | uninstall [HARNESS...] | local | topology | upstream [NODE/ALIAS [TRACE/SPAN]] | fetch NODE/ALIAS [--version HASH]")
+		return fmt.Errorf("usage: bard [--socket PATH] version | server CONFIG | archive CONFIG | upload NODE/ALIAS | daemon [--metadata KEY=VALUE] [--auto-install | --no-install] [CONFIG | --server HOST:PORT] | doctor | install [HARNESS...] | uninstall [HARNESS...] | local | topology | upstream [NODE/ALIAS [TRACE/SPAN]] | fetch NODE/ALIAS [--version HASH]")
 	}
 	client := &http.Client{Timeout: 110 * time.Second, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", sock)

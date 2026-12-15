@@ -4,6 +4,7 @@ package server
 import (
 	"fmt"
 	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/extension"
 	"github.com/jobop/bard/internal/identity"
 	"net"
 	"net/http"
@@ -18,6 +19,7 @@ type lease struct {
 	until time.Time
 }
 type Registry struct {
+	filters     extension.Chain
 	shared      *cluster
 	uploadLimit int
 	write       sync.Mutex
@@ -40,7 +42,11 @@ func New(c api.Config) (*Registry, error) {
 	if limit < 1 || limit > api.MaxFile {
 		return nil, fmt.Errorf("maxSessionUploadBytes must be between 1 and %d", api.MaxFile)
 	}
-	return &Registry{uploadLimit: limit, cfg: c, nodes: map[string]lease{}, revisions: map[string]uint64{}}, nil
+	filters, err := extension.NewChain("server", c.TopologyFilters)
+	if err != nil {
+		return nil, fmt.Errorf("topologyFilters: %w", err)
+	}
+	return &Registry{filters: filters, uploadLimit: limit, cfg: c, nodes: map[string]lease{}, revisions: map[string]uint64{}}, nil
 }
 func (s *Registry) accepts(n, t string) bool {
 	return api.Name.MatchString(n) && api.Name.MatchString(t) && (s.cfg.Auth.None() || s.cfg.Nodes[n] == t)
@@ -139,6 +145,7 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.shared != nil {
 		version = s.shared.version(t)
 	}
+	version = s.filters.Version(n, t, version)
 	if version == r.URL.Query().Get("since") {
 		s.mu.Unlock()
 		api.Reply(w, api.Graph{MaxSessionUploadBytes: s.uploadLimit, Version: version, Unchanged: true})
@@ -169,11 +176,17 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	for id, m := range g.Sessions {
 		if !m.Readable {
 			m.Description = ""
+			m.Metadata = nil
 		}
 		m.Readers = nil
 		g.Sessions[id] = m
 	}
-	api.Reply(w, g)
+	view, err := s.filters.Apply(n, t, g)
+	if err != nil {
+		http.Error(w, "topology filter failed", http.StatusInternalServerError)
+		return
+	}
+	api.Reply(w, view)
 }
 
 var epoch = time.Now().UnixNano()

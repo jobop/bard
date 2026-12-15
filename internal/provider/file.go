@@ -21,7 +21,7 @@ func File(s api.Spec) ([]byte, api.Meta, error) {
 }
 
 func encode(s api.Spec, raw []byte) ([]byte, api.Meta, error) {
-	m := api.Meta{Description: s.Description, Harness: s.Provider, HarnessVersion: s.HarnessVersion, Provider: s.Provider, Readers: s.Readers, Format: "visible-json"}
+	m := api.Meta{Metadata: s.Metadata, Description: s.Description, Harness: s.Provider, HarnessVersion: s.HarnessVersion, Provider: s.Provider, Readers: s.Readers, Format: "visible-json"}
 	var data []byte
 	if s.Native {
 		a, ok := harness.Lookup(s.Provider)

@@ -13,8 +13,9 @@ import (
 )
 
 type Spec struct {
-	Description    string `json:"description,omitempty"`
-	NativeID       string `json:"nativeId,omitempty"`
+	Metadata       Metadata `json:"metadata,omitempty"`
+	Description    string   `json:"description,omitempty"`
+	NativeID       string   `json:"nativeId,omitempty"`
 	Native         bool
 	Harness        string `json:"harness"`
 	HarnessVersion string `json:"harnessVersion,omitempty"`
@@ -31,7 +32,8 @@ type MySQL struct {
 	Generation                                                uint64
 }
 type Source struct {
-	Description string `json:"description,omitempty"`
+	Metadata    Metadata `json:"metadata,omitempty"`
+	Description string   `json:"description,omitempty"`
 	Path        string
 	Readers     []string
 	Native      bool
@@ -50,6 +52,10 @@ func (a Auth) Scheme() string {
 }
 
 type Config struct {
+	ReportPlugins                                         []Plugin          `json:"reportPlugins,omitempty"`
+	TopologyFilters                                       []Plugin          `json:"topologyFilters,omitempty"`
+	TopologyPostprocessors                                []Plugin          `json:"topologyPostprocessors,omitempty"`
+	Metadata                                              Metadata          `json:"metadata,omitempty"`
 	Auth                                                  Auth              `json:"auth"`
 	AutoPublish                                           map[string]Source `json:"autoPublish,omitempty"`
 	OTLPListen                                            string            `json:"otlpListen,omitempty"`
@@ -67,6 +73,7 @@ type Config struct {
 	Nodes                                                 map[string]string
 }
 type Meta struct {
+	Metadata       Metadata `json:"metadata,omitempty"`
 	Description    string   `json:"description,omitempty"`
 	Format         string   `json:"format,omitempty"`
 	Size           int      `json:"size,omitempty"`

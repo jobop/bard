@@ -72,7 +72,7 @@ func Locate(h, id string, p api.Source) (string, error) {
 }
 
 func Automatic(h, id, path string, p api.Source) ([]byte, api.Meta, error) {
-	s := api.Spec{Description: p.Description, Harness: h, Provider: h, Native: p.Native, Readers: p.Readers, Path: path}
+	s := api.Spec{Metadata: p.Metadata, Description: p.Description, Harness: h, Provider: h, Native: p.Native, Readers: p.Readers, Path: path}
 	a, ok := harness.Lookup(h)
 	if !ok {
 		return nil, api.Meta{}, fmt.Errorf("unknown harness %s", h)

@@ -31,10 +31,10 @@ start_database(){
 start_database
 sql -e "CREATE DATABASE bard; CREATE USER 'bard'@'localhost'; GRANT SELECT,INSERT,UPDATE ON bard.* TO 'bard'@'localhost'"
 sql bard < "$root/deploy/mysql.sql"
-jq --arg socket "$socket" 'del(.catalog) | .mysql={cluster:"test",generation:1,socket:$socket,database:"bard",user:"bard"}' server.json > one.json
+jq --arg socket "$socket" 'del(.catalog) | .topologyFilters=[{name:"set",options:{node:"bob",match:{role:"owner"},values:{scope:"team"}}}] | .mysql={cluster:"test",generation:1,socket:$socket,database:"bard",user:"bard"}' server.json > one.json
 jq '.listen="127.0.0.1:18404"' one.json > two.json
-jq '.otlpListen="127.0.0.1:18431"|.sessions.fix.nativeId="fix"|.sessions.review.nativeId="review"|del(.server)|.servers=["127.0.0.1:18400","127.0.0.1:18404"]' alice.json > a.json
-jq '.otlpListen="127.0.0.1:18432"|.sessions.check.nativeId="demo"|del(.server)|.servers=["127.0.0.1:18404","127.0.0.1:18400"]' bob.json > b.json
+jq '.sessions.fix.metadata={role:"owner"}|.reportPlugins=[{name:"set",options:{harness:"dsh",values:{issue:"B-42"}}}]|.otlpListen="127.0.0.1:18431"|.sessions.fix.nativeId="fix"|.sessions.review.nativeId="review"|del(.server)|.servers=["127.0.0.1:18400","127.0.0.1:18404"]' alice.json > a.json
+jq '.topologyPostprocessors=[{name:"set",options:{match:{scope:"team"},values:{local:"yes"}}}]|.otlpListen="127.0.0.1:18432"|.sessions.check.nativeId="demo"|del(.server)|.servers=["127.0.0.1:18404","127.0.0.1:18400"]' bob.json > b.json
 if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]];then
  for config in one.json two.json a.json b.json archive.json;do
    jq 'del(.cert,.key,.ca,.nodes) | .auth={mode:"none"} | if .sessions then .sessions |= map_values(del(.readers)) else . end' "$config" > trusted.json
@@ -65,6 +65,9 @@ node "$root/plugins/fixture.js" 18431 18432
 until_ok cache '.sessions["alice/fix"].count==2 and (.calls|length)==2 and ([.calls[].prior[]?]==["alice/fix"])'
 until_ok graph 18400 '.sessions["alice/fix"].count==2 and (.calls|length)==2 and ([.calls[].prior[]?]==["alice/fix"])'
 until_ok graph 18404 '.sessions["alice/fix"].count==2 and (.calls|length)==2 and ([.calls[].prior[]?]==["alice/fix"])'
+until_ok graph 18404 '.sessions["alice/fix"].metadata=={role:"owner",issue:"B-42",scope:"team"}'
+until_ok cache '.sessions["alice/fix"].metadata.local=="yes"'
+sql bard -N -B --raw -e "SELECT payload FROM bard_directory WHERE entry_key='nodes/demo/alice'" | jq -e '.sessions["alice/fix"].metadata=={role:"owner",issue:"B-42"}'
 # Inspect the actual registrations accepted by MySQL, including a fast return.
 sql bard -N -B --raw -e "SELECT payload FROM bard_directory WHERE entry_key LIKE 'nodes/%'" | jq -es '
   [.[].observations[] | .kind] | sort == ["dispatch","dispatch","open","open","open","receive","receive"]'
@@ -98,6 +101,7 @@ cache '.sessions["alice/fix"].retrieval=="http" and .stale==false'
 until_ok cache '(.calls|length)==2 and ([.calls[].prior[]?]==["alice/fix"])'
 file=$(../bard --socket bob.sock fetch alice/fix | jq -er .path)
 grep -q failover "$file"
+cache '.sessions["alice/fix"].metadata=={role:"owner",issue:"B-42",scope:"team",local:"yes"}'
 echo 'Expired live lease fell back to persistent archive'
 
 kill "$dbpid"

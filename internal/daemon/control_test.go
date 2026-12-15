@@ -26,7 +26,10 @@ func TestRegistryRetry(t *testing.T) {
 	client := first.Client()
 	// Both httptest servers share the same test CA.
 	hosts := []string{strings.TrimPrefix(first.URL, "https://"), strings.TrimPrefix(second.URL, "https://")}
-	d := New(api.Config{Servers: hosts}, &tls.Config{})
+	d, err := New(api.Config{Servers: hosts}, &tls.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	d.control = client
 	var ok bool
 	var status *api.HTTPError

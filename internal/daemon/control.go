@@ -58,8 +58,11 @@ func (d *Daemon) registry(path string, in, out any) error {
 }
 
 // NewLocal keeps both registry and session traffic on the same machine.
-func NewLocal(c api.Config, socket string) *Daemon {
-	d := New(c, nil)
+func NewLocal(c api.Config, socket string) (*Daemon, error) {
+	d, err := New(c, nil)
+	if err != nil {
+		return nil, err
+	}
 	d.control = identity.LocalClient(c, socket)
-	return d
+	return d, nil
 }

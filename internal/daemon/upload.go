@@ -45,6 +45,10 @@ func (d *Daemon) uploadLocked(id, confirmed string) (api.Publication, error) {
 	if err != nil {
 		return pub, err
 	}
+	meta, err = d.reports.Apply(id, meta)
+	if err != nil {
+		return pub, err
+	}
 	// Measure exactly the bytes that would be sent, after decompression or filtering.
 	graph, err := d.topology()
 	if err != nil || graph.Stale || graph.MaxSessionUploadBytes < 1 || graph.MaxSessionUploadBytes > api.MaxFile {

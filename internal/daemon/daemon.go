@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/jobop/bard/internal/api"
 	"github.com/jobop/bard/internal/discovery"
+	"github.com/jobop/bard/internal/extension"
 	"github.com/jobop/bard/internal/identity"
 	"log"
 	"net/http"
@@ -16,6 +17,9 @@ import (
 )
 
 type Daemon struct {
+	reports        extension.Reports
+	post           extension.Chain
+	remoteVersion  string
 	syncMu, missMu sync.Mutex
 	lastMiss       time.Time
 	Discovery      *discovery.Buffer
@@ -33,13 +37,35 @@ type Daemon struct {
 	peers          sync.Map
 }
 
-func New(c api.Config, t *tls.Config) *Daemon {
+func New(c api.Config, t *tls.Config) (*Daemon, error) {
+	reports, err := extension.NewReports(c)
+	if err != nil {
+		return nil, fmt.Errorf("reportPlugins: %w", err)
+	}
+	post, err := extension.NewChain("daemon", c.TopologyPostprocessors)
+	if err != nil {
+		return nil, fmt.Errorf("topologyPostprocessors: %w", err)
+	}
 	interval := time.Duration(c.SyncSeconds) * time.Second
 	if interval <= 0 {
 		interval = 15 * time.Second
 	}
-	return &Daemon{Discovery: discovery.New(c), interval: interval, lib: library{cfg: c, items: map[string]*snapshot{}}, control: identity.ClientFor(c, t, "registry"), tls: t}
+	return &Daemon{reports: reports, post: post, Discovery: discovery.New(c), interval: interval, lib: library{cfg: c, items: map[string]*snapshot{}}, control: identity.ClientFor(c, t, "registry"), tls: t}, nil
 }
+
+// Prepare a detached report. Re-registration and publication use the same rules.
+func (d *Daemon) catalog() (map[string]api.Meta, error) {
+	rows := d.lib.catalog()
+	for id, m := range rows {
+		entry, err := d.reports.Apply(id, m)
+		if err != nil {
+			return nil, err
+		}
+		rows[id] = entry
+	}
+	return rows, nil
+}
+
 func (d *Daemon) Run() {
 	c := d.lib.cfg
 	for _, src := range c.AutoPublish {
@@ -60,12 +86,17 @@ func (d *Daemon) Run() {
 			if time.Now().After(retry) && (dirty || renew.IsZero() || time.Since(renew) > 15*time.Second) {
 				path := "/renew"
 				var payload any
+				var err error
 				if dirty || renew.IsZero() {
 					path = "/register"
-					payload = api.Registration{Observations: events, Address: c.Advertise, Sessions: d.lib.catalog()}
+					var sessions map[string]api.Meta
+					sessions, err = d.catalog()
+					payload = api.Registration{Observations: events, Address: c.Advertise, Sessions: sessions}
 				}
 				var ok bool
-				err := d.registry(path, payload, &ok)
+				if err == nil {
+					err = d.registry(path, payload, &ok)
+				}
 				if err != nil {
 					log.Println("registry:", err)
 					d.mu.Lock()
@@ -118,10 +149,27 @@ func (d *Daemon) syncGraph() bool {
 	d.syncMu.Lock()
 	defer d.syncMu.Unlock()
 	d.mu.Lock()
-	version := d.graph.Version
+	version := d.remoteVersion
+	if version == "" {
+		version = d.graph.Version
+	}
 	d.mu.Unlock()
 	var g api.Graph
 	err := d.registry("/topology?since="+url.QueryEscape(version), nil, &g)
+	remote := g.Version
+	calls, parents := g.Calls, g.PendingParents
+	if err == nil && g.Unchanged && (remote != version || version == "") {
+		err = fmt.Errorf("unexpected unchanged topology")
+	}
+	if err == nil && !g.Unchanged {
+		c := d.lib.cfg
+		g, err = d.post.Apply(c.Node, c.Topic, g)
+		if err != nil {
+			log.Printf("topology postprocessing failed: %v", err)
+		} else {
+			g.Version = d.post.Version(c.Node, c.Topic, remote)
+		}
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.failed = err != nil
@@ -133,9 +181,11 @@ func (d *Daemon) syncGraph() bool {
 		d.graph.MaxSessionUploadBytes = g.MaxSessionUploadBytes
 	} else {
 		if d.Discovery != nil {
-			d.Discovery.Confirm(g.Calls, g.PendingParents...)
+			// Receipt confirmation uses the server response, independent of local display rules.
+			d.Discovery.Confirm(calls, parents...)
 		}
 		g.PendingParents = nil
+		d.remoteVersion = remote
 		d.graph = g
 	}
 	d.fetched = time.Now()
@@ -158,7 +208,7 @@ func (d *Daemon) dispatch(q api.Query) (any, error) {
 	case "upload":
 		return d.upload(q.Session)
 	case "local":
-		return d.lib.catalog(), nil
+		return d.catalog()
 	case "upstream":
 		return d.current(q)
 	case "topology":

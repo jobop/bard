@@ -27,7 +27,7 @@ func ValidDescription(s string) bool {
 }
 
 func (m Meta) Valid() bool {
-	if !ValidDescription(m.Description) {
+	if !ValidDescription(m.Description) || !m.Metadata.Valid() {
 		return false
 	}
 	if normalizeHarness(&m.Harness, &m.Provider, m.HarnessVersion) != nil {
