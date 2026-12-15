@@ -48,6 +48,14 @@ func (m *Meta) UnmarshalJSON(data []byte) error {
 	if err := dec.Decode(&v); err != nil {
 		return err
 	}
+	// A trace-only launcher is an unreadable directory entry. It cannot
+	// register a provider, claim a body or select a file adapter.
+	if v.Harness == ScriptHarness && v.Provider == ScriptHarness && v.Retrieval == "observed" &&
+		!v.Readable && v.Version == "" && v.Address == "" && v.LiveAddress == "" &&
+		v.Count == 0 && v.Size == 0 && len(v.Readers) == 0 && v.Format == "" && v.HarnessVersion == "" {
+		*m = Meta(v)
+		return nil
+	}
 	if err := normalizeHarness(&v.Harness, &v.Provider, v.HarnessVersion); err != nil {
 		return err
 	}

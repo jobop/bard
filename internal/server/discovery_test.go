@@ -61,3 +61,42 @@ func TestConfirmationScope(t *testing.T) {
 		t.Fatal("already confirmed")
 	}
 }
+
+func TestScriptReceiptGatesReview(t *testing.T) {
+	const traceID = "0123456789abcdef0123456789abcdef"
+	events := []api.Observation{
+		{Session: "a/driver", Kind: "open", Span: "1111111111111111"},
+		{Session: "a/driver", Kind: "dispatch", Span: "2222222222222222", Parent: "1111111111111111", Sequence: 1},
+		{Session: "a/author", Kind: "open", Span: "3333333333333333", Parent: "2222222222222222"},
+		{Session: "a/driver", Kind: "receive", Span: "4444444444444444", Parent: "2222222222222222", Sequence: 2},
+		{Session: "a/driver", Kind: "dispatch", Span: "5555555555555555", Parent: "1111111111111111", Sequence: 3},
+		{Session: "b/review", Kind: "open", Span: "6666666666666666", Parent: "5555555555555555"},
+	}
+	for i := range events {
+		e := &events[i]
+		e.Trace, e.Harness = traceID, "pi"
+		if e.Session == "a/driver" {
+			e.Harness = api.ScriptHarness
+		}
+		if !e.Valid(e.Session[:1]) {
+			t.Fatal("invalid observation", *e)
+		}
+	}
+	check := func(want []string) {
+		t.Helper()
+		g := api.Graph{Sessions: map[string]api.Meta{}}
+		// Network arrival order must not decide the result.
+		rows := slices.Clone(events)
+		slices.Reverse(rows)
+		discover(&g, rows)
+		review := g.Calls[traceID+"/"+events[4].Span]
+		driver := g.Sessions[review.Caller]
+		if review.Caller != "a/driver" || review.Callee != "b/review" || !slices.Equal(review.Prior, want) ||
+			driver.Harness != api.ScriptHarness || driver.Readable || driver.Retrieval != "observed" {
+			t.Fatalf("unexpected review %+v, driver %+v", review, driver)
+		}
+	}
+	check([]string{"a/author"})
+	events[3].Sequence, events[4].Sequence = 3, 2
+	check(nil)
+}

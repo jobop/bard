@@ -10,6 +10,7 @@
 | 拓扑与业务结果 | `bash samples/run.sh` | 从下载文件提取输入，计算每种拓扑的预期结果，在线和冷启动后各验一次。任务见 [tasks.mjs](../samples/tasks.mjs) |
 | 跨 Trace 重入 | `bash samples/run.sh --isolation` | 四路独立派工、共用下游、全量与增量上报、原生文件、旧版本和归档 |
 | 真实模型跑 11 种拓扑 | `bash samples/run.sh --full` | 上游执行签核工具，末端 Pi 读 Skill、查上游、下载并回答。可加场景名分批运行 |
+| 盲审交接 | [blind-review.sh](../samples/README.md#盲审交接) | 脚本上报调用，两个真实 Pi 独立工作。核对 HB、可读来源、实际检索和快照内容 |
 | 相同角色和工单 | `bash samples/run.sh --full --isolation` | 四个下游并发找回各自的随机签核码，同一个检查会话另按相反顺序重入四次 |
 | 不同业务任务 | `bash samples/run.sh --full --business` | 库存、工资、装箱、退避。只向上游提供随机输入，独立计算器核对末端答案和签核码 |
 | 跨 Harness | `bash samples/agents.sh serial`、`bash samples/agents.sh swarm gateway`、`bash samples/agents.sh swarm storage` | OpenCode、dsh、Pi 真实派工、代码验收、归档恢复 |

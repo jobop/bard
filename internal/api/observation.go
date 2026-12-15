@@ -24,6 +24,9 @@ type Observation struct {
 	Links      []string `json:"links,omitempty"`
 }
 
+// A script can order dispatches and receipts without publishing a session.
+const ScriptHarness = "script"
+
 const MaxObservations = 16384
 const MaxLinks = 16
 
@@ -49,7 +52,7 @@ func (e Observation) Valid(node string) bool {
 	if !ValidID(e.Session) || !strings.HasPrefix(e.Session, node+"/") || len(e.Links) > MaxLinks {
 		return false
 	}
-	if _, ok := harness.Lookup(e.Harness); !ok {
+	if _, ok := harness.Lookup(e.Harness); !ok && e.Harness != ScriptHarness {
 		return false
 	}
 	if _, err := trace.TraceIDFromHex(e.Trace); err != nil {

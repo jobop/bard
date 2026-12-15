@@ -1,6 +1,6 @@
 ---
 name: bard
-description: When taking over or building on another agent's work, first review the relevant upstream sessions for guidance.
+description: At the beginning of every task, check for upstream sessions and review relevant prior work for guidance.
 ---
 
 Run `bard upstream` to see who contributed to this task. Use `bard fetch NODE/ALIAS`
