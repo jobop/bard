@@ -2,7 +2,7 @@
 
 # Bard
 
-**让接手工作的 Coding Agent 找回交接中遗漏的证据。**
+**跨 Coding Agent 的会话发现与按需读取**
 
 [English](README.md) · 简体中文
 
@@ -14,48 +14,68 @@
 
 </div>
 
-交接只说了“网关异常时允许重试”。商户暂停服务返回 503 时，还能重试吗？通过 **Bard**，编写客户端的 Agent 可以找到网关负责人确认规则的那次会话，取回经过校验的快照，查阅原始条款。
+多个 Coding Agent 协作时，需求、设计决策和测试结果往往分散在不同工具的会话里。接手的 Agent 如果只拿到一段摘要，遇到遗漏的约束就得重新调查。把所有历史都塞进模型窗口，又会挤占当前任务需要的空间。
 
-Bard 是用 Go 编写的原型，支持 **DeepSeek Harness（dsh）、OpenCode 和 Pi**。各 Agent 保留自己的原生会话，调度器继续负责派工。Bard 根据实际调用发现候选来源，把选中的记录放到消费端本地。
+**Bard 让接手的 Agent 找到与本次任务有关的上游会话，按需查阅原始记录。** 它通过插件观察实际委派和结果返回，自动建立会话之间的关系。Agent 可以先查看来源，再把选中的会话下载到本地，用已有的搜索工具读取相关片段。
+
+Bard 支持 **DeepSeek Harness（dsh）、OpenCode 和 Pi**。每个工具继续保存自己的原生会话，你可以沿用现有的任务编排方式。
 
 ## 快速开始
 
-准备 Go 1.23+、Node.js 22+ 和 npm。运行样例还需要 Linux、Bash 和 OpenSSL 3。
+下面在同一台机器上启动独立的 Server 和 Daemon，并接入一个已有的 Coding Agent。需要 Go 1.23+、Node.js 22+、npm，以及至少一个已配置模型的 Harness。后续命令都从仓库根目录执行。
 
-```bash
+```sh
 git clone https://github.com/jobop/bard.git
 cd bard
 go build -o bard ./cmd/bard
-export PATH="$PWD:$PATH"
-(cd plugins && npm ci && npm run build)
 ```
 
-### 无需模型密钥，先跑一次交接
+### 1. 启动 Server
 
-```bash
-bash samples/run.sh serial swarm
-```
-
-脚本临时启动一个目录服务、两个 Daemon 和一个归档服务，使用样例会话与真实 OpenTelemetry 事件验证直连读取和归档恢复。输出中的箭头从当前调用指向它的直接上游。运行 `bash samples/run.sh` 可覆盖全部 11 种形态。[真实模型验证](samples/full/README.md)需要配置模型网关。
-
-### 接入自己的 Agent
-
-在前台运行 `bard daemon`。单机模式内置内存目录，无需配置 Server、角色表或数据库。另开终端进入仓库根目录，再次把仓库路径加入 `PATH`，给每个参与协作的 Harness 加载相应插件。
-
-| Harness | 构建后的插件加载方式 |
-| --- | --- |
-| Pi | 在仓库根目录运行 `pi -e "$PWD/plugins/dist/pi.js"`。 |
-| OpenCode | 将 `plugins/dist/opencode.js` 复制到目标项目的 `.opencode/plugins/bard.js`，重启 OpenCode。 |
-| dsh | 将 `plugins/dist/{package.json,dsh.js}` 复制到所用 profile 的 `node_modules/bard-otel/`，按[插件配置](docs/05-otel.md#启用)在 `cordis.patch.yml` 中注册 `bard-otel`。 |
-
-给接手方安装 [Bard Skill](skills/bard/SKILL.md)。先启动 Daemon，再启动 Agent。在接手方已加载插件的 Shell 工具里执行以下命令，将 `alice/fix` 换成 `upstream` 返回的可读会话 ID。
+在第一个终端启动目录服务，保持进程运行。
 
 ```sh
-bard upstream
-bard fetch alice/fix
+./bard server --auth none --listen 127.0.0.1:8080
 ```
 
-`fetch` 返回 JSON，包含本地文件路径 `path`、格式和内容哈希。按缺失的业务规则搜索文件，限制返回给模型的片段长度。如果上游列表为空，用 `bard local` 和 `bard topology` 检查会话与调用关系。同机启动的两个独立会话默认互不构成上游。
+此配置使用明文 HTTP 且无认证，仅限可信单用户环境。跨机部署请先阅读[网络与访问配置](docs/08-trusted.md)。
+
+### 2. 启动 Harness 所在机器上的 Daemon
+
+在第二个终端连接 Server。保留你希望共享的会话来源，删掉其余参数。以下路径为三个工具的默认值。
+
+```sh
+./bard daemon --server 127.0.0.1:8080 \
+  --pi-dir "$HOME/.pi/agent/sessions" \
+  --opencode-db "$HOME/.local/share/opencode/opencode.db" \
+  --dsh-dir "$HOME/.dsh/sessions"
+```
+
+只在本机使用时，可以用一条 `./bard daemon` 代替前两步。它内置目录服务，自动定位本机会话，无需单独启动 Server。
+
+### 3. 安装插件和 Skill，启动 Harness
+
+在第三个终端执行 `export PATH="$PWD:$PATH"`，让 Agent 能调用 `bard`。从下表选择所用工具，先安装一次，再启动新会话。仓库已包含[预构建的 npm 包](plugins/README.md)，同一台机器上的多个 Harness 可以共用一个 Daemon。
+
+| Harness | 安装插件和 Skill | 启动 |
+| --- | --- | --- |
+| Pi | `npx --yes "file:$PWD/plugins/bard-otel-0.1.0.tgz" pi` | `pi` |
+| OpenCode | `npx --yes "file:$PWD/plugins/bard-otel-0.1.0.tgz" opencode` | `opencode` |
+| dsh | `npx --yes "file:$PWD/plugins/bard-otel-0.1.0.tgz" dsh` | `dsh headless "介绍一下这个项目"` |
+
+安装后可切换到自己的项目目录再启动 Harness。已运行的 Harness 需要重启。dsh 默认安装到 `headless`，使用其他 profile 时在安装命令末尾加上名称，例如 `dsh tui`。
+
+### 4. 验证接入
+
+在 Harness 里发送一条消息，等几秒后在另一个终端运行以下命令。
+
+```sh
+./bard topology
+```
+
+- `stale: false` 表示目录缓存有效。`sessions` 中的 `harness` 应与启动的工具一致。
+- 找到 `readable: true` 的记录，把它在 `sessions` 中的键代入 `./bard fetch NODE/ALIAS`。返回的 `path` 是已校验的本地会话文件。
+- 要验证协作关系，让接入 Bard 的 Agent 委派任务，再让接手方通过 Shell 执行 `bard upstream`。单独打开两个窗口不会自动建立上下游关系。可参考[协作样例](samples/README.md)。
 
 ## 工作原理
 
@@ -85,7 +105,7 @@ bard fetch alice/fix
 ```sh
 go vet ./...
 go test -race ./...
-(cd plugins && npm test)
+(cd plugins && npm ci && npm test && npm run test:package)
 bash samples/run.sh serial swarm
 ```
 

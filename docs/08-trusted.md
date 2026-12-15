@@ -1,6 +1,6 @@
 # 本机开发只启动一个 Daemon
 
-把 `bard` 放到 PATH，给参与协作的 Harness 安装[插件](05-otel.md)，给消费方安装 [Skill](../skills/bard/SKILL.md)。先启动 Daemon，再打开 Agent。插件和 Skill 的安装位置由各 Harness 决定。模型账户仍由 Harness 管理。
+把 `bard` 放到 PATH，按 [插件安装指南](../plugins/README.md) 为参与协作的 Harness 安装插件与 Skill。先启动 Daemon，再打开 Agent。插件和 Skill 的安装位置由各 Harness 决定。模型账户仍由 Harness 管理。
 
 ```sh
 bard daemon

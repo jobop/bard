@@ -4,12 +4,11 @@
 
 ## 本机快速启动
 
-使用 Go 1.23+ 和 Node.js 22+。在仓库根目录构建，按各 Harness 的方式安装[插件](05-otel.md)和 [Skill](../skills/bard/SKILL.md)。启动 Daemon 后再打开 Agent，确保启动 Agent 的终端也能从 PATH 找到 bard。
+使用 Go 1.23+ 和 Node.js 22+。在仓库根目录构建，按[安装指南](../plugins/README.md)选择所用的 Harness，安装插件和 Skill。启动 Daemon 后再打开 Agent，确保启动 Agent 的终端也能从 PATH 找到 bard。
 
 ```bash
 go build -o bard ./cmd/bard
 export PATH="$PWD:$PATH"
-(cd plugins && npm ci && npm run build)
 bard daemon
 ```
 

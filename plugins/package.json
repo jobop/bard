@@ -4,16 +4,19 @@
   "type": "module",
   "scripts": {
     "build": "node build.js",
-    "test": "node --test test.js"
+    "test": "node --test test.js",
+    "bundle": "node pack.js",
+    "test:package": "npm run build && bash package-test.sh"
   },
   "dependencies": {
     "@opentelemetry/api": "1.9.0",
     "@opentelemetry/core": "2.5.1",
-    "@opentelemetry/sdk-trace-base": "2.5.1",
     "@opentelemetry/otlp-exporter-base": "0.212.0",
-    "@opentelemetry/otlp-transformer": "0.212.0"
+    "@opentelemetry/otlp-transformer": "0.212.0",
+    "@opentelemetry/sdk-trace-base": "2.5.1"
   },
   "devDependencies": {
-    "esbuild": "0.27.4"
+    "esbuild": "0.27.4",
+    "yaml": "2.8.3"
   }
 }

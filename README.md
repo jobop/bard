@@ -2,7 +2,7 @@
 
 # Bard
 
-**Recover the evidence behind a coding agent’s handoff.**
+**Session discovery and on-demand retrieval across coding agents**
 
 English · [简体中文](README.zh-CN.md)
 
@@ -14,48 +14,68 @@ English · [简体中文](README.zh-CN.md)
 
 </div>
 
-A handoff says “retry gateway failures.” Does that include a suspended merchant returning 503? **Bard** lets the agent writing the client find the session where the gateway owner settled that question, fetch a verified snapshot and search for the exact rule.
+When several coding agents work together, requirements, design decisions and test results end up in separate sessions. A short handoff can leave the next agent investigating a constraint someone already resolved. Passing every transcript along consumes space the agent needs for its current task.
 
-Bard is a Go prototype for **DeepSeek Harness (dsh), OpenCode and Pi**. Each agent keeps its own session. Your orchestrator controls the work. Bard discovers potential sources from actual calls and puts the selected records on disk.
+**Bard helps a coding agent find the upstream sessions relevant to its current assignment and consult the original records on demand.** Plugins observe delegations and returned results to connect sessions automatically. The agent can inspect the sources, fetch a selected session to disk and use its existing search tools to read relevant passages.
+
+Bard supports **DeepSeek Harness (dsh), OpenCode and Pi**. Each tool keeps its native sessions, and you can keep your existing orchestration.
 
 ## Quick start
 
-Use Go 1.23+, Node.js 22+ and npm. Run the examples on Linux with Bash and OpenSSL 3.
+Run a separate server and daemon on one machine and connect an existing coding agent. You need Go 1.23+, Node.js 22+, npm and at least one harness with a configured model. Run the following commands from the repository root after cloning.
 
-```bash
+```sh
 git clone https://github.com/jobop/bard.git
 cd bard
 go build -o bard ./cmd/bard
-export PATH="$PWD:$PATH"
-(cd plugins && npm ci && npm run build)
 ```
 
-### Try a handoff without a model key
+### 1. Start the server
 
-```bash
-bash samples/run.sh serial swarm
-```
-
-The runner starts a temporary directory server, two daemons and an archive. It uses sample sessions and real OpenTelemetry events to check direct reads and recovery. Each arrow points from the current invocation to its direct upstreams. Run `bash samples/run.sh` for all 11 patterns. The [live and full runs](samples/full/README.md) require a model gateway.
-
-### Connect your agents
-
-Run `bard daemon` in the foreground. On one machine it includes an in-memory directory. No server configuration, role map or database is required. In another terminal at the repository root, add the repository to `PATH` again and load the plugin for each participating harness.
-
-| Harness | Load the plugin after building |
-| --- | --- |
-| Pi | Run `pi -e "$PWD/plugins/dist/pi.js"` from the repository root. |
-| OpenCode | Copy `plugins/dist/opencode.js` to `.opencode/plugins/bard.js` in the target project and restart OpenCode. |
-| dsh | Copy `plugins/dist/{package.json,dsh.js}` into the profile’s `node_modules/bard-otel/` directory. Register `bard-otel` in `cordis.patch.yml` with [the plugin configuration](docs/05-otel.md#启用). |
-
-Install the [Bard skill](skills/bard/SKILL.md) in the receiving harness. Start agents after the daemon. In the receiving agent’s instrumented shell, run the following commands, replacing `alice/fix` with a readable ID returned by `upstream`.
+Start the directory service in the first terminal and leave it running.
 
 ```sh
-bard upstream
-bard fetch alice/fix
+./bard server --auth none --listen 127.0.0.1:8080
 ```
 
-`fetch` returns JSON with a local `path`, format and content hash. Search that file for the missing decision and limit the excerpts returned to the model. If the list is empty, inspect `bard local` and `bard topology`. Two unrelated sessions on one machine have no upstream relationship by default.
+This configuration uses unauthenticated HTTP. Use it only on a trusted single-user machine. For multiple hosts, review [network and access settings](docs/08-trusted.md) first.
+
+### 2. Start the daemon on the harness host
+
+In a second terminal, connect the daemon to the server. Keep only the source flags you want to share. These are the default paths for each harness.
+
+```sh
+./bard daemon --server 127.0.0.1:8080 \
+  --pi-dir "$HOME/.pi/agent/sessions" \
+  --opencode-db "$HOME/.local/share/opencode/opencode.db" \
+  --dsh-dir "$HOME/.dsh/sessions"
+```
+
+For local use, you can replace steps 1 and 2 with `./bard daemon`. It embeds the directory and locates local sessions automatically.
+
+### 3. Install the plugin and skill, then start your harness
+
+In a third terminal, run `export PATH="$PWD:$PATH"` so the agent can invoke `bard`. Pick your harness below, install once and start a new session. The repository includes a [prebuilt npm package](plugins/README.md). Multiple harnesses on the same machine can share one daemon.
+
+| Harness | Install the plugin and skill | Start |
+| --- | --- | --- |
+| Pi | `npx --yes "file:$PWD/plugins/bard-otel-0.1.0.tgz" pi` | `pi` |
+| OpenCode | `npx --yes "file:$PWD/plugins/bard-otel-0.1.0.tgz" opencode` | `opencode` |
+| dsh | `npx --yes "file:$PWD/plugins/bard-otel-0.1.0.tgz" dsh` | `dsh headless "Describe this project"` |
+
+After installation you can switch to your project directory before launching the harness. Restart any running harness. The dsh installer defaults to the `headless` profile. Append the profile name to install into another one, for example `dsh tui`.
+
+### 4. Verify the connection
+
+Send a message in the harness, wait a few seconds and run this command from another terminal.
+
+```sh
+./bard topology
+```
+
+- Look for `stale: false` and an entry under `sessions` whose `harness` matches the tool you started.
+- For an entry with `readable: true`, use its key in `./bard fetch NODE/ALIAS`. The returned `path` points to the verified local session file.
+- To verify delegation, have an instrumented agent delegate work and ask the recipient to run `bard upstream` through its shell. Opening two independent windows creates no upstream edge. See the [collaboration examples](samples/README.md).
 
 ## How it works
 
@@ -87,7 +107,7 @@ Include the harness version, a minimal reproduction and the expected upstream se
 ```sh
 go vet ./...
 go test -race ./...
-(cd plugins && npm test)
+(cd plugins && npm ci && npm test && npm run test:package)
 bash samples/run.sh serial swarm
 ```
 

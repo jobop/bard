@@ -4,6 +4,8 @@ A 发起 B 和 C 时，两种执行方式的调用树相同。只有 A 在派发
 
 ## 启用
 
+日常使用建议通过[仓库内的预构建安装包](../plugins/README.md)安装插件与 Skill。已完成安装的用户可以跳过下方手动构建步骤，避免同一 Harness 重复加载插件。
+
 本机开发可直接运行 [bard daemon](08-trusted.md)，跳过 JSON 配置。先启动 Daemon，再启动 Harness。插件默认读取 Unix Socket 旁的 .otlp 文件，多实例可以设置 BARD_SOCKET 或显式指定 BARD_OTLP_PORT。
 
 已有跨机部署先升级所有 Server，再升级 Daemon，最后重新构建并安装插件。只更新 Server 无法过滤旧插件已经生成的 Shell Span。旧 Server 会拒绝新注册字段。在每个节点原有的 Daemon JSON 顶层添加以下字段，保留节点身份、证书和 Server 地址。
@@ -16,6 +18,8 @@ A 发起 B 和 C 时，两种执行方式的调用树相同。只有 A 在派发
 ```
 
 不配置监听时保持原行为。Daemon 嵌入官方 Collector OTLP HTTP Receiver，在同一端口接受 /v1/traces 和 /v1/logs 的 Protobuf 和 JSON。只允许回环 IP。插件使用 IPv4，端口需与本机配置一致。回环端口不鉴别本机进程，请在可信的单用户环境或隔离的网络命名空间内使用。多个本地 Daemon 分别使用不同端口。跨节点注册仍使用原有 mTLS。
+
+### 从源码构建并手动安装
 
 在仓库根目录执行以下命令。
 
