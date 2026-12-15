@@ -25,7 +25,7 @@ import (
 	"time"
 )
 
-func serve(mode, file, socket string, args []string) error {
+func serve(mode, file, socket string, args []string, setupMode string) error {
 	var c api.Config
 	standalone := mode == "daemon" && args == nil && file == ""
 	if standalone {
@@ -185,6 +185,12 @@ func serve(mode, file, socket string, args []string) error {
 			}
 			defer os.Remove(socket + ".otlp")
 		}
+		if err := startupSetup(setupMode); err != nil {
+			if setupMode != "prompt" {
+				return err
+			}
+			log.Printf("Bard setup: %v", err)
+		}
 		d.Run()
 
 		go func() {
@@ -217,6 +223,9 @@ func serve(mode, file, socket string, args []string) error {
 	}
 	return e
 }
+
+var version = "dev"
+
 func run() error {
 	sock := os.Getenv("BARD_SOCKET")
 	if sock == "" {
@@ -228,17 +237,41 @@ func run() error {
 	q := api.Query{Op: flag.Arg(0)}
 	f := flag.NewFlagSet(q.Op, flag.ContinueOnError)
 	switch q.Op {
+	case "version":
+		fmt.Println("bard", version)
+		return nil
+	case "doctor", "install", "uninstall":
+		return setup(q.Op, flag.Args()[1:], os.Stdin, os.Stdout)
 	case "daemon", "server", "archive":
-		if q.Op == "daemon" && flag.NArg() == 1 {
-			return serve(q.Op, "", sock, nil)
+		args := flag.Args()[1:]
+		policy := "prompt"
+		if q.Op == "daemon" {
+			var rest []string
+			for _, arg := range args {
+				if arg == "--auto-install" || arg == "--no-install" {
+					if policy != "prompt" {
+						return fmt.Errorf("choose one installation policy")
+					}
+					policy = "skip"
+					if arg == "--auto-install" {
+						policy = "install"
+					}
+				} else {
+					rest = append(rest, arg)
+				}
+			}
+			args = rest
+			if len(args) == 0 {
+				return serve(q.Op, "", sock, nil, policy)
+			}
 		}
-		if flag.NArg() > 1 && strings.HasPrefix(flag.Arg(1), "-") {
-			return serve(q.Op, "", sock, flag.Args()[1:])
+		if len(args) > 0 && strings.HasPrefix(args[0], "-") {
+			return serve(q.Op, "", sock, args, policy)
 		}
-		if flag.NArg() != 2 {
+		if len(args) != 1 {
 			return fmt.Errorf("expected a config file or startup flags")
 		}
-		return serve(q.Op, flag.Arg(1), sock, nil)
+		return serve(q.Op, args[0], sock, nil, policy)
 	case "upstream":
 		q.Current = flag.Arg(1)
 		if q.Current == "" {
@@ -274,7 +307,7 @@ func run() error {
 			return fmt.Errorf("unexpected fetch arguments")
 		}
 	default:
-		return fmt.Errorf("usage: bard [--socket PATH] server CONFIG | archive CONFIG | upload NODE/ALIAS | daemon [CONFIG | --server HOST:PORT] | local | topology | upstream [NODE/ALIAS [TRACE/SPAN]] | fetch NODE/ALIAS [--version HASH]")
+		return fmt.Errorf("usage: bard [--socket PATH] version | server CONFIG | archive CONFIG | upload NODE/ALIAS | daemon [--auto-install | --no-install] [CONFIG | --server HOST:PORT] | doctor | install [HARNESS...] | uninstall [HARNESS...] | local | topology | upstream [NODE/ALIAS [TRACE/SPAN]] | fetch NODE/ALIAS [--version HASH]")
 	}
 	client := &http.Client{Timeout: 110 * time.Second, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", sock)

@@ -2,7 +2,7 @@
 
 # Bard
 
-**跨 Coding Agent 的会话发现与按需读取**
+**面向多 Agent 协作的上下文管理**
 
 [English](README.md) · 简体中文
 
@@ -14,67 +14,80 @@
 
 </div>
 
-多个 Coding Agent 协作时，需求、设计决策和测试结果往往分散在不同工具的会话里。接手的 Agent 如果只拿到一段摘要，遇到遗漏的约束就得重新调查。把所有历史都塞进模型窗口，又会挤占当前任务需要的空间。
+多个 Agent 共同完成一项任务时，关键依据往往分散在各自的会话里。比如一个 Agent 负责调研，一个负责评估风险，另一个负责提出建议。写建议的 Agent 想核对某项风险判断的依据，交接摘要可能只保留了结论，而完整的调研记录又会占用大量上下文。
 
-**Bard 让接手的 Agent 找到与本次任务有关的上游会话，按需查阅原始记录。** 它通过插件观察实际委派和结果返回，自动建立会话之间的关系。Agent 可以先查看来源，再把选中的会话下载到本地，用已有的搜索工具读取相关片段。
+**Bard 帮助 Agent 发现与当前任务相关的上游会话，按需查阅原始记录。** 插件观察任务委派和结果返回，自动关联会话。接手的 Agent 可以先查看来源，再把选中的会话下载到本地，检索需要的片段。
 
-Bard 支持 **DeepSeek Harness（dsh）、OpenCode 和 Pi**。每个工具继续保存自己的原生会话，你可以沿用现有的任务编排方式。
+Bard 目前支持 **DeepSeek Harness（dsh）、OpenCode 和 Pi**。每个 Agent 继续使用自己的原生会话，团队可以沿用现有的任务编排方式。
 
 ## 快速开始
 
-下面在同一台机器上启动独立的 Server 和 Daemon，并接入一个已有的 Coding Agent。需要 Go 1.23+、Node.js 22+、npm，以及至少一个已配置模型的 Harness。后续命令都从仓库根目录执行。
+从 [GitHub Releases](https://github.com/jobop/bard/releases) 下载 Linux 或 macOS 压缩包。Intel 和 AMD 处理器选 `amd64`，Apple 芯片和 ARM64 Linux 选 `arm64`。用 `SHA256SUMS` 核对文件，解压后将 `bard` 放到 Agent 能找到的 `PATH` 目录中，运行 `bard version` 查看版本。
+
+也可以用 Go 1.23+ 从源码构建。
 
 ```sh
 git clone https://github.com/jobop/bard.git
 cd bard
 go build -o bard ./cmd/bard
+export PATH="$PWD:$PATH"
 ```
 
-### 1. 启动 Server
+### 本机启动
+
+```sh
+bard daemon
+```
+
+在可信的单用户机器上，Daemon 内置目录服务。它会从 PATH 和用户配置目录查找 Pi、OpenCode 和 dsh（headless），首次在交互式终端启动时列出待安装的插件和 Skill。输入 `y` 后，Bard 从二进制内置资源安装，不需要 npm、Git 或联网。已有同版本文件会复用，遇到本地修改会提示冲突。
+
+保持 Daemon 运行，在另一终端进入项目，启动 `pi`、`opencode` 或 `dsh headless "介绍一下这个项目"`。安装后需要重启已运行的 Harness。各 Harness 仍需自行安装并配置模型。
+
+| 命令 | 用途 |
+| --- | --- |
+| `bard doctor` | 只检查接入文件，不验证模型或实时连接 |
+| `bard install pi` | 单独安装或更新 Pi，也可指定 opencode 或 dsh |
+| `bard daemon --auto-install` | 在无人值守的沙箱里安装检测到的组件后启动 |
+| `bard daemon --no-install` | 跳过接入检查 |
+| `bard uninstall pi` | 移除由 Bard 管理且内容未变的文件，省略名称可卸载全部 |
+
+非交互式启动默认跳过安装。其他 dsh profile 可用[独立安装包](plugins/README.md)。已安装的外部文件不纳入 Bard 的卸载范围。
+
+### 可选部署方式：独立 Server
+
+以下两步替代上面的单机启动命令。在同一台机器的两个终端分别执行，之后照常启动 Harness。
+
+#### 1. 启动 Server
 
 在第一个终端启动目录服务，保持进程运行。
 
 ```sh
-./bard server --auth none --listen 127.0.0.1:8080
+bard server --auth none --listen 127.0.0.1:8080
 ```
 
 此配置使用明文 HTTP 且无认证，仅限可信单用户环境。跨机部署请先阅读[网络与访问配置](docs/08-trusted.md)。
 
-### 2. 启动 Harness 所在机器上的 Daemon
+#### 2. 启动 Harness 所在机器上的 Daemon
 
 在第二个终端连接 Server。保留你希望共享的会话来源，删掉其余参数。以下路径为三个工具的默认值。
 
 ```sh
-./bard daemon --server 127.0.0.1:8080 \
+bard daemon --server 127.0.0.1:8080 \
   --pi-dir "$HOME/.pi/agent/sessions" \
   --opencode-db "$HOME/.local/share/opencode/opencode.db" \
   --dsh-dir "$HOME/.dsh/sessions"
 ```
 
-只在本机使用时，可以用一条 `./bard daemon` 代替前两步。它内置目录服务，自动定位本机会话，无需单独启动 Server。
-
-### 3. 安装插件和 Skill，启动 Harness
-
-在第三个终端执行 `export PATH="$PWD:$PATH"`，让 Agent 能调用 `bard`。从下表选择所用工具，先安装一次，再启动新会话。仓库已包含[预构建的 npm 包](plugins/README.md)，同一台机器上的多个 Harness 可以共用一个 Daemon。
-
-| Harness | 安装插件和 Skill | 启动 |
-| --- | --- | --- |
-| Pi | `npx --yes "file:$PWD/plugins/bard-otel-0.1.0.tgz" pi` | `pi` |
-| OpenCode | `npx --yes "file:$PWD/plugins/bard-otel-0.1.0.tgz" opencode` | `opencode` |
-| dsh | `npx --yes "file:$PWD/plugins/bard-otel-0.1.0.tgz" dsh` | `dsh headless "介绍一下这个项目"` |
-
-安装后可切换到自己的项目目录再启动 Harness。已运行的 Harness 需要重启。dsh 默认安装到 `headless`，使用其他 profile 时在安装命令末尾加上名称，例如 `dsh tui`。
-
-### 4. 验证接入
+### 验证接入
 
 在 Harness 里发送一条消息，等几秒后在另一个终端运行以下命令。
 
 ```sh
-./bard topology
+bard topology
 ```
 
 - `stale: false` 表示目录缓存有效。`sessions` 中的 `harness` 应与启动的工具一致。
-- 找到 `readable: true` 的记录，把它在 `sessions` 中的键代入 `./bard fetch NODE/ALIAS`。返回的 `path` 是已校验的本地会话文件。
+- 找到 `readable: true` 的记录，把它在 `sessions` 中的键代入 `bard fetch NODE/ALIAS`。返回的 `path` 是已校验的本地会话文件。
 - 要验证协作关系，让接入 Bard 的 Agent 委派任务，再让接手方通过 Shell 执行 `bard upstream`。单独打开两个窗口不会自动建立上下游关系。可参考[协作样例](samples/README.md)。
 
 ## 工作原理
@@ -110,3 +123,9 @@ bash samples/run.sh serial swarm
 ```
 
 论文按对应章节维护在 [book/zh](book/zh) 和 [book/en](book/en)，调整目录时请同步更新 [SUMMARY.md](book/SUMMARY.md)。[GitBook Git Sync 配置](.gitbook.yaml)指向 `book/`，连接时选择 `main` 分支。[PDF 和 HTML](docs/editions) 按版本保存。
+
+### 发布版本
+
+在要发布的提交上创建并推送新标签，例如 `v1.2.3`。[发布流水线](.github/workflows/release.yml) 通过 Go 和插件测试后，会自动发布四个内置插件和 Skill 的压缩包、SHA-256 校验文件及更新说明。`v1.2.3-rc.1` 这类标签会创建预发布版本，保留当前稳定版的 Latest 标记。
+
+在 Linux 上运行 `bash scripts/release.sh v1.2.3 dist` 可以只做本地打包。输出目录应为空。

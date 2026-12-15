@@ -2,7 +2,7 @@
 
 # Bard
 
-**Session discovery and on-demand retrieval across coding agents**
+**Context management for multi-agent systems**
 
 English · [简体中文](README.zh-CN.md)
 
@@ -14,67 +14,80 @@ English · [简体中文](README.zh-CN.md)
 
 </div>
 
-When several coding agents work together, requirements, design decisions and test results end up in separate sessions. A short handoff can leave the next agent investigating a constraint someone already resolved. Passing every transcript along consumes space the agent needs for its current task.
+When agents work together, the evidence behind a decision often spans several sessions. One agent might research a topic, another assess the risks and a third make a recommendation. The third agent needs to check the basis for a risk assessment. The handoff may contain only the conclusion, while the full research history could fill its context window.
 
-**Bard helps a coding agent find the upstream sessions relevant to its current assignment and consult the original records on demand.** Plugins observe delegations and returned results to connect sessions automatically. The agent can inspect the sources, fetch a selected session to disk and use its existing search tools to read relevant passages.
+**Bard helps agents find relevant upstream sessions and consult the original records on demand.** Plugins observe task delegation and returned results to connect sessions automatically. An agent can review the available sources, download a selected session and search it locally for the passages it needs.
 
-Bard supports **DeepSeek Harness (dsh), OpenCode and Pi**. Each tool keeps its native sessions, and you can keep your existing orchestration.
+Bard currently integrates with **DeepSeek Harness (dsh), OpenCode and Pi**. Each agent keeps its native sessions, and you can keep your existing orchestration.
 
 ## Quick start
 
-Run a separate server and daemon on one machine and connect an existing coding agent. You need Go 1.23+, Node.js 22+, npm and at least one harness with a configured model. Run the following commands from the repository root after cloning.
+Download the archive for Linux or macOS from [GitHub Releases](https://github.com/jobop/bard/releases). Choose `amd64` for Intel or AMD processors and `arm64` for Apple silicon or ARM64 Linux. Verify the archive against `SHA256SUMS`, extract it and put `bard` on the PATH used by your agent. Run `bard version` to check the installed version.
+
+You can also build from source with Go 1.23+.
 
 ```sh
 git clone https://github.com/jobop/bard.git
 cd bard
 go build -o bard ./cmd/bard
+export PATH="$PWD:$PATH"
 ```
 
-### 1. Start the server
+### Run locally
+
+```sh
+bard daemon
+```
+
+On a trusted single-user machine the daemon embeds a directory. It checks PATH and user configuration directories for Pi, OpenCode and dsh (headless). In an interactive terminal it lists pending plugins and skills. Enter `y` to install the embedded files offline without npm or Git. Identical files are reused and local changes are reported as conflicts.
+
+Leave the daemon running. In another terminal, open your project and run `pi`, `opencode` or `dsh headless "Describe this project"`. Restart any harness already running. You still need to install your harness and configure its model separately.
+
+| Command | Purpose |
+| --- | --- |
+| `bard doctor` | Check installation files without testing model or live connections |
+| `bard install pi` | Install or update Pi, or specify opencode or dsh |
+| `bard daemon --auto-install` | Install detected integrations before starting in an unattended sandbox |
+| `bard daemon --no-install` | Skip setup |
+| `bard uninstall pi` | Remove unmodified Bard-managed files. Omit the name to remove all managed integrations. |
+
+Noninteractive starts skip installation by default. Other dsh profiles can use the [standalone package](plugins/README.md). Bard leaves externally installed files in place.
+
+### Optional separate server
+
+Use these two commands in separate terminals on the same machine in place of the standalone daemon above. Then launch your harness as usual.
+
+#### 1. Start the server
 
 Start the directory service in the first terminal and leave it running.
 
 ```sh
-./bard server --auth none --listen 127.0.0.1:8080
+bard server --auth none --listen 127.0.0.1:8080
 ```
 
 This configuration uses unauthenticated HTTP. Use it only on a trusted single-user machine. For multiple hosts, review [network and access settings](docs/08-trusted.md) first.
 
-### 2. Start the daemon on the harness host
+#### 2. Start the daemon on the harness host
 
 In a second terminal, connect the daemon to the server. Keep only the source flags you want to share. These are the default paths for each harness.
 
 ```sh
-./bard daemon --server 127.0.0.1:8080 \
+bard daemon --server 127.0.0.1:8080 \
   --pi-dir "$HOME/.pi/agent/sessions" \
   --opencode-db "$HOME/.local/share/opencode/opencode.db" \
   --dsh-dir "$HOME/.dsh/sessions"
 ```
 
-For local use, you can replace steps 1 and 2 with `./bard daemon`. It embeds the directory and locates local sessions automatically.
-
-### 3. Install the plugin and skill, then start your harness
-
-In a third terminal, run `export PATH="$PWD:$PATH"` so the agent can invoke `bard`. Pick your harness below, install once and start a new session. The repository includes a [prebuilt npm package](plugins/README.md). Multiple harnesses on the same machine can share one daemon.
-
-| Harness | Install the plugin and skill | Start |
-| --- | --- | --- |
-| Pi | `npx --yes "file:$PWD/plugins/bard-otel-0.1.0.tgz" pi` | `pi` |
-| OpenCode | `npx --yes "file:$PWD/plugins/bard-otel-0.1.0.tgz" opencode` | `opencode` |
-| dsh | `npx --yes "file:$PWD/plugins/bard-otel-0.1.0.tgz" dsh` | `dsh headless "Describe this project"` |
-
-After installation you can switch to your project directory before launching the harness. Restart any running harness. The dsh installer defaults to the `headless` profile. Append the profile name to install into another one, for example `dsh tui`.
-
-### 4. Verify the connection
+### Verify the connection
 
 Send a message in the harness, wait a few seconds and run this command from another terminal.
 
 ```sh
-./bard topology
+bard topology
 ```
 
 - Look for `stale: false` and an entry under `sessions` whose `harness` matches the tool you started.
-- For an entry with `readable: true`, use its key in `./bard fetch NODE/ALIAS`. The returned `path` points to the verified local session file.
+- For an entry with `readable: true`, use its key in `bard fetch NODE/ALIAS`. The returned `path` points to the verified local session file.
 - To verify delegation, have an instrumented agent delegate work and ask the recipient to run `bard upstream` through its shell. Opening two independent windows creates no upstream edge. See the [collaboration examples](samples/README.md).
 
 ## How it works
@@ -112,3 +125,9 @@ bash samples/run.sh serial swarm
 ```
 
 For paper edits, update the paired Markdown chapters in [book/en](book/en) and [book/zh](book/zh) and keep [SUMMARY.md](book/SUMMARY.md) in sync. [GitBook Git Sync](.gitbook.yaml) reads the book from `book/` on `main`. The [PDF and HTML editions](docs/editions) are versioned snapshots.
+
+### Publishing a release
+
+Push a new tag such as `v1.2.3` on the commit to ship. The [release workflow](.github/workflows/release.yml) tests Go and the plugins, then publishes four archives with the bundled plugins and Skill, SHA-256 checksums and generated release notes. Tags such as `v1.2.3-rc.1` create a prerelease and leave the latest stable release unchanged.
+
+To build locally without publishing, run `bash scripts/release.sh v1.2.3 dist` on Linux with an empty output directory.
