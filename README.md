@@ -107,6 +107,7 @@ bard topology
 
 | Goal | Start here |
 | --- | --- |
+| Read the article | [An agent handoff should leave a trail back to the evidence](docs/articles/en.md) · [中文版](docs/articles/zh-CN.md) |
 | Understand the design | [English paper](book/en/README.md) · [中文论文](book/zh/README.md) · [Downloads](book/README.md) |
 | Explore the protocols | [Discovery](docs/01-topology.md) · [Transfer](docs/02-transfer.md) · [Agent CLI](docs/03-agent.md) |
 | Deploy across machines | [Local and trusted modes](docs/08-trusted.md) · [Archive before teardown](docs/06-auto-publish.md) · [MySQL cluster](docs/04-cluster.md) |

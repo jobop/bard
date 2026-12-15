@@ -107,6 +107,7 @@ bard topology
 
 | 目标 | 阅读入口 |
 | --- | --- |
+| 阅读文章 | [多个 Agent 接力，别让摘要成为唯一的证据](docs/articles/zh-CN.md) · [English](docs/articles/en.md) |
 | 理解设计 | [中文论文](book/zh/README.md) · [English paper](book/en/README.md) · [双语下载](book/README.md) |
 | 了解协议 | [拓扑发现](docs/01-topology.md) · [快照传输](docs/02-transfer.md) · [Agent CLI](docs/03-agent.md) |
 | 跨机部署 | [本机与可信网络](docs/08-trusted.md) · [沙箱销毁前归档](docs/06-auto-publish.md) · [MySQL 集群](docs/04-cluster.md) |
