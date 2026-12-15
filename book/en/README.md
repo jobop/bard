@@ -440,7 +440,7 @@ A working system therefore needs to distinguish three concepts.
 
 Causality also places a time boundary on session content.
 
-Suppose B returns a result after writing entry 20 and later adds another 10 entries.
+Suppose B returns a result after writing entry 20. A receives the result and assigns a task to C. B then adds another ten entries to the same session.
 
 To reconstruct the evidence available when C accepted the assignment, C would strictly need the historical state at entry 20.
 
@@ -812,7 +812,7 @@ Bard uses content hashes to determine whether a cached file is still valid.
 
 If the remote content is unchanged, the consumer reuses its local file.
 
-When content changes, the consumer retrieves a complete snapshot and replaces its cache after verifying the new file.
+Appending entries upstream does not trigger a push of session content. When the consumer next requests the latest content, it fetches a complete snapshot if the hash has changed and verifies the file before updating the cache.
 
 This simplifies version management and avoids duplicate transfers of identical data.
 
@@ -1198,11 +1198,15 @@ Future work could compare three approaches.
 
 The comparison should consistently measure task accuracy, total tokens, peak window usage, tool calls and end-to-end execution time.
 
-### Reconstructing causal history more precisely
+### Reusing a session can expose later evidence to an earlier task
 
-The system identifies causal relationships between invocations, while session content generally follows a latest-snapshot replacement policy.
+**Bard uses happens-before to identify candidate upstreams for each invocation. It does not freeze their session contents when a task is assigned.**
 
-Exact reconstruction of historical judgments requires further investigation of session event boundaries, incremental records and retention of historical snapshots.
+Suppose B returns a result to A after writing entry 20. A then assigns a task to C, making B a candidate upstream for C. While working on an unrelated task, B adds ten entries to the same session. If C first reads the session after that update, it may see all 30 entries. C can identify the right source and still mistake a later revision of a rule for the rule in force at the first handoff.
+
+Now suppose A calls B again, receives the new result and assigns another task to C. The revised rule may be relevant to this second assignment. The two invocations can point to the same session yet require evidence from different points in its history.
+
+To limit storage costs, Bard retrieves the latest available snapshot on demand by default. A content hash can verify the retrieved file. On its own, it cannot establish that a particular entry existed at handoff. Auditing or reproducing a past decision requires preserving the snapshot at handoff or recording a boundary from which the original data can reproduce that version.
 
 ## Conclusion
 

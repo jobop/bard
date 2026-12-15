@@ -725,7 +725,7 @@ h1,h2,h3,h4,.part,strong,th{font-weight:700}p strong{color:#075e57}
 <p><strong>The current invocation should be the unit of observation for context discovery.</strong></p>
 <h2>4.5 Causality and historical versions</h2>
 <p>Causality also places a time boundary on session content.</p>
-<p>Suppose B returns a result after writing entry 20 and later adds another 10 entries.</p>
+<p>Suppose B returns a result after writing entry 20. A receives the result and assigns a task to C. B then adds another ten entries to the same session.</p>
 <p>To reconstruct the evidence available when C accepted the assignment, C would strictly need the historical state at entry 20.</p>
 <p>Reading the latest 30 entries could introduce information produced later.</p>
 <p>Content versions and causality therefore address different questions.</p>
@@ -1115,7 +1115,7 @@ h1,h2,h3,h4,.part,strong,th{font-weight:700}p strong{color:#075e57}
 <p>When only the latest available content matters, keeping a full historical version for every session change is unnecessary.</p>
 <p>Bard uses content hashes to determine whether a cached file is still valid.</p>
 <p>If the remote content is unchanged, the consumer reuses its local file.</p>
-<p>When content changes, the consumer retrieves a complete snapshot and replaces its cache after verifying the new file.</p>
+<p>Appending entries upstream does not trigger a push of session content. When the consumer next requests the latest content, it fetches a complete snapshot if the hash has changed and verifies the file before updating the cache.</p>
 <p>This simplifies version management and avoids duplicate transfers of identical data.</p>
 <p>The tradeoff is that the system can provide only the currently available content. A hash cannot recover overwritten historical state.</p>
 <h1 id="c11">4. Giving agents sessions as external material</h1>
@@ -1554,9 +1554,11 @@ h1,h2,h3,h4,.part,strong,th{font-weight:700}p strong{color:#075e57}
 <li>Multiple agents using summaries and on-demand access to original records.</li>
 </ul>
 <p>The comparison should consistently measure task accuracy, total tokens, peak window usage, tool calls and end-to-end execution time.</p>
-<h2>Reconstructing causal history more precisely</h2>
-<p>The system identifies causal relationships between invocations, while session content generally follows a latest-snapshot replacement policy.</p>
-<p>Exact reconstruction of historical judgments requires further investigation of session event boundaries, incremental records and retention of historical snapshots.</p>
+<h2>Reusing a session can expose later evidence to an earlier task</h2>
+<p><strong>Bard uses happens-before to identify candidate upstreams for each invocation. It does not freeze their session contents when a task is assigned.</strong></p>
+<p>Suppose B returns a result to A after writing entry 20. A then assigns a task to C, making B a candidate upstream for C. While working on an unrelated task, B adds ten entries to the same session. If C first reads the session after that update, it may see all 30 entries. C can identify the right source and still mistake a later revision of a rule for the rule in force at the first handoff.</p>
+<p>Now suppose A calls B again, receives the new result and assigns another task to C. The revised rule may be relevant to this second assignment. The two invocations can point to the same session yet require evidence from different points in its history.</p>
+<p>To limit storage costs, Bard retrieves the latest available snapshot on demand by default. A content hash can verify the retrieved file. On its own, it cannot establish that a particular entry existed at handoff. Auditing or reproducing a past decision requires preserving the snapshot at handoff or recording a boundary from which the original data can reproduce that version.</p>
 <h1 id="c19">Conclusion</h1>
 <p>Multi-agent systems divide complex tasks into relatively independent execution processes.</p>
 <p>This division also scatters context.</p>
