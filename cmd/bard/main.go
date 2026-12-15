@@ -60,6 +60,9 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 			return errors.New("invalid trailing config data")
 		}
 	}
+	if mode != "daemon" && c.TopologyScope != "" {
+		return errors.New("topologyScope belongs on the daemon")
+	}
 	if mode != "server" && len(c.TopologyFilters) > 0 {
 		return errors.New("topologyFilters belong on the server")
 	}
@@ -199,6 +202,7 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		if e != nil {
 			return e
 		}
+		defer d.Close()
 		if !standalone {
 			handler = http.HandlerFunc(d.Remote)
 			if err := d.RecoverTopology(socket + ".topology"); err != nil {
@@ -209,7 +213,7 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 			return err
 		}
 		if c.OTLPListen != "" || len(c.Sessions) > 0 {
-			if err := d.Discovery.Recover(socket + ".state"); err != nil {
+			if err := d.RecoverSources(socket); err != nil {
 				return err
 			}
 		}
@@ -355,9 +359,13 @@ func run() error {
 		}
 	case "topology":
 		timeout = 3 * time.Second
+		f.StringVar(&q.Session, "session", "", "look up a session and its incoming calls on the registry")
 		f.StringVar(&q.Since, "since", "", "cached graph version")
 		if e := f.Parse(flag.Args()[1:]); e != nil {
 			return e
+		}
+		if f.NArg() != 0 || q.Session != "" && (!api.ValidID(q.Session) || q.Since != "") {
+			return errors.New("expected topology [--session NODE/ALIAS | --since VERSION]")
 		}
 	case "finalize":
 		q.Session = flag.Arg(1)
@@ -396,11 +404,50 @@ func run() error {
 			return fmt.Errorf("unexpected fetch arguments")
 		}
 	default:
-		return fmt.Errorf("usage: bard [--socket PATH] version | receipt | server CONFIG | archive CONFIG | upload NODE/ALIAS | finalize NODE/ALIAS (--call TRACE/SPAN | --snapshot-only) [--timeout 45s] | daemon [--metadata KEY=VALUE] [--auto-install | --no-install] [CONFIG | --server HOST:PORT] | doctor | install [HARNESS...] | uninstall [HARNESS...] | local | topology | upstream [NODE/ALIAS [TRACE/SPAN]] | fetch NODE/ALIAS [--version HASH]")
+		return fmt.Errorf("usage: bard [--socket PATH] version | receipt | server CONFIG | archive CONFIG | upload NODE/ALIAS | finalize NODE/ALIAS (--call TRACE/SPAN | --snapshot-only) [--timeout 45s] | daemon [--metadata KEY=VALUE] [--auto-install | --no-install] [CONFIG | --server HOST:PORT] | doctor | install [HARNESS...] | uninstall [HARNESS...] | local | topology [--session NODE/ALIAS | --since VERSION] | upstream [NODE/ALIAS [TRACE/SPAN]] | fetch NODE/ALIAS [--version HASH]")
+	}
+	// A shell inside a delegated task should not accidentally enumerate
+	// another task on its daemon. This is a scope default, not authentication.
+	if active := harness.Invocation(); active != "" {
+		switch q.Op {
+		case "local":
+			return errors.New("node inventory unavailable in an invocation; use bard upstream")
+		case "topology":
+			if q.Session != "" || q.Since != "" {
+				return errors.New("node diagnostics unavailable in an invocation; use bard upstream")
+			}
+			q.Op = "upstream"
+			q.Invocation = active
+		case "upstream", "fetch":
+			if q.Invocation != "" && q.Invocation != active {
+				return errors.New("invocation mismatch")
+			}
+			q.Invocation = active
+		}
 	}
 	client := &http.Client{Timeout: timeout, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", sock)
 	}}}
+	if q.Op == "topology" {
+		// Keep a short first-byte deadline, then stream large exports to stdout.
+		client.Transport.(*http.Transport).ResponseHeaderTimeout = timeout
+		client.Timeout = 110 * time.Second
+		b, err := json.Marshal(q)
+		if err != nil {
+			return err
+		}
+		resp, err := client.Post("http://localhost/", "application/json", bytes.NewReader(b))
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			msg, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
+			return errors.New(strings.TrimSpace(string(msg)))
+		}
+		_, err = io.Copy(os.Stdout, resp.Body)
+		return err
+	}
 	var result json.RawMessage
 	if e := api.Call(client, "http://localhost/", q, &result); e != nil {
 		return e

@@ -96,7 +96,7 @@ func TestCacheExpiryAndDelayedBuilder(t *testing.T) {
 	s.responses.begin(flight)
 	localRequest(t, s, "a", "/register", `{"address":"localhost:9001","sessions":{"a/job":{"harness":"pi","provider":"pi","count":1,"version":"`+api.Digest(nil)+`"}}}`, 200)
 	current := readTopology(t, s, "b", "")
-	s.renderTopology(httptest.NewRecorder(), "b", "test", false, time.Now().Unix(), old, nil, flight, true)
+	s.renderTopology(httptest.NewRecorder(), "b", "test", false, time.Now().Unix(), old, nil, flight, true, nil)
 	if len(s.responses.building) > 0 || !readTopology(t, s, "b", current.Version).Unchanged || readTopology(t, s, "c", "").Sessions["a/job"].Address != "localhost:9001" {
 		t.Fatal("late builder replaced the new view")
 	}

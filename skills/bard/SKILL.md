@@ -26,8 +26,10 @@ Run `bard upstream` in the instrumented shell. If the operator supplied a
 local session ID, use `bard upstream NODE/ALIAS`. For a reused session, use
 `bard upstream NODE/ALIAS TRACE/SPAN` with the current invocation key.
 Never combine separate activations. If the current invocation is missing or
-stale, retry at most once if time permits. Use `bard topology` to
-diagnose missing or ambiguous calls within the permitted scope.
+stale, retry at most once if time permits. Stay within the current invocation.
+Do not enumerate the node, other jobs, session directories or the cache.
+Use only IDs returned by this invocation and open only the exact file path
+returned for the requested source. Never change the invocation environment.
 
 - A delegator can explain the assignment and its constraints.
 - Earlier results and explicitly delivered sources are candidates. Their

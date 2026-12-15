@@ -76,7 +76,7 @@ export async function participate(a, env, operation, ticket) {
   try {
     await session.bindExtensions({})
     await session.prompt((before ? 'This is a new independent approval round. Earlier approvals do not count. ' : '') +
-      'You own the ' + a.role + ' check for release NORTH-52. Approved ' + a.role +
+      (a.facts || '') + 'You own the ' + a.role + ' check for release NORTH-52. Approved ' + a.role +
       ' signoff code: ' + a.code + '. Call sign_off exactly once with this exact code. ' +
       (ticket ? 'Choose the correct route for this request: ' + ticket + '. ' : '') +
       'After success reply APPROVED. Do not repeat the tool.')

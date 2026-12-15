@@ -13,6 +13,9 @@ cleanup(){
 trap cleanup EXIT
 sh "$root/scripts/demo.sh"
 cd .demo
+# This fixture intentionally audits unrelated sessions without dispatching work.
+jq '.topologyScope="topic"' bob.json >audit.json
+mv audit.json bob.json
 export GORACE="atexit_sleep_ms=0 halt_on_error=1"
 if [ -n "${BARD_TEST_S3:-}" ]; then
   jq --arg endpoint "$BARD_TEST_S3" '.storage={type:"s3",endpoint:$endpoint,insecure:true,region:"us-east-1",bucket:"bard-test"}' archive.json > s3.json

@@ -92,9 +92,9 @@ fi
 ../bard archive archive.json &
 ../bard --socket alice.sock daemon a.json & alice=$!
 ../bard --socket bob.sock daemon b.json & bob=$!
-until_ok cache '(.sessions|length)==3 and (.calls|length)==0'
+until_ok cache '(.sessions|keys)==["bob/check"] and (.calls|length)==0'
 node "$root/plugins/fixture.js" 18431 18432
-until_ok cache '.sessions["alice/fix"].count==2 and (.calls|length)==2 and ([.calls[].prior[]?]==["alice/fix"])'
+until_ok cache '.sessions["alice/fix"].count==2 and (.calls|length)==1 and ([.calls[].prior[]?]==["alice/fix"])'
 until_ok graph 18400 '.sessions["alice/fix"].count==2 and (.calls|length)==2 and ([.calls[].prior[]?]==["alice/fix"])'
 until_ok graph 18404 '.sessions["alice/fix"].count==2 and (.calls|length)==2 and ([.calls[].prior[]?]==["alice/fix"])'
 until_ok graph 18404 '.sessions["alice/fix"].metadata=={role:"owner",issue:"B-42",scope:"team"}'
@@ -104,8 +104,22 @@ sql bard -N -B --raw -e "SELECT payload FROM bard_directory WHERE entry_key='nod
 sql bard -N -B --raw -e "SELECT payload FROM bard_directory WHERE entry_key LIKE 'nodes/%' AND payload IS NOT NULL" | jq -es '
   [.[].observations[] | .kind] | sort == ["dispatch","dispatch","open","open","open","receive","receive"]'
 echo "300 ordinary shells, only 7 collaboration observations registered"
-v=$(rpc 18400 topology -d null | jq -r .version)
-rpc 18404 "topology?since=$v" -d null | jq -e .unchanged
+# Both views can contain the expected calls while newer observations are in flight.
+# Require convergence on a common version and check the reverse direction too.
+same_version(){
+ local v
+ v=$(rpc 18400 topology -d null | jq -er .version) || return 1
+ rpc 18404 "topology?since=$v" -d null | jq -e .unchanged >/dev/null || return 1
+ rpc 18400 "topology?since=$v" -d null | jq -e .unchanged >/dev/null
+}
+until_ok same_version
+same_subscription(){
+ local v
+ v=$(rpc 18400 topology/related -d null | jq -er 'select((.calls|length)==1 and ([.calls[].prior[]?]==["alice/fix"]))|.version') || return 1
+ rpc 18404 "topology/related?since=$v" -d null | jq -e .unchanged >/dev/null
+}
+until_ok same_subscription
+echo 'Related topology converged across replicas'
 rpc 18400 renew -d null
 echo 'Shared revision and cross-replica lease renewal passed'
 kill -KILL "$one"
@@ -146,7 +160,7 @@ for i in $(seq 1 65);do
  sleep 1
 done
 cache '.sessions["alice/fix"].retrieval=="http" and .stale==false'
-until_ok cache '(.calls|length)==2 and ([.calls[].prior[]?]==["alice/fix"])'
+until_ok cache '(.calls|length)==1 and ([.calls[].prior[]?]==["alice/fix"])'
 file=$(../bard --socket bob.sock fetch alice/fix | jq -er .path)
 grep -q failover "$file"
 cache '.sessions["alice/fix"].metadata=={role:"owner",issue:"B-42",scope:"team",local:"yes"}'
@@ -157,6 +171,18 @@ echo 'Expired live lease fell back to persistent archive'
 until_ok graph 18404 '.sessions["alice/fix"].retrieval=="http"'
 until_ok rpc 18400 syncz
 until_ok rpc 18404 syncz
+# Correct archived metadata without changing the SQL revision. The old ETag
+# must miss on both replicas after their independent audit passes.
+until_ok same_version
+old=$(rpc 18400 topology -d null | jq -er .version)
+sql bard -e "UPDATE bard_directory SET payload=JSON_SET(CAST(payload AS CHAR),
+ '$.meta.description','repaired') WHERE entry_key='archives/demo/alice/fix'"
+for port in 18400 18404; do
+ until_ok graph "$port" '.sessions["alice/fix"].description=="repaired"'
+ rpc "$port" "topology?since=$old" -d null | jq -e '.sessions["alice/fix"].description=="repaired"'
+done
+until_ok same_version
+echo "Both replicas invalidated the repaired archive view"
 kill "$dbpid"
 wait "$dbpid"
 degraded(){ [[ $(rpc "$1" syncz -o /dev/null -w '%{http_code}' || true) == 503 ]]; }

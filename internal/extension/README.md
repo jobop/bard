@@ -10,6 +10,8 @@ Use `set` and `filter` for simple rules. To implement a custom rule, add a Go fi
 | `topologyFilters` | `server` | Requester's redacted view after causal discovery |
 | `topologyPostprocessors` | `daemon` | Downloaded view before the cache swap |
 
+Use `RegisterRowProcessor` for deterministic annotations and filters that depend only on the current session and configuration. The daemon invokes these processors on changed rows independently. A processor that inspects other sessions or edits calls must use `RegisterProcessor`, which keeps the whole-view protocol and its 128 MiB limit on the daemon. Server processors still receive the authorized view.
+
 For example, copy the publishing node into each report and let readers display its project in the description.
 
 ```go

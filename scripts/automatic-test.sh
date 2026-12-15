@@ -36,7 +36,7 @@ poll(){
 ../bard daemon b.cfg & bob=$!;pids="$pids $bob"
 poll '(.sessions|length)==0'
 node "$root/plugins/fixture.js" 21431 21432
-ready='(.calls|length)==2 and ([.sessions[] |select(.retrieval=="http")]|length)==2'
+ready='(.calls|length)==1 and ([.sessions[] |select(.retrieval=="http")]|length)==2'
 poll "$ready"
 # Check archive-only recovery, not the registry's private catalog format.
 call=$(../bard topology | jq -er '.calls |to_entries[]|select(.value.callee|startswith("bob/"))|.key')
@@ -49,9 +49,10 @@ kill "$server" "$alice" "$bob"
 wait "$server";wait "$alice";wait "$bob"
 pids="$store"
 ../bard server server.json & pids="$pids $!"
-export BARD_SOCKET=$PWD/cold.sock BARD_INVOCATION=$call
+export BARD_SOCKET=$PWD/cold.sock
 ../bard daemon b.cfg & pids="$pids $!"
 poll "$ready"
+export BARD_INVOCATION=$call
 id=$(../bard upstream | jq -er '.sessions | to_entries[] | select(.value.harness=="dsh" and .value.description=="Release owner" and .value.metadata=={role:"owner",project:"demo"} and .value.readable)|.key')
 file=$(../bard fetch "$id" | jq -er 'select(.cached==false)|.path')
 cmp source/fix/session.v4.jsonl "$file"

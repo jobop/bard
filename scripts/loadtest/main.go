@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"github.com/jobop/bard/internal/api"
 	"io"
 	"log"
 	"net/http"
@@ -22,12 +23,14 @@ var client = &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{M
 var size = flag.Int("nodes", 128, "single-session publishers")
 var duration = flag.Duration("duration", 6*time.Second, "measurement time per phase")
 var concurrency = flag.Int("workers", 32, "closed-loop workers")
-var phases = flag.String("phases", "register,renew,full,cached,mixed", "comma-separated workloads")
+var phases = flag.String("phases", "register,delta,renew,full,cached,related,probe,mixed", "comma-separated workloads")
 
 type node struct {
-	id    string
-	stamp int64
-	count int
+	id      string
+	stamp   int64
+	count   int
+	last    api.Registration
+	related string
 }
 type view struct {
 	Version   string
@@ -61,11 +64,35 @@ func request(base, id, path, body string) ([]byte, error) {
 func (n *node) call(base, op string, version *string) (int, error) {
 	var body, path string
 	stamp := n.stamp
+	var next api.Registration
 	switch op {
-	case "register":
+	case "register", "delta":
 		stamp = max(stamp+1, time.Now().UnixMicro())
-		body = fmt.Sprintf(`{"address":"127.0.0.1:19000","stamp":%d,"sessions":{"%s/work":{"harness":"pi","provider":"pi","count":%d,"version":"%064x","description":"inventory approval","metadata":{"group":"test"}}}}`, stamp, n.id, n.count+1, stamp)
+		id := n.id + "/work"
+		next = api.Registration{Address: "127.0.0.1:19000", Stamp: stamp, Sessions: map[string]api.Meta{id: {
+			Harness: "pi", Provider: "pi", Count: n.count + 1, Version: fmt.Sprintf("%064x", stamp), Description: "inventory approval", Metadata: api.Metadata{"group": "test"}, StartedAt: time.Now().Unix(),
+		}}}
+		var payload any = next
 		path = "/register"
+		if op == "delta" {
+			delta, ok := api.DiffRegistration(n.last, next)
+			if !ok {
+				return 0, fmt.Errorf("cannot compute delta")
+			}
+			payload = delta
+			path = "/register/delta"
+		}
+		raw, err := json.Marshal(payload)
+		if err != nil {
+			return 0, err
+		}
+		body = string(raw)
+	case "related", "probe":
+		path = "/topology/related"
+		version = &n.related
+		if op == "probe" {
+			path += "?since=" + n.related
+		}
 	case "renew":
 		path = fmt.Sprintf("/renew?stamp=%d", stamp)
 	case "full":
@@ -79,11 +106,12 @@ func (n *node) call(base, op string, version *string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if op == "register" || op == "renew" {
+	if op == "register" || op == "delta" || op == "renew" {
 		if string(data) != "true\n" {
 			return 0, fmt.Errorf("invalid ack")
 		}
-		if op == "register" {
+		if op == "register" || op == "delta" {
+			n.last = next
 			n.stamp = stamp
 			n.count++
 		}

@@ -103,6 +103,17 @@ func (s *Registry) unchanged(version string, degraded bool) api.Graph {
 }
 
 func (s *Registry) topology(w http.ResponseWriter, r *http.Request, n, t string, web bool) {
+	indexed := !web && r.Header.Get("Accept") == api.DirectoryMedia
+	var manifest *api.Manifest
+	if indexed && !api.Decode(w, r, &manifest) {
+		return
+	}
+	var inventory api.Inventory
+	if !web && r.Header.Get("Accept") == api.PageMedia {
+		if !api.Decode(w, r, &inventory) {
+			return
+		}
+	}
 	var since string
 	if r.URL.RawQuery != "" {
 		// The daemon sends a single unescaped version. Preserve the standard
@@ -138,13 +149,13 @@ func (s *Registry) topology(w http.ResponseWriter, r *http.Request, n, t string,
 			key.viewer = n
 		}
 		if window.valid(base, now.Unix()) {
-			if !web {
+			if !web && !indexed {
 				if hit := s.responses.get(key, window.version); hit != nil {
 					s.mu.Unlock()
 					if hit.version == since {
 						replyBytes(w, hit.probe)
 					} else {
-						replyBytes(w, hit.body)
+						inventory.Reply(w, hit.body)
 					}
 					return
 				}
@@ -158,6 +169,33 @@ func (s *Registry) topology(w http.ResponseWriter, r *http.Request, n, t string,
 				}
 				return
 			}
+		}
+		if indexed {
+			if since != "" {
+				s.mu.Unlock()
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			live, saved := s.liveRows(t), s.archiveRows(t)
+			s.mu.Unlock()
+			// A large initial transfer can span several lease intervals.
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(5 * time.Minute))
+			view, age, err := s.buildView(n, t, base, degraded, now.Unix(), live, saved)
+			if err != nil {
+				http.Error(w, "topology filter failed", 500)
+				return
+			}
+			s.mu.Lock()
+			if age.valid(s.directoryVersion(t), time.Now().Unix()) {
+				s.ages[t] = age
+			}
+			s.mu.Unlock()
+			w.Header().Set("Content-Type", api.DirectoryMedia)
+			_ = http.NewResponseController(w).Flush()
+			if err = api.WriteDirectory(w, view, manifest); err != nil {
+				panic(http.ErrAbortHandler)
+			}
+			return
 		}
 		flight := viewBuild{key, base}
 		leader := false
@@ -177,12 +215,12 @@ func (s *Registry) topology(w http.ResponseWriter, r *http.Request, n, t string,
 		}
 		live, saved := s.liveRows(t), s.archiveRows(t)
 		s.mu.Unlock()
-		s.renderTopology(w, n, t, web, now.Unix(), live, saved, flight, leader)
+		s.renderTopology(w, n, t, web, now.Unix(), live, saved, flight, leader, inventory)
 		return
 	}
 }
 
-func (s *Registry) renderTopology(w http.ResponseWriter, n, t string, web bool, now int64, live []liveInput, saved []archiveInput, flight viewBuild, leader bool) {
+func (s *Registry) renderTopology(w http.ResponseWriter, n, t string, web bool, now int64, live []liveInput, saved []archiveInput, flight viewBuild, leader bool, inventory api.Inventory) {
 	view, window, err := s.buildView(n, t, flight.base, flight.degraded, now, live, saved)
 	var buf, probe bytes.Buffer
 	if !web && err == nil {
@@ -214,6 +252,6 @@ func (s *Registry) renderTopology(w http.ResponseWriter, n, t string, web bool, 
 	if web {
 		s.webView(w, view, n, t)
 	} else {
-		replyBytes(w, buf.Bytes())
+		inventory.Reply(w, buf.Bytes())
 	}
 }

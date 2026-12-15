@@ -41,7 +41,7 @@ for port in 28600 28604;do
  kill -0 "$pid"
 done
 for workers in ${WORKERS:-8 32};do
- ./load -workers "$workers" -nodes "${NODES:-128}" -duration "${DURATION:-6s}" -phases "${PHASES:-register,renew,full,cached,mixed}"
+ ./load -workers "$workers" -nodes "${NODES:-128}" -duration "${DURATION:-6s}" -phases "${PHASES:-register,delta,renew,full,cached,related,probe,mixed}"
 done
 # Verify durable replica contents after *unclean* shutdown, not just HTTP views.
 # No publishers are running at this point. Allow the next lease poll to finish.

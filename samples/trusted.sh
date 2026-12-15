@@ -52,7 +52,7 @@ client=(daemon --server 127.0.0.1:25400 --sync 1 --archive 127.0.0.1:25403)
 poll a.sock '(.sessions|length)==0'
 poll b.sock '(.sessions|length)==0'
 node "$root/plugins/fixture.js" 25431 25432
-poll b.sock '(.calls|length)==2 and ([.calls[].prior[]?]|length)==1 and ([.sessions[]|select(.readable)]|length)==2'
+poll b.sock '(.calls|length)==1 and ([.calls[].prior[]?]|length)==1 and ([.sessions[]|select(.readable)]|length)==2'
 node=$(cat b.sock.node)
 ./bard --socket other.sock daemon --server 127.0.0.1:25400 --node "$node" --topic other --otlp= &
 poll other.sock '(.sessions|length)==0'
@@ -63,6 +63,8 @@ file=$(./bard fetch "$id"|jq -er 'select(.cached==false)|.path')
 grep -q 'Original evidence' "$file"
 ./bard fetch "$id"|jq -e .cached
 cp "$file" expected
+call=$BARD_INVOCATION
+unset BARD_INVOCATION
 ./bard --socket a.sock upload "$id" >/dev/null
 poll b.sock 'any(.sessions[];.retrieval=="http")'
 ! grep -q 'Original evidence' catalog.json || exit 1
@@ -73,6 +75,7 @@ mv b.sock.cache previous
 ./bard "${client[@]}" --otlp= &
 poll b.sock 'any(.sessions[];.retrieval=="http")'
 test "$(cat b.sock.node)" = "$node"
+export BARD_INVOCATION=$call
 ./bard upstream | jq -e --arg id "$id" '.sessions[$id].readable'
 cmp expected "$(./bard fetch "$id"|jq -er 'select(.cached==false)|.path')"
 echo 'Trusted discovery, topic isolation, cache and cold archive fetch passed'

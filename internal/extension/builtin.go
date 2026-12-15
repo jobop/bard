@@ -68,7 +68,7 @@ func init() {
 			return nil
 		}, nil
 	})
-	RegisterProcessor("set", func(raw json.RawMessage) (Processor, error) {
+	RegisterRowProcessor("set", func(raw json.RawMessage) (Processor, error) {
 		opt, err := settings(raw)
 		if err != nil {
 			return nil, err
@@ -85,7 +85,7 @@ func init() {
 			return nil
 		}, nil
 	})
-	RegisterProcessor("filter", func(raw json.RawMessage) (Processor, error) {
+	RegisterRowProcessor("filter", func(raw json.RawMessage) (Processor, error) {
 		var opt struct {
 			rule
 			Mode      string `json:"mode"`

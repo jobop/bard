@@ -43,5 +43,7 @@ func (b *Buffer) evict(in api.Observation) {
 			break
 		}
 	}
+	gone := b.events[victim]
+	delete(b.eventKeys, gone.Trace+"/"+gone.Span)
 	b.events = append(b.events[:victim], b.events[victim+1:]...)
 }

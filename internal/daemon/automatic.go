@@ -30,6 +30,23 @@ func sameFile(a, b os.FileInfo) bool {
 }
 
 func (l *library) refreshAuto(bindings []discovery.Binding) bool {
+	// Resolve all previously unknown directory-backed IDs in one walk per harness.
+	missing := map[string][]string{}
+	l.RLock()
+	for _, b := range bindings {
+		if l.items[b.Session] == nil && !l.expired(b.Session) {
+			missing[b.Harness] = append(missing[b.Harness], b.NativeID)
+		}
+	}
+	l.RUnlock()
+	paths := map[string]map[string]string{}
+	for name, ids := range missing {
+		if h, ok := harness.Lookup(name); ok {
+			if batch, ok := h.Store.(harness.BatchLocator); ok {
+				paths[name] = batch.LocateMany(l.cfg.AutoPublish[name].Path, ids)
+			}
+		}
+	}
 	active := make(map[string]bool, len(bindings))
 	changed := false
 	for _, b := range bindings {
@@ -47,6 +64,11 @@ func (l *library) refreshAuto(bindings []discovery.Binding) bool {
 		}
 		if old != nil {
 			a.path = old.auto.path
+		} else if found, batched := paths[b.Harness]; batched {
+			a.path = found[b.NativeID]
+			if a.path == "" {
+				continue
+			}
 		} else {
 			path, err := provider.Locate(b.Harness, b.NativeID, a.source)
 			if err != nil {
@@ -69,12 +91,12 @@ func (l *library) refreshAuto(bindings []discovery.Binding) bool {
 			active[id] = true
 			continue
 		}
-		data, meta, err := a.read()
+		_, meta, err := a.read()
 		if err != nil {
 			continue
 		}
 		active[id] = true
-		next := &snapshot{data: data, meta: meta, auto: &a, info: info}
+		next := &snapshot{meta: meta, auto: &a, info: info}
 		if old == nil || old.meta.Version != meta.Version {
 			changed = true
 		}
@@ -95,7 +117,7 @@ func (l *library) refreshAuto(bindings []discovery.Binding) bool {
 
 // Refresh a missed invocation once per short window, shared by concurrent readers.
 func (d *Daemon) current(q api.Query) (api.Graph, error) {
-	g, err := d.topology()
+	g, err := d.activation(q)
 	if err == nil {
 		out, e := upstream(g, q, d.lib.cfg.Node)
 		if e == nil || q.Invocation == "" {
@@ -107,11 +129,14 @@ func (d *Daemon) current(q api.Query) (api.Graph, error) {
 	}
 	d.missMu.Lock()
 	if time.Since(d.lastMiss) > time.Second {
-		d.syncGraph()
+		if d.syncMu.TryLock() {
+			d.syncLocked()
+			d.syncMu.Unlock()
+		}
 		d.lastMiss = time.Now()
 	}
 	d.missMu.Unlock()
-	g, err = d.topology()
+	g, err = d.activation(q)
 	if err != nil {
 		return api.Graph{}, err
 	}

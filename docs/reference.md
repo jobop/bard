@@ -23,7 +23,31 @@ Open [http://127.0.0.1:8080/web/](http://127.0.0.1:8080/web/) for the loopback e
 
 With mTLS, use a node client certificate in the browser. The UI honors the certificate topic, visibility filters and reader flags. It omits bodies, addresses, custom metadata and reader lists. With `--auth none`, anyone with network access can see the configured Server topic (default `default`). Use only on a trusted isolated network. The default viewer is `web`. The query parameter `?node=alice` selects a viewer only in unauthenticated mode.
 
-An OTLP-enabled daemon atomically checkpoints its bounded events, native ID mappings and pending shells to a private `.state` file (0600) next to the socket before acknowledging batches. Keep the directory private and out of machine images. Restart with the same socket, identity, topic, server and source settings. Corrupt checkpoints stop startup. Preserve a copy for diagnosis. A scope change skips recovery. An exclusive lock prevents overlapping socket owners. During a disconnect the cache is marked stale. On recovery a full authorized directory replaces it through the existing polling protocol. Events never received, evicted from the 256-event window or lost with ephemeral storage cannot be recovered this way. Archive and run `bard finalize` before teardown.
+An OTLP-enabled daemon atomically checkpoints its bounded events, native ID mappings and pending shells to a private `.state` file (0600) next to the socket before acknowledging batches. Keep the directory private and out of machine images. Restart with the same socket, identity, topic, server and source settings. Corrupt checkpoints stop startup. Preserve a copy for diagnosis. A scope change skips recovery. An exclusive lock prevents overlapping socket owners. During a disconnect the cache is marked stale. On recovery the daemon requests changes since its last committed view. Events never received, evicted from the 16,384-event window or lost with ephemeral storage cannot be recovered this way. Archive and run `bard finalize` before teardown.
+
+### Large directories and failed updates
+
+A publisher caches file paths, signatures, hashes, sizes and deadlines in a rebuildable `.sources.db` beside the socket. Discovery reads new and changed files to compute hashes. Reads and archival reopen the source and check policy, expiry and content. The index holds no session bodies and cannot restore a lost file. The daemon can rebuild in memory when the index is unavailable. The subscriber's `.topology.db` and the Server's SQLite queue are independent.
+
+After a full registration, the daemon sends changes against the last acknowledged stamp via `/register/delta`. The Server verifies the merged digest and base before commit. Small reports, missing bases and patches over 1 MiB can use full registration. Upgrade the Server before the daemons. Registrations above 1 MiB travel in verified blocks with a 6 MiB total limit. A rejected replacement leaves the last accepted registration on an independent 15-second renewal schedule. The limits of 8,192 sessions and 16,384 observations per node still apply.
+
+**Automatic node subscriptions** include local sessions, calls involving the node and the descriptors referenced by those calls. The registry retains receipt history, explicit sources and pending parent hints. A change elsewhere in the topic leaves the local version unchanged. Periodic probes continue. The Web UI keeps its authorized topic view.
+
+| Goal | Command or setting |
+| --- | --- |
+| Inspect the local subscription | `bard topology` |
+| Select upstream candidates for this invocation | `bard upstream` |
+| Inspect one more hop online | `bard topology --session NODE/ALIAS` lists incoming activations separately without expanding the subscription |
+| Audit a whole topic | Set `"topologyScope": "topic"` in daemon JSON or pass `--topology-scope topic` at quick startup |
+
+With an active invocation key, the CLI scopes `bard topology` to the same candidates as `bard upstream` and rejects fetches outside this set. Run node inventory and directory diagnostics from an operator shell without the invocation context. This guard reduces accidental reads. It cannot isolate processes sharing OS credentials or replace reader policies.
+
+The default is `related`. Changing scope invalidates the checkpoint. Upgrade all registries first. An old registry requires explicit `topic` mode. In related mode, a cache miss for `fetch` can resolve a known ID directly. Point lookups require row-local daemon processors. Use `topic` for processors that depend on the whole topic. Read permissions still apply.
+
+Remote daemons store the authorized directory and its hashes in a private SQLite `.topology.db` beside the socket. Each update transfers only changed buckets and writes only changed rows in a WAL transaction. Interrupted transfers leave the previous view readable. Restart with the same scope to resume. A different identity, topic or postprocessor configuration requires a fresh view.
+
+`upstream` looks up one activation and its sources. Explicit `topology` exports stream JSON. The indexed protocol limits each line to less than 16 MiB without a total directory byte cap. Reserve disk for the database, indexes and WAL. Older servers and custom whole-graph processors use the legacy 128 MiB path. Built-in `set` and `filter` support indexed sync. Empty topics release cached state during cleanup.
+
 
 ### One retention policy for calls and sessions
 
@@ -47,13 +71,13 @@ Receipts determine causal order. Reads, heartbeats, retries, reconnects and late
 | Failure | Degraded behavior | Impact |
 | --- | --- | --- |
 | Plugin exception or unavailable daemon | Catch observer errors. Limit each plugin instance to 16 concurrent posts, 800 ms per request and a one-second cooldown on failure | Some observations can be lost |
-| Full local window | Static and automatic bindings share 128 slots. Evict the oldest automatic binding first. Keep up to 256 observations per node | Earlier sessions can leave discovery. Native history remains |
+| Full local window | Static and automatic bindings share 8,192 slots. Evict the oldest automatic binding first. Keep up to 16,384 observations per node | Earlier sessions can leave discovery. Native history remains |
 | MySQL outage | Server persists leases locally and serves discovery with `degraded`, then replays in batches | Replicas may diverge. Archive confirmation pauses |
-| Server outage | Try other replicas, use the unexpired stale view, then fully refresh after reconnect | Discovery may miss new upstreams |
+| Server outage | Try other replicas, use the unexpired stale view, then reconcile changed buckets after reconnect | Discovery may miss new upstreams |
 | Full or unavailable archive | Report failed writes. For transport errors, 404 or 5xx, try an authorized live copy of the same digest when available | No fallback on access denial, expiry, version conflict or failed verification |
 | Full catalog or disk | Reject excess writes and preserve committed catalog entries | Keep source evidence and retry archival separately |
 
-Explicit `topology` and `upstream` requests have a three-second client timeout. `fetch` has a ten-second timeout. The Skill advises continuing with available evidence and identifying any missing prerequisite. An in-process plugin cannot isolate host crashes, exhausted system resources or a workflow that explicitly blocks on the CLI. Verify `bard finalize` independently before destroying an ephemeral source.
+The `topology` command allows three seconds for response headers and 110 seconds overall. The `upstream` timeout is three seconds. `fetch` has a ten-second timeout. The Skill advises continuing with available evidence and identifying any missing prerequisite. An in-process plugin cannot isolate host crashes, exhausted system resources or a workflow that explicitly blocks on the CLI. Verify `bard finalize` independently before destroying an ephemeral source.
 
 ### Repeated calls to the same session
 
@@ -142,7 +166,7 @@ For an existing v1 cluster, drain writes, back up the database and run the [leas
 
 Give each Server a private persistent `mysql.stateDir` (default `.bard-registry`). Registrations become visible after local SQLite commit. Each batch replicates up to 64 nodes. Updates coalesce per node. At `mysql.maxPending` (default 10000), new nodes receive 507 while active nodes can still update. An approved replica can restart offline with the same volume. First startup and policy changes require MySQL. Keep clocks synchronized and increment the policy generation on upgrade. During a shared outage, daemons with multiple addresses asynchronously report to the remaining replicas. Losing the local volume before replication can lose writes. Archive confirmation requires the shared store.
 
-Networked daemons store their filtered directory in a private `.topology` file beside the socket. Restart with matching identity, certificates, sources, filters and addresses to recover an unexpired stale view. Session bodies remain at their sources.
+Networked daemons store their subscription in `.topology.db` beside the socket, with `.topology` for legacy responses. Restart with matching identity, certificates, sources, filters and addresses to recover an unexpired stale view. Session bodies remain at their sources.
 
 ## Store sessions in S3-compatible storage
 
@@ -226,7 +250,7 @@ Check the upload exit code, confirm `retrieval` is `http`, compare the directory
 
 ## Topology query cache
 
-Each Server caches filtered JSON for full and unchanged responses in memory. The cache holds up to 1,024 views and 32 MiB of response buffers per process. It evicts the least recently used views and serves oversized responses without caching them. It requires no database migration or Daemon changes.
+Related subscriptions share a topic index with one visible revision per node. For the legacy endpoint, each Server caches filtered JSON for full and unchanged responses in memory. The cache holds up to 1,024 views and 32 MiB of response buffers per process. It evicts the least recently used views and serves oversized responses without caching them. It requires no database migration or Daemon changes.
 
 Every request still checks identity and lease validity. Views are scoped to the requesting node when mTLS, server filters or unresolved parent hints apply. Use a revision only with the same identity and Topic. Filters must produce deterministic results since cache hits skip filter execution. Directory updates and expiry invalidate reuse. Heartbeat renewal alone preserves the view. A replica can still lag behind another replica during synchronization.
 
@@ -276,7 +300,7 @@ For local use, try `bard daemon --metadata project=red --metadata role=research`
 }
 ```
 
-On Bob's node, run `bard topology`. Alice's Pi session should show `project`, `role`, `issue`, `scope` and `local`. The first three fields follow the descriptor through the existing directory leases and archive retention rules. The last two exist only in the respective views. Metadata edits leave the snapshot hash unchanged.
+On Bob's node, run `bard topology --session alice/ALIAS` with the actual session ID. Alice's Pi session should show `project`, `role`, `issue`, `scope` and `local`. The first three fields follow the descriptor through the existing directory leases and archive retention rules. The last two exist only in the respective views. Metadata edits leave the snapshot hash unchanged.
 
 - `node` selects the reporting or requesting node and `topic` selects the collaboration scope. A mismatch skips that step. `match` requires exact equality on every specified field and combines with `harness`. The `set` plugin merges `values` into reports or readable sessions.
 - Topology stages also support `filter`. Choose `include` or `exclude` and provide at least one of nonempty `match`, `harness` or boolean `readable`. Removing a session prunes related references. Keep read authorization separate from filtering. Never grant access based on self-reported metadata.

@@ -161,8 +161,13 @@ wait "$alice";wait "$bob";wait "$server"
 pids="$store"
 start server server.json
 start --socket cold.sock daemon b.cfg
-export BARD_SOCKET=$PWD/cold.sock BARD_INVOCATION=$call
+export BARD_SOCKET=$PWD/cold.sock
+# Only the final activation involves Bob in the serial scenario.
+if [[ $mode != swarm ]];then
+ ready='(.calls|length)==1 and ([.calls[].prior[]?]|length)==1 and ([.sessions[]|select(.retrieval=="http")]|length)==3'
+fi
 poll "$ready"
+export BARD_INVOCATION=$call
 id=$(bard upstream|jq -er '.sessions|to_entries[]|select(.value.harness=="dsh" and .value.readable)|.key')
 file=$(bard fetch "$id"|jq -er 'select(.cached==false)|.path')
 zstd -dc ../.dsh/sessions/*/*/*.zstd | cmp - "$file"

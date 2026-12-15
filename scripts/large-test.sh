@@ -59,7 +59,7 @@ PY
  start archive archive.json
  start --socket alice.sock daemon a.cfg
  start daemon b.cfg
- for i in {1..100};do if bard topology 2>/dev/null|jq -e ".sessions|length==$((n+1))" >/dev/null;then break;fi;sleep .2;done
+ for i in {1..100};do if bard --socket alice.sock topology 2>/dev/null|jq -e ".sessions|length==$((n+1))" >/dev/null;then break;fi;sleep .2;done
  for ((i=0;i<n;i++));do bard --socket alice.sock upload "alice/s$i"|jq -e '.meta.size==1048576' >/dev/null;done
  BARD_TRACEPARENT=$(node "$root/plugins/large-fixture.js" "$n")
  export BARD_TRACEPARENT

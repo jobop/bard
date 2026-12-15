@@ -117,9 +117,9 @@ func (s *Registry) publish(w http.ResponseWriter, r *http.Request, n, t string) 
 		return
 	}
 	s.mu.Lock()
-	invalidateRemoved(s.saved, next, s.revisions)
+	s.invalidateRemoved(s.saved, next)
 	s.saved = next
-	s.revisions[t]++
+	s.bump(t)
 	s.mu.Unlock()
 	api.Reply(w, true)
 }
@@ -157,7 +157,7 @@ func (s *Registry) archives(g *api.Graph, n, t string, events *[]api.Observation
 			continue
 		}
 		s.restore(t, record, events)
-		m.Readable = s.cfg.Auth.None() || n == owner || slices.Contains(m.Readers, n)
+		m.Readable = n == "" || s.cfg.Auth.None() || n == owner || slices.Contains(m.Readers, n)
 		m.LiveAddress = ""
 		// Only include the independently authorized live copy of this exact snapshot.
 		if live, ok := g.Sessions[id]; ok && live.Harness == m.Harness && live.Retrieval == "daemon" {

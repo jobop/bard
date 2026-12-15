@@ -49,23 +49,23 @@ daemon beta 29432; y=$daemon_pid
 poll graph alpha '.stale==false'
 poll graph beta '.stale==false'
 node "$root/plugins/fixture.js" 29431 29432 serial
-poll graph beta '(.calls|length)==2 and ([.calls[].prior[]?]|length)==1'
+poll graph beta '(.calls|length)==1 and ([.calls[].prior[]?]|length)==1'
 before=$(./bard --socket beta.sock topology | jq -Sc '.calls')
 kill -KILL "$x"; wait "$x" || true
 daemon alpha 29431; x=$daemon_pid
 poll web 'any(.sessions[]; .recovered)'
 poll graph alpha '(.calls|length)==2'
-[[ $(./bard --socket alpha.sock topology | jq -Sc '.calls') == "$before" ]]
+[[ $(./bard --socket alpha.sock topology | jq -Sc '.calls|with_entries(select(.value.callee|startswith("beta/")))') == "$before" ]]
 kill -KILL "$srv"; wait "$srv" || true
 poll graph beta '.stale'
 kill -KILL "$y"; wait "$y" || true
 daemon beta 29432; y=$daemon_pid
-poll graph beta '.stale and (.calls|length)==2 and ([.calls[].prior[]?]|length)==1'
+poll graph beta '.stale and (.calls|length)==1 and ([.calls[].prior[]?]|length)==1'
 [[ $(./bard --socket beta.sock topology | jq -Sc '.calls') == "$before" ]]
 echo 'Daemon restored scoped topology while the registry was still offline'
 node "$root/plugins/fixture.js" 29431 29432 parallel
 start_server
-poll graph beta '(.stale==false) and (.calls|length)==4 and ([.calls[].prior[]?]|length)==1'
+poll graph beta '(.stale==false) and (.calls|length)==2 and ([.calls[].prior[]?]|length)==1'
 poll web '(.calls|length)==4'
 kill -KILL "$srv" "$x" "$y"
 for pid in "$srv" "$x" "$y"; do wait "$pid" || true; done

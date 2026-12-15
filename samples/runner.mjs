@@ -5,6 +5,7 @@ import { writeFileSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { setup } from '../plugins/sdk.js'
+import { tasks, verifyTask } from './tasks.mjs'
 import { cases } from './cases.mjs'
 import { consume } from './consumer.mjs'
 
@@ -22,15 +23,20 @@ const roles = {
   blackboard: 'schema migration',
   debate: 'moderator pro con arbiter',
 }
-const ports = { alice: '24431', bob: '24432' }
+const isolated = process.env.SAMPLE_ISOLATION === '1'
+if (isolated) Object.assign(roles, { batch1: 'design checker', batch2: 'design', batch3: 'design', batch4: 'design' })
+const ports = isolated ? { alice: '24531', bob: '24532' } : { alice: '24431', bob: '24432' }
 const full = process.env.SAMPLE_LIVE === 'full'
 const live = process.env.SAMPLE_LIVE === '1'
 const json = (file) => JSON.parse(readFileSync(file))
 const save = (file, value) => writeFileSync(file, JSON.stringify(value) + '\n')
 const digest = (data) => createHash('sha256').update(data).digest('hex')
 function cli(node, ...args) {
+  return invoked('', node, ...args)
+}
+function invoked(invocation, node, ...args) {
   return JSON.parse(execFileSync('bard', ['--socket', node + '.sock', ...args], {
-    encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15000,
+    env: { ...process.env, BARD_INVOCATION: invocation }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15000,
   }))
 }
 async function eventually(check) {
@@ -44,36 +50,39 @@ async function eventually(check) {
 
 async function plan(names) {
   const pi = full && await import('./full/pi.mjs')
-  if (!names.length) names = Object.keys(cases)
+  if (isolated) names = ['batch1', 'batch2', 'batch3', 'batch4']
+  else if (!names.length) names = Object.keys(cases)
   assert.equal(new Set(names).size, names.length)
   const actors = {}
   for (const name of names) {
-    assert.ok(Object.hasOwn(cases, name), 'Unknown scenario: ' + name)
+    assert.ok(Object.hasOwn(roles, name), 'Unknown scenario: ' + name)
     for (const role of [...roles[name].split(' '), 'consumer']) {
       const alias = name + '-' + role
       const sink = role === 'consumer'
-      const node = sink || ['east', 'risk', 'audit', 'author', 'inventory', 'con'].includes(role) ? 'bob' : 'alice'
+      const node = sink || ['checker', 'east', 'risk', 'audit', 'author', 'inventory', 'con'].includes(role) ? 'bob' : 'alice'
       let native = randomUUID()
       const path = resolve(alias + '.jsonl')
       const code = randomBytes(6).toString('hex')
-      const header = { type: 'session', id: native, version: sink ? 3 : 4, cwd: sink ? resolve('work-' + name) : process.cwd(), timestamp: new Date().toISOString() }
+      const header = { type: 'session', id: native, version: sink ? 3 : 4, cwd: sink ? resolve('home-' + name, 'work') : process.cwd(), timestamp: new Date().toISOString() }
       if (full) native = pi.emptySession(path, header.cwd)
       else save(path, header)
       if (!full && !sink) {
+        const taskInput = live || isolated ? undefined : tasks[name].input[role]
         const content = 'Release NORTH-52. Approved ' + role + ' signoff code: ' + code
-        writeFileSync(path, JSON.stringify({ type: 'user/message', data: { role: 'user', content } }) + '\n', { flag: 'a' })
+        writeFileSync(path, JSON.stringify({ type: 'user/message', data: { role: 'user', content, taskInput } }) + '\n', { flag: 'a' })
       }
       actors[alias] = { node, id: node + '/' + alias, native, path, code, role, harness: full || sink ? 'pi' : 'dsh' }
     }
   }
   for (const f of ['server.json', 'archive.json', 'alice.json', 'bob.json']) {
-    writeFileSync(f, readFileSync(f, 'utf8').replaceAll(':1740', ':2440'))
+    writeFileSync(f, readFileSync(f, 'utf8').replaceAll(':1740', isolated ? ':2450' : ':2440'))
   }
   for (const node of Object.keys(ports)) {
     const cfg = json(node + '.json')
     cfg.sessions = {}
     cfg.syncSeconds = 1
     save(node + '.cold', { ...cfg, cacheDir: resolve(node + '.empty') })
+    if (isolated) cfg.server = '127.0.0.1:24505'
     cfg.otlpListen = '127.0.0.1:' + ports[node]
     for (const [alias, a] of Object.entries(actors)) {
       if (a.node !== node) continue
@@ -144,8 +153,9 @@ async function check(expected, actors, phase) {
       const g = cli(node, 'topology')
       assert.equal(g.stale, false)
       const calls = Object.entries(g.calls || {})
-      assert.equal(calls.length, expected.length, node + ': unexpected call count')
-      for (const e of expected) {
+      const related = expected.filter(e => [e.target, e.caller, ...e.prior, ...e.sources].some(id => id?.startsWith(node + '/')))
+      assert.equal(calls.length, related.length, node + ': unexpected call count')
+      for (const e of related) {
         const matches = calls.filter(([k, c]) => e.key ? k === e.key : c.callee === e.target)
         assert.equal(matches.length, 1, e.name + ': ' + e.target)
         const [key, c] = matches[0]
@@ -155,11 +165,19 @@ async function check(expected, actors, phase) {
         assert.deepEqual([...(c.prior || [])].sort(), [...e.prior].sort(), e.name + ': prior')
         assert.deepEqual([...(c.sources || [])].sort(), [...e.sources].sort(), e.name + ': sources')
       }
-      assert.equal(new Set(expected.map((e) => e.key)).size, calls.length)
+      assert.equal(new Set(related.map((e) => e.key)).size, calls.length)
       return g
     })
   }
   if (phase === 'setup') return
+  const owners = new Map()
+  for (const { name, key } of expected) {
+    const trace = key.split('/')[0]
+    assert.match(trace, /^[a-f0-9]{32}$/)
+    assert.equal(owners.get(trace) ?? name, name, 'trace shared across unrelated tasks')
+    owners.set(trace, name)
+  }
+  console.log(phase, 'distinct call traces', owners.size, Object.fromEntries(owners))
   const seen = new Set()
   for (const { key, name, target, caller, prior, sources } of expected) {
     const node = target.split('/')[0]
@@ -167,7 +185,18 @@ async function check(expected, actors, phase) {
     const want = [...new Set([caller, ...prior, ...sources].filter(Boolean))].sort()
     assert.deepEqual(Object.keys(result.sessions).sort(), want)
     assert.equal(result.edges.length, want.length)
+    if (isolated) {
+      const other = expected.find(e => e.caller !== caller)
+      const scoped = (...args) => invoked(key, node, ...args)
+      assert.deepEqual(Object.keys(scoped('topology').sessions).sort(), want)
+      assert.throws(() => scoped('local'), e => e.stderr.includes('inventory unavailable'))
+      assert.throws(() => scoped('topology', '--session', other.caller), e => e.stderr.includes('diagnostics unavailable'))
+      assert.throws(() => scoped('upstream', other.target, other.key), e => e.stderr.includes('invocation mismatch'))
+      assert.throws(() => scoped('fetch', other.caller), e => e.stderr.includes('outside current upstream'))
+    }
     console.log(phase, name, target, '<-', want.join(', '))
+    const task = !isolated && !live && !full && target.endsWith('-consumer')
+    const inputs = {}
     for (const id of want) {
       const a = actors[id.split('/')[1]]
       const m = result.sessions[id]
@@ -179,13 +208,18 @@ async function check(expected, actors, phase) {
       }
       assert.equal(m.readable, true)
       assert.equal(m.retrieval, phase === 'cold' ? 'http' : 'daemon')
-      const file = cli(node, 'fetch', id, '--version', m.version)
+      const file = invoked(isolated ? key : '', node, 'fetch', id, '--version', m.version)
       const data = readFileSync(file.path)
       assert.equal(digest(data), m.version)
+      if (task) {
+        const row = data.toString().trim().split('\n').map(line => JSON.parse(line)).find(row => row.data?.taskInput)
+        if (row) inputs[a.role] = row.data.taskInput
+      }
       assert.deepEqual(data, readFileSync(a.path))
       if (phase === 'cold' && !seen.has(node + id)) assert.equal(file.cached, false)
       seen.add(node + id)
     }
+    if (task) verifyTask(name, inputs, sources)
     if (expected.filter((e) => e.target === target).length > 1) {
       assert.throws(() => cli(node, 'upstream', target), (e) => e.stderr.includes('multiple invocations'))
     }
@@ -198,8 +232,14 @@ if (action === 'plan') await plan(names)
 else {
   const state = json('plan.json')
   if (action === 'exercise') {
-    if (!full) await eventually(() => assert.equal(Object.keys(cli('alice', 'topology').sessions || {}).length, Object.keys(state.actors).length))
-    const expected = full ? await (await import('./full/workflows.mjs')).run(state, { cli, eventually, ports }) : await exercise(state)
+    if (!full) {
+      for (const node of Object.keys(ports)) {
+        const own = Object.values(state.actors).filter(a => a.node === node).map(a => a.id).sort()
+        await eventually(() => assert.deepEqual(Object.keys(cli(node, 'topology').sessions || {}).sort(), own))
+      }
+    }
+    const isolation = isolated && await import('./isolation.mjs')
+    const expected = isolated ? await isolation.isolate(state, { ports, full }) : full ? await (await import('./full/workflows.mjs')).run(state, { cli, eventually, ports }) : await exercise(state)
     if (full) {
       for (const [alias, a] of Object.entries(state.actors)) {
         if (!a.used) delete state.actors[alias]
@@ -209,12 +249,14 @@ else {
         for (const node of Object.keys(ports)) {
           const g = cli(node, 'topology')
           for (const a of Object.values(state.actors)) {
-            assert.equal(g.sessions[a.id]?.version, digest(readFileSync(a.path)), a.id)
+            if (a.node === node || g.sessions?.[a.id]) assert.equal(g.sessions[a.id]?.version, digest(readFileSync(a.path)), a.id)
           }
         }
       })
     }
     await check(expected, state.actors, 'direct')
+    if (isolated) await eventually(() => isolation.auditReports(expected, state.actors))
+    if (isolated && !full) await isolation.reusePublisher(expected, state.actors, { ports, cli, eventually })
     save('expected.json', expected)
     for (const a of Object.values(state.actors)) cli(a.node, 'upload', a.id)
   } else if (action === 'recovery') {

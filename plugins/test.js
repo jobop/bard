@@ -215,7 +215,12 @@ test('slow loopback telemetry is bounded even under overload', {timeout: 3000}, 
   await once(server, 'listening')
   t.after(() => { server.closeAllConnections(); server.close() })
   const b = setup('pi', { BARD_OTLP_PORT: String(server.address().port) })
-  for (let i = 0; i < 500; i++) b.shell('s' + i, 'tool')
+  // Let one request reach the slow server before saturating the JS event
+  // loop. Otherwise on a loaded runner all 16 timers can fire before accept.
+  const started = once(server, 'request')
+  b.shell('s0', 'tool')
+  await started
+  for (let i = 1; i < 500; i++) b.shell('s' + i, 'tool')
   await b.flush()
   assert.ok(requests > 0 && requests <= 16)
 })

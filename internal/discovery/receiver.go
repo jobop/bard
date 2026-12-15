@@ -34,6 +34,7 @@ type Buffer struct {
 	bindings    []Binding
 	mu          sync.Mutex
 	cfg         api.Config
+	eventKeys   map[string]bool
 	events      []api.Observation
 	dirty       bool
 }
@@ -153,27 +154,30 @@ func (b *Buffer) observe(s ptrace.Span) {
 	b.record(e, native)
 }
 func (b *Buffer) record(e api.Observation, native string) {
-	root := -1
-	for i, old := range b.events {
-		if old.Trace != e.Trace {
-			continue
-		}
-		if old.Span == e.Span {
-			return
-		}
-		// Keep the open span of a long-running caller in the bounded window.
-		if e.Kind == "dispatch" && old.Kind == "open" && old.Session == e.Session && old.Span == e.Parent {
-			root = i
+	if b.eventKeys == nil {
+		b.eventKeys = make(map[string]bool, len(b.events))
+		for _, old := range b.events {
+			b.eventKeys[old.Trace+"/"+old.Span] = true
 		}
 	}
-	if root >= 0 {
-		old := b.events[root]
-		copy(b.events[root:], b.events[root+1:])
-		b.events[len(b.events)-1] = old
+	key := e.Trace + "/" + e.Span
+	if b.eventKeys[key] {
+		return
 	}
 	if len(b.events) == api.MaxObservations {
+		// Reorder only under pressure. Normal appends stay cheap on the wire.
+		if e.Kind == "dispatch" {
+			for i, old := range b.events {
+				if old.Kind == "open" && old.Trace == e.Trace && old.Session == e.Session && old.Span == e.Parent {
+					copy(b.events[i:], b.events[i+1:])
+					b.events[len(b.events)-1] = old
+					break
+				}
+			}
+		}
 		b.evict(e)
 	}
+	b.eventKeys[key] = true
 	if e.Kind == "open" {
 		b.shell.changed = true
 	}

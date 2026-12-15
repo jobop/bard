@@ -33,6 +33,17 @@ if [[ ${1:-} == --live || ${1:-} == --full ]];then
   fi
   (cd plugins && node build.js)
 fi
+export SAMPLE_ISOLATION=0 SAMPLE_BUSINESS=0
+if [[ ${1:-} == --business ]]; then
+  [[ $SAMPLE_LIVE == full && $# == 1 ]]
+  export SAMPLE_BUSINESS=1
+  set -- --isolation
+fi
+if [[ ${1:-} == --isolation ]]; then
+  [[ $# == 1 && $SAMPLE_LIVE != 1 ]]
+  shift
+  export SAMPLE_ISOLATION=1
+fi
 go build -buildvcs=false -o "$lab/bin/bard" ./cmd/bard
 cd "$lab"
 export PATH="$lab/bin:$PATH" HOME=$lab
@@ -52,6 +63,10 @@ boot(){
   for p in $store $pids;do kill -0 "$p" || { tail -20 services.log;exit 1; };done
 }
 bard archive archive.json >>services.log 2>&1 & store=$!
+if [[ $SAMPLE_ISOLATION == 1 ]]; then
+  node "$root/samples/watch-registry.mjs" >>services.log 2>&1 &
+  pids="$pids $!"
+fi
 boot active
 run exercise
 stop

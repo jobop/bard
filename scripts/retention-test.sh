@@ -23,7 +23,7 @@ JSON
 cat >a.json <<'JSON'
 {"auth":{"mode":"none"},"node":"a","topic":"demo","listen":"127.0.0.1:29501","server":"127.0.0.1:29500","archive":"127.0.0.1:29503","syncSeconds":1,"sessions":{"first":{"harness":"pi","native":true,"path":"native.jsonl"},"second":{"harness":"pi","native":true,"path":"native.jsonl"}}}
 JSON
-jq '.node="b"|.listen="127.0.0.1:29502"|del(.sessions)' a.json >b.json
+jq '.node="b"|.topologyScope="topic"|.listen="127.0.0.1:29502"|del(.sessions)' a.json >b.json
 echo '{"type":"session","id":"native"}' >native.jsonl
 cp native.jsonl original
 poll() {

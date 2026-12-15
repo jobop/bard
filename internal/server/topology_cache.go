@@ -86,3 +86,10 @@ func (c *topologyCache) finish(k viewBuild) {
 	close(c.building[k])
 	delete(c.building, k)
 }
+
+// Keep in-flight waiters attached to their leaders across a replica rebuild.
+func (c *topologyCache) clearViews() {
+	c.views = nil
+	c.bytes = 0
+	c.lru.Init()
+}

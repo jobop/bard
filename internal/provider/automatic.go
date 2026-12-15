@@ -18,7 +18,7 @@ func ValidateSources(c api.Config) error {
 			return fmt.Errorf("invalid session description")
 		}
 	}
-	if len(c.Sessions) > 128 {
+	if len(c.Sessions) > api.MaxNodeSessions {
 		return fmt.Errorf("too many configured sessions")
 	}
 	for h, p := range c.AutoPublish {

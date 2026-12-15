@@ -24,7 +24,7 @@ type Observation struct {
 	Links      []string `json:"links,omitempty"`
 }
 
-const MaxObservations = 256
+const MaxObservations = 16384
 const MaxLinks = 16
 
 func (e Observation) Valid(node string) bool {

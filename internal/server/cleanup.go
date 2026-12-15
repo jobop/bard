@@ -11,11 +11,60 @@ import (
 func removeExpired(rows map[string]archived, now int64) {
 	maps.DeleteFunc(rows, func(_ string, row archived) bool { return row.Meta.Expired(now) })
 }
-func invalidateRemoved(before, after map[string]archived, revisions map[string]uint64) {
+
+// Use a process-wide sequence per registry so that deleting a topic cannot
+// make an old conditional request match a new incarnation of the same name.
+func (s *Registry) bump(topic string) {
+	delete(s.routes, topic)
+	s.serial++
+	s.revisions[topic] = s.serial
+}
+
+// The caller holds mu. A builder in flight checks the generation before caching.
+func (s *Registry) pruneTopics() {
+	active := make(map[string]bool)
+	for id := range s.nodes {
+		t, _, _ := strings.Cut(id, "/")
+		active[t] = true
+	}
+	for id := range s.saved {
+		t, _, _ := strings.Cut(id, "/")
+		active[t] = true
+	}
+	for t := range s.revisions {
+		if !active[t] {
+			delete(s.revisions, t)
+		}
+	}
+	for t := range s.ages {
+		if !active[t] {
+			delete(s.ages, t)
+		}
+	}
+	if c := s.shared; c != nil {
+		for t := range c.mods {
+			if !active[t] {
+				delete(c.mods, t)
+			}
+		}
+		for t := range c.versions {
+			if !active[t] {
+				delete(c.versions, t)
+			}
+		}
+	}
+	for k, e := range s.responses.views {
+		if !active[k.topic] {
+			s.responses.remove(e)
+		}
+	}
+}
+
+func (s *Registry) invalidateRemoved(before, after map[string]archived) {
 	for id := range before {
 		if _, ok := after[id]; !ok {
 			topic, _, _ := strings.Cut(id, "/")
-			revisions[topic]++
+			s.bump(topic)
 		}
 	}
 }
@@ -23,15 +72,18 @@ func invalidateRemoved(before, after map[string]archived, revisions map[string]u
 // The SQL follower expires rows via its existing revision transaction.
 // The file-backed catalog uses the same write serialization as publication.
 func (s *Registry) SweepCatalog(ctx context.Context) {
-	if s.shared != nil || s.cfg.Catalog == "" {
-		return
-	}
 	tick := time.NewTicker(time.Minute)
 	defer tick.Stop()
 	for {
-		if err := s.collect(time.Now().Unix()); err != nil {
-			log.Printf("catalog cleanup: %v", err)
+		if s.shared == nil && s.cfg.Catalog != "" {
+			if err := s.collect(time.Now().Unix()); err != nil {
+				log.Printf("catalog cleanup: %v", err)
+			}
 		}
+		s.mu.Lock()
+		s.expireLeases(time.Now())
+		s.pruneTopics()
+		s.mu.Unlock()
 		select {
 		case <-ctx.Done():
 			return
@@ -52,7 +104,8 @@ func (s *Registry) collect(now int64) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	invalidateRemoved(s.saved, next, s.revisions)
+	s.invalidateRemoved(s.saved, next)
 	s.saved = next
+	s.pruneTopics()
 	return nil
 }

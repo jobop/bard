@@ -23,11 +23,19 @@ type step[T any] struct {
 }
 
 var reporters = map[string]Factory[Reporter]{}
+var rowProcessors = map[string]bool{}
 var processors = map[string]Factory[Processor]{}
 
 // RegisterReporter and RegisterProcessor are for package initialization only.
 func RegisterReporter(name string, f Factory[Reporter])   { register(reporters, name, f) }
 func RegisterProcessor(name string, f Factory[Processor]) { register(processors, name, f) }
+
+// RegisterRowProcessor opts in to independent per-session processing.
+// Implementations may inspect, annotate or drop that session only.
+func RegisterRowProcessor(name string, f Factory[Processor]) {
+	RegisterProcessor(name, f)
+	rowProcessors[name] = true
+}
 
 func register[T any](registry map[string]Factory[T], name string, f Factory[T]) {
 	if f == nil || !api.Name.MatchString(name) || registry[name] != nil {

@@ -23,7 +23,7 @@ func (b *Buffer) remember(e api.Observation, native string) {
 	}
 	b.bindings = slices.DeleteFunc(b.bindings, func(x Binding) bool { return x.Session == e.Session })
 	b.bindings = append(b.bindings, Binding{e.Session, e.Harness, native})
-	if len(b.bindings) > 128-len(b.cfg.Sessions) {
+	if len(b.bindings) > api.MaxNodeSessions-len(b.cfg.Sessions) {
 		b.bindings = b.bindings[1:]
 	}
 }

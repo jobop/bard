@@ -63,6 +63,7 @@ func quick(mode string, args []string) (api.Config, error) {
 		f.StringVar(&c.Listen, "listen", "127.0.0.1:8081", "HTTP address")
 		c.Storage.Type = "memory"
 	case "daemon":
+		f.StringVar(&c.TopologyScope, "topology-scope", "", "directory scope: related (default) or topic")
 		f.StringVar(&c.Server, "server", "", "registry host:port (trusted network only)")
 		f.StringVar(&c.Node, "node", "", "optional stable node ID")
 		f.StringVar(&c.Listen, "listen", "", "local host:port")

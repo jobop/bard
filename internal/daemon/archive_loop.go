@@ -24,7 +24,7 @@ func (d *Daemon) archiveLoop() {
 
 // Wait for a stable snapshot. Archive I/O must never block the registry lease.
 func (d *Daemon) archivePass(states map[string]*archiveState) {
-	g, err := d.topology()
+	g, err := d.localCalls()
 	if err != nil || g.Stale {
 		return
 	}

@@ -10,6 +10,8 @@ import (
 	"github.com/jobop/bard/internal/api"
 )
 
+const maxCheckpoint = api.MaxTopology + (1 << 20)
+
 // Only the already filtered, node-specific directory goes into this cache.
 // The local observation checkpoint remains an independent source of truth.
 type topologyCache struct {
@@ -20,7 +22,7 @@ type topologyCache struct {
 
 func (d *Daemon) RecoverTopology(path string) error {
 	c := d.lib.cfg
-	scope := []any{"directory-v1", c.Node, c.Topic, c.Auth, addresses(c), c.Archive, c.TopologyPostprocessors, c.AutoPublish, c.Sessions}
+	scope := []any{"directory-v1", c.TopologyScope, c.Node, c.Topic, c.Auth, addresses(c), c.Archive, c.TopologyPostprocessors, c.AutoPublish, c.Sessions}
 	for _, name := range []string{c.CA, c.Cert} {
 		if name != "" {
 			raw, err := os.ReadFile(name)
@@ -35,6 +37,14 @@ func (d *Daemon) RecoverTopology(path string) error {
 		return err
 	}
 	d.topologyPath, d.topologyScope = path, api.Digest(encoded)
+	if d.post.RowLocal() {
+		if err := d.openIndex(path + ".db"); err != nil {
+			return err
+		}
+		if d.indexed {
+			return nil
+		}
+	}
 	info, err := os.Lstat(path)
 	if os.IsNotExist(err) {
 		return nil
@@ -42,7 +52,7 @@ func (d *Daemon) RecoverTopology(path string) error {
 	if err != nil {
 		return err
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > 9<<20 {
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > maxCheckpoint {
 		return errors.New("invalid topology cache file")
 	}
 	raw, err := os.ReadFile(path)
@@ -81,7 +91,14 @@ func (d *Daemon) saveTopology(g api.Graph, at time.Time) error {
 	defer os.Remove(f.Name())
 	err = json.NewEncoder(f).Encode(topologyCache{d.topologyScope, at, g})
 	if err == nil {
-		err = f.Sync()
+		info, statErr := f.Stat()
+		if statErr != nil {
+			err = statErr
+		} else if info.Size() > maxCheckpoint {
+			err = errors.New("topology checkpoint too large")
+		} else {
+			err = f.Sync()
+		}
 	}
 	if e := f.Close(); err == nil {
 		err = e

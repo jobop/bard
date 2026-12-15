@@ -46,7 +46,7 @@ func (d *Daemon) finalize(parent context.Context, q api.Query) (confirmation, er
 			return result, err
 		}
 		d.syncGraph()
-		g, err := d.topology()
+		g, err := d.localCalls()
 		if err != nil || g.Stale {
 			return result, fmt.Errorf("archive policy unavailable or stale")
 		}

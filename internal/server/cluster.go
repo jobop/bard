@@ -366,9 +366,14 @@ func (s *Registry) apply(key string, value []byte, rev int64, deleted bool) erro
 	}
 	if deleted {
 		delete(c.mods[topic], key)
+		if len(c.mods[topic]) == 0 {
+			delete(c.mods, topic)
+			delete(s.ages, topic)
+		}
 	} else {
 		c.mods[topic][key] = rev
 	}
+	delete(s.routes, topic)
 	delete(c.versions, topic)
 	return nil
 }

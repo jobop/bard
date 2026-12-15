@@ -6,6 +6,9 @@ go build -race -buildvcs=false -o "$tmp/bard" ./cmd/bard
 cd "$tmp"
 sh "$root/scripts/demo.sh"
 cd .demo
+# This fixture intentionally audits unrelated sessions without dispatching work.
+jq '.topologyScope="topic"' bob.json >audit.json
+mv audit.json bob.json
 jq '.sessions.fix.harnessVersion="0.3.0-rc.2"' alice.json > new.json
 mv new.json alice.json
 # Exercise a single line beyond common tool output and scanner limits.

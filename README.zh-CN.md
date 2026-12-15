@@ -90,6 +90,7 @@ bard daemon --server 127.0.0.1:8080 \
 bard topology
 ```
 
+- 默认只同步本机 Session、涉及本机的调用和相关会话描述。已知上游 ID 时，可用 `bard topology --session NODE/ALIAS` 再向前查一层。
 - `stale: false` 表示目录缓存有效。`sessions` 中的 `harness` 应与启动的工具一致。
 - 找到 `readable: true` 的记录，把它在 `sessions` 中的键代入 `bard fetch NODE/ALIAS`。返回的 `path` 是已校验的本地会话文件。
 - 要验证协作关系，让接入 Bard 的 Agent 委派任务，再让接手方通过 Shell 执行 `bard upstream`。单独打开两个窗口不会自动建立上下游关系。可参考[协作样例](samples/README.md)。
@@ -127,6 +128,8 @@ bash samples/run.sh serial swarm
 ```
 
 安装插件依赖后，运行 `bash scripts/regression-test.sh` 可串行验证并发配额、因果顺序、崩溃恢复和 11 种协作拓扑。测试使用本地进程与合成事件，无需模型服务。具备 [MySQL 测试环境](docs/04-cluster.md) 时，加上 `--mysql` 可分别验证默认模式和开启删除标记清理的模式。
+
+[测试与复现](docs/testing.md)列出了跨 Trace 隔离、真实模型任务、容灾、混沌和压测入口。
 
 论文的[中文全文](book/zh/README.md)和[英文全文](book/en/README.md)各自维护在一个 Markdown 文件中，修改时请同步两个版本。[GitBook Git Sync 配置](.gitbook.yaml)指向 `book/`，连接时选择 `main` 分支。[PDF 和 HTML](docs/editions) 按版本保存。
 

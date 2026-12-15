@@ -123,6 +123,8 @@ func (s *Registry) install(rows []rowChange, full bool) error {
 		s.nodes = map[string]lease{}
 		s.saved = map[string]archived{}
 		s.ages = map[string]ageWindow{}
+		s.routes = nil
+		s.responses.clearViews()
 		c.mods = map[string]map[string]int64{}
 		c.versions = map[string]string{}
 	}
@@ -139,8 +141,9 @@ func (s *Registry) install(rows []rowChange, full bool) error {
 			continue
 		}
 		sourceRev := row.rev
-		if node && !deleted {
-			// Heartbeats advance replication, but leave topology versions stable.
+		if !deleted {
+			// A repair can change archived data without advancing its SQL revision.
+			// Hash every payload, but keep lease-only updates version-neutral.
 			digest := sha256.Sum256(row.data)
 			row.rev = int64(binary.BigEndian.Uint64(digest[:8]))
 		}

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 
@@ -71,6 +72,7 @@ type Config struct {
 	CallTTLSeconds                                        int64             `json:"callTTLSeconds,omitempty"`
 	CallIdleSeconds                                       int64             `json:"callIdleSeconds,omitempty"`
 	ReportPlugins                                         []Plugin          `json:"reportPlugins,omitempty"`
+	TopologyScope                                         string            `json:"topologyScope,omitempty"`
 	TopologyFilters                                       []Plugin          `json:"topologyFilters,omitempty"`
 	TopologyPostprocessors                                []Plugin          `json:"topologyPostprocessors,omitempty"`
 	Metadata                                              Metadata          `json:"metadata,omitempty"`
@@ -157,7 +159,16 @@ func Reply(w http.ResponseWriter, v any) {
 	json.NewEncoder(w).Encode(v)
 }
 func Decode(w http.ResponseWriter, r *http.Request, v any) bool {
-	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	var input io.Reader = http.MaxBytesReader(w, r.Body, 1<<20)
+	if _, registration := v.(*Registration); registration && r.Header.Get("Content-Type") == PageMedia {
+		data, _, err := readPages(http.MaxBytesReader(w, r.Body, MaxRegistration+8192), nil, MaxRegistration)
+		if err != nil {
+			http.Error(w, "invalid registration pages", 400)
+			return false
+		}
+		input = bytes.NewReader(data)
+	}
+	d := json.NewDecoder(input)
 	d.DisallowUnknownFields()
 	if d.Decode(v) != nil || d.Decode(new(any)) != io.EOF {
 		http.Error(w, "invalid request", 400)
@@ -172,12 +183,40 @@ type HTTPError struct {
 }
 
 func (e *HTTPError) Error() string { return e.Message }
+
+// PageTransfer belongs to one topology attempt. Commit Next only after the
+// complete graph has also passed local validation and postprocessing.
+type PageTransfer struct{ Previous, Next Pages }
+
 func Call(client *http.Client, url string, in, out any) error {
+	pages, paged := in.(*PageTransfer)
+	if paged {
+		in = pages.Previous.Inventory()
+	}
 	b, err := json.Marshal(in)
 	if err != nil {
 		return err
 	}
-	r, err := client.Post(url, "application/json", strings.NewReader(string(b)))
+	content := "application/json"
+	if _, registration := in.(Registration); registration && len(b) > 1<<20 {
+		if len(b) > MaxRegistration {
+			return fmt.Errorf("registration exceeds %d bytes", MaxRegistration)
+		}
+		var encoded bytes.Buffer
+		if err := writePages(&encoded, b, nil); err != nil {
+			return err
+		}
+		b, content = encoded.Bytes(), PageMedia
+	}
+	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(b))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", content)
+	if paged {
+		req.Header.Set("Accept", PageMedia)
+	}
+	r, err := client.Do(req)
 	if err != nil {
 		return err
 	}
@@ -186,7 +225,29 @@ func Call(client *http.Client, url string, in, out any) error {
 		msg, _ := io.ReadAll(io.LimitReader(r.Body, 256))
 		return &HTTPError{Status: r.StatusCode, Message: strings.TrimSpace(string(msg))}
 	}
-	return json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(out)
+	if paged && r.Header.Get("Content-Type") == PageMedia {
+		raw, next, err := readPages(r.Body, pages.Previous, MaxTopology)
+		if err != nil {
+			return err
+		}
+		if err = json.Unmarshal(raw, out); err != nil {
+			return err
+		}
+		pages.Next = next
+		return nil
+	}
+	limit := 8 << 20
+	if q, ok := in.(Query); paged || ok && (q.Op == "topology" || q.Op == "upstream") {
+		limit = MaxTopology
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, int64(limit)+1))
+	if err != nil {
+		return err
+	}
+	if len(raw) > limit {
+		return fmt.Errorf("response exceeds %d bytes", limit)
+	}
+	return json.Unmarshal(raw, out)
 }
 func HTTP(h http.Handler) *http.Server {
 	return &http.Server{Handler: h, ReadTimeout: 8 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 40 * time.Second, MaxHeaderBytes: 16384}

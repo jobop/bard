@@ -38,3 +38,28 @@ func TestSourcePolicy(t *testing.T) {
 		t.Fatal("stale")
 	}
 }
+
+func TestFetchScopedToActivation(t *testing.T) {
+	d := &Daemon{interval: time.Minute, fetched: time.Now()}
+	d.lib.cfg.Node = "reader"
+	d.graph = api.Graph{
+		Calls: map[string]api.Invocation{
+			"one": {Caller: "owner/first", Callee: "reader/shared"},
+			"two": {Caller: "owner/second", Callee: "reader/shared"},
+		},
+		Sessions: map[string]api.Meta{
+			"reader/shared": {}, "owner/first": {Readable: true}, "owner/second": {Readable: true},
+		},
+	}
+	for _, q := range []api.Query{
+		{Op: "fetch", Invocation: "one", Session: "owner/second"},
+		{Op: "fetch", Invocation: "two", Session: "owner/first"},
+	} {
+		if _, err := d.dispatch(q); err == nil || err.Error() != "session outside current upstream" {
+			t.Fatalf("unrelated but readable source: %v", err)
+		}
+	}
+	if _, err := d.dispatch(api.Query{Op: "fetch", Invocation: "unknown", Session: "owner/first"}); err == nil {
+		t.Fatal("unknown invocation fell back to node-wide access")
+	}
+}

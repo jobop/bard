@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -20,10 +21,11 @@ type snapshot struct {
 }
 type library struct {
 	sync.RWMutex
-	starts map[string]int64
-	ttl    int64
-	items  map[string]*snapshot
-	cfg    api.Config
+	sourceDB *sourceIndex
+	starts   map[string]int64
+	ttl      int64
+	items    map[string]*snapshot
+	cfg      api.Config
 }
 
 func (l *library) refresh() bool {
@@ -41,10 +43,9 @@ func (l *library) refresh() bool {
 		if err == nil && old != nil && os.SameFile(info, old.info) && info.Size() == old.info.Size() && info.ModTime() == old.info.ModTime() {
 			continue
 		}
-		var data []byte
 		var meta api.Meta
 		if err == nil {
-			data, meta, err = provider.File(s)
+			_, meta, err = provider.File(s)
 		}
 		if err != nil {
 			log.Printf("cannot load %s: %v", id, err)
@@ -57,12 +58,10 @@ func (l *library) refresh() bool {
 			continue
 		}
 
-		next := &snapshot{meta: meta, data: data, info: info}
+		next := &snapshot{meta: meta, info: info}
 		l.Lock()
-		if old != nil && old.meta.Version == meta.Version {
-			old.info = info
-		} else {
-			l.items[id] = next
+		l.items[id] = next
+		if old == nil || old.meta.Version != meta.Version {
 			changed = true
 		}
 		l.Unlock()
@@ -93,6 +92,37 @@ func (l *library) read(node string, q api.Query) (*snapshot, error) {
 	out := *s
 	out.meta = l.stamp(q.Session, out.meta)
 	return &out, nil
+}
+
+// Only request-local copies hold bytes. Never run a provider under the
+// library lock. An append, rotation or reactivation must not satisfy an
+// earlier hash, even before the next background refresh.
+func (l *library) open(node string, q api.Query) (*snapshot, error) {
+	item, err := l.read(node, q)
+	if err != nil || item.data != nil {
+		return item, err
+	}
+	var current api.Meta
+	if item.auto != nil {
+		item.data, current, err = item.auto.read()
+	} else {
+		_, alias, _ := strings.Cut(q.Session, "/")
+		item.data, current, err = provider.File(l.cfg.Sessions[alias])
+	}
+	if err != nil {
+		return nil, fmt.Errorf("source unavailable")
+	}
+	if current.Version != item.meta.Version {
+		return nil, fmt.Errorf("stale version")
+	}
+	check, err := l.read(node, api.Query{Session: q.Session, Version: current.Version})
+	if err != nil {
+		return nil, err
+	}
+	if check.meta.StartedAt != item.meta.StartedAt {
+		return nil, fmt.Errorf("stale version")
+	}
+	return item, nil
 }
 
 // Call with the library lock held. Starts are immutable between refreshes.

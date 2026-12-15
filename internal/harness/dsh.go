@@ -13,7 +13,7 @@ func init() {
 	register("dsh", Adapter{
 		Format: "native-jsonl", Parse: dsh, Native: nativeLines,
 		Patch: profile,
-		Store: DirectoryStore{Verify: sessionHeader, Decode: decodeDSH, Match: func(path, id string) bool {
+		Store: DirectoryStore{Candidates: func(path string) []string { return []string{filepath.Base(filepath.Dir(path))} }, Verify: sessionHeader, Decode: decodeDSH, Match: func(path, id string) bool {
 			name := filepath.Base(path)
 			return filepath.Base(filepath.Dir(path)) == id && strings.HasPrefix(name, "session.") && (strings.HasSuffix(name, ".jsonl.zstd") || strings.HasSuffix(name, ".jsonl"))
 		}},

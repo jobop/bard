@@ -52,7 +52,8 @@ async function scenario(name, actors, ports) {
       try {
         if (target === 'consumer') {
           await parent?.sdk.flush()
-          await consume({ name, sink: a, needs: options.needs.map(role), env, strict: true })
+          await consume({ name, sink: a, needs: options.needs.map(role), env, strict: true,
+            foreign: Object.entries(actors).filter(([alias]) => !alias.startsWith(name + '-')).map(([, a]) => a) })
           return
         }
         return await participate(a, env, async (sdk, choice) => {

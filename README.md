@@ -90,6 +90,7 @@ Send a message in the harness, wait a few seconds and run this command from anot
 bard topology
 ```
 
+- The daemon syncs local sessions, calls involving this node and the corresponding session descriptors. Use `bard topology --session NODE/ALIAS` to inspect one more upstream hop.
 - Look for `stale: false` and an entry under `sessions` whose `harness` matches the tool you started.
 - For an entry with `readable: true`, use its key in `bard fetch NODE/ALIAS`. The returned `path` points to the verified local session file.
 - To verify delegation, have an instrumented agent delegate work and ask the recipient to run `bard upstream` through its shell. Opening two independent windows creates no upstream edge. See the [collaboration examples](samples/README.md).
@@ -129,6 +130,8 @@ bash samples/run.sh serial swarm
 ```
 
 After installing plugin dependencies, run `bash scripts/regression-test.sh` to check quota races, causal order, crash recovery and 11 collaboration scenarios with local processes and synthetic events. No model service is required. With [MySQL test prerequisites](docs/04-cluster.md), add `--mysql` to cover both default and compacting clusters.
+
+See the [test matrix](docs/testing.md) for multi-trace isolation, live model workflows, chaos tests and load tests.
 
 Keep the single-page [English](book/en/README.md) and [Chinese](book/zh/README.md) papers in sync. [GitBook Git Sync](.gitbook.yaml) reads the book from `book/` on `main`. The [PDF and HTML editions](docs/editions) are versioned snapshots.
 

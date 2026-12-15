@@ -20,10 +20,18 @@ type SessionStore interface {
 	ReadExport(path string, file *os.File) ([]byte, error)
 }
 
+// BatchLocator is optional. Existing stores can keep resolving one ID at a time.
+type BatchLocator interface {
+	LocateMany(root string, ids []string) map[string]string
+}
+
 type DirectoryStore struct {
-	Match  func(path, id string) bool
-	Verify func(raw []byte, id string) bool
-	Decode func(path string, r io.Reader) (io.ReadCloser, error)
+	// Candidates extracts possible native IDs from a file name. Match and
+	// Verify remain authoritative for both individual and batch reads.
+	Candidates func(path string) []string
+	Match      func(path, id string) bool
+	Verify     func(raw []byte, id string) bool
+	Decode     func(path string, r io.Reader) (io.ReadCloser, error)
 }
 
 func (s DirectoryStore) Validate() error {
@@ -57,6 +65,41 @@ func (s DirectoryStore) Locate(root, id string) (string, error) {
 		return "", fs.ErrNotExist
 	}
 	return found, nil
+}
+
+func (s DirectoryStore) LocateMany(root string, ids []string) map[string]string {
+	wanted := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		wanted[id] = true
+	}
+	found := map[string]string{}
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		candidates := ids
+		if s.Candidates != nil {
+			candidates = s.Candidates(path)
+		}
+		for _, id := range candidates {
+			if !wanted[id] || !s.Match(path, id) {
+				continue
+			}
+			if prev, ok := found[id]; ok && prev != path {
+				found[id] = ""
+			} else {
+				found[id] = path
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil
+	}
+	return found
 }
 
 func (s DirectoryStore) Read(root, id, path string) ([]byte, error) {

@@ -6,12 +6,17 @@ CLI 是机器接口，[Skill](../skills/bard/SKILL.md) 提供使用策略。通�
 | --- | --- |
 | bard finalize NODE/ALIAS --call TRACE/SPAN | 归档、核验指定调用并回查正文，返回 confirmed 与版本。只检查正文时用 --snapshot-only |
 | bard local | 本地 Session 到元数据的映射 |
-| bard topology [--since VERSION] | 本地目录缓存，含同步时间和过期标志 |
+| bard topology [--since VERSION] | 本地订阅目录，含同步时间和过期标志 |
+| bard topology --session NODE/ALIAS | 在线查询指定 Session 的入站调用与直接上游，不改变本地订阅 |
 | bard upstream [NODE/ALIAS [TRACE/SPAN]] | 按调用筛选直接上游，省略参数时优先使用插件传入的调用标识，再读 BARD_SESSION |
 | bard fetch NODE/ALIAS | 校验整份快照并返回本机路径，默认使用当前本地或拓扑快照 |
 | bard upload NODE/ALIAS | 重新解析已配置的本地文件，上报并登记，返回 session 与 meta |
 
 表中命令成功退出码为 0，标准输出一份 JSON。独立的 [bard receipt](05-otel.md) 供同步派工脚本在取得结果后使用，仅打印一行调用标记。运行错误非零退出，标准错误包含 error。可选空集合字段可能省略。首次目录尚未同步时稍后重试。缓存过期时可以查历史，不能据此认定委派仍有效。
+
+**调用范围**。上表的目录诊断命令适用于普通终端。当插件传入非空调用键时，`bard topology` 仅返回 `bard upstream` 的结果，`fetch` 只接受该次调用的可读候选。不同调用键、节点清单 `local`、按 Session 展开的目录和节点版本查询会被拒绝。需要排查节点时，在未携带调用环境的管理终端查询。环境变量只用于降低误读概率。同一用户仍可访问其本地文件，任务间的强隔离需要单独的进程身份、文件权限与读取策略。
+
+默认 `related` 范围只缓存涉及本机的调用与相关描述符。已知 ID 的 `fetch` 在本机缺少描述符时可单独向 Server 查询。按 ID 补查需要逐条处理的后处理器，且不会授予额外读权限。
 
 带调用标识的 upstream 查询无法在缓存中解析时，Daemon 可同步刷新目录。并发请求共用刷新结果，两次补查至少间隔一秒。未传调用标识时只用缓存。
 

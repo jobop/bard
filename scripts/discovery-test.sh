@@ -25,22 +25,25 @@ jq -e '.error | contains("unknown field") and contains("edges")' legacy.log
 ../bard --socket alice.sock daemon a.cfg & pids="$pids $!"
 ../bard daemon b.cfg & pids="$pids $!"
 poll(){
+ filter=$1; shift
  for i in $(seq 1 60); do
-   if ../bard topology 2>/dev/null | jq -e "$1" >/dev/null; then return; fi
+   if ../bard topology "$@" 2>/dev/null | jq -e "$filter" >/dev/null; then return; fi
    sleep .2
  done
  exit 1
 }
-poll '.sessions|length==3'
+poll '(.sessions|keys)==["bob/check"]'
+poll '(.sessions|keys)==["alice/fix"] and .sessions["alice/fix"].readable' --session alice/fix
+../bard topology | jq -e '(.sessions|keys)==["bob/check"]'
 ../bard upstream bob/check | jq -e '(.edges|length)==0'
 node "$root/plugins/fixture.js"
-poll '(.calls|length)==2'
+poll '(.calls|length)==1 and ([.calls[].prior[]?]==["alice/fix"])'
 ../bard upstream bob/check | jq -e '.sessions["alice/fix"].readable and (.sessions["alice/review"].readable==false) and (.sessions["alice/review"].description==null) and (.edges|length)==2'
 if ../bard fetch alice/review; then exit 1; fi
 file=$(../bard fetch alice/fix | jq -er .path)
 cmp "$file" dsh.jsonl
 # Use the same sessions under a new invocation, this time without a prior result.
 call=$(node "$root/plugins/fixture.js" 19431 19432 parallel)
-poll '(.calls|length)==4'
+poll '(.calls|length)==2'
 ../bard upstream bob/check "$call" | jq -e '(.sessions|keys)==["alice/review"] and (.edges|length)==1'
 echo "OTLP discovery, scoped upstream, ACL and direct fetch passed"

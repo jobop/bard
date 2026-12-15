@@ -135,3 +135,14 @@ func (p Chain) Apply(node, topic string, g api.Graph) (api.Graph, error) {
 	}
 	return g, nil
 }
+
+// RowLocal reports whether every configured operation is independent of
+// other sessions. Arbitrary processors still receive the original whole view.
+func (p Chain) RowLocal() bool {
+	for _, s := range p.steps {
+		if !rowProcessors[s.name] {
+			return false
+		}
+	}
+	return true
+}

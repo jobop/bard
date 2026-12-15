@@ -93,4 +93,6 @@ Server 高可用不覆盖独立 Archive 进程、S3 或源端 Daemon。需要归
 
 默认 128 个节点、每节点一份会话、8 和 32 并发，每阶段 6 秒。可用 `WORKERS="8 32" NODES=128 DURATION=6s bash scripts/server-load.sh` 复现。输出每行一个 JSON，延迟统计覆盖成功的客户端往返请求。混合请求约 10% 注册、20% 续租、10% 全量查询、60% 条件查询。每阶段结束后再次检查两个副本的拓扑应答相同、计数匹配最后成功写入的值，记录停止写入至验证完成的时间。
 
+压测阶段可以用 `PHASES=register,delta,renew,full,cached,related,probe,mixed` 选择。`delta` 强制发送条件增量注册，用于测量合并与校验开销。单会话节点的完整注册通常更小，Daemon 对没有历史观测的小报告可直接全量替换。`related` 查询当前节点的关联视图，`probe` 带上该视图的版本。单会话基准不代表复杂关系图，`mean_body_bytes` 只统计响应体。
+
 单测服务端读取开销时，运行 `go test ./internal/server -run '^$' -bench '^BenchmarkTopologyHTTP$' -benchmem -cpu=4 -count=3`。基准预热 128 份 Session，分别测全量读取、版本未变化和包含 64 次委派的全量读取。响应写入计数器，不含网络和消费端 JSON 解码。要比较端到端表现，请在相同环境下分别运行 `GOMAXPROCS=2 WORKERS=32 PHASES=full,cached,mixed bash scripts/server-load.sh`，保留各阶段的吞吐、尾延迟及一致性检查结果。

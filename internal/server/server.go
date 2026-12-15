@@ -2,6 +2,7 @@
 package server
 
 import (
+	"encoding/json"
 	"fmt"
 	"github.com/jobop/bard/internal/api"
 	"github.com/jobop/bard/internal/extension"
@@ -19,6 +20,7 @@ type lease struct {
 	until time.Time
 }
 type Registry struct {
+	routes      map[string]*routingIndex
 	ages        map[string]ageWindow
 	responses   topologyCache
 	filters     extension.Chain
@@ -31,6 +33,7 @@ type Registry struct {
 	cfg         api.Config
 	nodes       map[string]lease
 	revisions   map[string]uint64
+	serial      uint64
 }
 
 func New(c api.Config) (*Registry, error) {
@@ -106,6 +109,7 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var reg api.Registration
+	var base int64
 	switch r.URL.Path {
 	case "/archive-check":
 		if s.shared != nil && !s.shared.synced() {
@@ -117,12 +121,27 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/publish":
 		s.publish(w, r, n, t)
 		return
-	case "/register":
-		if !api.Decode(w, r, &reg) {
+	case "/register", "/register/delta":
+		if r.URL.Path == "/register/delta" {
+			var patch api.RegistrationDelta
+			if !api.Decode(w, r, &patch) {
+				return
+			}
+			s.mu.Lock()
+			previous := s.nodes[t+"/"+n]
+			s.mu.Unlock()
+			var ok bool
+			reg, ok = patch.Apply(previous.Registration)
+			if !ok || !previous.until.After(time.Now()) {
+				http.Error(w, api.MissingBase, 409)
+				return
+			}
+			base = patch.Base
+		} else if !api.Decode(w, r, &reg) {
 			return
 		}
 		_, _, err := net.SplitHostPort(reg.Address)
-		if err != nil || len(reg.Sessions) > 128 || strings.ContainsAny(reg.Address, "/@?#") {
+		if err != nil || len(reg.Sessions) > api.MaxNodeSessions || strings.ContainsAny(reg.Address, "/@?#") {
 			http.Error(w, "invalid registration", 400)
 			return
 		}
@@ -149,23 +168,44 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		// A patch must never grow a node beyond the full retry budget.
+		if base != 0 {
+			encoded, err := json.Marshal(reg)
+			if err != nil || len(encoded) > api.MaxRegistration {
+				http.Error(w, "registration exceeds byte limit", 413)
+				return
+			}
+		}
+	case "/topology/related", "/topology/lookup":
+		s.subscription(w, r, n, t)
+		return
 	case "/renew", "/topology":
 	default:
 		http.NotFound(w, r)
 		return
 	}
 	if s.shared != nil && r.URL.Path != "/topology" {
-		s.updateLocal(w, r, n, t, reg)
+		s.updateLocal(w, r, n, t, reg, base)
 		return
 	}
 	if r.URL.Path != "/topology" {
 		s.mu.Lock()
 		now := time.Now()
 		l, ok := s.nodes[t+"/"+n]
-		if r.URL.Path == "/register" {
+		if base != 0 && (!l.until.After(now) || l.Stamp != base) {
+			s.mu.Unlock()
+			http.Error(w, api.MissingBase, 409)
+			return
+		}
+		if r.URL.Path != "/renew" {
+			if l.until.After(now) && reg.Stamp > 0 && reg.Stamp < l.Stamp {
+				s.mu.Unlock()
+				http.Error(w, "stale registration", 409)
+				return
+			}
 			l.Registration = reg
-			s.revisions[t]++
-		} else if !ok || now.After(l.until) {
+			s.bump(t)
+		} else if !ok || now.After(l.until) || r.URL.Query().Get("stamp") != "" && r.URL.Query().Get("stamp") != fmt.Sprint(l.Stamp) {
 			s.mu.Unlock()
 			http.Error(w, "register again", 409)
 			return
@@ -184,18 +224,23 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *Registry) expireLeases(now time.Time) {
 	if !now.Before(s.nextSweep) {
 		s.nextSweep = time.Time{}
+		removed := false
 		for id, l := range s.nodes {
 			if !now.Before(l.until) {
+				removed = true
 				if s.shared != nil {
 					s.apply("nodes/"+id, nil, 0, true)
 					continue
 				}
 				delete(s.nodes, id)
 				topic, _, _ := strings.Cut(id, "/")
-				s.revisions[topic]++
+				s.bump(topic)
 			} else {
 				s.trackLease(l.until)
 			}
+		}
+		if removed {
+			s.pruneTopics()
 		}
 	}
 }

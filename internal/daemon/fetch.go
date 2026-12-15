@@ -51,7 +51,7 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 		_, present := d.lib.items[q.Session]
 		d.lib.RUnlock()
 		if present {
-			item, e := d.lib.read(owner, q)
+			item, e := d.lib.open(owner, q)
 			if e != nil {
 				return out, e
 			}
@@ -60,9 +60,17 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 		}
 	}
 	if local == nil {
-		d.mu.Lock()
-		meta, ok := d.graph.Sessions[q.Session]
-		d.mu.Unlock()
+		meta, ok, readErr := d.lookupSession(q.Session)
+		if readErr != nil {
+			return out, readErr
+		}
+		if !ok && c.TopologyScope == "related" && d.control != nil && (c.Server != "" || len(c.Servers) > 0) {
+			view, err := d.lookupRemote(q.Session, false)
+			if err != nil {
+				return out, err
+			}
+			meta, ok = view.Sessions[q.Session]
+		}
 		if !ok {
 			return out, fmt.Errorf("session missing from topology cache")
 		}

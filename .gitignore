@@ -18,3 +18,8 @@
 *.sock.lock
 .bard-registry/
 *.sock.topology
+*.topology.db
+*.topology.db-*
+
+*.sources.db
+*.sources.db-*

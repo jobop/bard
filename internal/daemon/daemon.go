@@ -17,11 +17,15 @@ import (
 )
 
 type Daemon struct {
+	acknowledged                api.Registration // Owned by the single reporting loop.
 	topologyPath, topologyScope string
 	retention                   atomic.Int64
 	reports                     extension.Reports
 	post                        extension.Chain
 	remoteVersion               string
+	index                       *directoryIndex
+	indexed                     bool
+	pages                       api.Pages // Protected by syncMu. Never exposed to plugins.
 	syncMu, missMu              sync.Mutex
 	lastMiss                    time.Time
 	Discovery                   *discovery.Buffer
@@ -41,6 +45,13 @@ type Daemon struct {
 }
 
 func New(c api.Config, t *tls.Config) (*Daemon, error) {
+	switch c.TopologyScope {
+	case "":
+		c.TopologyScope = "related"
+	case "related", "topic":
+	default:
+		return nil, fmt.Errorf("topologyScope must be related or topic")
+	}
 	if c.CacheMaxBytes < 0 || c.CacheMaxFiles < 0 || c.CacheIdleSeconds < 0 || c.CacheIdleSeconds > 31536000 {
 		return nil, fmt.Errorf("invalid cache limits")
 	}
@@ -110,6 +121,9 @@ func (d *Daemon) Run() {
 			dirty = changed || dirty
 			dirty = d.lib.refreshAuto(d.Discovery.Bindings()) || dirty
 			dirty = d.lib.refresh() || dirty
+			if err := d.lib.persistSources(); err != nil {
+				log.Println("source index:", err)
+			}
 
 			if dirty || first {
 				select {
@@ -122,12 +136,15 @@ func (d *Daemon) Run() {
 			time.Sleep(time.Second)
 		}
 	}()
+	var lease atomic.Int64
+	go d.keepLease(&lease, time.Tick(15*time.Second))
+	refresh := make(chan struct{}, 1)
+	go d.pullLoop(&lease, refresh)
 	go func() {
 		var stamp, mirrored int64
-		var lastMirror time.Time
+		var lastMirror, retry time.Time
 		var latest api.Registration
 		mirror := d.mirrors()
-		var renew, nextSync, retry time.Time
 		delay := time.Second
 		events := <-updates
 		dirty := true
@@ -137,54 +154,21 @@ func (d *Daemon) Run() {
 				dirty = true
 			default:
 			}
-			if time.Now().After(retry) && (dirty || renew.IsZero() || time.Since(renew) > 15*time.Second) {
-				path := fmt.Sprintf("/renew?stamp=%d", stamp)
-				var payload any
-				var err error
-				if dirty || renew.IsZero() {
-					path = "/register"
-					var sessions map[string]api.Meta
-					sessions, err = d.catalog()
-					stamp = max(stamp+1, time.Now().UnixMicro())
-					payload = api.Registration{Stamp: stamp, Recovered: d.Discovery.Recovered, Observations: events, Address: c.Advertise, Sessions: sessions}
-				}
-				var ok bool
-				if err == nil {
-					err = d.registry(path, payload, &ok)
-				}
-				if err != nil {
-					log.Println("registry:", err)
-					d.mu.Lock()
-					d.failed = true
-					d.mu.Unlock()
-					renew = time.Time{}
-					nextSync = time.Time{}
+			if time.Now().After(retry) && (dirty || lease.Load() == 0) {
+				stamp = max(stamp+1, time.Now().UnixMicro())
+				report := api.Registration{Stamp: stamp, Recovered: d.Discovery.Recovered, Observations: events, Address: c.Advertise}
+				if err := d.register(&lease, &report); err != nil {
+					log.Println("registration:", err)
 					retry = time.Now().Add(delay)
 					delay = min(delay*2, 15*time.Second)
 				} else {
-					if path == "/register" {
-						latest = payload.(api.Registration)
-						nextSync = time.Time{}
+					latest = report
+					select {
+					case refresh <- struct{}{}:
+					default:
 					}
-					renew = time.Now()
 					dirty = false
 					delay = time.Second
-				}
-			}
-			if time.Now().After(nextSync) && !renew.IsZero() {
-				nextSync = time.Now().Add(d.interval)
-				if d.syncGraph() {
-					renew = time.Time{}
-					nextSync = time.Time{}
-				} else {
-					d.mu.Lock()
-					if d.failed {
-						nextSync = time.Now().Add(delay)
-						delay = min(delay*2, 15*time.Second)
-					} else {
-						delay = time.Second
-					}
-					d.mu.Unlock()
 				}
 			}
 			d.mu.Lock()
@@ -193,7 +177,7 @@ func (d *Daemon) Run() {
 			if !isolated {
 				lastMirror = time.Time{}
 			}
-			if isolated && !renew.IsZero() && (latest.Stamp != mirrored || time.Since(lastMirror) >= 15*time.Second) {
+			if isolated && lease.Load() != 0 && (latest.Stamp != mirrored || time.Since(lastMirror) >= 15*time.Second) {
 				mirror(latest)
 				lastMirror = time.Now()
 				mirrored = latest.Stamp
@@ -202,6 +186,37 @@ func (d *Daemon) Run() {
 		}
 	}()
 }
+
+// Large transfers must not hold up registration, renewal, or mirroring.
+func (d *Daemon) pullLoop(lease *atomic.Int64, refresh <-chan struct{}) {
+	delay := time.Second
+	wait := d.interval
+	for {
+		select {
+		case <-refresh:
+		case <-time.After(wait):
+		}
+		stamp := lease.Load()
+		if stamp == 0 {
+			wait = d.interval
+			continue
+		}
+		if d.syncGraph() {
+			lease.CompareAndSwap(stamp, 0)
+		}
+		d.mu.Lock()
+		failed := d.failed
+		d.mu.Unlock()
+		if failed {
+			wait = delay
+			delay = min(delay*2, 15*time.Second)
+		} else {
+			wait = d.interval
+			delay = time.Second
+		}
+	}
+}
+
 func (d *Daemon) Remote(w http.ResponseWriter, r *http.Request) {
 	n, t := identity.PeerFor(d.lib.cfg.Auth, r)
 	id := strings.TrimPrefix(r.URL.Path, api.Files)
@@ -209,7 +224,7 @@ func (d *Daemon) Remote(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "denied", 403)
 		return
 	}
-	item, e := d.lib.read(n, api.Query{Session: id, Version: r.URL.Query().Get("version")})
+	item, e := d.lib.open(n, api.Query{Session: id, Version: r.URL.Query().Get("version")})
 	if e != nil {
 		if e.Error() == "stale version" {
 			http.Error(w, e.Error(), 409)
@@ -223,6 +238,9 @@ func (d *Daemon) Remote(w http.ResponseWriter, r *http.Request) {
 func (d *Daemon) syncGraph() bool {
 	d.syncMu.Lock()
 	defer d.syncMu.Unlock()
+	return d.syncLocked()
+}
+func (d *Daemon) syncLocked() bool {
 	d.mu.Lock()
 	version := d.remoteVersion
 	if version == "" {
@@ -234,7 +252,23 @@ func (d *Daemon) syncGraph() bool {
 	}
 	d.mu.Unlock()
 	var g api.Graph
-	err := d.registry("/topology?since="+url.QueryEscape(version), nil, &g)
+	transfer := &api.PageTransfer{}
+	if version != "" {
+		transfer.Previous = d.pages
+	}
+	pull := &indexRequest{}
+	var input any = transfer
+	if d.index != nil {
+		input = pull
+	}
+	path := "/topology/related"
+	if d.lib.cfg.TopologyScope == "topic" {
+		path = "/topology"
+	}
+	err := d.registry(path+"?since="+url.QueryEscape(version), input, &g)
+	if pull.installed {
+		return false
+	}
 	remote := g.Version
 	calls, parents := g.Calls, g.PendingParents
 	if err == nil && (remote == "" || g.Unchanged && remote != version) {
@@ -243,16 +277,18 @@ func (d *Daemon) syncGraph() bool {
 	if err == nil && !g.Unchanged {
 		c := d.lib.cfg
 		g, err = d.post.Apply(c.Node, c.Topic, g)
-		if err != nil {
-			log.Printf("topology postprocessing failed: %v", err)
-		} else {
+		if err == nil {
 			g.Version = d.post.Version(c.Node, c.Topic, remote)
 		}
 	}
 	d.mu.Lock()
+	firstFailure := !d.failed
 	d.failed = err != nil
 	if err != nil {
 		d.mu.Unlock()
+		if firstFailure {
+			log.Printf("topology sync failed: %v", err)
+		}
 		return err.Error() == "register again"
 	}
 	// Policy is refreshed even when the graph revision has not changed.
@@ -269,6 +305,16 @@ func (d *Daemon) syncGraph() bool {
 			d.Discovery.Confirm(calls, parents...)
 		}
 		g.PendingParents = nil
+		if d.indexed {
+			if _, err := d.index.db.Exec("DELETE FROM state"); err != nil {
+				d.failed = true
+				d.mu.Unlock()
+				return false
+			}
+			d.indexed = false
+			d.index.manifest = nil
+		}
+		d.pages = transfer.Next
 		d.remoteVersion = remote
 		d.graph = g
 		d.prunePeers(g)
@@ -304,6 +350,9 @@ func (d *Daemon) dispatch(q api.Query) (any, error) {
 	case "upstream":
 		return d.current(q)
 	case "topology":
+		if q.Session != "" {
+			return d.lookupRemote(q.Session, true)
+		}
 		g, e := d.topology()
 		if e != nil {
 			return nil, e
@@ -313,6 +362,19 @@ func (d *Daemon) dispatch(q api.Query) (any, error) {
 		}
 		return g, nil
 	case "fetch":
+		if q.Invocation != "" {
+			g, err := d.current(api.Query{Invocation: q.Invocation})
+			if err != nil {
+				return nil, err
+			}
+			m, ok := g.Sessions[q.Session]
+			if !ok {
+				return nil, fmt.Errorf("session outside current upstream")
+			}
+			if !m.Readable {
+				return nil, fmt.Errorf("access denied")
+			}
+		}
 		return d.fetch(q)
 	}
 	return nil, fmt.Errorf("unknown operation")
@@ -320,6 +382,9 @@ func (d *Daemon) dispatch(q api.Query) (any, error) {
 func (d *Daemon) Local(w http.ResponseWriter, r *http.Request) {
 	var q api.Query
 	if !api.Decode(w, r, &q) {
+		return
+	}
+	if q.Op == "topology" && q.Session == "" && d.serveIndex(w, q) {
 		return
 	}
 	var result any

@@ -12,6 +12,7 @@ import (
 )
 
 type localWrite struct {
+	base      int64
 	id, stamp string
 	renew     bool
 	reg       api.Registration
@@ -20,9 +21,9 @@ type localWrite struct {
 	done      chan struct{}
 }
 
-func (s *Registry) updateLocal(w http.ResponseWriter, r *http.Request, n, t string, reg api.Registration) {
+func (s *Registry) updateLocal(w http.ResponseWriter, r *http.Request, n, t string, reg api.Registration, base int64) {
 	c := s.shared
-	req := &localWrite{id: t + "/" + n, renew: r.URL.Path == "/renew", stamp: r.URL.Query().Get("stamp"), reg: reg, done: make(chan struct{})}
+	req := &localWrite{base: base, id: t + "/" + n, renew: r.URL.Path == "/renew", stamp: r.URL.Query().Get("stamp"), reg: reg, done: make(chan struct{})}
 	if c.writes == nil {
 		s.persistGroup([]*localWrite{req})
 	} else {
@@ -73,6 +74,10 @@ func (s *Registry) writeLoop(ctx context.Context) {
 
 func (q *localWrite) prepare(old lease, now time.Time, full bool) (rowChange, lease) {
 	active := old.until.After(now)
+	if q.base != 0 && (!active || old.Stamp != q.base) {
+		q.code, q.msg = 409, api.MissingBase
+		return rowChange{}, lease{}
+	}
 	reg := q.reg
 	if q.renew {
 		if !active || q.stamp != "" && q.stamp != strconv.FormatInt(old.Stamp, 10) {

@@ -43,7 +43,7 @@ func (b *Buffer) Recover(path string) error {
 	if err != nil {
 		return err
 	}
-	if !st.Mode().IsRegular() || st.Mode().Perm()&0077 != 0 || st.Size() > 8<<20 {
+	if !st.Mode().IsRegular() || st.Mode().Perm()&0077 != 0 || st.Size() > 64<<20 {
 		return fmt.Errorf("invalid discovery state file %s", path)
 	}
 	raw, err := os.ReadFile(path)
@@ -51,14 +51,14 @@ func (b *Buffer) Recover(path string) error {
 		return err
 	}
 	var state checkpoint
-	if json.Unmarshal(raw, &state) != nil || !api.Version.MatchString(state.Scope) || len(state.Events) > api.MaxObservations || len(state.Pending) > maxShell || len(state.Bindings) > 128 {
+	if json.Unmarshal(raw, &state) != nil || !api.Version.MatchString(state.Scope) || len(state.Events) > api.MaxObservations || len(state.Pending) > maxShell || len(state.Bindings) > api.MaxNodeSessions {
 		return fmt.Errorf("invalid discovery state in %s", path)
 	}
 	if state.Scope != b.scope {
 		log.Print("discovery configuration changed; ignoring previous state")
 		return nil
 	}
-	if len(state.Starts) > 128 || len(state.Bindings)+len(c.Sessions) > 128 {
+	if len(state.Starts) > api.MaxNodeSessions || len(state.Bindings)+len(c.Sessions) > api.MaxNodeSessions {
 		return fmt.Errorf("too many discovery bindings in %s", path)
 	}
 	seen := make(map[string]bool)

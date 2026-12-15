@@ -39,6 +39,7 @@ func (b *Buffer) Starts(now, ttl int64) map[string]int64 {
 	if ttl > 0 {
 		if rows := api.TrimObservations(b.events, now-ttl); len(rows) != len(b.events) {
 			b.events = rows
+			b.eventKeys = nil
 			b.dirty, b.unsaved = true, true
 		}
 		b.bindings = slices.DeleteFunc(b.bindings, func(v Binding) bool {
