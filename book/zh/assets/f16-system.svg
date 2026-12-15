@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="350" viewBox="0 0 760 350" role="img" aria-labelledby="f16title"><title id="f16title">Bard 的目录与会话传输路径</title><defs>
+<marker id="f16a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f16a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f16a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="350" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="171.0" y="19.0" width="418" height="72" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="380" y="48.1" font-size="18" font-weight="700" fill="white">Bard Server</text>
+<text x="380" y="74.1" font-size="15" font-weight="400" fill="#d6efe9">注册、发现、协作关系元数据</text>
+<path d="M144 125 V55 H169" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f16a1)" marker-start="url(#f16a1)" stroke-dasharray="6 6"/>
+<rect x="42.0" y="127.0" width="204" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="144" y="158.1" font-size="18" font-weight="700" fill="#075950">Daemon A</text>
+<rect x="42.0" y="205.0" width="204" height="50" rx="10" fill="white" stroke="#bcd1da" stroke-width="1.4"/>
+<text x="144" y="236.1" font-size="18" font-weight="700" fill="#16354b">Agent A</text>
+<path d="M144 177 L144 204" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<rect x="42.0" y="283.0" width="204" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="144" y="314.1" font-size="18" font-weight="700" fill="#954417">Session A</text>
+<path d="M144 255 L144 282" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M616 125 V55 H591" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f16a1)" marker-start="url(#f16a1)" stroke-dasharray="6 6"/>
+<rect x="514.0" y="127.0" width="204" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="616" y="158.1" font-size="18" font-weight="700" fill="#075950">Daemon B</text>
+<rect x="514.0" y="205.0" width="204" height="50" rx="10" fill="white" stroke="#bcd1da" stroke-width="1.4"/>
+<text x="616" y="236.1" font-size="18" font-weight="700" fill="#16354b">Agent B</text>
+<path d="M616 177 L616 204" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<rect x="514.0" y="283.0" width="204" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="616" y="314.1" font-size="18" font-weight="700" fill="#954417">Session B</text>
+<path d="M616 255 L616 282" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M248 308 L512 308" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f16a0)" marker-start="url(#f16a0)"/>
+<text x="380" y="291.8" font-size="17" font-weight="700" fill="#08786e">按需直传</text>
+</g></svg>

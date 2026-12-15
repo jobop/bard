@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="213" viewBox="0 0 760 213" role="img" aria-labelledby="f22title"><title id="f22title">Sequential delegation from OpenCode to dsh and Pi</title><defs>
+<marker id="f22a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f22a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f22a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="213" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="40.0" y="82.0" width="190" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="135" y="113.1" font-size="18" font-weight="700" fill="white">OpenCode</text>
+<path d="M231 107 H292 V54 H459" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f22a0)"/>
+<text x="379" y="41.4" font-size="16" font-weight="700" fill="#08786e">01</text>
+<rect x="461.0" y="18.0" width="272" height="72" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="597" y="47.1" font-size="18" font-weight="700" fill="#075950">dsh</text>
+<text x="597" y="73.1" font-size="15" font-weight="400" fill="#486579">Confirm contract</text>
+<path d="M231 107 H292 V158 H459" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f22a0)"/>
+<text x="379" y="145.4" font-size="16" font-weight="700" fill="#08786e">02</text>
+<rect x="461.0" y="122.0" width="272" height="72" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="597" y="151.1" font-size="18" font-weight="700" fill="#954417">Pi</text>
+<text x="597" y="177.1" font-size="15" font-weight="400" fill="#486579">Implement business logic</text>
+</g></svg>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="630" height="252" viewBox="0 0 630 252" role="img" aria-labelledby="f21title"><title id="f21title">Directory replicas sharing MySQL</title><defs>
+<marker id="f21a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f21a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f21a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="630" height="252" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="191.0" y="14.0" width="248" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="315" y="45.1" font-size="18" font-weight="700" fill="white">Agent Daemons</text>
+<path d="M315 65 V81 H151 V98" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f21a0)"/>
+<rect x="46.5" y="100.0" width="209" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="151" y="131.1" font-size="18" font-weight="700" fill="#075950">Server A</text>
+<path d="M151 151 V169 H315 V184" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f21a1)"/>
+<path d="M315 65 V81 H479 V98" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f21a0)"/>
+<rect x="374.5" y="100.0" width="209" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="479" y="131.1" font-size="18" font-weight="700" fill="#075950">Server B</text>
+<path d="M479 151 V169 H315 V184" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f21a1)"/>
+<rect x="191.0" y="186.0" width="248" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="315" y="217.1" font-size="18" font-weight="700" fill="#954417">MySQL</text>
+</g></svg>

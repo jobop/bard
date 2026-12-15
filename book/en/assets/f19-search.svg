@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="224" viewBox="0 0 760 224" role="img" aria-labelledby="f19title"><title id="f19title">Selecting evidence from an upstream session</title><defs>
+<marker id="f19a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f19a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f19a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="224" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="26.0" y="29.0" width="218" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="135" y="59.8" font-size="17" font-weight="700" fill="white">Upstream session</text>
+<rect x="271.0" y="29.0" width="218" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="380" y="59.8" font-size="17" font-weight="700" fill="#075950">Local file cache</text>
+<rect x="516.0" y="29.0" width="218" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="625" y="59.8" font-size="17" font-weight="700" fill="#075950">Find and read excerpts</text>
+<path d="M246 54 L269 54" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f19a0)"/>
+<path d="M491 54 L514 54" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f19a0)"/>
+<path d="M625 81 L625 141" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f19a0)"/>
+<rect x="516.0" y="143.0" width="218" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="625" y="173.8" font-size="17" font-weight="700" fill="#075950">Relevant evidence</text>
+<path d="M514 168 L491 168" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f19a0)"/>
+<rect x="271.0" y="143.0" width="218" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="380" y="174.1" font-size="18" font-weight="700" fill="#954417">Model context</text>
+</g></svg>

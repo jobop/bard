@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="246" viewBox="0 0 620 246" role="img" aria-labelledby="f03title"><title id="f03title">Tree</title><defs>
+<marker id="f03a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f03a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f03a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="620" height="246" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<path d="M288 52 L190 109" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M332 52 L430 109" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M151 139 L103 188" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M185 139 L233 188" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M435 139 L387 188" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M469 139 L517 188" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<circle cx="310" cy="40" r="23" fill="#16354b"/>
+<text x="310" y="47.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="168" cy="121" r="23" fill="#08786e"/>
+<text x="168" y="128.1" font-size="21" font-weight="700" fill="white">B</text>
+<circle cx="452" cy="121" r="23" fill="#08786e"/>
+<text x="452" y="128.1" font-size="21" font-weight="700" fill="white">C</text>
+<circle cx="86" cy="206" r="23" fill="#08786e"/>
+<text x="86" y="213.1" font-size="21" font-weight="700" fill="white">D</text>
+<circle cx="250" cy="206" r="23" fill="#08786e"/>
+<text x="250" y="213.1" font-size="21" font-weight="700" fill="white">E</text>
+<circle cx="370" cy="206" r="23" fill="#08786e"/>
+<text x="370" y="213.1" font-size="21" font-weight="700" fill="white">F</text>
+<circle cx="534" cy="206" r="23" fill="#08786e"/>
+<text x="534" y="213.1" font-size="21" font-weight="700" fill="white">G</text>
+</g></svg>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="213" viewBox="0 0 760 213" role="img" aria-labelledby="f23title"><title id="f23title">Pi takes control and delegates further work</title><defs>
+<marker id="f23a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f23a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f23a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="213" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="18.0" y="82.0" width="178" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="107" y="113.1" font-size="18" font-weight="700" fill="white">OpenCode</text>
+<path d="M198 107 L243 107" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f23a0)"/>
+<rect x="245.0" y="71.0" width="170" height="72" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="330" y="100.1" font-size="18" font-weight="700" fill="#954417">Pi</text>
+<text x="330" y="126.1" font-size="15" font-weight="400" fill="#486579">Takes control</text>
+<path d="M416 107 H465 V54 H522" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f23a0)"/>
+<rect x="525.0" y="18.0" width="210" height="72" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="630" y="47.1" font-size="18" font-weight="700" fill="#075950">dsh</text>
+<text x="630" y="73.1" font-size="15" font-weight="400" fill="#486579">Confirm rules</text>
+<path d="M416 107 H465 V158 H522" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f23a0)"/>
+<rect x="525.0" y="122.0" width="210" height="72" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="630" y="151.1" font-size="18" font-weight="700" fill="#075950">Pi</text>
+<text x="630" y="177.1" font-size="15" font-weight="400" fill="#486579">Implement feature</text>
+</g></svg>

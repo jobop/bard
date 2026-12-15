@@ -1,29 +1,121 @@
-# Identical call trees can have different upstreams
+# 4. Identical call trees can have different causal upstreams
 
 [Contents](README.md) · [简体中文](../zh/causality.md)
 
-A asks B to inspect the gateway and then asks C to build the client. Both assignments come from A. Whether C should see B depends on when A received B’s result.
+Consider the following relationship.
 
-![B is a candidate only if A receives its result before assigning C on this path](assets/causality.png)
+![Two branches of a single call tree](assets/f09-call-tree.svg)
 
-*Figure 2. Events as observed by A, from left to right. B and C exchange no other messages or synchronization signals in either case.*
+A creates and calls both B and C.
 
-## Event order bounds the candidate set
+The diagram alone cannot tell us whether C should read B’s session.
 
-Lamport’s happens-before relation starts with local order within one execution stream and the order from sending a message to receiving it. The relation is transitive. In the serial case, B sends a result, A receives it, A dispatches C and C accepts the task. These events form a continuous path.
+We also need the order of execution.
 
-In the parallel case, B may start earlier or even finish earlier on another machine. If A has yet to receive B’s result when dispatching C, this path gives C no basis to include B. A separate delivery of B’s evidence to C over a channel would provide another path.
+## 4.1 Sequential delegation
 
-## Organize history by invocation
+![Sequential delegation after B returns a result](assets/f10-serial.svg)
 
-Suppose A asks B for a review after C delivers. B may reuse the original session. C’s implementation existed for the review but was absent during B’s first inspection. A permanent edge between sessions would leak evidence from the second round into the first.
+A first calls B.
 
-Event order also limits historical reconstruction. If B returns a result at entry 20 of an append-only log and then adds 10 entries, reproducing what C could see requires the earlier cutoff. A shared log may also contain concurrent writes that must be filtered by dependency.
+B completes the task and returns its result to A.
 
-Receipt means B could have influenced A’s later assignment. Whether A used the result remains unknown. C can decide whether the record matters to its task.
+After A receives the result, A calls C.
 
-> With partial observations, a missing path leaves a relationship unconfirmed. Inferring edges from start times, registration order or a fixed delay confuses timing with causality.
+B’s result has now had an opportunity to influence A’s assignment to C.
+
+Even if B and C have never communicated directly, C may need B’s work record.
+
+A and B are therefore both candidate upstreams for C.
+
+## 4.2 Parallel delegation
+
+![Parallel delegation before B returns a result](assets/f11-parallel.svg)
+
+A calls B and C separately.
+
+At the time A calls C, B’s result has yet to reach A.
+
+B starting earlier than C is insufficient evidence that B is upstream of C.
+
+In the absence of another information path, A is C’s only direct candidate upstream.
+
+## 4.3 Happens-Before
+
+The happens-before relation from distributed systems helps describe this problem.
+
+In 1978, Leslie Lamport proposed a way to describe the ordering of distributed events.
+
+We write
+
+> a → b
+
+to mean that event a happens before event b.
+
+The basic rules are as follows.
+
+- Events in one execution stream have a local order.
+- Sending a message precedes its corresponding receipt.
+- The relation is transitive.
+
+If
+
+> a → b and b → c
+
+then
+
+> a → c
+
+Apply this relation to collaboration among agents.
+
+![Causal order from B’s result to C’s assignment](assets/f12-happens-before.svg)
+
+The event in which B returns its result belongs to the causal history of C receiving its task.
+
+C can therefore treat B’s session as a candidate source of context.
+
+The system need not decide whether A actually adopted B’s conclusion.
+
+C can judge its relevance to the current task.
+
+## 4.4 The same session can have different upstreams
+
+Suppose A later calls B again.
+
+![Two invocations of the same session](assets/f13-reinvocation.svg)
+
+On B’s first invocation, C has yet to run.
+
+By B’s second invocation, C has completed its task and returned a result.
+
+Both calls use the same session for B, but their causal histories differ.
+
+A static graph of session relationships could mistakenly bring information from the second round into the first.
+
+A working system therefore needs to distinguish three concepts.
+
+- Agent identity.
+- Session identity.
+- A particular invocation of a session.
+
+The current invocation should be the unit of observation for context discovery.
+
+## 4.5 Causality and historical versions
+
+Causality also places a time boundary on session content.
+
+Suppose B returns a result after writing entry 20 and later adds another 10 entries.
+
+To reconstruct the evidence available when C accepted the assignment, C would strictly need the historical state at entry 20.
+
+Reading the latest 30 entries could introduce information produced later.
+
+Content versions and causality therefore address different questions.
+
+A content hash can identify changes in the material. Causality limits which material could have been available to a particular execution at the time.
+
+Applications that require exact historical reconstruction also need a handoff snapshot or a recorded boundary.
 
 ---
 
-[Send constraints early and retrieve details on demand](handoff.md) ← · → [Deliver the result and defer the choice of details](context-cost.md)
+[← 3. Separating instructions from data](handoff.md)　·　[5. Context is valuable when it changes a downstream judgment →](context-cost.md)

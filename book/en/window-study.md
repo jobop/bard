@@ -1,36 +1,63 @@
-# Pi searched five snapshots within its context budget
+# 16. Experiment 3 — Large sessions and the downstream context window
 
 [Contents](README.md) · [简体中文](../zh/window-study.md)
 
-Experiment 3 tested large files. Each synthetic dsh session occupied exactly 1 MiB and contained a random approval code among audit records. Trace events established upstream calls. A live model in Pi searched the records.
+## 16.1 Objective
 
-Each run inserted 60 ordinary commands after the upstream receipt. The consumer used DeepSeek-V4.1-Flash with a 64,000-token window. The prompt gave business clues and omitted session IDs, commands and approval codes.
+We tested whether a recipient could complete a task through selective retrieval when upstream sessions contained substantially more data than the downstream model’s context window could hold.
 
-| Task | Download | Requests | Peak tokens per request | Total tokens |
-| --- | --- | --- | --- | --- |
-| Inventory, one candidate | 1 MiB | 12 | 8,411 | 64,826 |
-| Inventory, five candidates | 1 MiB | 7 | 11,552 | 39,959 |
-| All five candidates | 5 MiB | 10 | 18,785 | 83,308 |
+## 16.2 Design
 
-*Table 3. One run per condition. Both token counts include input and output. The total counts shared history repeatedly across turns. Only individual requests can be checked against the window.*
+We constructed several sessions in dsh format, each exactly 1 MiB.
 
-All three runs found the required codes without compaction. The inventory search among five candidates downloaded only the inventory file. The aggregate task downloaded all five and peaked at 18,785 tokens in a single request. All runs had searchable business IDs and short role descriptions. The consumer selected files before searching near the approval codes.
+Each session contained a random approval code buried among many irrelevant audit records.
 
-## Handoffs across harnesses
+The OpenTelemetry SDK generated the upstream call relationships.
 
-OpenCode, dsh and Pi ran one serial task, one gateway takeover and one storage takeover. Each handoff carried only approval status and a business ID. Pi retrieved the original contract and generated a Go function. Each function passed checks for all 500 status codes from 100 through 599. Archive-only retrieval also passed. These checks used a separate contract and cannot be pooled with the nine scenarios in Table 1.
+We inserted 60 ordinary shell calls after receipt of the upstream result to check whether those operations interfered with genuine collaboration relationships.
 
-## Conclusion
+The downstream environment used a live Pi agent with the Bard plugin and skill.
 
-A central coordinator can retain decision authority while agents retrieve evidence through the relationships of the current invocation. Upstream agents deliver findings and constraints promptly. Recipients select passages as questions arise and use their own harness to manage context. These runs show recovery of omitted information and separate control of download size and model input under the tested conditions. Evaluating the benefits of dividing work requires comparing accuracy, total cost and end-to-end delay for single and multiple sessions under matched tasks and budgets.
+The model was DeepSeek-V4.1-Flash, configured with a 64,000-token window.
 
-## References and reproduction
+We ran three conditions.
 
-- [Lamport (1978)](https://doi.org/10.1145/359545.359563)
-- [W3C Trace Context](https://www.w3.org/TR/trace-context/)
-- [Anthropic on context engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)
-- [Bard scenarios and records](https://github.com/jobop/bard/tree/e7599174d771c3f3c27899185e55ce32ac5d3cb5/samples)
-- [Large sessions](https://github.com/jobop/bard/blob/e7599174d771c3f3c27899185e55ce32ac5d3cb5/docs/07-large-sessions.md)
-- [Runtime discovery](https://github.com/jobop/bard/blob/e7599174d771c3f3c27899185e55ce32ac5d3cb5/docs/05-otel.md)
+- One candidate session, with a request for the inventory approval code.
+- Five candidates, with a request for the inventory approval code only.
+- Five candidates, with a request to collect every approval code.
 
-**Project repository**  [https://github.com/jobop/bard](https://github.com/jobop/bard)
+## 16.3 Results
+
+| Metric | One of one | One of five | All five |
+| --- | --- | --- | --- |
+| Candidate sessions | 1 | 5 | 5 |
+| Downloaded | 1 MiB | 1 MiB | 5 MiB |
+| Model requests | 12 | 7 | 10 |
+| Peak tokens per request | 8,411 | 11,552 | 18,785 |
+| Total tokens across turns | 64,826 | 39,959 | 83,308 |
+| Context compactions | 0 | 0 | 0 |
+| Task result | Correct | Correct | Correct |
+
+Token counts came from actual usage reported in model responses and include input and output.
+
+Totals across turns count shared history repeatedly. They cannot determine whether a single request exceeded the window.
+
+## 16.4 Findings
+
+When asked about inventory alone among five candidate sessions, the consumer downloaded just the relevant file.
+
+When asked for all approvals, it downloaded all five files.
+
+Despite a total download of 5 MiB, the largest single model request used 18,785 tokens and triggered no context compaction.
+
+This shows that session transfer and model window usage can be managed separately.
+
+It also demonstrates that agents can search and use other agents’ sessions as external material, much like files in a large codebase.
+
+We ran each condition once, with searchable business IDs and brief role descriptions.
+
+The window can still overflow if the agent lacks useful search clues, repeatedly reads large amounts of material or starts with its context already close to the limit.
+
+---
+
+[← 15. Experiment 2 — Context discovery across collaboration topologies](topology-study.md)　·　[17. Collaboration across harnesses →](cross-harness.md)

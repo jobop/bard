@@ -1,30 +1,95 @@
-# Bard can observe delegation outside the request path
+# 9. Discovering collaboration through runtime traces
 
 [Contents](README.md) · [简体中文](../zh/discovery.md)
 
-Events alongside an application call can reveal a delegation when the caller’s identifier reaches the recipient and matches a session-open event.
+The first major challenge for a context management system is determining how separate sessions relate to one another.
 
-## Plugins connect calls to native sessions
+In a general-purpose multi-agent system, Bard cannot know the user’s collaboration architecture in advance.
 
-When A makes a call, its harness plugin records the current invocation and a dispatch identifier. W3C trace context travels along the actual call path. On startup, B’s plugin associates the incoming identifier with its native session. Both plugins report events through OpenTelemetry, allowing Bard to connect the independent sessions.
+The user might employ a coordinator and workers, a swarm, a tree, dynamic planning or several agents collaborating through a shared environment.
 
-Identifiers pair events. The caller’s logical sequence orders them. The server compares dispatches and receipts only within a single invocation. Clock skew between machines and late registration by B leave this recorded order intact.
+Requiring a full topology up front would restrict the system’s usefulness.
 
-| Observation | How Bard handles it |
-| --- | --- |
-| Dozens of ordinary commands in a turn | Keep correlation data locally. Register a dispatch and receipt centrally once a child session matches. |
-| A remote child appears first | Directory sync returns the unmatched parent ID to the caller. Local records supply the missing events in their original logical order. |
-| A session is invoked repeatedly | Query by invocation. Require disambiguation when the session name matches multiple rounds. |
-| A channel or shared file carries evidence | Attach source references to a publication or revision. The reader links the references it received and expands each source once. |
+## 9.1 Propagating call context with OpenTelemetry
 
-In a synthetic test, 300 ordinary commands ran between two assignments. The directory recorded just 7 collaboration events, comprising 3 session openings, 2 dispatches and 2 receipts.
+Distributed tracing offers a well-established approach to this problem.
 
-## Record relationships supported by evidence
+Consider a request that travels from service A to service B and then to service C.
 
-Two sessions that open together and discuss the same contract could be independent reviews. Bard looks for a matching dispatch identifier or a reference actually delivered to the recipient. Similar topics and start times may warrant investigation.
+Even though the three services operate independently, a tracing system can connect them through shared tracing identifiers.
 
-> Bard reports who delegated to whom, which results returned and which sources were explicitly delivered. Agents and schedulers judge completion and business acceptance.
+Bard applies this mechanism to agent collaboration.
+
+![Trace context across agents](assets/f17-trace.svg)
+
+Each agent still performs its own tasks and maintains a native session.
+
+During delegation, plugins use OpenTelemetry mechanisms to propagate standard trace context.
+
+On startup, the recipient associates the incoming identifier with its own session.
+
+By collecting these events, Bard reconstructs collaboration relationships that actually occurred.
+
+The agents’ application traffic never needs to pass through Bard.
+
+## 9.2 Ordinary tool calls stay out of the central collaboration graph
+
+A coding agent can execute many routine commands during a task.
+
+Examples include searching for files, reading code, running tests and checking compiler output.
+
+Reporting all these actions to the central directory would create irrelevant events and could crowd out genuine collaboration records.
+
+Bard delays confirmation to address this problem.
+
+For ordinary commands, it temporarily retains only the necessary correlation data locally.
+
+The system confirms a delegation between agents once another instrumented agent actually starts with a matching identifier.
+
+It then registers the corresponding dispatch and receipt.
+
+A synthetic event test inserted 300 ordinary shell calls between two collaborative assignments.
+
+The central directory received only 7 collaboration observations.
+
+- 3 session openings.
+- 2 task dispatches.
+- 2 returned results.
+
+The ordinary tool calls stayed out of the central collaboration graph.
+
+## 9.3 Filtering upstreams with happens-before
+
+OpenTelemetry helps determine who called whom.
+
+Bard also records the order of dispatches and result receipts within a single invocation.
+
+When A calls C, the system examines earlier collaborative calls initiated by A whose results A has already received.
+
+Those sessions are candidate upstreams for C.
+
+An outstanding parallel branch gains no place in the candidate set merely by starting earlier.
+
+This mechanism requires neither synchronized machine clocks nor a fixed waiting period.
+
+## 9.4 Collaboration without a direct call
+
+Some forms of multi-agent collaboration leave no direct chain of calls.
+
+Publish/subscribe, shared files and forwarded messages can all convey information indirectly.
+
+Bard supports explicit source references for these situations.
+
+For example, agent A can include a source identifier when publishing a message.
+
+After consuming the message, agent B can associate the source with the current invocation of its session.
+
+In a shared space, file revision records can preserve the source as well.
+
+Causal relationships can therefore arise through task delegation or actual delivery of information.
+
+This approach depends on communication mechanisms preserving source context. Bard cannot reconstruct relationships in an external system that propagates no identifying information.
 
 ---
 
-[A central directory can leave records at the source](directory.md) ← · → [Narrow the source list before choosing how much to read](retrieval.md)
+[← 8. Bard’s overall design](directory.md)　·　[10. Discover topology early and retrieve content on demand →](transfer.md)

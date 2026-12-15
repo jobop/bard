@@ -1,41 +1,77 @@
 # Context Management for Multi-Agent Systems
 
-[简体中文](../zh/README.md) · [PDF](https://github.com/jobop/bard/blob/main/docs/editions/bard-en-v3.pdf) · [HTML](https://github.com/jobop/bard/raw/refs/heads/main/docs/editions/bard-en-v3.html)
+[简体中文](../zh/README.md) · [PDF](https://github.com/jobop/bard/blob/main/docs/editions/bard-en-v4.pdf) · [HTML](https://github.com/jobop/bard/raw/refs/heads/main/docs/editions/bard-en-v4.html)
 
-**Finding evidence on demand under centralized coordination**
+**Finding and revisiting evidence on demand under centralized coordination**
 
-**Abstract.** Splitting work among agents scatters the evidence behind their decisions across sessions. We propose separating collaboration instructions from session data. The coordinator sends goals, active constraints and open questions. Each recipient uses the current invocation to locate potential sources and chooses what to read within its own context budget. Bard reconstructs these relationships from runtime events and retrieves session data over a separate path. We examine omissions in handoffs, concurrent assignments and retrieval from large files.
+## Abstract
 
-## An interrupted session exposed a gap in summaries
+Multi-agent systems distribute work across agents. They also scatter the knowledge, evidence behind decisions and execution history needed to complete that work across sessions. As collaboration grows, the ability to transfer context effectively while preserving each agent’s independence becomes an important factor in the quality of the system’s work.
 
-On one machine, Codex ran out of quota halfway through a task. With permission to read the session, Claude Code could check the record against changes in the workspace and continue. We observed the reverse as well. An interruption can leave the first tool no time to write a handoff, yet the next tool can still recover the reasoning behind a decision.
+This paper examines four dimensions of the problem, covering collaboration architecture, communication mechanisms, the content exchanged and context management. We propose separating collaboration instructions from session data. Each agent maintains its native session. Runtime discovery identifies collaboration relationships so recipients can retrieve upstream evidence for their current tasks and use the context management capabilities of their own harnesses.
 
-This observation comes from everyday use. The tools had no native integration, and we ran no controlled comparison. Two conditions mattered. The earlier record remained readable, and the workspace provided an independent way to check it.
+We designed and implemented Bard, a prototype based on these principles. We examine its feasibility across collaboration topologies, handoffs between harnesses and retrieval from large sessions, and discuss where the approach applies and where its limits lie.
 
-An agent performs the work. Its harness assembles model inputs, invokes tools and manages sessions. A session is the persistent record of an interaction. Only some of that record enters the model’s context window on any given turn.
+**Keywords**　Multi-Agent, context management, Session, Happens-Before, OpenTelemetry, Harness
 
-Consider an order client. An upstream agent has confirmed that some gateway failures permit retries and has listed several status codes. Only when the implementer reaches the 503 branch does a missing distinction become apparent. Does 503 signal a temporary outage or a suspended merchant? The two interpretations lead to different code.
+## Introduction
 
-The person writing a summary can rarely anticipate every later decision. A retrievable record lets the next agent answer one narrow question while keeping the rest of the history outside its window.
+Something interesting happens when using Codex and Claude Code on the same machine.
 
-## Theory
+Suppose Codex runs out of model quota halfway through a task. With permission, Claude Code can locate the session Codex just used, read the work record, compare it with the current workspace and continue the remaining work.
 
-- [02 · Central coordination allows direct access to evidence](architecture.md)
-- [03 · Send constraints early and retrieve details on demand](handoff.md)
-- [04 · Identical call trees can have different upstreams](causality.md)
-- [05 · Deliver the result and defer the choice of details](context-cost.md)
+The reverse works too.
 
-## Engineering
+In everyday use, the transition often goes quite smoothly.
 
-- [06 · A central directory can leave records at the source](directory.md)
-- [07 · Bard can observe delegation outside the request path](discovery.md)
-- [08 · Narrow the source list before choosing how much to read](retrieval.md)
-- [09 · Recovery depends on the last verifiable record](recovery.md)
+What makes this interesting is that Codex may have stopped before it had a chance to write any handoff summary.
 
-## Experiments and conclusions
+With the original record and the changes already present in the workspace, the successor has a chance to reconstruct the background, understand earlier judgments and carry on.
 
-- [10 · The source record recovered missing stop conditions](handoff-study.md)
-- [11 · One discovery rule covered eleven collaboration patterns](topology-study.md)
-- [12 · Pi searched five snapshots within its context budget](window-study.md)
+This is an observation from everyday use. The tools have no native interoperability, and we have yet to run a rigorous controlled comparison of this form of handoff.
 
-**Project repository**  [https://github.com/jobop/bard](https://github.com/jobop/bard)
+It raises a research question.
+
+If two otherwise independent agents can take over each other’s work simply by reading each other’s sessions, could a purpose-built multi-agent system use that capability to redesign how context travels?
+
+In conventional multi-agent collaboration, an upstream agent typically summarizes its work on completion and passes the necessary information downstream.
+
+This resembles familiar practice in human organizations.
+
+There is, however, an important difference between LLMs and people. An agent’s runtime usually already records its work, including user requirements, judgments made during reasoning, tool calls, execution results and generated artifacts.
+
+Together, these records form a reusable body of context.
+
+If the original records already exist and downstream agents can access them safely, the focus of context management can shift from helping upstream agents retell the entire history to helping downstream agents discover and use that history effectively.
+
+In this paper, an *agent* performs a task. A *harness* assembles model input, manages tool calls and maintains sessions. A *session* is the execution record left by an interaction.
+
+## Part I · Theoretical foundations
+
+- [1. Four dimensions of multi-agent collaboration](architecture.md)
+- [2. Central coordination allows direct access to evidence](coordination.md)
+- [3. Separating instructions from data](handoff.md)
+- [4. Identical call trees can have different causal upstreams](causality.md)
+- [5. Context is valuable when it changes a downstream judgment](context-cost.md)
+- [6. Independent sessions isolate exploration](isolation.md)
+- [7. Reuse the receiving harness’s context management capabilities](harness.md)
+
+## Part II · Engineering practice
+
+- [8. Bard’s overall design](directory.md)
+- [9. Discovering collaboration through runtime traces](discovery.md)
+- [10. Discover topology early and retrieve content on demand](transfer.md)
+- [11. Giving agents sessions as external material](retrieval.md)
+- [12. Preserving sessions from temporary sandboxes](recovery.md)
+- [13. Server availability and local autonomy](availability.md)
+
+## Part III · Experiments and validation
+
+- [14. Experiment 1 — Summary handoffs and original session retrieval](handoff-study.md)
+- [15. Experiment 2 — Context discovery across collaboration topologies](topology-study.md)
+- [16. Experiment 3 — Large sessions and the downstream context window](window-study.md)
+- [17. Collaboration across harnesses](cross-harness.md)
+- [18. Limitations and future research](limitations.md)
+- [Conclusion](conclusion.md)
+
+**Project repository**　[https://github.com/jobop/bard](https://github.com/jobop/bard)

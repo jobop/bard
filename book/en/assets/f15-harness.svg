@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="254" viewBox="0 0 760 254" role="img" aria-labelledby="f15title"><title id="f15title">From external material to the context window</title><defs>
+<marker id="f15a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f15a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f15a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="254" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="19.0" y="18.0" width="186" height="218" rx="10" fill="white" stroke="#bed0dc" stroke-width="1.4"/>
+<text x="112" y="54.1" font-size="18" font-weight="700" fill="#16354b">External sources</text>
+<text x="112" y="93.4" font-size="16" font-weight="400" fill="#486579">Project code</text>
+<text x="112" y="128.4" font-size="16" font-weight="400" fill="#486579">Design docs</text>
+<text x="112" y="163.4" font-size="16" font-weight="400" fill="#486579">Tool logs</text>
+<text x="112" y="198.4" font-size="16" font-weight="400" fill="#486579">Upstream sessions</text>
+<path d="M207 127 L245 127" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f15a0)"/>
+<rect x="247.0" y="102.0" width="150" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="322" y="133.1" font-size="18" font-weight="700" fill="#075950">Local search</text>
+<path d="M399 127 L445 127" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f15a0)"/>
+<rect x="448.0" y="91.0" width="284" height="72" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="590" y="120.1" font-size="18" font-weight="700" fill="white">Harness</text>
+<text x="590" y="146.1" font-size="15" font-weight="400" fill="#d6efe9">Context management</text>
+<path d="M590 164 L590 186" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f15a0)"/>
+<rect x="448.0" y="188.0" width="284" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="590" y="219.1" font-size="18" font-weight="700" fill="#954417">Model window</text>
+</g></svg>

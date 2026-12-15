@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="220" viewBox="0 0 520 220" role="img" aria-labelledby="f02title"><title id="f02title">星型结构</title><defs>
+<marker id="f02a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f02a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f02a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="520" height="220" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<path d="M260 85 L260 64" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M235 110 L120 110" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M285 110 L400 110" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M260 135 L260 156" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<circle cx="260" cy="110" r="23" fill="#16354b"/>
+<text x="260" y="117.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="260" cy="39" r="23" fill="#08786e"/>
+<text x="260" y="46.1" font-size="21" font-weight="700" fill="white">B</text>
+<circle cx="95" cy="110" r="23" fill="#08786e"/>
+<text x="95" y="117.1" font-size="21" font-weight="700" fill="white">C</text>
+<circle cx="425" cy="110" r="23" fill="#08786e"/>
+<text x="425" y="117.1" font-size="21" font-weight="700" fill="white">D</text>
+<circle cx="260" cy="181" r="23" fill="#08786e"/>
+<text x="260" y="188.1" font-size="21" font-weight="700" fill="white">E</text>
+</g></svg>

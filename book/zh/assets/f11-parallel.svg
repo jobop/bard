@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="376" viewBox="0 0 700 376" role="img" aria-labelledby="f11title"><title id="f11title">并行委派，派给 C 时尚未收到 B 的结果</title><defs>
+<marker id="f11a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f11a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f11a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="700" height="376" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<circle cx="96" cy="40" r="23" fill="#16354b"/>
+<text x="96" y="47.1" font-size="21" font-weight="700" fill="white">A</text>
+<path d="M96 66 L96 295" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<circle cx="350" cy="40" r="23" fill="#08786e"/>
+<text x="350" y="47.1" font-size="21" font-weight="700" fill="white">B</text>
+<path d="M350 66 L350 295" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<circle cx="604" cy="40" r="23" fill="#08786e"/>
+<text x="604" y="47.1" font-size="21" font-weight="700" fill="white">C</text>
+<path d="M604 66 L604 295" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<path d="M96 107 L350 107" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f11a0)"/>
+<text x="223.0" y="96.8" font-size="17" font-weight="700" fill="#08786e">派工 B</text>
+<text x="32" y="112.1" font-size="15" font-weight="400" fill="#486579">01</text>
+<path d="M96 166 L604 166" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f11a0)"/>
+<text x="480" y="155.8" font-size="17" font-weight="700" fill="#08786e">派工 C</text>
+<text x="32" y="171.1" font-size="15" font-weight="400" fill="#486579">02</text>
+<path d="M350 225 L96 225" fill="none" stroke="#b45322" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f11a2)"/>
+<text x="223.0" y="214.8" font-size="17" font-weight="700" fill="#b45322">B 返回结果</text>
+<text x="32" y="230.1" font-size="15" font-weight="400" fill="#486579">03</text>
+<path d="M604 284 L96 284" fill="none" stroke="#b45322" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f11a2)"/>
+<text x="480" y="273.8" font-size="17" font-weight="700" fill="#b45322">C 返回结果</text>
+<text x="32" y="289.1" font-size="15" font-weight="400" fill="#486579">04</text>
+<rect x="80.0" y="309.0" width="540" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="350" y="340.1" font-size="18" font-weight="700" fill="white">C 的候选上游仅有 A</text>
+</g></svg>

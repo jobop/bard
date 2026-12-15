@@ -1,34 +1,74 @@
-# The source record recovered missing stop conditions
+# 14. Experiment 1 — Summary handoffs and original session retrieval
 
 [Contents](README.md) · [简体中文](../zh/handoff-study.md)
 
-Experiment 1 examined handoff content. An order client had to retry temporary gateway failures and stop when a merchant was suspended. Both implementations passed their own tests.
+## 14.1 Objective
 
-## Two independent implementations started with the same summary
+We examined whether a downstream agent could recover a critical business constraint omitted from an upstream summary by consulting the original session, and whether this could improve the final result.
 
-Pi divided the work, dsh built the server and two independent OpenCode sessions each wrote a client and integration tests. All three tools used DeepSeek-V4.1-Flash. The summary listed 502, 504 and 503 but omitted the handling rules.
+## 14.2 Design
 
-Group A received the ticket, server code and summary. Group B received the same materials, access to the original dsh session through Bard and a hint to look for gateway records. An independent acceptance harness simulated nine scenarios and checked request counts, results and order IDs across retries.
+The task involved developing an order service.
 
-| Gateway scenario | Required | A · Summary | B · Summary and retrieval |
+Pi decomposed the task, dsh implemented the server and two independent OpenCode sessions each implemented a client and its integration tests.
+
+All three harnesses used DeepSeek-V4.1-Flash.
+
+The simulated gateway defined these business rules.
+
+- On 502 or 504, the client may retry the same order request once.
+- A 503 means the merchant has suspended service. Retries are prohibited.
+- Other specified error statuses prohibit retries.
+
+The handoff summary listed the relevant status codes but omitted parts of the retry policy for each code.
+
+The experiment had two groups.
+
+**Group A — Summary handoff**
+
+The downstream agent received the ticket, server code and handoff summary.
+
+**Group B — Summary and original session retrieval**
+
+The downstream agent received the same material, permission to read the original dsh session through Bard and a hint to look for the gateway records.
+
+Both groups completed the client and ran the tests they had written.
+
+An independent acceptance program then evaluated both clients against the same criteria.
+
+## 14.3 Results
+
+| Gateway scenario | Required requests | Group A | Group B |
 | --- | --- | --- | --- |
-| First request succeeds (201) | 1 | 1 | 1 |
-| Initial 502 or 504 | 2 each | 2 each | 2 each |
-| Suspended merchant (503) | 1 | **3** | 1 |
-| Persistent 502 | 2 | **3** | 2 |
-| 400, 409, 429, 500 | 1 each | 1 each | 1 each |
-| Scenarios passed | 9 total | 7 / 9 | 9 / 9 |
+| Initial success, 201 | 1 | 1 | 1 |
+| Initial 502 | 2 | 2 | 2 |
+| Initial 504 | 2 | 2 | 2 |
+| Suspended merchant, 503 | 1 | 3 | 1 |
+| Persistent 502 | 2 | 3 | 2 |
+| 400 | 1 | 1 | 1 |
+| 409 | 1 | 1 | 1 |
+| 429 | 1 | 1 | 1 |
+| 500 | 1 | 1 | 1 |
+| Scenarios passed | 9 total | 7/9 | 9/9 |
 
-*Table 1. Counts include the first submission. Codes grouped in a row were tested separately. Five reruns of each existing implementation gave consistent results.*
+Request counts include the first submission.
 
-## The implementations differed on when to stop
+Both groups passed their own tests. Five independent acceptance runs on each of the two generated implementations gave consistent results.
 
-Both clients recovered the original order ID after an initial 502 or 504. Group A sent two extra requests on 503 and one extra request on persistent 502. Group B found the retry cap and suspension rule in upstream tool output and avoided both errors.
+## 14.4 Findings
 
-The meaning of 503 changed the next action. The rest of the gateway log could remain available without entering the client’s model window line by line.
+Both clients successfully retried after an initial 502 or 504 and obtained the original order ID.
 
-> Each group generated one implementation. Rerunning the same code measures behavioral consistency. Group B also received a retrieval hint, so this comparison cannot isolate the effect of session access.
+They differed mainly in when they stopped retrying.
+
+Group A sent two extra requests on 503 and one extra request on persistent 502.
+
+Group B found the original retry rules in upstream tool results and passed all nine scenarios.
+
+The original session recovered a business constraint that directly changed downstream behavior in this case.
+
+Each group generated only one implementation, and Group B also received a retrieval hint. The experiment cannot independently estimate the average quality improvement attributable to access to the original session.
 
 ---
 
-[Recovery depends on the last verifiable record](recovery.md) ← · → [One discovery rule covered eleven collaboration patterns](topology-study.md)
+[← 13. Server availability and local autonomy](availability.md)　·　[15. Experiment 2 — Context discovery across collaboration topologies →](topology-study.md)

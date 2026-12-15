@@ -1,31 +1,73 @@
-# Deliver the result and defer the choice of details
+# 5. Context is valuable when it changes a downstream judgment
 
 [Contents](README.md) · [简体中文](../zh/context-cost.md)
 
-At completion, an upstream agent knows which conclusions hold and which constraints apply. The value of a particular debugging trace often emerges only when a recipient encounters a specific problem.
+Token usage is a common metric for context management.
 
-## 5.1 Evaluate new material against the task and prior knowledge
+Compressing a session of 100,000 tokens into 2,000 tokens, for example, gives a high compression ratio.
 
-A gateway owner studies individual failures, an implementer needs retry limits and a reviewer compares the contract with tests. They can share confirmed rules and keep their investigations separate. When everyone repeatedly reads the same history and edits the same state, one session may be simpler.
+That ratio leaves a more important question unanswered.
 
-Let T be the task, K the context already available, M the candidate material and Q expected task quality. The marginal value of M depends on how much it can change the current decision.
+Does the compressed material suffice for the downstream task?
 
-`ΔQ(M | T, K) = Q(T, K ∪ M) − Q(T, K)`
+Suppose the original session contains a critical interface constraint.
 
-Compare ΔQ − λC − μD within the bounds of authorization, hard constraints and window size.
+The rule takes only a few dozen tokens to express.
 
-C captures end-to-end cost and D additional delay. The weights λ and μ reflect business priorities. This expression helps compare designs. Predicting the gain from each passage at runtime is difficult.
+If the summary omits it, retaining a great deal of other information may still leave the entire task incorrect.
 
-## 5.2 The timing of compression affects total cost
+Conversely, when the recipient already knows most of the background, a short passage from the original record can have immense value.
 
-A handoff should convey conclusions, active constraints, open questions and evidence references. Producing a universal summary of the entire session requires anticipating every recipient’s future problems. Each recipient would still have to filter the summary for its own task.
+## 5.1 The marginal value of context
 
-Bard defers that selection until a concrete question arises. Tell the implementer immediately that suspended merchants must never be retried. When the meaning of 503 becomes relevant, the implementer can use its own harness to search by status code, trim the result and compact context as needed.
+Let the following symbols describe the decision.
 
-If several agents repeatedly look up the same rule, extract it once and keep the source reference. The provider must still filter or redact anything it cannot share.
+- T denotes the current task.
+- K denotes context the recipient already has.
+- M denotes new candidate material.
+- Q denotes expected task quality.
 
-> Deferring selection can recover omitted evidence and avoid generating a generic handoff summary. Whether total cost falls depends on inference at both ends, storage, transfer, search and rework.
+We can express the value of the new material as
+
+> ΔQ(M ∣ T,K) = Q(T,K ∪ M) − Q(T,K)
+
+The same material can have very different values for different agents, tasks and stages of execution.
+
+Now consider the costs of acquiring and using context.
+
+Let C(M) be the end-to-end cost and D(M) the additional delay.
+
+Subject to permissions, mandatory constraints and the context window budget, the selection objective can be written as
+
+> max<sub>M</sub> [ΔQ(M ∣ T,K) − λ C(M) − μ D(M)]
+
+The weights depend on the system’s requirements for quality, cost and latency.
+
+This expression provides a framework for evaluating designs. In practice, it is rarely possible to predict each source’s contribution to quality accurately at runtime.
+
+## 5.2 Costs span both sides of a handoff
+
+A handoff can involve several costs.
+
+- Upstream inference to generate a summary.
+- Interpretation and retelling by intermediate nodes.
+- Session storage and network transfer.
+- Downstream retrieval of original material.
+- Downstream inference to interpret the material again.
+- Rework caused by omissions.
+
+At completion, the upstream agent already knows which conclusions hold, which constraints remain active and which questions are unresolved. It should deliver these with the assignment and include references to the original evidence.
+
+Asking the upstream agent to compress its entire session into a universal summary requires it to predict which details might matter later. Recipients still need to filter that summary for their own tasks.
+
+Bard defers this selection until a concrete question arises.
+
+For example, if retries are prohibited when a merchant suspends service, tell the implementer immediately. When the implementer needs to establish whether 503 means a suspension, it can use its own harness to search the original contract by status code and compact the relevant context.
+
+If several recipients all need exactly the same information, it may be cheaper for the upstream agent to distill it once.
+
+Evaluating context management therefore requires considering quality, total cost and elapsed time for the entire task.
 
 ---
 
-[Identical call trees can have different upstreams](causality.md) ← · → [A central directory can leave records at the source](directory.md)
+[← 4. Identical call trees can have different causal upstreams](causality.md)　·　[6. Independent sessions isolate exploration →](isolation.md)

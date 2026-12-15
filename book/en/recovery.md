@@ -1,30 +1,64 @@
-# Recovery depends on the last verifiable record
+# 12. Preserving sessions from temporary sandboxes
 
 [Contents](README.md) · [简体中文](../zh/recovery.md)
 
-A depleted model quota, a network partition and a destroyed sandbox all look like a silent upstream. Each interrupts a different part of the system.
+Cloud-based multi-agent systems often run agents in temporary sandboxes.
 
-| Failure | What remains | Recovery path |
-| --- | --- | --- |
-| Model stops | Native records, workspace and adapter | The daemon serves saved records without asking the model for a summary. |
-| Directory unreachable | Local cache and reachable sources | Mark metadata stale, try known locations directly and register and sync on reconnect. |
-| Sandbox about to exit | Confirmed upload and call evidence | Verify the snapshot, hash and relationships before shutdown. Read from the archive location in the directory. |
-| Directory replica exits | Other replicas and shared MySQL state | Switch replicas, rebuild the view on recovery and resume incremental sync. |
+The entire sandbox may be destroyed when the task ends.
 
-## Directory and content updates follow separate schedules
+If a session lives only on its source node, downstream agents will lose access to the content even when the directory still lists it.
 
-The server tracks node presence through leases keyed by topic and node. A daemon polls the directory version, keeps its cache on a match and retrieves the full visible view on change. Replicas sync incrementally from the shared database. Directory refreshes leave session files in place.
+Bard addresses this by making the retrieval method part of session metadata.
 
-A separate archive can hold snapshots in memory or object storage. The server sets a default upload limit of 1 MiB. Memory archives disappear on process exit. Directory replication still leaves separate failure modes for the database, archive and source nodes.
+## 12.1 Multiple retrieval paths
 
-## Check discovery, reading and control independently
+Bard currently supports two main methods.
 
-With mutual TLS, the directory checks membership and sources and archives enforce read permissions. Removing a registration cannot recall delivered copies. In isolated tests with authentication disabled, node names and topics are routing labels. Any reachable client may impersonate a reader.
+### Reading directly from a source node
 
-A successor must verify the workspace revision, pending actions and its authority. If an order was submitted without a receipt, check its actual state first. Resubmitting blindly can turn an interruption into a duplicate order.
+This suits long-running worker nodes.
 
-> A hash identifies a snapshot. Reconstructing the record at dispatch requires saving the snapshot or its boundary. Bard retains only the latest successful archive replacement for a session.
+The consumer obtains the session through the daemon on the source node.
+
+### Independent HTTP archive
+
+This suits sandboxes that may disappear after a task.
+
+Before the sandbox exits, upload the sessions to be retained to an independent archive and update their retrieval locations in the directory.
+
+![Archiving before teardown and reading later](assets/f20-sandbox.svg)
+
+When the directory indicates an archived session, the consumer retrieves its data directly from the archive.
+
+The agent needs no knowledge of the storage mechanism.
+
+## 12.2 The server distributes upload policy
+
+To control archive resource consumption, the server can centrally set the session upload size limit.
+
+The current default is 1 MiB.
+
+After synchronizing directory policy, the daemon checks the actual size of the data prepared for upload.
+
+This limit applies to archive uploads. It says nothing about the model’s context window and places no 1 MiB requirement on every local session.
+
+## 12.3 Verifying integrity before sandbox teardown
+
+A successful upload alone cannot guarantee a successful handoff.
+
+The system must also register the calls relevant to this work.
+
+Before destroying the sandbox, verify the following.
+
+- The session content has been persisted.
+- The content hash matches.
+- The directory lists a usable retrieval location.
+- The necessary call relationships have been saved.
+
+Bard’s archive supports in-memory and object storage backends.
+
+The in-memory backend suits development and testing. Use persistent storage when sessions must survive a process restart.
 
 ---
 
-[Narrow the source list before choosing how much to read](retrieval.md) ← · → [The source record recovered missing stop conditions](handoff-study.md)
+[← 11. Giving agents sessions as external material](retrieval.md)　·　[13. Server availability and local autonomy →](availability.md)

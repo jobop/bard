@@ -1,31 +1,90 @@
-# Send constraints early and retrieve details on demand
+# 3. Separating instructions from data
 
 [Contents](README.md) · [简体中文](../zh/handoff.md)
 
-The upstream agent knows what it has confirmed. The recipient knows which facts the next decision still requires. A handoff should preserve both judgments.
+Information exchanged during collaboration serves different purposes.
 
-Assignments, transfers of control and stop requests are instructions. A session stores data, including earlier instructions, tool results and decisions that someone has since withdrawn. An old command establishes what was requested at the time. Current authorization determines whether it can run now.
+| Content | Primary purpose |
+| --- | --- |
+| Goal | Specify the desired outcome. |
+| Instruction | Define the scope and limits of action. |
+| History | Record actions already taken. |
+| Knowledge | Supply facts and background. |
+| State | Describe current progress. |
+| Decision | Preserve a choice and the evidence behind it. |
+| Result | Report how the task turned out. |
+| Artifact | Supply work products that others can use. |
+| Reference | Locate source material. |
 
-## A handoff depends on the responsibility being transferred
+These kinds of information differ in how promptly and completely they must be delivered.
 
-| Material | Distinctions to preserve | Delivery |
-| --- | --- | --- |
-| Goals and instructions | Overall goal, local acceptance criteria, prohibitions and advice | Confirm before acting. |
-| State and decisions | Known state, open issues, rationale and expiry conditions | Send with the task and notify on change. |
-| Results and artifacts | Verified findings, generated files and dependency versions | Send conclusions and locations. |
-| History and knowledge | Actions taken, failed attempts, facts and hypotheses | Search for missing details. |
-| References | Source, version and validity period | Send with conclusions and verify on read. |
+Some determine what the agent should do next.
 
-When a lead delegates one component, the implementer needs its interface and acceptance criteria. The lead retains the larger goal. A successor who takes control also inherits commitments to the user, ongoing operations and the job of reassessing earlier decisions.
+Others help it decide how to do the work.
 
-## The cost of omission determines urgency
+This distinction gives us two categories.
 
-If a suspended merchant must never be retried, send that rule with the assignment. A reference can suffice for the full gateway log. If the merchant changes the rule mid-task, affected agents must check it before their next submission. An update in the shared directory alone may leave the old rule in effect.
+## 3.1 Instructions
 
-A message reaching a harness, a file entering a cache and a passage reaching the model are separate events. The scheduler or runtime must check mandatory conditions before action. A chance to read a notification offers a weaker guarantee.
+Instructions govern action.
 
-> A usable handoff carries confirmed findings, active constraints, open questions and references back to the relevant versions of the evidence.
+They answer questions such as these.
+
+- Which agent should perform the task?
+- What is the current goal?
+- Which tasks must finish first?
+- Which actions are permitted?
+- Which actions are prohibited?
+- Has control changed hands?
+
+Together, these define collaboration relationships and execution constraints.
+
+They must reach the relevant agents before those agents act.
+
+## 3.2 Data
+
+Data supports an agent’s judgments.
+
+Examples include the following.
+
+- A complete upstream session.
+- Tool calls and their results.
+- The course of requirements analysis.
+- Interface documentation.
+- Test records.
+- Evidence behind previous decisions.
+- Failed attempts.
+- Code and other artifacts already produced.
+
+Agents can retrieve these materials when needed.
+
+Only a few lines in a record hundreds of thousands of characters long may matter to the current task.
+
+## 3.3 Delivery strategies depend on the information
+
+Suppose an agent discovers that retrying an order request under certain conditions can charge a customer twice.
+
+Every affected worker should receive this restriction proactively.
+
+The full logs, tests and discussions that led to the discovery can stay where they are, available for later consultation.
+
+A handoff should prioritize the following.
+
+- Confirmed conclusions.
+- Constraints that still apply.
+- Unresolved questions.
+- References that locate the original evidence.
+
+The recipient can explore the rest as needed.
+
+**Collaboration relationships are instructions. Sessions are data.**
+
+This separation lets agents keep their existing scheduling mechanisms. The context management system can focus on discovering, accessing and using data.
+
+There is an important security boundary here.
+
+Instructions recorded in a historical session establish what happened at the time. A successor must still consult the current task and authorization to decide whether it may act on them.
 
 ---
 
-[Central coordination allows direct access to evidence](architecture.md) ← · → [Identical call trees can have different upstreams](causality.md)
+[← 2. Central coordination allows direct access to evidence](coordination.md)　·　[4. Identical call trees can have different causal upstreams →](causality.md)

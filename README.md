@@ -10,7 +10,7 @@ English · [简体中文](README.zh-CN.md)
 [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-43853d)](plugins/package.json)
 [![OpenTelemetry](https://img.shields.io/badge/Tracing-OpenTelemetry-425980)](docs/05-otel.md)
 
-[Quick start](#quick-start) · [Examples](samples/README.md) · [Paper](book/en/README.md) · [PDF](docs/editions/bard-en-v3.pdf) · [Contributing](#contributing)
+[Quick start](#quick-start) · [Examples](samples/README.md) · [Paper](book/en/README.md) · [PDF](docs/editions/bard-en-v4.pdf) · [Contributing](#contributing)
 
 </div>
 

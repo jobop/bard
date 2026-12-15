@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="136" viewBox="0 0 760 136" role="img" aria-labelledby="f12title"><title id="f12title">从 B 返回结果到 C 接收任务的因果顺序</title><defs>
+<marker id="f12a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f12a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f12a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="136" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<circle cx="98" cy="47" r="23" fill="#08786e"/>
+<text x="98" y="54.1" font-size="21" font-weight="700" fill="white">B</text>
+<text x="98" y="106.4" font-size="16" font-weight="700" fill="#16354b">返回结果</text>
+<path d="M124 47 L260 47" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f12a0)"/>
+<circle cx="286" cy="47" r="23" fill="#16354b"/>
+<text x="286" y="54.1" font-size="21" font-weight="700" fill="white">A</text>
+<text x="286" y="106.4" font-size="16" font-weight="700" fill="#16354b">收到 B 的结果</text>
+<path d="M312 47 L448 47" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f12a0)"/>
+<circle cx="474" cy="47" r="23" fill="#16354b"/>
+<text x="474" y="54.1" font-size="21" font-weight="700" fill="white">A</text>
+<text x="474" y="106.4" font-size="16" font-weight="700" fill="#16354b">调用 C</text>
+<path d="M500 47 L636 47" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f12a0)"/>
+<circle cx="662" cy="47" r="23" fill="#08786e"/>
+<text x="662" y="54.1" font-size="21" font-weight="700" fill="white">C</text>
+<text x="662" y="106.4" font-size="16" font-weight="700" fill="#16354b">接收任务</text>
+</g></svg>

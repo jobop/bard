@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="186" viewBox="0 0 620 186" role="img" aria-labelledby="f06title"><title id="f06title">Blackboard</title><defs>
+<marker id="f06a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f06a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f06a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="620" height="186" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<circle cx="122" cy="43" r="23" fill="#08786e"/>
+<text x="122" y="50.1" font-size="21" font-weight="700" fill="white">A</text>
+<path d="M122 69 L122 112" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f06a1)" marker-start="url(#f06a1)"/>
+<circle cx="310" cy="43" r="23" fill="#08786e"/>
+<text x="310" y="50.1" font-size="21" font-weight="700" fill="white">B</text>
+<path d="M310 69 L310 112" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f06a1)" marker-start="url(#f06a1)"/>
+<circle cx="498" cy="43" r="23" fill="#08786e"/>
+<text x="498" y="50.1" font-size="21" font-weight="700" fill="white">C</text>
+<path d="M498 69 L498 112" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f06a1)" marker-start="url(#f06a1)"/>
+<rect x="49.0" y="114.0" width="522" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="310" y="145.1" font-size="18" font-weight="700" fill="white">Shared workspace</text>
+</g></svg>

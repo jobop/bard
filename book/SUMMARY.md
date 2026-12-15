@@ -6,46 +6,62 @@
 
 * [Multi-Agent 上下文管理设计思路](zh/README.md)
 
-## 简体中文 · 理论
+## 简体中文 · 第一部分　理论基础
 
-* [02 · 集中调度不必集中转述证据](zh/architecture.md)
-* [03 · 行动约束主动送达，原始材料按需读取](zh/handoff.md)
-* [04 · 调用树相同，因果上游可以不同](zh/causality.md)
-* [05 · 交付工作结果，推迟选择会话细节](zh/context-cost.md)
+* [1. Multi-Agent 协作需要从四个维度理解](zh/architecture.md)
+* [2. 集中调度不必集中转述证据](zh/coordination.md)
+* [3. 指令与数据分离](zh/handoff.md)
+* [4. 调用树相同，因果上游可以不同](zh/causality.md)
+* [5. 上下文的价值取决于它对下游判断的影响](zh/context-cost.md)
+* [6. 独立会话的意义在于隔离探索过程](zh/isolation.md)
+* [7. 尽可能复用消费端 Harness 的上下文管理能力](zh/harness.md)
 
-## 简体中文 · 工程实践
+## 简体中文 · 第二部分　工程实践
 
-* [06 · 目录集中维护，正文由来源端提供](zh/directory.md)
-* [07 · 业务流量不经过 Bard，也能识别委派](zh/discovery.md)
-* [08 · 先缩小候选范围，再决定读多少](zh/retrieval.md)
-* [09 · 接续能力取决于最后一份可验证的记录](zh/recovery.md)
+* [8. Bard 的整体设计](zh/directory.md)
+* [9. 通过运行时调用链发现协作关系](zh/discovery.md)
+* [10. 拓扑提前感知，正文按需获取](zh/transfer.md)
+* [11. 将 Session 作为外部材料交给 Agent](zh/retrieval.md)
+* [12. 临时沙箱环境下的 Session 留存](zh/recovery.md)
+* [13. 服务端高可用与本地自治](zh/availability.md)
 
-## 简体中文 · 实验与结论
+## 简体中文 · 第三部分　实验与验证
 
-* [10 · 回读补足了摘要遗漏的停止条件](zh/handoff-study.md)
-* [11 · 十一种协作形态可以共用一套发现规则](zh/topology-study.md)
-* [12 · 五份会话可以下载到本机，再按需检索](zh/window-study.md)
+* [14. 实验一：摘要交接与原始会话回读](zh/handoff-study.md)
+* [15. 实验二：不同协作拓扑下的上下文发现](zh/topology-study.md)
+* [16. 实验三：大规模 Session 对下游上下文窗口的影响](zh/window-study.md)
+* [17. 跨 Harness 协作验证](zh/cross-harness.md)
+* [18. 局限性与后续研究](zh/limitations.md)
+* [结论](zh/conclusion.md)
 
 ## English
 
 * [Context Management for Multi-Agent Systems](en/README.md)
 
-## English · Theory
+## English · Part I · Theoretical foundations
 
-* [02 · Central coordination allows direct access to evidence](en/architecture.md)
-* [03 · Send constraints early and retrieve details on demand](en/handoff.md)
-* [04 · Identical call trees can have different upstreams](en/causality.md)
-* [05 · Deliver the result and defer the choice of details](en/context-cost.md)
+* [1. Four dimensions of multi-agent collaboration](en/architecture.md)
+* [2. Central coordination allows direct access to evidence](en/coordination.md)
+* [3. Separating instructions from data](en/handoff.md)
+* [4. Identical call trees can have different causal upstreams](en/causality.md)
+* [5. Context is valuable when it changes a downstream judgment](en/context-cost.md)
+* [6. Independent sessions isolate exploration](en/isolation.md)
+* [7. Reuse the receiving harness’s context management capabilities](en/harness.md)
 
-## English · Engineering
+## English · Part II · Engineering practice
 
-* [06 · A central directory can leave records at the source](en/directory.md)
-* [07 · Bard can observe delegation outside the request path](en/discovery.md)
-* [08 · Narrow the source list before choosing how much to read](en/retrieval.md)
-* [09 · Recovery depends on the last verifiable record](en/recovery.md)
+* [8. Bard’s overall design](en/directory.md)
+* [9. Discovering collaboration through runtime traces](en/discovery.md)
+* [10. Discover topology early and retrieve content on demand](en/transfer.md)
+* [11. Giving agents sessions as external material](en/retrieval.md)
+* [12. Preserving sessions from temporary sandboxes](en/recovery.md)
+* [13. Server availability and local autonomy](en/availability.md)
 
-## English · Experiments and conclusions
+## English · Part III · Experiments and validation
 
-* [10 · The source record recovered missing stop conditions](en/handoff-study.md)
-* [11 · One discovery rule covered eleven collaboration patterns](en/topology-study.md)
-* [12 · Pi searched five snapshots within its context budget](en/window-study.md)
+* [14. Experiment 1 — Summary handoffs and original session retrieval](en/handoff-study.md)
+* [15. Experiment 2 — Context discovery across collaboration topologies](en/topology-study.md)
+* [16. Experiment 3 — Large sessions and the downstream context window](en/window-study.md)
+* [17. Collaboration across harnesses](en/cross-harness.md)
+* [18. Limitations and future research](en/limitations.md)
+* [Conclusion](en/conclusion.md)

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="174" viewBox="0 0 620 174" role="img" aria-labelledby="f05title"><title id="f05title">发布订阅</title><defs>
+<marker id="f05a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f05a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f05a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="620" height="174" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<path d="M94 45 H168 V87 H235" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f05a0)"/>
+<path d="M385 87 H452 V45 H526" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f05a0)"/>
+<path d="M94 129 H168 V87 H235" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f05a0)"/>
+<path d="M385 87 H452 V129 H526" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f05a0)"/>
+<circle cx="68" cy="45" r="23" fill="#08786e"/>
+<text x="68" y="52.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="68" cy="129" r="23" fill="#08786e"/>
+<text x="68" y="136.1" font-size="21" font-weight="700" fill="white">B</text>
+<circle cx="552" cy="45" r="23" fill="#08786e"/>
+<text x="552" y="52.1" font-size="21" font-weight="700" fill="white">C</text>
+<circle cx="552" cy="129" r="23" fill="#08786e"/>
+<text x="552" y="136.1" font-size="21" font-weight="700" fill="white">D</text>
+<rect x="236.0" y="62.0" width="148" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="310" y="93.1" font-size="18" font-weight="700" fill="white">Topic</text>
+<text x="161" y="29.1" font-size="15" font-weight="400" fill="#486579">发布</text>
+<text x="459" y="29.1" font-size="15" font-weight="400" fill="#486579">订阅</text>
+</g></svg>

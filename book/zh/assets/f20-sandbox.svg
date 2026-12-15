@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="212" viewBox="0 0 760 212" role="img" aria-labelledby="f20title"><title id="f20title">沙箱退出前的归档与后续读取</title><defs>
+<marker id="f20a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f20a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f20a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="212" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="21.0" y="22.0" width="194" height="50" rx="10" fill="white" stroke="#bcd1da" stroke-width="1.4"/>
+<text x="118" y="53.1" font-size="18" font-weight="700" fill="#16354b">临时沙箱</text>
+<rect x="21.0" y="140.0" width="194" height="50" rx="10" fill="white" stroke="#bcd1da" stroke-width="1.4"/>
+<text x="118" y="171.1" font-size="18" font-weight="700" fill="#16354b">下游 Agent</text>
+<rect x="355.0" y="81.0" width="180" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="445" y="112.1" font-size="18" font-weight="700" fill="white">归档服务</text>
+<rect x="572.0" y="81.0" width="172" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="658" y="112.1" font-size="18" font-weight="700" fill="#075950">对象存储</text>
+<path d="M216 47 H320 V94 H353" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f20a0)"/>
+<path d="M216 165 H320 V118 H353" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f20a0)"/>
+<text x="300" y="30.4" font-size="16" font-weight="400" fill="#486579">上传 Session</text>
+<text x="302" y="193.4" font-size="16" font-weight="400" fill="#486579">按需读取</text>
+<path d="M537 106 L570 106" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f20a1)" marker-start="url(#f20a1)"/>
+</g></svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="146" viewBox="0 0 760 146" role="img" aria-labelledby="f17title"><title id="f17title">跨 Agent 传播调用上下文</title><defs>
+<marker id="f17a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f17a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f17a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="146" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="19.0" y="58.0" width="142" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="90" y="89.1" font-size="18" font-weight="700" fill="white">Agent A</text>
+<rect x="309.0" y="58.0" width="142" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="380" y="89.1" font-size="18" font-weight="700" fill="#075950">Agent B</text>
+<path d="M163 83 L307 83" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f17a0)"/>
+<text x="235" y="62.4" font-size="16" font-weight="400" fill="#486579">携带调用标识</text>
+<rect x="599.0" y="58.0" width="142" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="670" y="89.1" font-size="18" font-weight="700" fill="#075950">Agent C</text>
+<path d="M453 83 L597 83" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f17a0)"/>
+<text x="525" y="62.4" font-size="16" font-weight="400" fill="#486579">携带调用标识</text>
+</g></svg>

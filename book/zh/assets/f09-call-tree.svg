@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="186" viewBox="0 0 520 186" role="img" aria-labelledby="f09title"><title id="f09title">同一调用树中的两个分支</title><defs>
+<marker id="f09a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f09a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f09a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="520" height="186" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<path d="M240 58 L150 127" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f09a1)"/>
+<path d="M280 58 L370 127" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f09a1)"/>
+<circle cx="260" cy="43" r="23" fill="#16354b"/>
+<text x="260" y="50.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="130" cy="142" r="23" fill="#08786e"/>
+<text x="130" y="149.1" font-size="21" font-weight="700" fill="white">B</text>
+<circle cx="390" cy="142" r="23" fill="#08786e"/>
+<text x="390" y="149.1" font-size="21" font-weight="700" fill="white">C</text>
+</g></svg>

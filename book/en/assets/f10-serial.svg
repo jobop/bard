@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="330" viewBox="0 0 700 330" role="img" aria-labelledby="f10title"><title id="f10title">Sequential delegation after B returns a result</title><defs>
+<marker id="f10a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f10a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f10a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="700" height="330" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<circle cx="96" cy="40" r="23" fill="#16354b"/>
+<text x="96" y="47.1" font-size="21" font-weight="700" fill="white">A</text>
+<path d="M96 66 L96 249" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<circle cx="350" cy="40" r="23" fill="#08786e"/>
+<text x="350" y="47.1" font-size="21" font-weight="700" fill="white">B</text>
+<path d="M350 66 L350 249" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<circle cx="604" cy="40" r="23" fill="#08786e"/>
+<text x="604" y="47.1" font-size="21" font-weight="700" fill="white">C</text>
+<path d="M604 66 L604 249" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<path d="M96 107 L350 107" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f10a0)"/>
+<text x="223.0" y="96.8" font-size="17" font-weight="700" fill="#08786e">Assign B</text>
+<text x="32" y="112.1" font-size="15" font-weight="400" fill="#486579">01</text>
+<path d="M350 166 L96 166" fill="none" stroke="#b45322" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f10a2)"/>
+<text x="223.0" y="155.8" font-size="17" font-weight="700" fill="#b45322">B returns result</text>
+<text x="32" y="171.1" font-size="15" font-weight="400" fill="#486579">02</text>
+<path d="M96 225 L604 225" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f10a0)"/>
+<text x="480" y="214.8" font-size="17" font-weight="700" fill="#08786e">Assign C</text>
+<text x="32" y="230.1" font-size="15" font-weight="400" fill="#486579">03</text>
+<rect x="80.0" y="263.0" width="540" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="350" y="294.1" font-size="18" font-weight="700" fill="white">Candidates for C include A and B</text>
+</g></svg>

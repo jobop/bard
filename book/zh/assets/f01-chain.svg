@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="105" viewBox="0 0 620 105" role="img" aria-labelledby="f01title"><title id="f01title">链式结构</title><defs>
+<marker id="f01a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f01a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f01a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="620" height="105" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<circle cx="70" cy="52" r="23" fill="#16354b"/>
+<text x="70" y="59.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="230" cy="52" r="23" fill="#08786e"/>
+<text x="230" y="59.1" font-size="21" font-weight="700" fill="white">B</text>
+<path d="M94 52 L204 52" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f01a0)"/>
+<circle cx="390" cy="52" r="23" fill="#08786e"/>
+<text x="390" y="59.1" font-size="21" font-weight="700" fill="white">C</text>
+<path d="M254 52 L364 52" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f01a0)"/>
+<circle cx="550" cy="52" r="23" fill="#08786e"/>
+<text x="550" y="59.1" font-size="21" font-weight="700" fill="white">D</text>
+<path d="M414 52 L524 52" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f01a0)"/>
+</g></svg>

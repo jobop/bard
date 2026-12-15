@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="254" viewBox="0 0 760 254" role="img" aria-labelledby="f07title"><title id="f07title">主 Agent 逐轮转述工作结果</title><defs>
+<marker id="f07a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f07a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f07a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="254" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<text x="111" y="30.4" font-size="16" font-weight="700" fill="#486579">需求与设计</text>
+<text x="380" y="30.4" font-size="16" font-weight="700" fill="#486579">代码实现</text>
+<text x="649" y="30.4" font-size="16" font-weight="700" fill="#486579">测试验证</text>
+<circle cx="42" cy="132" r="23" fill="#16354b"/>
+<text x="42" y="139.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="292" cy="132" r="23" fill="#16354b"/>
+<text x="292" y="139.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="515" cy="132" r="23" fill="#16354b"/>
+<text x="515" y="139.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="167" cy="83" r="23" fill="#08786e"/>
+<text x="167" y="90.1" font-size="21" font-weight="700" fill="white">B</text>
+<circle cx="167" cy="181" r="23" fill="#08786e"/>
+<text x="167" y="188.1" font-size="21" font-weight="700" fill="white">C</text>
+<circle cx="402" cy="132" r="23" fill="#08786e"/>
+<text x="402" y="139.1" font-size="21" font-weight="700" fill="white">D</text>
+<circle cx="650" cy="132" r="23" fill="#08786e"/>
+<text x="650" y="139.1" font-size="21" font-weight="700" fill="white">E</text>
+<path d="M64 123.18 L143 91.82" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a0)"/>
+<path d="M190 91.82 L267 123.18" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a1)"/>
+<path d="M64 140.82 L143 172.18" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a0)"/>
+<path d="M190 172.18 L267 140.82" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a1)"/>
+<path d="M317 132 L376 132" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a0)"/>
+<path d="M426 132 L489 132" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a0)"/>
+<path d="M539 132 L624 132" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a0)"/>
+<text x="380" y="234.4" font-size="16" font-weight="400" fill="#486579">A 汇总结果并交给下一阶段</text>
+</g></svg>

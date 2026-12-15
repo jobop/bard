@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="259" viewBox="0 0 760 259" role="img" aria-labelledby="f18title"><title id="f18title">Directory lookup and direct session transfer</title><defs>
+<marker id="f18a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f18a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f18a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="259" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="273.0" y="21.0" width="214" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="380" y="52.1" font-size="18" font-weight="700" fill="white">Server</text>
+<path d="M122 151 V46 H271" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f18a1)" stroke-dasharray="6 6"/>
+<rect x="28.0" y="150.0" width="188" height="82" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="122" y="197.1" font-size="18" font-weight="700" fill="#075950">Daemon A</text>
+<text x="182" y="105.4" font-size="16" font-weight="400" fill="#486579">Registration</text>
+<path d="M638 151 V46 H489" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f18a1)" stroke-dasharray="6 6"/>
+<rect x="544.0" y="150.0" width="188" height="82" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="638" y="197.1" font-size="18" font-weight="700" fill="#075950">Daemon B</text>
+<text x="578" y="105.4" font-size="16" font-weight="400" fill="#486579">Location lookup</text>
+<path d="M542 169 L218 169" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f18a1)"/>
+<text x="380" y="155.4" font-size="16" font-weight="400" fill="#486579">Read request</text>
+<path d="M218 222 L542 222" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f18a0)"/>
+<text x="380" y="208.8" font-size="17" font-weight="700" fill="#08786e">Session content</text>
+</g></svg>

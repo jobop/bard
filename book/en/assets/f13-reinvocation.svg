@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="147" viewBox="0 0 760 147" role="img" aria-labelledby="f13title"><title id="f13title">Two invocations of the same session</title><defs>
+<marker id="f13a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f13a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f13a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="147" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<circle cx="60" cy="57" r="23" fill="#16354b"/>
+<text x="60" y="64.1" font-size="21" font-weight="700" fill="white">A</text>
+<path d="M85 57 L162 57" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f13a1)"/>
+<circle cx="188" cy="57" r="23" fill="#b45322"/>
+<text x="188" y="64.1" font-size="21" font-weight="700" fill="white">B</text>
+<text x="188" y="116.8" font-size="17" font-weight="700" fill="#b45322">First call</text>
+<path d="M213 57 L290 57" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f13a1)"/>
+<circle cx="316" cy="57" r="23" fill="#16354b"/>
+<text x="316" y="64.1" font-size="21" font-weight="700" fill="white">A</text>
+<path d="M341 57 L418 57" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f13a1)"/>
+<circle cx="444" cy="57" r="23" fill="#08786e"/>
+<text x="444" y="64.1" font-size="21" font-weight="700" fill="white">C</text>
+<path d="M469 57 L546 57" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f13a1)"/>
+<circle cx="572" cy="57" r="23" fill="#16354b"/>
+<text x="572" y="64.1" font-size="21" font-weight="700" fill="white">A</text>
+<path d="M597 57 L674 57" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f13a1)"/>
+<circle cx="700" cy="57" r="23" fill="#b45322"/>
+<text x="700" y="64.1" font-size="21" font-weight="700" fill="white">B</text>
+<text x="700" y="116.8" font-size="17" font-weight="700" fill="#b45322">Second call</text>
+</g></svg>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="278" viewBox="0 0 760 278" role="img" aria-labelledby="f08title"><title id="f08title">Central assignments and direct access to evidence</title><defs>
+<marker id="f08a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f08a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f08a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="278" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="228.0" y="17.0" width="304" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="380" y="48.1" font-size="18" font-weight="700" fill="white">A · Scheduling and decisions</text>
+<path d="M380 68 V86 H125 V109" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f08a1)"/>
+<rect x="27.0" y="111.0" width="196" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="125" y="142.1" font-size="18" font-weight="700" fill="#075950">B · Requirements</text>
+<path d="M125 162 V186 H380 V210" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f08a0)" stroke-dasharray="6 6"/>
+<path d="M380 68 V86 H380 V109" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f08a1)"/>
+<rect x="282.0" y="111.0" width="196" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="380" y="142.1" font-size="18" font-weight="700" fill="#075950">C · Design</text>
+<path d="M380 162 V186 H380 V210" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f08a0)" stroke-dasharray="6 6"/>
+<path d="M380 68 V86 H635 V109" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f08a1)"/>
+<rect x="537.0" y="111.0" width="196" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="635" y="142.1" font-size="18" font-weight="700" fill="#075950">D · Code</text>
+<path d="M635 162 V186 H380 V210" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f08a0)" stroke-dasharray="6 6"/>
+<rect x="209.0" y="212.0" width="342" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="380" y="243.1" font-size="18" font-weight="700" fill="#954417">E · Retrieve evidence as needed</text>
+</g></svg>
