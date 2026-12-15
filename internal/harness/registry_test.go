@@ -55,3 +55,17 @@ func TestLocationAndCustomProbe(t *testing.T) {
 		t.Fatal("custom probe ignored an absolute location")
 	}
 }
+
+func TestCarrierUsesOneHop(t *testing.T) {
+	t.Setenv("BARD_TRACEPARENT", "parent")
+	t.Setenv("BARD_INVOCATION", "old")
+	t.Setenv("DSH_BARD_TRACEPARENT", "child")
+	t.Setenv("DSH_BARD_INVOCATION", "")
+	if parent, id := Carrier(); parent != "child" || id != "" {
+		t.Fatal(parent, id)
+	}
+	t.Setenv("DSH_BARD_TRACEPARENT", "")
+	if parent, id := Carrier(); parent != "parent" || id != "old" {
+		t.Fatal(parent, id)
+	}
+}

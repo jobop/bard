@@ -117,15 +117,29 @@ Merge this fragment into the publishing daemon's mTLS configuration. When a plug
 - The top-level Server field `maxSessionUploadBytes` defaults to 1048576 bytes (1 MiB) and accepts 1 to 67108864 bytes. The daemon checks the prepared upload body and rejects oversized uploads without truncating the original. This setting controls neither the model window nor a storage quota.
 - `syncSeconds` controls directory refresh. Local mode uses one second. The `--server` shortcut defaults to two seconds. Omitting the JSON field or setting it to zero selects 15 seconds. Check `stale` and `max_session_upload_bytes` in `bard topology`. Stale policy blocks uploads.
 
+## Session disclosure
+
+| mode on a sessions or autoPublish entry | Format | Scope |
+|---|---|---|
+| visible | visible-json | Visible user and assistant text. Default for configured sources and network shortcuts |
+| evidence | evidence-json | Also includes selected tool output text. Excludes tool inputs, thinking blocks, images and private metadata. Default for the standalone daemon |
+| native | native-json or native-jsonl | Native export, also available as legacy `"native":true` |
+
+For example, add `"mode":"evidence"` to the pi entry above. Do not combine it with `"native":true`. Upgrade every Server, Archive, Daemon and plugin first. Use `BARD_LOCAL_MODE=visible bard daemon` for local dialogue only. Evidence mode replaces blocks matching common credential patterns with `[redacted]`. This may miss sensitive data or hide useful details. Review samples and readers before enabling network sharing.
+
 ## Verify before destroying a sandbox
 
 Stop writes and wait for plugin events to flush. Find the session ID with `bard local` and substitute it for `NODE/ALIAS`.
 
 ```sh
 bard local
-bard upload NODE/ALIAS
 bard topology
+bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 ```
+
+Use actual invocation keys from `bard topology`. Repeat `--call` for every required invocation or use `--snapshot-only` for an independent snapshot. The default timeout is 45 seconds. Keep the sandbox on failure and check sync, size policy and archive health.
+
+`finalize` reads and publishes the latest snapshot. The server reconstructs the requested invocations and their known upstreams from archived evidence alone. The daemon verifies the digest via conditional GET and checks the source again. Require exit code 0 and `confirmed: true`. Unobserved events cannot be verified. Finalize each required session separately. In-memory storage still loses data on restart.
 
 Check the upload exit code, confirm `retrieval` is `http`, compare the directory's `version` with the upload result and verify the required calls are present. On an authorized consumer, run `bard fetch NODE/ALIAS` and inspect the returned file. Use a fresh cache and confirm `cached` is `false` when testing remote storage. Only the latest successful snapshot is served for an ID. Revocation cannot recall downloaded copies.
 

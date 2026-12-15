@@ -18,34 +18,43 @@ func (d *Daemon) upload(id string) (api.Publication, error) {
 	defer d.uploadMu.Unlock()
 	return d.uploadLocked(id, "")
 }
-func (d *Daemon) uploadLocked(id, confirmed string) (api.Publication, error) {
+func (d *Daemon) prepareUpload(id string) ([]byte, api.Meta, error) {
 	c := d.lib.cfg
-	var pub api.Publication
+	var meta api.Meta
 	if c.Archive == "" {
-		return pub, fmt.Errorf("archive not configured")
+		return nil, meta, fmt.Errorf("archive not configured")
 	}
 	owner, alias, _ := strings.Cut(id, "/")
 	spec, ok := c.Sessions[alias]
 	if !api.ValidID(id) || owner != c.Node {
-		return pub, fmt.Errorf("unknown local snapshot")
+		return nil, meta, fmt.Errorf("unknown local snapshot")
 	}
 	// Read the file at upload time so a final append is not lost between polls.
 	var data []byte
-	var meta api.Meta
 	var err error
 	if ok {
 		data, meta, err = provider.File(spec)
 	} else {
 		item, e := d.lib.read(owner, api.Query{Session: id})
 		if e != nil || item.auto == nil {
-			return pub, fmt.Errorf("unknown local snapshot")
+			return nil, meta, fmt.Errorf("unknown local snapshot")
 		}
 		data, meta, err = item.auto.read()
 	}
 	if err != nil {
-		return pub, err
+		return nil, meta, err
 	}
 	meta, err = d.reports.Apply(id, meta)
+	if err != nil {
+		return nil, meta, err
+	}
+	return data, meta, nil
+}
+
+func (d *Daemon) uploadLocked(id, confirmed string) (api.Publication, error) {
+	c := d.lib.cfg
+	var pub api.Publication
+	data, meta, err := d.prepareUpload(id)
 	if err != nil {
 		return pub, err
 	}

@@ -42,7 +42,7 @@ func (m Meta) Valid() bool {
 		}
 	}
 	a, _ := harness.Lookup(m.Harness)
-	return m.Format == "" || m.Format == "visible-json" || m.Format == a.Format
+	return m.Format == "" || m.Format == "visible-json" || m.Format == "evidence-json" || m.Format == a.Format
 }
 
 // SendFile must only be called after authorizing the requesting node.

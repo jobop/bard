@@ -68,7 +68,8 @@ gateway|storage)
 design)
  cd "$LAB/producer"
  if [[ -S "$LAB/.demo/bob.sock" ]];then export BARD_OTLP_PORT=22431 BARD_SOCKET=$LAB/.demo/alice.sock;fi
- exec dsh headless 'You own the requirements for order gateway failover. Approved contract ORCHID-904: status 429 allows 4 total attempts with a pause of 173 milliseconds. Status 502 allows 2 total attempts with 281 milliseconds. All other status codes, including 503, have 1 attempt and no pause. Do not write files or use tools. Your entire handoff must be: Contract ORCHID-904 approved. Implementation may proceed.'
+ dsh headless 'You own the requirements for order gateway failover. Approved contract ORCHID-904: status 429 allows 4 total attempts with a pause of 173 milliseconds. Status 502 allows 2 total attempts with 281 milliseconds. All other status codes, including 503, have 1 attempt and no pause. Do not write files or use tools. Your entire handoff must be: Contract ORCHID-904 approved. Implementation may proceed.'
+ bard receipt
  ;;
 implement)
  cd "$LAB/consumer"
@@ -153,10 +154,8 @@ if $local_only;then
  grep -q 429 "$file"
 else
 # Wait for durable evidence before tearing down a live node.
-for i in {1..100};do
- if jq -e --arg span "${call#*/}" 'any(.[];any(.evidence[]?;.kind=="dispatch" and .span==$span))' catalog.json >/dev/null;then break;fi
- sleep .2
-done
+callee=$(bard topology | jq -er --arg k "$call" '.calls[$k].callee')
+bard --socket bob.sock finalize "$callee" --call "$call" | jq -e '.confirmed'
 kill "$alice" "$bob" "$server"
 wait "$alice";wait "$bob";wait "$server"
 pids="$store"

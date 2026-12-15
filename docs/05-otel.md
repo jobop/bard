@@ -94,6 +94,19 @@ Server 在同一 Topic 内匹配来源发布事件，要求发布者的会话入
 
 每个 open 是一次会话入口。原生子 Agent 委派直接生成 dispatch，结果返回时生成 receive。两者都带有当前入口的逻辑序号。Server 要求同一 Trace、调用方和入口，并检查上次派工早于回执、回执早于本次派工。只有先启动但尚未返回的并行分支不会进入上游。业务相关性由消费端判断。旧版的 Span Link 仍可解析。
 
+### Shell 结果交付
+
+进程启动、提交任务和拿到结果是三个不同的事件。子会话出现后可建立委派关系。仅收到一个任务编号、后台命令退出或工具成功返回，均不会产生结果回执。同步启动脚本在拿到实际结果后，将 `bard receipt` 的输出作为同一次工具返回的最后一行。
+
+```sh
+# This command must wait for the final result.
+run_worker_and_wait "$@" && bard receipt
+```
+
+`run_worker_and_wait` 代表业务方已有的同步命令。不要跟在只负责入队或启动后台进程的命令后面。标记绑定当前 traceparent，插件收到匹配的结果后才推进回执序号。标记只承载协作语义，无法证明业务结果真实或授权执行。无标记、错误、标记被裁剪或跨调用重放均不会确认。异步适配器应保留调用 ID，在父 Agent 实际取到结果时调用 SDK 的 `receive(sessionId, callId)`。原生子会话使用自身交付事件，无需追加标记。
+
+Pi 和 OpenCode 启动下一跳前清空继承的 dsh 变量和来源标识。dsh 使用配对的专用变量，CLI 读取当前调用时不会把空入口替换为祖先入口。升级插件后重启 Harness，旧插件仍可能错误地把工具结束当成交付。
+
 ### Shell 先传播标识，确认后才登记
 
 1. 插件给 Shell 注入 W3C traceparent，使用非记录型上下文。插件不分析命令名，也不为普通命令创建完整的派工和回执 Span。通过本机 OTLP Logs 的 bard.shell 作用域批量暂存 Trace ID、Span ID、调用入口 ID 和派发及回执序号。回执重复携带派发信息，允许乱序到达。

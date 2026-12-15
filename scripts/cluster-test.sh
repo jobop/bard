@@ -80,7 +80,8 @@ kill -KILL "$one"
 wait "$one" || true
 echo '{"type":"user/message","data":{"content":"failover"}}' >> dsh.jsonl
 until_ok cache '.sessions["alice/fix"].count==3 and .stale==false'
-../bard --socket alice.sock upload alice/fix >/dev/null
+call=$(../bard --socket alice.sock topology | jq -er '.calls|to_entries[]|select(.value.prior==["alice/fix"])|.key')
+../bard --socket alice.sock finalize alice/fix --call "$call" | jq -e '.confirmed'
 until_ok graph 18404 '.sessions["alice/fix"].retrieval=="http"'
 echo 'Registry failover and archive publication passed'
 echo '{"type":"user/message","data":{"content":"new live version"}}' >> dsh.jsonl

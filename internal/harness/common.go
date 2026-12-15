@@ -15,6 +15,7 @@ type message struct {
 type block struct {
 	Type, Text         string
 	Synthetic, Ignored bool
+	State              json.RawMessage
 }
 type emit func(string, string)
 
@@ -42,6 +43,9 @@ func lines(raw []byte, fn func([]byte) error) error {
 	for {
 		row, rest, ok := bytes.Cut(raw, []byte("\n"))
 		if !ok {
+			if json.Valid(row) {
+				return fn(row)
+			}
 			return nil
 		}
 		raw = rest

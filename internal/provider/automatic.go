@@ -13,6 +13,9 @@ import (
 // Source paths are operator-controlled. A span can only select a native ID.
 func ValidateSources(c api.Config) error {
 	for _, s := range c.Sessions {
+		if !validMode(s.Mode, s.Native) {
+			return fmt.Errorf("invalid session mode or conflicting native setting")
+		}
 		if !api.ValidDescription(s.Description) {
 			return fmt.Errorf("invalid session description")
 		}
@@ -21,7 +24,7 @@ func ValidateSources(c api.Config) error {
 		return fmt.Errorf("too many configured sessions")
 	}
 	for h, p := range c.AutoPublish {
-		if !api.ValidDescription(p.Description) || c.OTLPListen == "" || !filepath.IsAbs(p.Path) || len(p.Readers) > 512 || p.AutoArchive && c.Archive == "" {
+		if !validMode(p.Mode, p.Native) || !api.ValidDescription(p.Description) || c.OTLPListen == "" || !filepath.IsAbs(p.Path) || len(p.Readers) > 512 || p.AutoArchive && c.Archive == "" {
 			return fmt.Errorf("invalid autoPublish policy for %s", h)
 		}
 		if _, ok := harness.Lookup(h); !ok {
@@ -72,7 +75,7 @@ func Locate(h, id string, p api.Source) (string, error) {
 }
 
 func Automatic(h, id, path string, p api.Source) ([]byte, api.Meta, error) {
-	s := api.Spec{Metadata: p.Metadata, Description: p.Description, Harness: h, Provider: h, Native: p.Native, Readers: p.Readers, Path: path}
+	s := api.Spec{Metadata: p.Metadata, Description: p.Description, Harness: h, Provider: h, Native: p.Native, Mode: p.Mode, Readers: p.Readers, Path: path}
 	a, ok := harness.Lookup(h)
 	if !ok {
 		return nil, api.Meta{}, fmt.Errorf("unknown harness %s", h)

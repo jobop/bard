@@ -30,7 +30,7 @@ type Manifest struct {
 	Name, Executable, Flag          string
 	Config, Source                  Location
 	Plugin, Skill, Profile, Package string
-	InvocationEnv                   string
+	InvocationEnv, TraceEnv         string
 }
 
 // Adapter callbacks are compiled with Bard. Neither OTLP nor a session can
@@ -121,14 +121,23 @@ func Names() []string {
 	return names
 }
 
-// Invocation resolves harness-specific carriers before the common CLI variable.
-func Invocation() string {
+// Read the trace and invocation as one carrier. A root with an empty
+// invocation must not fall back to an inherited ancestor.
+func Carrier() (string, string) {
 	for _, name := range Names() {
-		if env := registry[name].InvocationEnv; env != "" {
-			if v := os.Getenv(env); v != "" {
-				return v
-			}
+		a, _ := Lookup(name)
+		if a.InvocationEnv == "" {
+			continue
+		}
+		parent, invocation := os.Getenv(a.TraceEnv), os.Getenv(a.InvocationEnv)
+		if parent != "" || invocation != "" {
+			return parent, invocation
 		}
 	}
-	return os.Getenv("BARD_INVOCATION")
+	return os.Getenv("BARD_TRACEPARENT"), os.Getenv("BARD_INVOCATION")
+}
+
+func Invocation() string {
+	_, id := Carrier()
+	return id
 }

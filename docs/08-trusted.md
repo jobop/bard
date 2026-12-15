@@ -14,7 +14,7 @@ bard daemon
 | Pi | ~/.pi/agent/sessions | PI_CODING_AGENT_DIR 指向 agent |
 | OpenCode | ~/.local/share/opencode/opencode.db | XDG_DATA_HOME 指向 share |
 
-只有收到插件的会话打开事件，Daemon 才按原生 ID 查找会话，默认提供可见文本。没有安装某个 Harness 也可启动。不存在调用证据的两个独立会话不会自动成为彼此上游。自定义启动器要保留调用上下文。多轮接管以本次调用为准。
+只有收到插件的会话打开事件，Daemon 才按原生 ID 查找会话，默认提供可见消息和筛选后的工具文本。仅需对话时运行 `BARD_LOCAL_MODE=visible bard daemon`。没有安装某个 Harness 也可启动。不存在调用证据的两个独立会话不会自动成为彼此上游。自定义启动器要保留调用上下文。多轮接管以本次调用为准。
 
 另一终端可用 `bard local` 检查已绑定的会话，用 `bard topology` 查看调用。消费方在插件注入调用标识的 Shell 内运行 `bard upstream`，按需运行 `bard fetch NODE/ALIAS`。fetch 返回本地路径。Skill 引导模型选择证据和限制读取量，无法保证每次模型都会遵循。OTLP 回环接收器不能验证本机进程身份，请使用可信单用户环境或隔离的作业沙箱。
 

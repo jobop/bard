@@ -26,6 +26,7 @@ import (
 	"github.com/jobop/bard/internal/identity"
 	"github.com/jobop/bard/internal/provider"
 	"github.com/jobop/bard/internal/server"
+	"go.opentelemetry.io/otel/trace"
 )
 
 func serve(mode, file, socket string, args []string, setupMode string, metadata api.Metadata) error {
@@ -253,9 +254,17 @@ func run() error {
 	}
 	flag.StringVar(&sock, "socket", sock, "local daemon Unix socket")
 	flag.Parse()
+	timeout := 110 * time.Second
 	q := api.Query{Op: flag.Arg(0)}
 	f := flag.NewFlagSet(q.Op, flag.ContinueOnError)
 	switch q.Op {
+	case "receipt":
+		parent, _ := harness.Carrier()
+		if flag.NArg() != 1 || !validCarrier(parent) {
+			return fmt.Errorf("receipt requires an instrumented shell")
+		}
+		fmt.Printf("\n[bard:delivered:%s]\n", parent)
+		return nil
 	case "version":
 		fmt.Println("bard", version)
 		return nil
@@ -325,6 +334,26 @@ func run() error {
 		if e := f.Parse(flag.Args()[1:]); e != nil {
 			return e
 		}
+	case "finalize":
+		q.Session = flag.Arg(1)
+		if !api.ValidID(q.Session) {
+			return fmt.Errorf("expected NODE/ALIAS")
+		}
+		f.BoolVar(&q.SnapshotOnly, "snapshot-only", false, "confirm a snapshot without invocation evidence")
+		f.Func("call", "required TRACE/SPAN (repeatable)", func(key string) error {
+			if !api.ValidCall(key) {
+				return fmt.Errorf("invalid TRACE/SPAN")
+			}
+			q.Calls = append(q.Calls, key)
+			return nil
+		})
+		f.DurationVar(&timeout, "timeout", 45*time.Second, "maximum confirmation wait")
+		if err := f.Parse(flag.Args()[2:]); err != nil {
+			return err
+		}
+		if f.NArg() != 0 || timeout <= 0 || q.SnapshotOnly != (len(q.Calls) == 0) {
+			return fmt.Errorf("choose --call TRACE/SPAN or --snapshot-only and a positive timeout")
+		}
 	case "upload":
 		q.Session = flag.Arg(1)
 	case "local":
@@ -341,9 +370,9 @@ func run() error {
 			return fmt.Errorf("unexpected fetch arguments")
 		}
 	default:
-		return fmt.Errorf("usage: bard [--socket PATH] version | server CONFIG | archive CONFIG | upload NODE/ALIAS | daemon [--metadata KEY=VALUE] [--auto-install | --no-install] [CONFIG | --server HOST:PORT] | doctor | install [HARNESS...] | uninstall [HARNESS...] | local | topology | upstream [NODE/ALIAS [TRACE/SPAN]] | fetch NODE/ALIAS [--version HASH]")
+		return fmt.Errorf("usage: bard [--socket PATH] version | receipt | server CONFIG | archive CONFIG | upload NODE/ALIAS | finalize NODE/ALIAS (--call TRACE/SPAN | --snapshot-only) [--timeout 45s] | daemon [--metadata KEY=VALUE] [--auto-install | --no-install] [CONFIG | --server HOST:PORT] | doctor | install [HARNESS...] | uninstall [HARNESS...] | local | topology | upstream [NODE/ALIAS [TRACE/SPAN]] | fetch NODE/ALIAS [--version HASH]")
 	}
-	client := &http.Client{Timeout: 110 * time.Second, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+	client := &http.Client{Timeout: timeout, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", sock)
 	}}}
 	var result json.RawMessage
@@ -370,4 +399,14 @@ func privateDir(socket string) error {
 		return fmt.Errorf("use a private socket directory (0700)")
 	}
 	return nil
+}
+
+func validCarrier(parent string) bool {
+	parts := strings.Split(parent, "-")
+	if len(parts) != 4 || parts[0] != "00" || (parts[3] != "01" && parts[3] != "00") {
+		return false
+	}
+	_, t := trace.TraceIDFromHex(parts[1])
+	_, s := trace.SpanIDFromHex(parts[2])
+	return t == nil && s == nil
 }

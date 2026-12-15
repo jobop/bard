@@ -14,7 +14,7 @@ export function attachPi(pi, b) {
     const env = b.shell(ctx.sessionManager.getSessionId(), e.toolCallId)
     // Only SDK-generated hex identifiers are inserted into the shell.
     e.input.command =
-      'unset BARD_SOURCE_CONTEXTS; export BARD_TRACEPARENT=' +
+      'unset BARD_SOURCE_CONTEXTS BARD_SESSION DSH_BARD_TRACEPARENT DSH_BARD_INVOCATION; export BARD_TRACEPARENT=' +
       env.BARD_TRACEPARENT +
       ' BARD_INVOCATION=' +
       env.BARD_INVOCATION +
@@ -23,7 +23,7 @@ export function attachPi(pi, b) {
   })
   pi.on('tool_result', (e, ctx) => {
     if (e.toolName === 'bash')
-      b.receive(ctx.sessionManager.getSessionId(), e.toolCallId)
+      b.shellResult(ctx.sessionManager.getSessionId(), e.toolCallId, e.content, e.isError)
   })
   pi.on('session_shutdown', () => b.flush())
 }

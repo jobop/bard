@@ -230,7 +230,13 @@ func (d *Daemon) Local(w http.ResponseWriter, r *http.Request) {
 	if !api.Decode(w, r, &q) {
 		return
 	}
-	result, e := d.dispatch(q)
+	var result any
+	var e error
+	if q.Op == "finalize" {
+		result, e = d.finalize(r.Context(), q)
+	} else {
+		result, e = d.dispatch(q)
+	}
 	if e != nil {
 		http.Error(w, e.Error(), 400)
 		return

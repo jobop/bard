@@ -25,10 +25,12 @@ export const Bard = async () => {
         Object.assign(o.env, b.shell(i.sessionID, i.callID))
     },
     'tool.execute.after': async (i, o) => {
-      if (i.tool === 'task' && o.metadata?.sessionId)
+      if (i.tool === 'task' && o.metadata?.sessionId) {
         b.child(i.sessionID, i.callID, o.metadata.sessionId)
-      if (i.tool === 'task' || i.tool === 'bash')
         b.receive(i.sessionID, i.callID)
+      }
+      if (i.tool === 'bash')
+        b.shellResult(i.sessionID, i.callID, o.output, o.metadata?.exit != null && o.metadata.exit !== 0)
     },
   }
 }

@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process'
+import { attachPi } from './pi.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace-base'
@@ -18,7 +20,10 @@ test('ordinary shells propagate a non-recording context only', async () => {
   }
   await a.flush()
   assert.equal(parents.size, 300)
-  assert.deepEqual(out.getFinishedSpans().map((s) => s.name), ['bard.open'])
+  assert.deepEqual(
+    out.getFinishedSpans().map((s) => s.name),
+    ['bard.open'],
+  )
 })
 
 test('local logical order survives delayed child confirmation', async () => {
@@ -45,7 +50,10 @@ test('local logical order survives delayed child confirmation', async () => {
   assert.ok(notes[0].sequence < notes[1].sequence)
   assert.ok(notes[1].sequence < notes[2].end)
   const native = spans.filter((s) => s.name !== 'bard.open')
-  assert.deepEqual(native.map((s) => s.name), ['bard.dispatch', 'bard.receive'])
+  assert.deepEqual(
+    native.map((s) => s.name),
+    ['bard.dispatch', 'bard.receive'],
+  )
   assert.ok(notes[2].end < native[0].attributes['bard.sequence'])
 })
 
@@ -59,7 +67,9 @@ test('reused native child gets one entry per dispatch, duplicate hooks are idemp
   }
   await a.flush()
   const spans = out.getFinishedSpans()
-  const entries = spans.filter((s) => s.name === 'bard.open' && s.attributes['gen_ai.conversation.id'] === 'worker')
+  const entries = spans.filter(
+    (s) => s.name === 'bard.open' && s.attributes['gen_ai.conversation.id'] === 'worker',
+  )
   assert.equal(entries.length, 2)
   assert.notEqual(entries[0].parentSpanContext.spanId, entries[1].parentSpanContext.spanId)
 })
@@ -84,7 +94,7 @@ test('a delivered publication links exactly one activation without a parent', as
   assert.throws(() => instrumentation('pi', out, undefined, undefined, ['invalid']))
 })
 
-test('concurrent embedded sessions keep separate exporters and parent contexts', async t => {
+test('concurrent embedded sessions keep separate exporters and parent contexts', async (t) => {
   async function start(label, hex) {
     const received = []
     const server = createServer(async (req, res) => {
@@ -106,13 +116,73 @@ test('concurrent embedded sessions keep separate exporters and parent contexts',
     return { sdk, label, received, key: trace + '/' + span }
   }
   const pair = await Promise.all([start('left-session', 'a'), start('right-session', 'b')])
-  await Promise.all(pair.map(async ({ sdk, label, key }) => {
-    sdk.open(label)
-    assert.equal(sdk.shell(label, 'job').BARD_INVOCATION, key)
-    await sdk.flush()
-  }))
+  await Promise.all(
+    pair.map(async ({ sdk, label, key }) => {
+      sdk.open(label)
+      assert.equal(sdk.shell(label, 'job').BARD_INVOCATION, key)
+      await sdk.flush()
+    }),
+  )
   for (const { received, label } of pair) {
     assert.equal(received.length, 1)
     assert.ok(received[0].includes(label))
   }
+})
+
+test('a launcher returning a job ID does not deliver the worker result', () => {
+  const notes = []
+  const sdk = instrumentation('pi', new InMemorySpanExporter(), undefined, {
+    note: (entry, end) => notes.push({ ...entry, end }),
+  })
+  const hooks = {}
+  attachPi(
+    {
+      on: (name, handler) => {
+        hooks[name] = handler
+      },
+    },
+    sdk,
+  )
+  const ctx = { sessionManager: { getSessionId: () => 'root' } }
+  const finish = (id, text, isError = false) => {
+    hooks.tool_result(
+      { toolName: 'bash', toolCallId: id, isError, content: [{ type: 'text', text }] },
+      ctx,
+    )
+  }
+  const start = (id) => {
+    const e = { toolName: 'bash', toolCallId: id, input: { command: 'env -0' } }
+    hooks.tool_call(e, ctx)
+    const env = execFileSync('/bin/bash', ['-c', e.input.command], {
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH,
+        DSH_BARD_TRACEPARENT: 'old',
+        DSH_BARD_INVOCATION: 'old',
+        BARD_SESSION: 'old',
+        BARD_SOURCE_CONTEXTS: 'old',
+      },
+    })
+    return Object.fromEntries(env.split('\0').map((item) => item.split('=')))
+  }
+  const job = start('job')
+  finish('job', 'submitted')
+  assert.equal(notes.length, 1)
+  assert.ok(
+    !job.DSH_BARD_TRACEPARENT &&
+      !job.DSH_BARD_INVOCATION &&
+      !job.BARD_SOURCE_CONTEXTS &&
+      !job.BARD_SESSION,
+  )
+  const token = (env) => '[bard:delivered:' + env.BARD_TRACEPARENT + ']'
+  start('replay')
+  finish('replay', token(job))
+  finish('error', token(start('error')), true)
+  assert.equal(notes.length, 3)
+  const current = start('sync')
+  finish('sync', 'result\n' + token(current) + '\n')
+  finish('sync', token(current))
+  assert.equal(notes.length, 5)
+  assert.equal(notes[4].spanId, notes[3].spanId)
+  assert.ok(notes[4].end > notes[3].sequence)
 })

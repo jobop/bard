@@ -38,12 +38,12 @@ poll '(.sessions|length)==0'
 node "$root/plugins/fixture.js" 21431 21432
 ready='(.calls|length)==2 and ([.sessions[] |select(.retrieval=="http")]|length)==2'
 poll "$ready"
-# The topology can be live one sync before the archive stores the new edge.
-for i in $(seq 1 100);do
- if jq -e '[.[] | .evidence[]? |select(.kind=="dispatch")|.span]|unique|length==2' catalog.json >/dev/null;then break;fi
- sleep .2
-done
+# Check archive-only recovery, not the registry's private catalog format.
 call=$(../bard topology | jq -er '.calls |to_entries[]|select(.value.callee|startswith("bob/"))|.key')
+id=$(../bard topology | jq -er --arg k "$call" '.calls[$k].callee')
+if ../bard finalize "$id" --call aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbb --timeout 500ms; then exit 1; fi
+if ../bard finalize "$id"; then exit 1; fi
+../bard finalize "$id" --call "$call" --timeout 20s | jq -e --arg k "$call" '.confirmed and .calls==[$k] and (.snapshot_only|not)'
 if grep -q 'Check staging' catalog.json;then exit 1;fi
 kill "$server" "$alice" "$bob"
 wait "$server";wait "$alice";wait "$bob"

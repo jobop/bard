@@ -24,8 +24,9 @@ poll(){
  exit 1
 }
 if [[ ${1:-} == --local ]];then
- unset BARD_SOCKET BARD_OTLP_PORT DSH_HOME PI_CODING_AGENT_DIR XDG_DATA_HOME
+ unset BARD_LOCAL_MODE BARD_SOCKET BARD_OTLP_PORT DSH_HOME PI_CODING_AGENT_DIR XDG_DATA_HOME
  export HOME=$lab
+ echo '{"type":"tool/result","data":{"message":{"role":"tool","content":[{"type":"text","text":"Evidence in tool output"},{"type":"text","text":"API_KEY=omitted-value"}]},"meta":{"private":"omitted-value"}}}' >>src/fix/session.v4.jsonl
  mkdir -p .dsh .pi/agent
  mv src .dsh/sessions
  mv dst .pi/agent/sessions
@@ -38,6 +39,8 @@ if [[ ${1:-} == --local ]];then
  id=$(./bard upstream|jq -er '.sessions|to_entries[]|select(.value.harness=="dsh" and .value.readable)|.key')
  grep -q 'Original evidence' "$(./bard fetch "$id"|jq -er .path)"
  echo 'Standalone daemon, plugin port discovery and upstream fetch passed'
+ unset BARD_INVOCATION
+ node "$root/scripts/handoff-test.mjs"
  exit 0
 fi
 registry=(server --auth none --listen 127.0.0.1:25400 --archive 127.0.0.1:25403 --catalog catalog.json)

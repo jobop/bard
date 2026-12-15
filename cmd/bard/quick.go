@@ -131,10 +131,17 @@ func localDefaults() (api.Config, error) {
 	if err != nil {
 		return api.Config{}, err
 	}
+	mode := os.Getenv("BARD_LOCAL_MODE")
+	if mode == "" {
+		mode = "evidence"
+	}
+	if mode != "visible" && mode != "evidence" {
+		return api.Config{}, fmt.Errorf("BARD_LOCAL_MODE must be visible or evidence")
+	}
 	sources := map[string]api.Source{}
 	for _, name := range harness.Names() {
 		a, _ := harness.Lookup(name)
-		sources[name] = api.Source{Path: a.Source.Resolve(home)}
+		sources[name] = api.Source{Mode: mode, Path: a.Source.Resolve(home)}
 	}
 	return api.Config{Auth: api.Auth{Mode: "none"}, Topic: "default", Server: "localhost:0", Advertise: "localhost:0",
 		OTLPListen: "127.0.0.1:19438", SyncSeconds: 1, AutoPublish: sources}, nil

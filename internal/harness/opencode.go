@@ -40,7 +40,19 @@ func opencode(raw []byte, add emit) error {
 		return e
 	}
 	for _, m := range export.Messages {
-		writeParts(m.Info.Role, m.Parts, add)
+		for _, p := range m.Parts {
+			if p.Type != "tool" {
+				writeParts(m.Info.Role, []block{p}, add)
+				continue
+			}
+			if p.Synthetic || p.Ignored || m.Info.Role != "assistant" {
+				continue
+			}
+			var state struct{ Status, Output string }
+			if json.Unmarshal(p.State, &state) == nil && state.Status == "completed" && state.Output != "" {
+				add("tool", state.Output)
+			}
+		}
 	}
 	return nil
 }

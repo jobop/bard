@@ -56,7 +56,7 @@ export function setup(harness, env = process.env) {
     exporter,
     env.DSH_BARD_TRACEPARENT || env.BARD_TRACEPARENT,
     journal(port),
-    (env.BARD_SOURCE_CONTEXTS || '').split(',').filter(Boolean),
+    env.DSH_BARD_TRACEPARENT ? [] : (env.BARD_SOURCE_CONTEXTS || '').split(',').filter(Boolean),
   )
 }
 
@@ -135,6 +135,9 @@ export function instrumentation(harness, exporter, incoming, local, sources = []
     return {
       // A downstream process must receive its own delivery contexts.
       BARD_SOURCE_CONTEXTS: '',
+      BARD_SESSION: '',
+      DSH_BARD_TRACEPARENT: '',
+      DSH_BARD_INVOCATION: '',
       BARD_TRACEPARENT: carrier.traceparent,
       BARD_INVOCATION: parent ? parent.traceId + '/' + parent.spanId : '',
     }
@@ -147,6 +150,26 @@ export function instrumentation(harness, exporter, incoming, local, sources = []
     if (old && old.parent !== parent) sessions.delete(childID)
     open(childID, parent)
   }
+  // A shell can return before its worker. Only count an explicit, matching
+  // delivery marker carried on the actual result channel, never a launch ACK.
+  function shellResult(id, call, content, failed = false) {
+    const pending = sessions.get(id)?.pending
+    const entry = pending?.get(call)
+    if (!entry?.spanId) return
+    const text = Array.isArray(content)
+      ? content.filter(p => p?.type === 'text').map(p => p.text).join('\n')
+      : content
+    const carrier = {}
+    propagator.inject(entry.context, carrier, defaultTextMapSetter)
+    const marker = '[bard:delivered:' + carrier.traceparent + ']'
+    const end = typeof text === 'string' ? text.trimEnd() : ''
+    if (!failed && (end === marker || end.endsWith('\n' + marker))) {
+      receive(id, call)
+    } else {
+      pending.delete(call)
+    }
+  }
+  // Adapters calling receive directly must have observed result delivery.
   function receive(id, call) {
     const s = sessions.get(id)
     const parent = s?.pending.get(call)
@@ -161,6 +184,7 @@ export function instrumentation(harness, exporter, incoming, local, sources = []
     child,
     dispatch,
     shell,
+    shellResult,
     receive,
     flush: () => Promise.all([provider.forceFlush().catch(() => {}), local?.flush()]),
   }

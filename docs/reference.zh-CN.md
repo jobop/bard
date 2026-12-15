@@ -117,15 +117,29 @@ JSON 配置默认启用双向 TLS。证书身份分别为 `registry.bard`、`arc
 - Server 顶层的 `maxSessionUploadBytes` 默认是 1048576 字节（1 MiB），允许 1 至 67108864 字节。Daemon 按待上传正文检查，超过上限会失败并保留原文件。此值不限制模型窗口，也不提供存储端配额。
 - `syncSeconds` 控制目录刷新周期。本机模式为 1 秒，带 `--server` 的快捷启动默认 2 秒，JSON 配置省略或填 0 时为 15 秒。检查 `bard topology` 返回的 `stale` 和 `max_session_upload_bytes`。策略过期时不能上传。
 
+## Session 发布范围
+
+| sessions 或 autoPublish 中的 mode | 快照格式 | 内容 |
+|---|---|---|
+| visible | visible-json | 用户与助手可见文本。显式配置和跨机快捷启动保持此默认值 |
+| evidence | evidence-json | 增加工具返回的文本，排除工具输入、思考块、图片和私有元数据。无参数本机 Daemon 默认使用 |
+| native | native-json 或 native-jsonl | 原生导出，兼容旧配置 `"native":true` |
+
+例如在上面的 pi 条目里设置 `"mode":"evidence"`。不要和 `"native":true` 混用。启用前升级所有 Server、Archive、Daemon 和插件。本机只需对话时使用 `BARD_LOCAL_MODE=visible bard daemon`。证据模式会将含常见密钥、认证头或私钥特征的文本块替换为 `[redacted]`。过滤可能遗漏敏感信息，也可能遮掉有用内容。跨节点共享前检查样本和读者范围。
+
 ## 销毁沙箱前验证
 
 停止写入并等插件导出事件。用 `bard local` 找到会话标识，将下面的 `NODE/ALIAS` 换成实际值。
 
 ```sh
 bard local
-bard upload NODE/ALIAS
 bard topology
+bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 ```
+
+从 `bard topology` 的 calls 中选择接续依赖的实际调用键。可以重复传入 `--call`。如只需正文，用 `--snapshot-only` 替代所有 `--call`。默认超时 45 秒。超时或失败时保留沙箱，检查目录同步、上传限制和归档状态。
+
+`finalize` 重新读取本地快照，上传并登记，再由 Server 仅用归档记录重建指定调用及当前已知的上游。最后 Daemon 对归档执行条件 GET 核对摘要，并检查源内容是否变化。只有退出码为 0 且 `confirmed` 为 true 才表示本次核对成功。未观测到的事件无法核对。对每份必需的上游正文分别执行。内存归档重启后仍会丢失数据。
 
 确认上传成功，目录里该会话的 `retrieval` 为 `http`，`version` 与上传结果匹配，接续依赖的调用关系也已登记。在授权消费端执行 `bard fetch NODE/ALIAS`，核对返回路径中的内容。验证外部存储时使用空缓存，检查 `cached` 为 `false`。同一标识只提供最近一次成功上传的快照。归档也无法追回已被下载的材料。
 

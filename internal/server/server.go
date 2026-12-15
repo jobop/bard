@@ -71,6 +71,9 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	var reg api.Registration
 	switch r.URL.Path {
+	case "/archive-check":
+		s.archiveCheck(w, r, n, t)
+		return
 	case "/publish":
 		s.publish(w, r, n, t)
 		return

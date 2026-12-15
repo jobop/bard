@@ -17,6 +17,8 @@
 
 `bash samples/trusted.sh` 使用无认证的独立 Server、Daemon 和 Archive 检查同名节点分组、直连、缓存、重启与归档恢复。它使用 SDK 事件和测试文件。用 `bash samples/trusted.sh --local` 可以离线检查单机默认目录、插件端口发现和上游读取。准备好下文的模型网关和三个 Harness 后，还可以执行 `bash samples/agents.sh --local serial` 或 `bash samples/agents.sh --local swarm storage`。这两条使用无参数 `bard daemon`，不设置 Bard 端口、会话路径或节点身份。验证真实消费和本机缓存，不测试外部归档。
 
+`bash samples/trusted.sh --local` 还会调用三个插件的事件回调，验证跨 Harness 连续转派、后台启动确认、同步回执及默认工具证据过滤。它使用本地 Daemon 和 CLI，无需连接模型。`samples/agents.sh` 的同步设计任务会等待 dsh 返回后再执行 `bard receipt`，归档验证使用 `bard finalize`。
+
 ## 先复现任意一条路径
 
 ```bash

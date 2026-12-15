@@ -41,7 +41,7 @@ poll(){
 poll '.sessions["alice/fix"].retrieval=="daemon"'
 poll '.max_session_upload_bytes==1048576'
 version=$(../bard --socket alice.sock upload alice/fix | jq -er '.meta.version')
-../bard --socket alice.sock upload alice/review
+../bard --socket alice.sock finalize alice/review --snapshot-only | jq -e .confirmed
 if grep -q staging catalog.json; then exit 1; fi
 poll '.sessions["alice/fix"].retrieval=="http"'
 # A failed upload must not replace the previous archive object.

@@ -39,6 +39,40 @@ func dsh(raw []byte, add emit) error {
 			return e
 		}
 		switch event.Type {
+		case "tool/result":
+			// Only include the model-facing result, never tool arguments or presentation metadata.
+			var result struct {
+				Message message
+				Content json.RawMessage
+				Text    string
+			}
+			if json.Unmarshal(event.Data, &result) != nil {
+				return nil
+			}
+			m := result.Message
+			m.Role = "tool"
+			if len(m.Content) == 0 {
+				m.Content = result.Content
+			}
+			if len(m.Content) == 0 && result.Text != "" {
+				add("tool", result.Text)
+			} else {
+				m.write(add)
+			}
+		case "agent/inbox/spliced":
+			var inbox struct {
+				Inserted []struct {
+					Source  struct{ Kind string }
+					Content json.RawMessage
+				}
+			}
+			if json.Unmarshal(event.Data, &inbox) == nil {
+				for _, item := range inbox.Inserted {
+					if item.Source.Kind == "user" {
+						(message{Role: "inbox-user", Content: item.Content}).write(add)
+					}
+				}
+			}
 		case "user/message":
 			var m message
 			if e := json.Unmarshal(event.Data, &m); e != nil {

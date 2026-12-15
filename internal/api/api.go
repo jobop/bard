@@ -13,6 +13,7 @@ import (
 )
 
 type Spec struct {
+	Mode           string   `json:"mode,omitempty"`
 	Metadata       Metadata `json:"metadata,omitempty"`
 	Description    string   `json:"description,omitempty"`
 	NativeID       string   `json:"nativeId,omitempty"`
@@ -32,6 +33,7 @@ type MySQL struct {
 	Generation                                                uint64
 }
 type Source struct {
+	Mode        string   `json:"mode,omitempty"`
 	Metadata    Metadata `json:"metadata,omitempty"`
 	Description string   `json:"description,omitempty"`
 	Path        string
@@ -104,12 +106,14 @@ type Graph struct {
 	Unchanged             bool                  `json:"unchanged,omitempty"`
 }
 type Query struct {
-	Invocation string `json:"invocation,omitempty"`
-	Op         string `json:"op,omitempty"`
-	Session    string `json:"session,omitempty"`
-	Version    string `json:"version,omitempty"`
-	Since      string `json:"since,omitempty"`
-	Current    string `json:"current,omitempty"`
+	Calls        []string `json:"calls,omitempty"`
+	SnapshotOnly bool     `json:"snapshot_only,omitempty"`
+	Invocation   string   `json:"invocation,omitempty"`
+	Op           string   `json:"op,omitempty"`
+	Session      string   `json:"session,omitempty"`
+	Version      string   `json:"version,omitempty"`
+	Since        string   `json:"since,omitempty"`
+	Current      string   `json:"current,omitempty"`
 }
 type Record struct {
 	Role   string `json:"role"`

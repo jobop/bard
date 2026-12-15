@@ -66,7 +66,18 @@ func parseRecords(s api.Spec, raw []byte) ([]api.Record, error) {
 	var records []api.Record
 	i := 0
 	e := a.Parse(raw, func(role, text string) {
-		if role != "user" && role != "assistant" {
+		if s.Mode == "evidence" {
+			switch role {
+			case "tool", "toolResult":
+				role = "tool"
+			case "inbox-user":
+				role = "user"
+			case "user", "assistant":
+			default:
+				return
+			}
+			text = filterEvidence(text)
+		} else if role != "user" && role != "assistant" {
 			return
 		}
 		runes := []rune(text)

@@ -26,6 +26,12 @@ The installer respects `PI_CODING_AGENT_DIR`, `XDG_CONFIG_HOME` and `DSH_HOME`. 
 
 安装器遵循上面的环境变量。重复安装会跳过相同文件，遇到同名不同内容会停止。修改现有 dsh 配置前会生成 `cordis.patch.yml.before-bard` 备份。如果无法安全追加 YAML 列表，请使用[手动配置](../docs/05-otel.md#启用)。已安装用户级插件时，请避免通过项目插件或 Pi 的 `-e` 再加载一次。
 
+## Shell results · Shell 回执
+
+After a synchronous worker delivers its result, end the same shell response with `bard receipt`. The plugin checks the dispatch identifier and ignores launch acknowledgments. A background launcher must never emit this marker on submission. Async integrations call SDK `receive` when the parent consumes the result. Native subagent integrations use their delivery hooks.
+
+同步派工脚本拿到最终结果后，在同一次 Shell 返回的末尾执行 `bard receipt`。后台任务提交时不要执行。原生子 Agent 沿用原有交付事件。详见[传播和回执](../docs/05-otel.md#shell-结果交付)。
+
 ## Removal · 卸载
 
 Remove the files installed for the target harness using the paths printed by the installer. For dsh, remove the `bard-otel` insert entry from the selected profile’s `cordis.patch.yml`. Keep the shared dsh skill if another profile still uses it. Restart the harness.

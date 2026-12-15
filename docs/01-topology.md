@@ -9,6 +9,7 @@ Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发
 | /register | address、sessions 和可选 observations，整体替换本节点实时目录 | true |
 | /renew | null，约每 15 秒续租 | true |
 | /publish | session 和 meta，登记已上传的 HTTP 快照 | true |
+| /archive-check | 所属节点提交 session、version、预期 calls 或 snapshot_only=true | 仅依靠归档目录能否找回指定版本和依赖，返回布尔值 |
 | /topology?since=VERSION | null，首次省略 since | 当前视图，或 version 与 unchanged=true |
 
 ## 注册实时会话

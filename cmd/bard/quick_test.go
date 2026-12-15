@@ -10,6 +10,7 @@ import (
 func TestLocalAndRemoteDefaults(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("BARD_LOCAL_MODE", "")
 	for _, key := range []string{"DSH_HOME", "PI_CODING_AGENT_DIR", "XDG_DATA_HOME"} {
 		t.Setenv(key, "")
 	}
@@ -19,7 +20,7 @@ func TestLocalAndRemoteDefaults(t *testing.T) {
 	}
 	for h, rel := range map[string]string{"pi": ".pi/agent/sessions", "dsh": ".dsh/sessions", "opencode": ".local/share/opencode/opencode.db"} {
 		s := c.AutoPublish[h]
-		if s.Path != filepath.Join(home, rel) || s.AutoArchive || s.Native {
+		if s.Path != filepath.Join(home, rel) || s.Mode != "evidence" || s.AutoArchive || s.Native {
 			t.Fatal(h, s)
 		}
 	}
@@ -37,8 +38,32 @@ func TestAdapterFlagsAreOptIn(t *testing.T) {
 		a, _ := harness.Lookup(name)
 		path := filepath.Join(t.TempDir(), "sessions")
 		c, err := quick("daemon", []string{"--server", "127.0.0.1:8080", "--listen", "127.0.0.1:0", "--" + a.Flag, path})
-		if err != nil || len(c.AutoPublish) != 1 || c.AutoPublish[name].Path != path {
+		if err != nil || len(c.AutoPublish) != 1 || c.AutoPublish[name].Path != path || c.AutoPublish[name].Mode != "" {
 			t.Fatalf("%s: unexpected publication scope %v: %v", name, c.AutoPublish, err)
+		}
+	}
+}
+
+func TestStandaloneDisclosureOverride(t *testing.T) {
+	t.Setenv("BARD_LOCAL_MODE", "visible")
+	c, err := localDefaults()
+	if err != nil || c.AutoPublish["pi"].Mode != "visible" {
+		t.Fatal(c, err)
+	}
+	t.Setenv("BARD_LOCAL_MODE", "native")
+	if _, err := localDefaults(); err == nil {
+		t.Fatal("unexpected native disclosure")
+	}
+}
+
+func TestReceiptCarrier(t *testing.T) {
+	const valid = "00-0123456789abcdef0123456789abcdef-1234567890abcdef-01"
+	if !validCarrier(valid) {
+		t.Fatal("rejected W3C traceparent")
+	}
+	for _, s := range []string{"", valid + "\n", valid + "-extra", "00-0123456789abcdef0123456789abcdef-0000000000000000-01"} {
+		if validCarrier(s) {
+			t.Fatal("invalid traceparent accepted")
 		}
 	}
 }
