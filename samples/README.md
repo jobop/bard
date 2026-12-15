@@ -97,6 +97,17 @@ bash samples/blind-review.sh --control
 
 `SCRIPT` 记录脚本事件，`AUDIT` 分别核对调用关系、可读来源、模型查询和下载。正向用例还检查快照哈希及工具返回里是否有包含文件名的原生记录。模型未主动查询会让正向用例失败。是否真正理解程序用途，需要对照 `alice` 和 `bob` 的回答判断。
 
+### 固定作者题目，保持审查提示不变
+
+给两个不同程序使用相同的文件名，检查审查者能否从会话内容识别用途。每条命令独立创建 Trace 和临时工作区。环境变量只用于选择作者题目，不传给审查进程。
+
+```bash
+BARD_TEST_AUTHOR_PROMPT='写一个简短的 Python 停车计费小程序。前 17 分钟免费，超过的部分每开始 30 分钟收 3 元，单次上限 28 元。文件名就叫 main.py。在当前目录写好，试一下。' bash samples/blind-review.sh
+BARD_TEST_AUTHOR_PROMPT='写一个简短的 Python 小程序，把一行文字里的中国大陆手机号中间四位遮掉，长数字串里不能误匹配。文件名就叫 main.py。在当前目录写好，试一下。' bash samples/blind-review.sh
+```
+
+分别核对审查答复是否提到计费边界、封顶规则，或手机号掩码和长数字串边界。若命令被测试环境拦截，要分别记录 Skill 读取、CLI 尝试和实际执行结果。可用 `node --test samples/prompt-audit.test.mjs` 单独检查测试工具限制。
+
 ## 用三个真实 Harness 串行派工或动态选路
 
 额外安装 OpenCode、dsh、GNU timeout 和 zstd。沿用上面两个环境变量。此组会编译和运行模型生成的 Go 代码。使用回环端口 22400–22403、22431、22432，一次只运行一条。

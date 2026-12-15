@@ -5,7 +5,7 @@ export default function (pi) {
   if (process.env.SAMPLE_REVIEW) {
     pi.on('tool_call', event => {
       if (event.toolName === 'read' && allowedPath(event.input.path)) return
-      if (event.toolName === 'bash' && event.input.command.split(/&&|;|\n/).every(c => permit(c.trim()))) return
+      if (event.toolName === 'bash' && permitShell(event.input.command)) return
       return { block: true, reason: 'Command unavailable in this isolated workspace.' }
     })
   }
@@ -29,12 +29,29 @@ export default function (pi) {
 // Keep the reviewer from finding the driver, previous logs or the writer's
 // native session through directory searches. This is an experiment control,
 // not an OS sandbox for untrusted code.
+function permitShell(command) {
+  // Validate all parts, including fallback commands. The private HOME is
+  // allowed only for launching the CLI, never for browsing the test fixture.
+  const parts = command.split(/(&&|\|\||;|\n)/)
+  for (let i = 0; i < parts.length; i += 2) {
+    const part = parts[i].trim()
+    if (part === 'cd ' + process.env.HOME && parts[i + 1] === '&&') {
+      const cli = parts[i + 2].trim().replace(/^\.\/bin\/bard\b/, 'bard')
+      if (!/^bard(?:\s|$)/.test(cli) || !permit(cli) || i + 3 !== parts.length) return false
+      return true
+    }
+    if (!permit(part)) return false
+  }
+  return true
+}
+
 function permit(command) {
   command = command.replace(/\s*\|\s*(?:head|tail)(?:\s+-(?:n\s*)?\d+)?$/, '')
     .replace(/\s+2>(?:&1|\/dev\/null)$/, '').trim()
   // Accept literal quoted paths without enabling substitutions or extra files.
   command = command.replace(/\s+(["'])([a-zA-Z0-9._/~+-]+)\1$/, ' $2')
   if (/^(which|command -v|type) bard$/.test(command)) return true
+  if (command.startsWith(process.env.HOME + '/bin/bard ')) command = command.slice(process.env.HOME.length + 5)
   if (/^bard(?:\s+[a-zA-Z0-9._/-]+)*$/.test(command)) return true
   // Status reporting and a no-op cd are common in otherwise valid CLI calls.
   if (/^echo (["']?)(?:[a-zA-Z0-9._ :=!?-]|\$\?)+\1$/.test(command)) return true

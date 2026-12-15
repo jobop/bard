@@ -26,6 +26,11 @@ test('blind review permits ordinary Bard reads but hides the driver and author',
   const path = process.env.BARD_SOCKET + '.cache/' + 'a'.repeat(64) + '.ttl.snapshot'
   for (const command of [
     'bard upstream 2>&1 | head -30; echo "--- exit: $?"',
+    'bard upstream 2>&1 || echo "BARD_FAILED"',
+    'bard upstream || bard upstream 2>/dev/null',
+    'cd ' + home + ' && bard fetch alice/otel-123 2>&1 | head -200',
+    'cd ' + home + ' && ./bin/bard fetch alice/otel-123',
+    home + '/bin/bard upstream',
     'cd ' + process.cwd() + ' && bard upstream',
     'bard fetch alice/otel-123 2>&1 | head -100',
     'cat "' + path + '" 2>&1 | head -200',
@@ -34,5 +39,8 @@ test('blind review permits ordinary Bard reads but hides the driver and author',
   for (const command of [
     'cat /tmp/lab/alice/author.jsonl', 'ls ..', 'cat "' + path + '" /etc/passwd',
     'echo "$(pwd)"', 'cat ' + path + ' | cat /tmp/log', 'bard upstream; cat ../blind-review.mjs',
+    'cd ' + home + ' && ls', 'cd ' + home + ' && bard upstream; ls',
+    'cd ' + home + ' && ./bin/bard-evil upstream', 'cd /tmp && bard upstream',
+    'bard upstream || cat /tmp/log', 'cat /tmp/log || echo "failed"',
   ]) assert.equal(blocked(command), true, command)
 })
