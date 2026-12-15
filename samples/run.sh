@@ -18,13 +18,19 @@ cleanup() {
 }
 trap cleanup EXIT
 export SAMPLE_LIVE=0
-if [[ ${1:-} == --live ]];then
+if [[ ${1:-} == --live || ${1:-} == --full ]];then
+  mode=$1
   shift
   export SAMPLE_LIVE=1
   : "${BARD_TEST_MODEL_URL:?Set a trusted loopback model gateway URL}"
   : "${BARD_TEST_MODEL:?Set the gateway model ID}"
   [[ $BARD_TEST_MODEL_URL =~ ^http://127\.0\.0\.1:[0-9]+(/[a-zA-Z0-9_-]+)*/v1$ ]]
   command -v pi >/dev/null
+  if [[ $mode == --full ]];then
+    export SAMPLE_LIVE=full
+    export SAMPLE_PI_BIN
+    SAMPLE_PI_BIN=$(command -v pi)
+  fi
   (cd plugins && node build.js)
 fi
 go build -buildvcs=false -o "$lab/bin/bard" ./cmd/bard

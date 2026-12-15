@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace-base'
-import { instrumentation } from './sdk.js'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { setup, instrumentation } from './sdk.js'
 
 test('ordinary shells propagate a non-recording context only', async () => {
   const out = new InMemorySpanExporter()
@@ -80,4 +82,37 @@ test('a delivered publication links exactly one activation without a parent', as
   const { traceId, spanId } = linked[0].spanContext()
   assert.equal(env.BARD_INVOCATION, traceId + '/' + spanId)
   assert.throws(() => instrumentation('pi', out, undefined, undefined, ['invalid']))
+})
+
+test('concurrent embedded sessions keep separate exporters and parent contexts', async t => {
+  async function start(label, hex) {
+    const received = []
+    const server = createServer(async (req, res) => {
+      const chunks = []
+      for await (const chunk of req) chunks.push(chunk)
+      if (req.url === '/v1/traces') received.push(Buffer.concat(chunks))
+      res.writeHead(200, { 'content-type': 'application/x-protobuf' })
+      res.end()
+    })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    t.after(() => server.close())
+    const trace = hex.repeat(32)
+    const span = hex.repeat(16)
+    const sdk = setup('pi', {
+      BARD_OTLP_PORT: String(server.address().port),
+      BARD_TRACEPARENT: '00-' + trace + '-' + span + '-01',
+    })
+    return { sdk, label, received, key: trace + '/' + span }
+  }
+  const pair = await Promise.all([start('left-session', 'a'), start('right-session', 'b')])
+  await Promise.all(pair.map(async ({ sdk, label, key }) => {
+    sdk.open(label)
+    assert.equal(sdk.shell(label, 'job').BARD_INVOCATION, key)
+    await sdk.flush()
+  }))
+  for (const { received, label } of pair) {
+    assert.equal(received.length, 1)
+    assert.ok(received[0].includes(label))
+  }
 })

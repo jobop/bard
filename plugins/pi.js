@@ -1,6 +1,10 @@
 import { setup } from './sdk.js'
 export default function (pi) {
-  const b = setup('pi')
+  attachPi(pi, setup('pi'))
+}
+
+// Embedders can isolate the carrier and exporter per AgentSession.
+export function attachPi(pi, b) {
   if (!b) return
   pi.on('session_start', (_, ctx) => {
     b.open(ctx.sessionManager.getSessionId())

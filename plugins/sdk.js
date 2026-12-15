@@ -25,10 +25,10 @@ import {
 import { ProtobufTraceSerializer } from '@opentelemetry/otlp-transformer'
 
 // Keep the harness's global provider and exporter untouched.
-export function setup(harness) {
-  let configured = process.env.BARD_OTLP_PORT
+export function setup(harness, env = process.env) {
+  let configured = env.BARD_OTLP_PORT
   if (configured === undefined) {
-    const socket = process.env.BARD_SOCKET || join(homedir(), '.bard', 'agent.sock')
+    const socket = env.BARD_SOCKET || join(homedir(), '.bard', 'agent.sock')
     try {
       if (!statSync(socket).isSocket()) return
       configured = readFileSync(socket + '.otlp', 'utf8')
@@ -54,9 +54,9 @@ export function setup(harness) {
   return instrumentation(
     harness,
     exporter,
-    process.env.DSH_BARD_TRACEPARENT || process.env.BARD_TRACEPARENT,
+    env.DSH_BARD_TRACEPARENT || env.BARD_TRACEPARENT,
     journal(port),
-    (process.env.BARD_SOURCE_CONTEXTS || '').split(',').filter(Boolean),
+    (env.BARD_SOURCE_CONTEXTS || '').split(',').filter(Boolean),
   )
 }
 

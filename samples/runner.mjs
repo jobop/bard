@@ -23,6 +23,7 @@ const roles = {
   debate: 'moderator pro con arbiter',
 }
 const ports = { alice: '24431', bob: '24432' }
+const full = process.env.SAMPLE_LIVE === 'full'
 const live = process.env.SAMPLE_LIVE === '1'
 const json = (file) => JSON.parse(readFileSync(file))
 const save = (file, value) => writeFileSync(file, JSON.stringify(value) + '\n')
@@ -41,7 +42,8 @@ async function eventually(check) {
   throw error
 }
 
-function plan(names) {
+async function plan(names) {
+  const pi = full && await import('./full/pi.mjs')
   if (!names.length) names = Object.keys(cases)
   assert.equal(new Set(names).size, names.length)
   const actors = {}
@@ -51,16 +53,17 @@ function plan(names) {
       const alias = name + '-' + role
       const sink = role === 'consumer'
       const node = sink || ['east', 'risk', 'audit', 'author', 'inventory', 'con'].includes(role) ? 'bob' : 'alice'
-      const native = randomUUID()
+      let native = randomUUID()
       const path = resolve(alias + '.jsonl')
       const code = randomBytes(6).toString('hex')
       const header = { type: 'session', id: native, version: sink ? 3 : 4, cwd: sink ? resolve('work-' + name) : process.cwd(), timestamp: new Date().toISOString() }
-      save(path, header)
-      if (!sink) {
+      if (full) native = pi.emptySession(path, header.cwd)
+      else save(path, header)
+      if (!full && !sink) {
         const content = 'Release NORTH-52. Approved ' + role + ' signoff code: ' + code
         writeFileSync(path, JSON.stringify({ type: 'user/message', data: { role: 'user', content } }) + '\n', { flag: 'a' })
       }
-      actors[alias] = { node, id: node + '/' + alias, native, path, code, role, harness: sink ? 'pi' : 'dsh' }
+      actors[alias] = { node, id: node + '/' + alias, native, path, code, role, harness: full || sink ? 'pi' : 'dsh' }
     }
   }
   for (const f of ['server.json', 'archive.json', 'alice.json', 'bob.json']) {
@@ -191,12 +194,26 @@ async function check(expected, actors, phase) {
 }
 
 const [, , action, ...names] = process.argv
-if (action === 'plan') plan(names)
+if (action === 'plan') await plan(names)
 else {
   const state = json('plan.json')
   if (action === 'exercise') {
-    await eventually(() => assert.equal(Object.keys(cli('alice', 'topology').sessions || {}).length, Object.keys(state.actors).length))
-    const expected = await exercise(state)
+    if (!full) await eventually(() => assert.equal(Object.keys(cli('alice', 'topology').sessions || {}).length, Object.keys(state.actors).length))
+    const expected = full ? await (await import('./full/workflows.mjs')).run(state, { cli, eventually, ports }) : await exercise(state)
+    if (full) {
+      for (const [alias, a] of Object.entries(state.actors)) {
+        if (!a.used) delete state.actors[alias]
+      }
+      save('plan.json', state)
+      await eventually(() => {
+        for (const node of Object.keys(ports)) {
+          const g = cli(node, 'topology')
+          for (const a of Object.values(state.actors)) {
+            assert.equal(g.sessions[a.id]?.version, digest(readFileSync(a.path)), a.id)
+          }
+        }
+      })
+    }
     await check(expected, state.actors, 'direct')
     save('expected.json', expected)
     for (const a of Object.values(state.actors)) cli(a.node, 'upload', a.id)

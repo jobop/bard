@@ -55,9 +55,9 @@ export const cases = {
     s.task(lead, ['author', 'review'], ['author', 'review'])
   },
 
-  swarm(s) {
+  swarm(s, choice) {
     const desk = s.root('triage')
-    const route = randomInt(2) ? 'refund' : 'billing'
+    const route = choice ?? (randomInt(2) ? 'refund' : 'billing')
     const specialist = s.call(desk, route)
     const audit = s.call(specialist, 'audit')
     // Return control to a new activation of the same triage session.

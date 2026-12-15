@@ -17,7 +17,7 @@ bard daemon
 
 ## 运行协作拓扑样例
 
-[11 组可运行样例](samples/README.md)覆盖链式、星型、树型、网状、发布订阅、共享空间，以及串行、汇合、反馈、Swarm 交接和辩论复核。默认使用真实 OTel SDK、两个 Daemon、Server 和 Archive，不调用模型。加 `--live` 可用真实 Pi 验证末端的证据消费。另有三个真实 Harness 的串行与 Swarm 实验。
+[11 组可运行样例](samples/README.md)覆盖链式、星型、树型、网状、发布订阅、共享空间，以及串行、汇合、反馈、Swarm 交接和辩论复核。默认使用真实 OTel SDK、两个 Daemon、Server 和 Archive，不调用模型。加 `--live` 可用真实 Pi 验证末端的证据消费。加 [`--full`](samples/full/README.md) 让每个角色调用模型，逐项检查工具记录、调用关系、证据内容和归档恢复。跨 Harness 另有 OpenCode、dsh、Pi 的串行与 Swarm 实验。
 
 ```bash
 (cd plugins && npm ci)

@@ -2,6 +2,17 @@
 
 先在仓库根目录执行一次 `(cd plugins && npm ci)`。准备 Linux、Go 1.23+、Node.js 22+、Bash 和 OpenSSL 3。所有命令均在本机临时目录中启动服务和生成测试证书。不要在生产节点上运行。
 
+## 选择测试层次
+
+| 命令 | 上游 | 末端 | 验收 |
+|---|---|---|---|
+| `bash samples/run.sh` | 样本与 SDK 事件 | 样本 | 11 种拓扑的直连与归档恢复 |
+| `bash samples/run.sh --live` | 样本与 SDK 事件 | Pi CLI 真实模型 | 另查工具记录和随机签核码 |
+| `bash samples/run.sh --full` | Pi SDK 真实模型 | Pi CLI 真实模型 | 另查每次上游工具执行与原生会话 |
+| `bash samples/agents.sh serial` 或 `swarm` | OpenCode、dsh，接管时另有 Pi | Pi CLI 真实模型 | 真实 Shell 派工、代码行为和归档 |
+
+后三种需要下文的模型网关。逐节点运行的依赖、机制和限制见[全链路测试说明](full/README.md)。
+
 ## 不配置证书
 
 `bash samples/trusted.sh` 使用无认证的独立 Server、Daemon 和 Archive 检查同名节点分组、直连、缓存、重启与归档恢复。它使用 SDK 事件和测试文件。用 `bash samples/trusted.sh --local` 可以离线检查单机默认目录、插件端口发现和上游读取。准备好下文的模型网关和三个 Harness 后，还可以执行 `bash samples/agents.sh --local serial` 或 `bash samples/agents.sh --local swarm storage`。这两条使用无参数 `bard daemon`，不设置 Bard 端口、会话路径或节点身份。验证真实消费和本机缓存，不测试外部归档。
@@ -50,6 +61,8 @@ export BARD_TEST_MODEL_URL=http://127.0.0.1:19500/v1
 export BARD_TEST_MODEL=review
 bash samples/run.sh --live swarm blackboard
 bash samples/run.sh --live
+bash samples/run.sh --full join feedback
+bash samples/run.sh --full
 ```
 
 `--live` 用真实 Pi 进程、插件和 Skill 替代每组的最后一个消费节点。上游仍是样本会话。任务只给出发布编号和所需岗位，未提供随机审批码、Session ID 或 CLI 命令。验证器检查 Pi 的工具记录、工具返回中的随机码和最终答复。快速测试和真实模型测试使用相同的拓扑与恢复断言。
@@ -83,4 +96,24 @@ OpenCode
 
 ### 单机默认接入实测
 
-使用同一硅基流动模型，在临时 HOME 中启动一个无参数 Daemon。串行与 Swarm 存储分支各完成一次完整验证。串行记录 3 个会话、2 次委派。存储分支由 OpenCode 在两个入口中选择存储，Pi 接管后先调用 dsh 再调用另一个 Pi，目录记录 4 个会话、3 次委派。两次均核对了消费方读取 Skill、执行 upstream 和 fetch 的工具记录，以及 dsh 缓存命中。每份产物独立通过 500 个状态码的检查。未配置 Bard 端口、会话路径、节点名或拓扑。实验脚本仍负责模型接入、插件和 Skill 安装、可选业务入口和任务提示。其余九种形状尚未逐节点使用真实模型验证。
+使用同一硅基流动模型，在临时 HOME 中启动一个无参数 Daemon。串行与 Swarm 存储分支各完成一次完整验证。串行记录 3 个会话、2 次委派。存储分支由 OpenCode 在两个入口中选择存储，Pi 接管后先调用 dsh 再调用另一个 Pi，目录记录 4 个会话、3 次委派。两次均核对了消费方读取 Skill、执行 upstream 和 fetch 的工具记录，以及 dsh 缓存命中。每份产物独立通过 500 个状态码的检查。未配置 Bard 端口、会话路径、节点名或拓扑。实验脚本仍负责模型接入、插件和 Skill 安装、可选业务入口和任务提示。其余形状的全模型用例使用下述双节点环境。
+
+### 双节点逐角色实测
+
+在同一台 Linux 主机上，使用 Go 1.25.5、Node.js 24.22.3、Pi 0.73.1 和硅基流动 `deepseek-ai/DeepSeek-V4.1-Flash` 运行 `bash samples/run.sh --full`。同一 Topic 中 11 组均通过。38 次上游签核各有真实模型工具调用，11 个末端各自通过 Skill 找回了要求的签核码。
+
+| 场景 | 上游签核次数 | 末端取证对象 | 直连核对调用数 | 空缓存恢复核对调用数 |
+|---|---:|---|---:|---:|
+| chain | 3 | tax | 3 | 3 |
+| serial | 2 | design | 2 | 2 |
+| star | 3 | hub | 3 | 3 |
+| tree | 5 | search | 5 | 5 |
+| join | 4 | cost、risk | 4 | 4 |
+| feedback | 4 | author、review | 4 | 4 |
+| swarm | 4 | triage、billing | 4 | 4 |
+| mesh | 4 | rates、shipping | 3 | 3 |
+| pubsub | 3 | release | 1 | 1 |
+| blackboard | 2 | schema、migration | 1 | 1 |
+| debate | 4 | arbiter、con | 4 | 4 |
+
+两列核对的是同一批 34 次带上游的调用。根会话没有上游，不计入调用数。签核按执行轮次计数，反馈、网状和接管均复用过原生会话。Swarm 本轮选择 billing，未选中的 refund 只预留空文件，不计入模型执行。随机码由上游任务提供，末端提示中没有这些码。工作流规定业务操作顺序，模型执行签核并在分诊时选路。结果只说明这些用例的可复现路径和本次观测。

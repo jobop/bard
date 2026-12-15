@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 
 const run = promisify(execFile)
 
-export async function consume({ name, sink, needs, env }) {
+export async function consume({ name, sink, needs, env, strict = false }) {
   const cwd = resolve('work-' + name)
   const home = resolve('home-' + name)
   const dir = home + '/.pi/agent'
@@ -27,6 +27,7 @@ export async function consume({ name, sink, needs, env }) {
   const request = run('pi', ['--offline', '-nc', '--session', sink.path, '-e', home + '/pi.js',
     '--provider', 'bridge', '--model', id, '-p', prompt], {
     cwd, timeout: 180000, env: { PATH: process.env.PATH, HOME: home, PI_CODING_AGENT_DIR: dir,
+      NODE_COMPILE_CACHE: resolve('node-cache'),
       BARD_SOCKET: resolve('bob.sock'), ...env },
   })
   request.child.stdin.end()
@@ -36,6 +37,14 @@ export async function consume({ name, sink, needs, env }) {
   const tools = messages.filter((m) => m.role === 'toolResult').flatMap((m) => m.content).map((p) => p.text || '').join('\n')
   const used = (command) => calls.some((c) => c.arguments.command?.includes(command))
   assert.ok(used('bard upstream') && used('bard fetch'), name + ': discovery and fetch required')
+  if (strict) {
+    assert.ok(calls.some(c => c.name === 'read' && c.arguments.path?.endsWith('bard/SKILL.md')), name + ': Skill missing')
+    assert.ok(messages.some(m => m.role === 'assistant' && m.provider === 'bridge' && m.model === id))
+    for (const a of needs) {
+      assert.ok(messages.some(m => m.role === 'toolResult' && !m.isError && m.content.some(p =>
+        p.text?.includes(a.id) && p.text.includes('.snapshot'))), name + ': no fetch result for ' + a.id)
+    }
+  }
   for (const a of needs) {
     assert.ok(tools.includes(a.code) && stdout.includes(a.code), name + ': missing ' + a.role)
   }
