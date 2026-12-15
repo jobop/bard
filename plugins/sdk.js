@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync, statSync, lstatSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { candidate, journal } from './shell.js'
@@ -14,23 +14,20 @@ import {
   SimpleSpanProcessor,
   AlwaysOnSampler,
 } from '@opentelemetry/sdk-trace-base'
-import {
-  OTLPExporterBase,
-  getSharedConfigurationDefaults,
-} from '@opentelemetry/otlp-exporter-base'
-import {
-  createOtlpHttpExportDelegate,
-  httpAgentFactoryFromOptions,
-} from '@opentelemetry/otlp-exporter-base/node-http'
+import { isolated, receiver } from './isolation.js'
 import { ProtobufTraceSerializer } from '@opentelemetry/otlp-transformer'
 
 // Keep the harness's global provider and exporter untouched.
-export function setup(harness, env = process.env) {
+export const setup = isolated(configure)
+
+function configure(harness, env = process.env) {
   let configured = env.BARD_OTLP_PORT
   if (configured === undefined) {
     const socket = env.BARD_SOCKET || join(homedir(), '.bard', 'agent.sock')
     try {
       if (!statSync(socket).isSocket()) return
+      const hint = lstatSync(socket + '.otlp')
+      if (!hint.isFile() || hint.size > 16) return
       configured = readFileSync(socket + '.otlp', 'utf8')
     } catch {
       return
@@ -39,23 +36,20 @@ export function setup(harness, env = process.env) {
   const port = Number(configured)
   if (!Number.isInteger(port) || port < 1 || port > 65535) return
   // Never forward OTEL_EXPORTER_OTLP_HEADERS from a user's remote collector.
-  const exporter = new OTLPExporterBase(
-    createOtlpHttpExportDelegate(
-      {
-        ...getSharedConfigurationDefaults(),
-        url: 'http://127.0.0.1:' + port + '/v1/traces',
-        headers: async () => ({ 'Content-Type': 'application/x-protobuf' }),
-        agentFactory: httpAgentFactoryFromOptions({ keepAlive: true }),
-        timeoutMillis: 800,
-      },
-      ProtobufTraceSerializer,
-    ),
-  )
+  const post = receiver(port)
+  const exporter = {
+    export(spans, complete) {
+      const bytes = ProtobufTraceSerializer.serializeRequest(spans)
+      post('/v1/traces', 'application/x-protobuf', bytes)
+        .then(ok => complete({ code: ok ? 0 : 1 }))
+    },
+    shutdown: async () => {},
+  }
   return instrumentation(
     harness,
     exporter,
     env.DSH_BARD_TRACEPARENT || env.BARD_TRACEPARENT,
-    journal(port),
+    journal(post),
     env.DSH_BARD_TRACEPARENT ? [] : (env.BARD_SOURCE_CONTEXTS || '').split(',').filter(Boolean),
   )
 }

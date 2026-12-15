@@ -1,6 +1,7 @@
+import { isolated } from './isolation.js'
 import { setup } from './sdk.js'
 export const inject = ['shellEnv']
-export function apply(ctx) {
+export const apply = isolated(function apply(ctx) {
   const b = setup('dsh')
   if (!b) return
   ctx.shellEnv.register({
@@ -9,7 +10,7 @@ export function apply(ctx) {
       DSH_BARD_TRACEPARENT: { description: 'Bard W3C trace context' },
       DSH_BARD_INVOCATION: { description: 'Bard invocation' },
     },
-    resolve: (e) => {
+    resolve: isolated((e) => {
       const id = e.agent?.session?.id
       if (!id || !e.callId) return {}
       const env = b.shell(id, e.callId)
@@ -17,9 +18,9 @@ export function apply(ctx) {
         DSH_BARD_TRACEPARENT: env.BARD_TRACEPARENT,
         DSH_BARD_INVOCATION: env.BARD_INVOCATION,
       }
-    },
+    }, {}),
   })
-  ctx.on('session/event', (s, e) => {
+  ctx.on('session/event', isolated((s, e) => {
     const d = e.data || {}
     // Resumed sessions can start at any sequence. open is idempotent.
     if (!s.header?.parentSession) b.open(s.id)
@@ -38,5 +39,5 @@ export function apply(ctx) {
           b.receive(s.id, item.source.senderSessionId)
       }
     }
-  })
-}
+  }))
+})

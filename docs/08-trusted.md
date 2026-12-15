@@ -6,7 +6,7 @@
 bard daemon
 ```
 
-默认在同一进程运行内存目录。CLI 与目录分别使用 `~/.bard/agent.sock` 和同目录的私有 Unix Socket。没有对外的正文服务，不上传归档。重启会丢失内存里的调用关系，原生会话文件仍由 Harness 持有。插件从 socket 旁的 .otlp 文件获取接收端口，默认连接 127.0.0.1:19438。显式设置的 BARD_OTLP_PORT 优先。Daemon 未启动时，插件在初始化时跳过接入。
+默认在同一进程运行内存目录。CLI 与目录分别使用 `~/.bard/agent.sock` 和同目录的私有 Unix Socket。没有对外的正文服务，不上传归档。重启时会从同一 socket 旁的私有检查点恢复已保存的调用事件，原生会话文件仍由 Harness 持有。插件从 socket 旁的 .otlp 文件获取接收端口，默认连接 127.0.0.1:19438。显式设置的 BARD_OTLP_PORT 优先。Daemon 未启动时，插件在初始化时跳过接入。
 
 | Harness | 本机默认查找位置 | 可由 Daemon 继承的环境变量 |
 |---|---|---|

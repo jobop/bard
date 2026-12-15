@@ -26,9 +26,9 @@ Use the same lowercase ID in the filenames, manifest, Go registration and JS `se
 
 ## Reading sessions · 读取会话
 
-Directory adapters implement `Match` and `Verify`. Match only candidate filenames and check the native ID again on the exact bytes being published. Database adapters supply `ReadDatabase` and may watch a `Sidecar` such as a WAL file. Use `Parse` for visible text and `Native` for explicit native exports. Add tests for malformed records, ambiguous IDs and hidden content.
+Every adapter supplies a read-only [SessionStore](store.go) through `Adapter.Store`. It validates its configuration, locates the native session, reads its bytes, identifies a sidecar to watch and reads explicit exports. Use `DirectoryStore` with `Match` and `Verify` for files. Both automatic reads and explicit exports share the optional decoder. Use `DatabaseStore` with a read-only `Query` and an optional `Journal` path for databases. Use `Parse` for visible text and `Native` for explicit native exports. Add tests for malformed records, ambiguous IDs and hidden content.
 
-目录型适配器使用 `Match` 匹配候选文件，使用 `Verify` 从实际读取的内容再次确认 ID。数据库型适配器使用 `ReadDatabase` 只读查询指定会话，可通过 `Sidecar` 观察 WAL。默认由 `Parse` 提取可见文本，显式开启原生导出后才使用 `Native`。请覆盖损坏记录、歧义 ID 和敏感字段等测试。
+每个适配器通过 `Adapter.Store` 实现只读 [SessionStore](store.go) 接口，统一校验配置、定位会话、读取内容、声明需要监听的附属文件和读取显式导出。目录型使用 `DirectoryStore`，以 `Match` 匹配文件、`Verify` 校验实际内容中的 ID，自动发现和显式导出共用 `Decode`。数据库型使用 `DatabaseStore`，以 `Query` 只读查询指定会话，以 `Journal` 指明 WAL 路径。默认由 `Parse` 提取可见文本，显式开启原生导出后才使用 `Native`。请覆盖损坏记录、歧义 ID 和敏感字段等测试。
 
 ## Build and test · 构建与验证
 

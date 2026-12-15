@@ -67,6 +67,8 @@ bard server --auth none --listen 127.0.0.1:8080
 
 单个 Server 默认把在线注册信息和拓扑放在内存中，无需外接数据库。重启后，在线 Daemon 会重新注册。需要保留归档索引时，可用 `--catalog` 指定本地文件。[多副本部署](docs/reference.zh-CN.md)使用 MySQL 共享目录元数据，Session 正文仍保存在源节点或归档服务中。
 
+在 Server 工作目录的 `.env` 中设置 `BARD_WEB_ENABLED=true` 并重启，可打开[只读拓扑页面](http://127.0.0.1:8080/web/)。默认关闭。参见 [Web、异常恢复与拓扑老化](docs/reference.zh-CN.md#web异常恢复与拓扑老化)。
+
 此配置使用明文 HTTP 且无认证，仅限可信单用户环境。跨机部署请先阅读[网络与访问配置](docs/08-trusted.md)。
 
 #### 2. 启动 Harness 所在机器上的 Daemon
@@ -123,6 +125,8 @@ go test -race ./...
 (cd plugins && npm ci && npm test && npm run test:package)
 bash samples/run.sh serial swarm
 ```
+
+安装插件依赖后，运行 `bash scripts/regression-test.sh` 可串行验证并发配额、因果顺序、崩溃恢复和 11 种协作拓扑。测试使用本地进程与合成事件，无需模型服务。具备 [MySQL 测试环境](docs/04-cluster.md) 时，加上 `--mysql` 可分别验证默认模式和开启删除标记清理的模式。
 
 论文的[中文全文](book/zh/README.md)和[英文全文](book/en/README.md)各自维护在一个 Markdown 文件中，修改时请同步两个版本。[GitBook Git Sync 配置](.gitbook.yaml)指向 `book/`，连接时选择 `main` 分支。[PDF 和 HTML](docs/editions) 按版本保存。
 

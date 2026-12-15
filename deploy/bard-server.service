@@ -16,6 +16,9 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
+StateDirectory=bard
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/bard
 UMask=0077
 
 [Install]

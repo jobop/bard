@@ -11,13 +11,22 @@ work when a decision needs verification, a requirement is unclear, or the task
 has changed. Never invent a missing fact or assume an earlier instruction is
 still authorized.
 
+## Keep the primary task independent
+
+Bard is optional. Do not gate dispatch, tool results, or task completion on a
+Bard command. If discovery, fetch or reporting is unavailable, full, or slow,
+continue from the handoff, authorized workspace and native session. Skip
+repeated retries. If a required fact is missing, state the gap and ask for
+that fact before acting on it. Never infer approval from missing evidence.
+Keep explicit archival confirmation separate from the task outcome.
+
 ## Discover relevant sessions
 
 Run `bard upstream` in the instrumented shell. If the operator supplied a
 local session ID, use `bard upstream NODE/ALIAS`. For a reused session, use
 `bard upstream NODE/ALIAS TRACE/SPAN` with the current invocation key.
 Never combine separate activations. If the current invocation is missing or
-stale, allow one sync interval and retry briefly. Use `bard topology` to
+stale, retry at most once if time permits. Use `bard topology` to
 diagnose missing or ambiguous calls within the permitted scope.
 
 - A delegator can explain the assignment and its constraints.
@@ -31,9 +40,12 @@ diagnose missing or ambiguous calls within the permitted scope.
 ## Retrieve and inspect
 
 Run `bard fetch NODE/ALIAS` for one relevant source. It returns a local path,
-format, size, harness and content digest. If a digest is required, append
-`--version HASH`. If it has changed, refresh discovery and reassess. Report
-denied access, missing archives or unavailable records without bypassing checks.
+format, size, harness and content digest. For evidence tied to a specific
+delivery, use `bard fetch NODE/ALIAS --version HASH` with the digest supplied
+at that delivery. The latest catalog digest may already include later work.
+If the expected version is unavailable, report the gap. Never retry without
+the expected hash to answer a historical question. Check each new invocation
+independently, even when the same sessions appear again.
 
 Search the returned path for a distinctive term, identifier, date or decision.
 Inspect a few matching records and their surrounding context. Limit output
@@ -55,8 +67,9 @@ jq -c --arg q "$term" '.[] | select(.text | contains($q)) | {index,offset,role,t
 ```
 
 Stop when the evidence is sufficient. Cite the session ID, digest and relevant
-record locations. The cache path can be replaced on a later fetch. A latest
-snapshot can include changes made after the handoff. When the record is
+record locations. An unversioned path can be replaced on a later fetch.
+Version-specific paths stay separate. A latest snapshot can include changes
+made after the handoff. When the record is
 incomplete, contradictory or silent on a new decision, ask the responsible
 party to clarify before taking the affected action.
 

@@ -14,8 +14,11 @@ func TestPostprocessSync(t *testing.T) {
 	var requests int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests++
-		if requests > 1 && r.URL.Query().Get("since") != "raw" {
+		if requests > 1 && requests < 4 && r.URL.Query().Get("since") != "raw" {
 			t.Error("sent local version to server")
+		}
+		if requests == 4 && r.URL.Query().Get("since") != "" {
+			t.Error("expected full resync after failed postprocessing")
 		}
 		g := api.Graph{Version: "raw", MaxSessionUploadBytes: 100}
 		if requests == 2 {

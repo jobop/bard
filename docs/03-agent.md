@@ -25,6 +25,6 @@ upload 是显式发布操作，不是读取的前置步骤。只在有发布授�
 {"session":"alice/fix","harness":"dsh","provider":"dsh","format":"native-jsonl","size":168,"version":"<64 hex>","path":"/private/bard/cache/example.jsonl","cached":false}
 ```
 
-path 是 Daemon 文件系统的绝对路径。目录权限为 0700，文件权限为 0600。cached 表示本次复用了经校验的文件。按 format 选择解析方式，原生记录再按 harness 区分。每个会话的路径固定，后续成功读取可覆盖该路径。一般直接传会话 ID。兼容参数 --version HASH 仅用于检查当前摘要是否符合预期，不能查询历史。下载文件不会自动进入模型上下文，使用 Harness 文件工具或 jq 有选择地读取，见 [Skill](../skills/bard/SKILL.md)。
+path 是 Daemon 文件系统的绝对路径。目录权限为 0700，文件权限为 0600。cached 表示本次复用了经校验的文件。按 format 选择解析方式，原生记录再按 harness 区分。普通读取使用每个会话的最新缓存。已知交付摘要时使用 `--version HASH`，成功后文件按摘要隔离。若来源已覆盖指定快照，命令返回版本失效，即使本地仍有旧文件也会复核权限和来源。不要省略参数重试来替代旧证据。下载文件不会自动进入模型上下文，使用 Harness 文件工具或 jq 有选择地读取，见 [Skill](../skills/bard/SKILL.md)。
 
 `bard topology` 和 `bard upstream` 返回 max_session_upload_bytes。upload 超限时非零退出并报告实际大小与上限。策略未知或过期时等待同步，不能把上传失败当作完成归档。

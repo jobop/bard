@@ -31,7 +31,9 @@ func TestRejectConflictingIntegrations(t *testing.T) {
 		func(a *Adapter) { a.Skill = a.Plugin },
 		func(a *Adapter) { a.Plugin = "../escape.js" },
 		func(a *Adapter) { a.Source.Path = "/outside" },
-		func(a *Adapter) { a.Verify = nil },
+		func(a *Adapter) { a.Store = nil },
+		func(a *Adapter) { a.Store = DirectoryStore{} },
+		func(a *Adapter) { a.Store = DatabaseStore{} },
 		func(a *Adapter) { a.Native = nil },
 	} {
 		a := base

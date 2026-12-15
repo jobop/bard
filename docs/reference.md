@@ -15,6 +15,79 @@ The Server tracks session metadata and calls. Archive stores uploaded session sn
 
 A single Server needs no database. Online daemons register again after a restart. A local `catalog` preserves archive references and their recorded call evidence, excluding transient live state. OpenCode's SQLite database is a source for the daemon.
 
+## Web, recovery and topology retention
+
+The read-only UI is off by default. Put `BARD_WEB_ENABLED=true` in `.env` in the working directory of `bard server` and restart it. A process environment value takes precedence. The Server embeds the UI on its existing listener. The in-process directory in a standalone daemon has no Web listener.
+
+Open [http://127.0.0.1:8080/web/](http://127.0.0.1:8080/web/) for the loopback example below. Search by session or invocation ID and select a call to inspect its upstreams and expiry. The UI checks the revision every three seconds, labels a disconnected view and supports pausing refresh. A recovered node loaded a local checkpoint at startup.
+
+With mTLS, use a node client certificate in the browser. The UI honors the certificate topic, visibility filters and reader flags. It omits bodies, addresses, custom metadata and reader lists. With `--auth none`, anyone with network access can see the configured Server topic (default `default`). Use only on a trusted isolated network. The default viewer is `web`. The query parameter `?node=alice` selects a viewer only in unauthenticated mode.
+
+An OTLP-enabled daemon atomically checkpoints its bounded events, native ID mappings and pending shells to a private `.state` file (0600) next to the socket before acknowledging batches. Keep the directory private and out of machine images. Restart with the same socket, identity, topic, server and source settings. Corrupt checkpoints stop startup. Preserve a copy for diagnosis. A scope change skips recovery. An exclusive lock prevents overlapping socket owners. During a disconnect the cache is marked stale. On recovery a full authorized directory replaces it through the existing polling protocol. Events never received, evicted from the 256-event window or lost with ephemeral storage cannot be recovered this way. Archive and run `bard finalize` before teardown.
+
+### One retention policy for calls and sessions
+
+Set `"retentionSeconds": 259200` at the top level of the Server JSON. Valid values are 1–31536000 seconds. Zero or omission defaults to three days. Server distributes `retention_seconds` in topology responses and consumers enforce absolute `expires_at` deadlines. Keep clocks synchronized. Use the same policy across MySQL replicas and increase `mysql.generation` when upgrading. Upgrade all components together. Legacy `callTTLSeconds` is a compatibility fallback. `callIdleSeconds` no longer extends leases.
+
+| Location | Data | Lifetime |
+| --- | --- | --- |
+| Server | Calls | Start at dispatch, or at the receiving open for a linked root. Expire with or without a receipt |
+| Server | Sessions and archive references | Leave discovery on expiry. Periodic file catalog cleanup and revisioned MySQL deletion markers release entries |
+| Daemon | Local exports | Opening, dispatching or publishing a source records a new participation time. Static bindings start on initial configuration load. Stop serving expired exports and retain bounded markers for configured aliases |
+| Daemon | Latest and pinned downloads | Inherit the session deadline. An optional idle limit can shorten it. Direct reads never extend it |
+| Archive | Memory and S3 bodies | Enforce the deadline carried on upload. Reclaim memory locally and configure bucket lifecycle for physical S3 objects and their versions |
+| Harness | Native history and workspace | Owned by the harness and left intact |
+
+Receipts determine causal order. Reads, heartbeats, retries, reconnects and late receipts cannot renew an invocation. A new activation can extend access to the same session without reviving earlier calls. Increase the limit in advance for long tasks. Policy changes do not rewrite existing downloads or archived objects. Migrate or clean up legacy copies without deadlines separately. Capacity limits may evict evidence before its deadline.
+
+### Failure isolation and saturation
+
+**Harness dispatch, tool execution and result delivery proceed without a Bard acknowledgement.** Avoid gating business commands on a successful Bard CLI exit.
+
+| Failure | Degraded behavior | Impact |
+| --- | --- | --- |
+| Plugin exception or unavailable daemon | Catch observer errors. Limit each plugin instance to 16 concurrent posts, 800 ms per request and a one-second cooldown on failure | Some observations can be lost |
+| Full local window | Static and automatic bindings share 128 slots. Evict the oldest automatic binding first. Keep up to 256 observations per node | Earlier sessions can leave discovery. Native history remains |
+| MySQL outage | Server persists leases locally and serves discovery with `degraded`, then replays in batches | Replicas may diverge. Archive confirmation pauses |
+| Server outage | Try other replicas, use the unexpired stale view, then fully refresh after reconnect | Discovery may miss new upstreams |
+| Full or unavailable archive | Report failed writes. For transport errors, 404 or 5xx, try an authorized live copy of the same digest when available | No fallback on access denial, expiry, version conflict or failed verification |
+| Full catalog or disk | Reject excess writes and preserve committed catalog entries | Keep source evidence and retry archival separately |
+
+Explicit `topology` and `upstream` requests have a three-second client timeout. `fetch` has a ten-second timeout. The Skill advises continuing with available evidence and identifying any missing prerequisite. An in-process plugin cannot isolate host crashes, exhausted system resources or a workflow that explicitly blocks on the CLI. Verify `bard finalize` independently before destroying an ephemeral source.
+
+### Repeated calls to the same session
+
+`bard upstream` selects candidates by invocation. The directory reports the latest published hash. If discovery happens after delivery, that hash may already describe later changes.
+
+Given a trusted delivery digest, use `bard fetch NODE/ALIAS --version HASH`. A successful fetch gets a digest-specific cache path, so fetching H2 leaves a previously retrieved H1 intact. A source that has replaced H1 rejects a late request for it. Manage retained local copies according to your retention policy. Without a digest the cache remains replaceable. Bard does not automatically capture delivery hashes or push body deltas.
+
+Run `bash scripts/recovery-test.sh` for crash recovery, offline dispatch, reconnection and cold expiry. Run `bash scripts/integration.sh` for snapshot isolation after retrieval.
+
+## Bound the cache and archive
+
+Pass a reference at handoff. Ordinary `fetch` replaces one file per session. Use `--version` to isolate a snapshot already obtained. The two paths can reuse verified bytes after the remote source confirms access and the digest. They occupy separate files so a replacement cannot modify a pinned copy.
+
+Merge these **example values** into the respective JSON configurations. Each new limit below is disabled when omitted or zero. Enabling a quota preserves existing data.
+
+| Process | Field | Example | Scope |
+| --- | --- | ---: | --- |
+| Daemon | `cacheMaxBytes` | 1073741824 | 1 GiB of committed snapshot files |
+| Daemon | `cacheMaxFiles` | 4096 | Latest and pinned files combined |
+| Daemon | `cacheIdleSeconds` | 86400 | Eligible for cleanup 1 day after the last successful fetch |
+| Server | `maxArchivedSessions` | 1000 | Catalog entries across all topics |
+| Server | `maxArchiveEvidence` | 512 | Observations per entry after merging and deduplication |
+| Server | `mysql.tombstoneRevisions` | 10000 | Revision window for node deletion markers |
+| Archive | `storage.maxBytes` | 268435456 | 256 MiB of serialized records in the memory store |
+| Archive | `storage.maxSessions` | 1000 | Distinct sessions in the memory store |
+
+Give each daemon its own private `cacheDir` for disposable copies. The daemon attempts a sweep of managed files at startup and every minute, skipping busy fetches. Direct file reads do not renew the idle interval. The maximum interval is 31536000 seconds. Native sessions and archives are outside this sweep. Excess writes fail without evicting existing cache files. Reserve extra space for temporary files, process overhead and transfer buffers.
+
+A full catalog allows replacements. Byte or evidence overflow returns HTTP 507 from the corresponding service. Evidence is never truncated to fit. The per-upload `maxSessionUploadBytes` limit applies independently. Upload precedes registration, so a failed registration can leave a new or overwritten object. Keep the source and retry `bard finalize` after resolving capacity issues. Destroy the sandbox only after confirmation.
+
+Manage S3 capacity at the storage layer. For versioned buckets configure expiry of noncurrent versions and cleanup of incomplete multipart uploads. Check active references before deleting current objects. Bard does not yet reconcile or reclaim orphan objects. Memory quotas cannot be applied to S3.
+
+Keep Server limits identical across MySQL replicas and increment `generation` when changing policy. Enabling tombstone cleanup requires DELETE on `bard_directory`. Each lease expiry batch removes up to 512 old node markers outside the revision window. Replicas further behind rebuild from a consistent snapshot. This sweep removes markers for both expired nodes and expired archives.
+
 ## Try a separate archive on one machine
 
 Use three terminals under the same account. Stop any other daemon using the default socket first. This example uses loopback and the default topic. Use `--auth none` only on a trusted single-user machine. Any process with access to these plaintext HTTP endpoints can impersonate a node.
@@ -63,7 +136,13 @@ Alternatively, use `--dsh-dir "$HOME/.dsh/sessions"` or `--opencode-db "$HOME/.l
 }
 ```
 
-Set `passwordEnv` to the name of an environment variable. TCP uses TLS with hostname verification and uses system roots if `mysql.ca` is omitted. For a local database replace `address` with an absolute `socket` path. In the daemon configuration replace `server` with `"servers": ["registry-a.internal:7400", "registry-b.internal:7400"]`. Probe each replica via `GET /readyz` and stop routing to replicas that lose database synchronization. Operate MySQL failover and backups separately.
+Set `passwordEnv` to the name of an environment variable. TCP uses TLS with hostname verification and uses system roots if `mysql.ca` is omitted. For a local database replace `address` with an absolute `socket` path. In the daemon configuration replace `server` with `"servers": ["registry-a.internal:7400", "registry-b.internal:7400"]`. Route traffic using `GET /readyz`. Monitor `GET /syncz` separately. It returns 503 on sync failure and includes `pending` and `last_success` (Unix seconds). Operate MySQL failover and backups separately.
+
+For an existing v1 cluster, drain writes, back up the database and run the [lease cursor migration](../deploy/mysql-lease-upgrade.sql) once before raising `mysql.generation`. New installations use the complete schema. Each replica pulls directory and lease changes independently of its write queue. Every 60 seconds by default, `mysql.auditSeconds` triggers a comparison of keys, revisions, deadlines and content digests. Inspect `directory_revision`, `lease_revision` and `pending` on `/syncz`. Local acknowledgement allows temporary replica lag.
+
+Give each Server a private persistent `mysql.stateDir` (default `.bard-registry`). Registrations become visible after local SQLite commit. Each batch replicates up to 64 nodes. Updates coalesce per node. At `mysql.maxPending` (default 10000), new nodes receive 507 while active nodes can still update. An approved replica can restart offline with the same volume. First startup and policy changes require MySQL. Keep clocks synchronized and increment the policy generation on upgrade. During a shared outage, daemons with multiple addresses asynchronously report to the remaining replicas. Losing the local volume before replication can lose writes. Archive confirmation requires the shared store.
+
+Networked daemons store their filtered directory in a private `.topology` file beside the socket. Restart with matching identity, certificates, sources, filters and addresses to recover an unexpired stale view. Session bodies remain at their sources.
 
 ## Store sessions in S3-compatible storage
 

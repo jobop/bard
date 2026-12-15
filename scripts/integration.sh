@@ -43,7 +43,13 @@ cmp "$file" dsh.jsonl
 printf 'damaged' > "$file"
 ../bard fetch alice/fix | jq -e '.cached==false'
 cmp "$file" dsh.jsonl
+# Once a consumer has a digest, a later delivery must not rewrite its evidence.
 cp dsh.jsonl old.jsonl
+h1=$(sha256sum old.jsonl | cut -d' ' -f1)
+pinned=$(../bard fetch alice/fix --version "$h1" | jq -er '.path')
+test "$file" != "$pinned"
+../bard fetch alice/fix --version "$h1" | jq -e '.cached==true'
+cmp "$pinned" old.jsonl
 echo '{"type":"user/message","data":{"content":"more"}}' >> dsh.jsonl
 poll '.sessions["alice/fix"].count==4'
 kill "$srv"
@@ -54,7 +60,11 @@ cmp "$file" old.jsonl
 new=$(../bard fetch alice/fix | jq -er '.path')
 cmp "$new" dsh.jsonl
 test "$new" = "$file"
-test "$(find bob.sock.cache -type f | wc -l)" -eq 1
+test "$(find bob.sock.cache -type f | wc -l)" -eq 2
+h2=$(sha256sum dsh.jsonl | cut -d' ' -f1)
+second=$(../bard fetch alice/fix --version "$h2" | jq -er '.path')
+cmp "$second" dsh.jsonl
+cmp "$pinned" old.jsonl
 ../bard fetch alice/fix | jq -e '.cached==true'
 if ../bard fetch alice/fix --version "$(sha256sum old.jsonl | cut -d' ' -f1)"; then exit 1; fi
 cmp "$file" dsh.jsonl

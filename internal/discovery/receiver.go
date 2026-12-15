@@ -23,14 +23,19 @@ import (
 )
 
 type Buffer struct {
-	shell    shellWindow
-	remote   map[string]bool
-	calls    map[string]api.Invocation
-	bindings []Binding
-	mu       sync.Mutex
-	cfg      api.Config
-	events   []api.Observation
-	dirty    bool
+	policy      int64
+	starts      map[string]int64
+	Recovered   bool // Set on startup before the receiver is exposed.
+	path, scope string
+	unsaved     bool
+	shell       shellWindow
+	remote      map[string]bool
+	calls       map[string]api.Invocation
+	bindings    []Binding
+	mu          sync.Mutex
+	cfg         api.Config
+	events      []api.Observation
+	dirty       bool
 }
 
 func New(c api.Config) *Buffer                                        { return &Buffer{cfg: c} }
@@ -92,7 +97,7 @@ func (b *Buffer) consume(_ context.Context, t ptrace.Traces) error {
 			}
 		}
 	}
-	return nil
+	return b.Flush()
 }
 
 func (b *Buffer) observe(s ptrace.Span) {
@@ -119,6 +124,10 @@ func (b *Buffer) observe(s ptrace.Span) {
 		}
 	}
 	e := api.Observation{Kind: strings.TrimPrefix(s.Name(), "bard."), Harness: h.Str(), Session: b.cfg.Node + "/" + alias, Trace: s.TraceID().String(), Span: s.SpanID().String()}
+	// An exporter replay must keep its original deadline even after eviction.
+	if at := s.StartTimestamp().AsTime().Unix(); at > 0 {
+		e.RecordedAt = min(at, time.Now().Unix())
+	}
 	if seq, ok := s.Attributes().Get("bard.sequence"); ok {
 		e.Sequence = seq.Int()
 	}
@@ -169,6 +178,10 @@ func (b *Buffer) record(e api.Observation, native string) {
 		b.shell.changed = true
 	}
 	b.remember(e, native)
+	if e.RecordedAt == 0 {
+		e.RecordedAt = time.Now().Unix()
+	}
+	b.unsaved = true
 	b.events = append(b.events, e)
 	b.dirty = true
 }

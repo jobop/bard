@@ -1,4 +1,3 @@
-import { request } from 'node:http'
 import { randomBytes } from 'node:crypto'
 import { trace } from '@opentelemetry/api'
 
@@ -12,7 +11,7 @@ export function candidate(root, sequence) {
 
 // Only opaque identifiers and logical positions reach the loopback receiver.
 // Repeat the start on completion so batches may arrive in either order.
-export function journal(port) {
+export function journal(post) {
   const queued = new Map()
   const sending = new Set()
   let scheduled
@@ -25,19 +24,7 @@ export function journal(port) {
     const payload = JSON.stringify({
       resourceLogs: [{ scopeLogs: [{ scope: { name: 'bard.shell' }, logRecords }] }],
     })
-    const done = new Promise((resolve) => {
-      const req = request({
-        hostname: '127.0.0.1', port, path: '/v1/logs', method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-      }, (res) => {
-        res.on('error', resolve)
-        res.on('end', resolve)
-        res.resume()
-      })
-      req.on('error', resolve)
-      req.setTimeout(800, () => req.destroy())
-      req.end(payload)
-    }).catch(() => {})
+    const done = post('/v1/logs', 'application/json', payload)
     sending.add(done)
     done.then(() => sending.delete(done))
   }

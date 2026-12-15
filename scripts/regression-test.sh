@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Run from a checkout with the plugin dependencies installed (cd plugins && npm ci).
+# Keep the fixed-port suites serial and use disposable, local services only.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if (( $# > 1 )) || [[ $# == 1 && $1 != --mysql ]]; then
+  echo "usage: bash scripts/regression-test.sh [--mysql]" >&2
+  exit 2
+fi
+unset BARD_TEST_S3 BARD_WEB_ENABLED BARD_SOCKET BARD_INVOCATION BARD_TRACEPARENT BARD_SOURCE_CONTEXTS
+go vet ./...
+go test -race -shuffle=on -count=2 ./...
+(cd plugins && npm test && npm run test:package)
+for suite in adapter-test integration archive-test discovery-test automatic-test recovery-test retention-test; do
+  echo "Running $suite"
+  bash "scripts/$suite.sh"
+done
+bash samples/trusted.sh --local
+bash samples/trusted.sh
+bash samples/run.sh
+if [[ ${1:-} == --mysql ]]; then
+  BARD_TEST_LONG_OUTAGE=1 BARD_CLUSTER_AUTH=none BARD_TEST_COMPACT=0 bash scripts/cluster-test.sh
+  BARD_TEST_COMPACT=1 bash scripts/cluster-test.sh
+fi
+echo "Bard regression suite passed"

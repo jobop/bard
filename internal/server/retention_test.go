@@ -73,3 +73,15 @@ func TestCatalogSeparatesTrustModes(t *testing.T) {
 		t.Fatal("accepted mixed trust catalog")
 	}
 }
+
+func TestReplayedPublicationCannotExtendLifetime(t *testing.T) {
+	root := api.Observation{Trace: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Span: "1111111111111111", Kind: "open", Session: "a/entry", Harness: "pi", RecordedAt: 1}
+	old := archived{Meta: api.Meta{Harness: "pi"}, Evidence: []api.Observation{root}}
+	s := Registry{saved: map[string]archived{"t/a/entry": old}}
+	root.RecordedAt = 300
+	pub := api.Publication{Session: root.Session, Meta: old.Meta, Evidence: []api.Observation{root}}
+	got, ok := s.retain(pub, "a", "t")
+	if !ok || len(got.Evidence) != 1 || got.Evidence[0].RecordedAt != 1 {
+		t.Fatal("replay renewed the original event", got.Evidence)
+	}
+}

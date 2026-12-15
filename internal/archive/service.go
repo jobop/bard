@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 )
 
 type Service struct {
@@ -47,6 +48,14 @@ func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "invalid metadata", 400)
 			return
 		}
+		now := time.Now().Unix()
+		if m.ExpiresAt == 0 {
+			m.ExpiresAt = now + api.DefaultRetention
+		}
+		if m.Expired(now) || m.ExpiresAt > now+31536000 {
+			http.Error(w, "invalid or expired session", http.StatusGone)
+			return
+		}
 		b, e := io.ReadAll(http.MaxBytesReader(w, r.Body, int64(m.Size)))
 		if e != nil || len(b) != m.Size || api.Digest(b) != m.Version {
 			http.Error(w, "invalid snapshot", 400)
@@ -57,7 +66,18 @@ func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "snapshot too large", 413)
 			return
 		}
-		if err := s.Store.Put(r.Context(), s.objectKey(t, id), data); err != nil {
+		key := s.objectKey(t, id)
+		var err error
+		if mem, ok := s.Store.(*memory); ok {
+			err = mem.put(key, data, m.ExpiresAt)
+		} else {
+			err = s.Store.Put(r.Context(), key, data)
+		}
+		if err != nil {
+			if errors.Is(err, quotaExceeded) {
+				http.Error(w, err.Error(), http.StatusInsufficientStorage)
+				return
+			}
 			http.Error(w, "storage write failed", 502)
 			return
 		}
@@ -71,6 +91,10 @@ func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var doc stored
 		if e != nil || json.Unmarshal(b, &doc) != nil || doc.Session != id || !doc.Meta.Valid() {
 			http.Error(w, "storage read failed", 502)
+			return
+		}
+		if doc.Meta.Expired(time.Now().Unix()) {
+			http.Error(w, "snapshot expired", http.StatusGone)
 			return
 		}
 		if !s.Auth.None() && !owner && !slices.Contains(doc.Meta.Readers, n) {

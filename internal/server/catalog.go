@@ -10,8 +10,12 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 )
+
+var catalogFull = errors.New("archive catalog quota exceeded")
 
 // Archive metadata survives node lease expiry. Never persist session bodies here.
 func (s *Registry) LoadCatalog() error {
@@ -73,10 +77,26 @@ func (s *Registry) publish(w http.ResponseWriter, r *http.Request, n, t string) 
 		http.Error(w, fmt.Sprintf("session upload size must be between 1 and %d bytes", s.uploadLimit), http.StatusRequestEntityTooLarge)
 		return
 	}
+	now := time.Now().Unix()
+	if p.Meta.StartedAt <= 0 {
+		p.Meta.StartedAt = now
+	}
+	p.Meta.StartedAt = min(p.Meta.StartedAt, now)
+	p.Meta.ExpiresAt = p.Meta.StartedAt + s.cfg.RetentionSeconds
+	if p.Meta.Expired(now) {
+		http.Error(w, "session expired", http.StatusGone)
+		return
+	}
+	p.Meta.LiveAddress = ""
 	p.Meta.Retrieval = "http"
 	record, valid := s.retain(p, n, t)
 	if !valid {
 		http.Error(w, "invalid archive evidence", 400)
+		return
+	}
+	// Never truncate the evidence chain to make an upload appear successful.
+	if max := s.cfg.MaxArchiveEvidence; max > 0 && len(record.Evidence) > max {
+		http.Error(w, "archive evidence quota exceeded", http.StatusInsufficientStorage)
 		return
 	}
 	if s.shared != nil {
@@ -86,33 +106,56 @@ func (s *Registry) publish(w http.ResponseWriter, r *http.Request, n, t string) 
 	s.write.Lock()
 	defer s.write.Unlock()
 	next := maps.Clone(s.saved)
+	removeExpired(next, now)
+	if _, exists := next[t+"/"+p.Session]; !exists && s.cfg.MaxArchivedSessions > 0 && len(next) >= s.cfg.MaxArchivedSessions {
+		http.Error(w, catalogFull.Error(), http.StatusInsufficientStorage)
+		return
+	}
 	next[t+"/"+p.Session] = record
 	if save(s.cfg.Catalog, next) != nil {
 		http.Error(w, "catalog save failed", 500)
 		return
 	}
 	s.mu.Lock()
+	invalidateRemoved(s.saved, next, s.revisions)
 	s.saved = next
 	s.revisions[t]++
 	s.mu.Unlock()
 	api.Reply(w, true)
 }
 func (s *Registry) archives(g api.Graph, n, t string, events *[]api.Observation) {
+	now := time.Now().Unix()
+	var lastExpired int64
 	for key, record := range s.saved {
 		m := record.Meta
+
 		topic, id, _ := strings.Cut(key, "/")
 		owner, _, _ := strings.Cut(id, "/")
 		if topic != t || !s.accepts(owner, t) || m.Address != s.cfg.Archives[t] {
 			continue
 		}
-		if live, ok := g.Sessions[id]; ok && (!maps.Equal(live.Metadata, m.Metadata) || live.Description != m.Description || live.Version != m.Version || live.Provider != m.Provider || live.HarnessVersion != m.HarnessVersion || live.Format != m.Format || !slices.Equal(live.Readers, m.Readers)) {
+		if m.Expired(now) {
+			lastExpired = max(lastExpired, m.ExpiresAt)
+			continue
+		}
+		if live, ok := g.Sessions[id]; ok && (live.StartedAt > m.StartedAt || !maps.Equal(live.Metadata, m.Metadata) || live.Description != m.Description || live.Version != m.Version || live.Provider != m.Provider || live.HarnessVersion != m.HarnessVersion || live.Format != m.Format || !slices.Equal(live.Readers, m.Readers)) {
 			continue
 		}
 		s.restore(t, record, events)
 		m.Readable = s.cfg.Auth.None() || n == owner || slices.Contains(m.Readers, n)
+		m.LiveAddress = ""
+		// Only include the independently authorized live copy of this exact snapshot.
+		if live, ok := g.Sessions[id]; ok && live.Readable && m.Readable && !live.Expired(now) && live.Harness == m.Harness && live.Retrieval == "daemon" {
+			m.LiveAddress = live.Address
+		}
 		if !m.Readable {
 			m.Address = ""
 		}
 		g.Sessions[id] = m
+	}
+	// The archive may disappear before the file/SQL sweep changes the base
+	// revision. Give conditional clients a distinct version during that gap.
+	if lastExpired > 0 {
+		g.Version = api.Digest([]byte(g.Version + "/expired/" + strconv.FormatInt(lastExpired, 10)))
 	}
 }

@@ -2,10 +2,8 @@ package provider
 
 import (
 	"fmt"
-	"io/fs"
 	"path/filepath"
 
-	"github.com/google/safeopen"
 	"github.com/jobop/bard/internal/api"
 	"github.com/jobop/bard/internal/harness"
 )
@@ -45,33 +43,7 @@ func Locate(h, id string, p api.Source) (string, error) {
 	if !ok {
 		return "", fmt.Errorf("unknown harness %s", h)
 	}
-	if a.ReadDatabase != nil {
-		return p.Path, nil
-	}
-	var found string
-	err := filepath.WalkDir(p.Path, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.Type().IsRegular() {
-			return nil
-		}
-		if !a.Match(path, id) {
-			return nil
-		}
-		if found != "" {
-			return fmt.Errorf("ambiguous session file")
-		}
-		found = path
-		return nil
-	})
-	if err != nil {
-		return "", err
-	}
-	if found == "" {
-		return "", fs.ErrNotExist
-	}
-	return found, nil
+	return a.Store.Locate(p.Path, id)
 }
 
 func Automatic(h, id, path string, p api.Source) ([]byte, api.Meta, error) {
@@ -80,31 +52,12 @@ func Automatic(h, id, path string, p api.Source) ([]byte, api.Meta, error) {
 	if !ok {
 		return nil, api.Meta{}, fmt.Errorf("unknown harness %s", h)
 	}
-	if a.ReadDatabase != nil {
-		if path != p.Path {
-			return nil, api.Meta{}, fmt.Errorf("outside approved source")
-		}
-		raw, err := a.ReadDatabase(path, id)
-		if err != nil {
-			return nil, api.Meta{}, err
-		}
-		return encode(s, raw)
-	}
-	rel, err := filepath.Rel(p.Path, path)
-	if err != nil || !filepath.IsLocal(rel) {
-		return nil, api.Meta{}, fmt.Errorf("outside approved directory")
-	}
-	f, err := safeopen.OpenBeneath(p.Path, rel)
+	raw, err := a.Store.Read(p.Path, id, path)
 	if err != nil {
 		return nil, api.Meta{}, err
 	}
-	defer f.Close()
-	raw, err := readFile(s, f)
-	if err != nil {
-		return nil, api.Meta{}, err
-	}
-	if !a.Verify(raw, id) {
-		return nil, api.Meta{}, fmt.Errorf("native session ID mismatch")
+	if len(raw) > harness.MaxFile {
+		return nil, api.Meta{}, fmt.Errorf("session too large")
 	}
 	return encode(s, raw)
 }

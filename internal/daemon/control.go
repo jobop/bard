@@ -3,6 +3,7 @@ package daemon
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"strings"
@@ -36,12 +37,17 @@ func addresses(c api.Config) []string {
 func (d *Daemon) registry(path string, in, out any) error {
 	servers := addresses(d.lib.cfg)
 	start := int(d.preferred.Load()) % len(servers)
+	deadline := time.Now().Add(8 * time.Second)
 	var last error
 	for i := range servers {
 		idx := (start + i) % len(servers)
 		cl := *d.control
 		if len(servers) > 1 {
-			cl.Timeout = 4 * time.Second
+			cl.Timeout = min(4*time.Second, time.Until(deadline))
+			if cl.Timeout <= 0 {
+				d.preferred.CompareAndSwap(uint32(start), uint32(idx))
+				return fmt.Errorf("registry timeout: %w", last)
+			}
 		}
 		var response json.RawMessage
 		err := api.Call(&cl, d.lib.cfg.Auth.Scheme()+servers[idx]+path, in, &response)
@@ -65,4 +71,49 @@ func NewLocal(c api.Config, socket string) (*Daemon, error) {
 	}
 	d.control = identity.LocalClient(c, socket)
 	return d, nil
+}
+
+// During a shared database outage each reachable replica needs its own lease.
+// Keep at most one newer snapshot waiting per endpoint. Slow replicas must not
+// block normal registration, select the primary, or replay an old lease later.
+type mirrorUpdate struct {
+	reg api.Registration
+	at  time.Time
+}
+
+func (d *Daemon) mirrors() func(api.Registration) {
+	c := d.lib.cfg
+	outputs := make([]chan mirrorUpdate, len(c.Servers))
+	if len(outputs) > 1 {
+		for i, addr := range c.Servers {
+			ch := make(chan mirrorUpdate, 1)
+			outputs[i] = ch
+			go func() {
+				cl := *d.control
+				cl.Timeout = 4 * time.Second
+				for update := range ch {
+					if time.Since(update.at) > 5*time.Second {
+						continue
+					}
+					var ok bool
+					if err := api.Call(&cl, c.Auth.Scheme()+addr+"/register", update.reg, &ok); err != nil {
+						log.Printf("secondary registration %s: %v", addr, err)
+					}
+				}
+			}()
+		}
+	}
+	return func(reg api.Registration) {
+		primary := int(d.preferred.Load())
+		for i, ch := range outputs {
+			if ch == nil || i == primary {
+				continue
+			}
+			select {
+			case <-ch:
+			default:
+			}
+			ch <- mirrorUpdate{reg, time.Now()}
+		}
+	}
 }

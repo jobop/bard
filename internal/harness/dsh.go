@@ -11,22 +11,24 @@ import (
 
 func init() {
 	register("dsh", Adapter{
-		Format: "native-jsonl", Parse: dsh, Native: nativeLines, Verify: sessionHeader,
-		Patch: profile, Match: func(path, id string) bool {
+		Format: "native-jsonl", Parse: dsh, Native: nativeLines,
+		Patch: profile,
+		Store: DirectoryStore{Verify: sessionHeader, Decode: decodeDSH, Match: func(path, id string) bool {
 			name := filepath.Base(path)
 			return filepath.Base(filepath.Dir(path)) == id && strings.HasPrefix(name, "session.") && (strings.HasSuffix(name, ".jsonl.zstd") || strings.HasSuffix(name, ".jsonl"))
-		},
-		Open: func(path string, r io.Reader) (io.ReadCloser, error) {
-			if !strings.HasSuffix(path, ".zstd") {
-				return io.NopCloser(r), nil
-			}
-			z, err := zstd.NewReader(r, zstd.WithDecoderMaxMemory(MaxFile), zstd.WithDecoderConcurrency(1))
-			if err != nil {
-				return nil, err
-			}
-			return z.IOReadCloser(), nil
-		},
+		}},
 	})
+}
+
+func decodeDSH(path string, r io.Reader) (io.ReadCloser, error) {
+	if !strings.HasSuffix(path, ".zstd") {
+		return io.NopCloser(r), nil
+	}
+	z, err := zstd.NewReader(r, zstd.WithDecoderMaxMemory(MaxFile), zstd.WithDecoderConcurrency(1))
+	if err != nil {
+		return nil, err
+	}
+	return z.IOReadCloser(), nil
 }
 
 func dsh(raw []byte, add emit) error {

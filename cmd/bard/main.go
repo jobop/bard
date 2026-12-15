@@ -87,13 +87,17 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		return e
 	}
 	network, addr := "tcp", c.Listen
-	if standalone {
-		network, addr = "unix", socket+".registry"
-		if err := privateDir(socket); err != nil {
+	if mode == "daemon" {
+		lock, err := lockDaemon(socket)
+		if err != nil {
 			return err
 		}
+		defer lock.Close()
 	}
-	listener, e := net.Listen(network, addr)
+	if standalone {
+		network, addr = "unix", socket+".registry"
+	}
+	listener, e := listen(network, addr)
 	if e != nil {
 		return e
 	}
@@ -108,7 +112,18 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 			return e
 		}
 		defer registry.Close()
+		gc, stop := context.WithCancel(context.Background())
+		defer stop()
+		go registry.SweepCatalog(gc)
+		enabled, err := webEnabled(".env")
+		if err != nil {
+			return err
+		}
 		handler = registry
+		if enabled {
+			handler = registry.WithWeb()
+			log.Print("read-only topology UI enabled at /web/")
+		}
 	} else if mode == "archive" {
 		if !api.Name.MatchString(c.Topic) {
 			return fmt.Errorf("invalid archive topic")
@@ -117,6 +132,9 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		if err != nil {
 			return err
 		}
+		gc, stop := context.WithCancel(context.Background())
+		defer stop()
+		go archive.SweepMemory(gc, store)
 		handler = archive.Service{Auth: c.Auth, Topic: c.Topic, Store: store}
 	} else {
 		if err := daemon.ValidateServers(c); err != nil {
@@ -141,10 +159,7 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 				return fmt.Errorf("invalid alias")
 			}
 		}
-		if err := privateDir(socket); err != nil {
-			return err
-		}
-		local, e := net.Listen("unix", socket)
+		local, e := listen("unix", socket)
 		if e != nil {
 			return e
 		}
@@ -171,7 +186,7 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		}
 		var d *daemon.Daemon
 		if standalone {
-			reg, err := server.New(api.Config{Auth: c.Auth})
+			reg, err := server.New(api.Config{Auth: c.Auth, RetentionSeconds: c.RetentionSeconds})
 			if err != nil {
 				return err
 			}
@@ -186,9 +201,17 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		}
 		if !standalone {
 			handler = http.HandlerFunc(d.Remote)
+			if err := d.RecoverTopology(socket + ".topology"); err != nil {
+				log.Print("ignoring topology cache: ", err)
+			}
 		}
 		if err := os.Remove(socket + ".otlp"); err != nil && !os.IsNotExist(err) {
 			return err
+		}
+		if c.OTLPListen != "" || len(c.Sessions) > 0 {
+			if err := d.Discovery.Recover(socket + ".state"); err != nil {
+				return err
+			}
 		}
 		if c.OTLPListen != "" {
 			r, err := d.Discovery.Start(context.Background())
@@ -319,6 +342,7 @@ func run() error {
 		}
 		return serve(q.Op, args[0], sock, nil, policy, metadata)
 	case "upstream":
+		timeout = 3 * time.Second
 		q.Current = flag.Arg(1)
 		if q.Current == "" {
 			q.Invocation = harness.Invocation()
@@ -330,6 +354,7 @@ func run() error {
 			q.Invocation = flag.Arg(2)
 		}
 	case "topology":
+		timeout = 3 * time.Second
 		f.StringVar(&q.Since, "since", "", "cached graph version")
 		if e := f.Parse(flag.Args()[1:]); e != nil {
 			return e
@@ -358,6 +383,7 @@ func run() error {
 		q.Session = flag.Arg(1)
 	case "local":
 	case "fetch":
+		timeout = 10 * time.Second
 		if flag.NArg() < 2 {
 			return fmt.Errorf("missing session")
 		}

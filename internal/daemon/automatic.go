@@ -37,7 +37,11 @@ func (l *library) refreshAuto(bindings []discovery.Binding) bool {
 		a := automatic{binding: b, source: l.cfg.AutoPublish[b.Harness]}
 		l.RLock()
 		old := l.items[id]
+		blocked := l.expired(id)
 		l.RUnlock()
+		if blocked {
+			continue
+		}
 		if old != nil && old.auto == nil {
 			continue
 		}
@@ -54,8 +58,12 @@ func (l *library) refreshAuto(bindings []discovery.Binding) bool {
 		if err != nil || !info.Mode().IsRegular() {
 			continue
 		}
-		if adapter, ok := harness.Lookup(b.Harness); ok && adapter.Sidecar != nil {
-			a.sidecar, _ = os.Stat(adapter.Sidecar(a.path))
+		adapter, ok := harness.Lookup(b.Harness)
+		if !ok {
+			continue
+		}
+		if sidecar := adapter.Store.Sidecar(a.path); sidecar != "" {
+			a.sidecar, _ = os.Stat(sidecar)
 		}
 		if old != nil && sameFile(info, old.info) && sameFile(a.sidecar, old.auto.sidecar) {
 			active[id] = true

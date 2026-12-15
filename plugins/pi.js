@@ -1,3 +1,4 @@
+import { isolated } from './isolation.js'
 import { setup } from './sdk.js'
 export default function (pi) {
   attachPi(pi, setup('pi'))
@@ -6,11 +7,12 @@ export default function (pi) {
 // Embedders can isolate the carrier and exporter per AgentSession.
 export function attachPi(pi, b) {
   if (!b) return
-  pi.on('session_start', (_, ctx) => {
+  const on = (name, fn) => isolated(() => pi.on(name, isolated(fn)))()
+  on('session_start', (_, ctx) => {
     b.open(ctx.sessionManager.getSessionId())
   })
-  pi.on('tool_call', (e, ctx) => {
-    if (e.toolName !== 'bash') return
+  on('tool_call', (e, ctx) => {
+    if (e.toolName !== 'bash' || typeof e.input?.command !== 'string') return
     const env = b.shell(ctx.sessionManager.getSessionId(), e.toolCallId)
     // Only SDK-generated hex identifiers are inserted into the shell.
     e.input.command =
@@ -21,9 +23,9 @@ export function attachPi(pi, b) {
       '; ' +
       e.input.command
   })
-  pi.on('tool_result', (e, ctx) => {
+  on('tool_result', (e, ctx) => {
     if (e.toolName === 'bash')
       b.shellResult(ctx.sessionManager.getSessionId(), e.toolCallId, e.content, e.isError)
   })
-  pi.on('session_shutdown', () => b.flush())
+  on('session_shutdown', () => { void isolated(() => b.flush())() })
 }

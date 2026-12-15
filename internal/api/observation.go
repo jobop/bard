@@ -1,6 +1,9 @@
 package api
 
 import (
+	"maps"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jobop/bard/internal/harness"
@@ -9,22 +12,23 @@ import (
 
 // Observation is the complete allowlist for live trace metadata.
 type Observation struct {
-	Sources  []string `json:"sources,omitempty"`
-	Sequence int64    `json:"sequence,omitempty"`
-	Session  string   `json:"session"`
-	Harness  string   `json:"harness"`
-	Kind     string   `json:"kind"`
-	Trace    string   `json:"trace"`
-	Span     string   `json:"span"`
-	Parent   string   `json:"parent,omitempty"`
-	Links    []string `json:"links,omitempty"`
+	RecordedAt int64    `json:"recorded_at,omitempty"` // Unix seconds, for retention only.
+	Sources    []string `json:"sources,omitempty"`
+	Sequence   int64    `json:"sequence,omitempty"`
+	Session    string   `json:"session"`
+	Harness    string   `json:"harness"`
+	Kind       string   `json:"kind"`
+	Trace      string   `json:"trace"`
+	Span       string   `json:"span"`
+	Parent     string   `json:"parent,omitempty"`
+	Links      []string `json:"links,omitempty"`
 }
 
 const MaxObservations = 256
 const MaxLinks = 16
 
 func (e Observation) Valid(node string) bool {
-	if len(e.Sources) > MaxLinks || len(e.Sources) > 0 && e.Kind != "open" {
+	if e.RecordedAt < 0 || e.RecordedAt > 253402300799 || len(e.Sources) > MaxLinks || len(e.Sources) > 0 && e.Kind != "open" {
 		return false
 	}
 	for _, source := range e.Sources {
@@ -83,8 +87,68 @@ func (e Observation) Valid(node string) bool {
 
 // A linked activation without a dispatch uses its own open span as its key.
 type Invocation struct {
-	Sources []string `json:"sources,omitempty"`
-	Caller  string   `json:"caller,omitempty"`
-	Callee  string   `json:"callee"`
-	Prior   []string `json:"prior,omitempty"`
+	ExpiresAt int64    `json:"expires_at,omitempty"`
+	Sources   []string `json:"sources,omitempty"`
+	Caller    string   `json:"caller,omitempty"`
+	Callee    string   `json:"callee"`
+	Prior     []string `json:"prior,omitempty"`
+}
+
+// Expired applies to Bard-managed data. Native harness files have no Bard lease.
+func (m Meta) Expired(now int64) bool { return m.ExpiresAt > 0 && m.ExpiresAt <= now }
+
+// Active returns a copy-on-write view, including while the daemon is offline.
+func (g Graph) Active(now int64) (Graph, int64) {
+	var last, next int64
+	deadline := func(at int64) {
+		if at > 0 && at <= now {
+			last = max(last, at)
+		} else if at > 0 && (next == 0 || at < next) {
+			next = at
+		}
+	}
+	for _, m := range g.Sessions {
+		deadline(m.ExpiresAt)
+	}
+	for _, c := range g.Calls {
+		deadline(c.ExpiresAt)
+	}
+	if last == 0 {
+		return g, next
+	}
+	expired := func(id string) bool { return g.Sessions[id].Expired(now) }
+	g.Calls = maps.Clone(g.Calls)
+	for key, c := range g.Calls {
+		if c.ExpiresAt > 0 && c.ExpiresAt <= now || expired(c.Callee) {
+			delete(g.Calls, key)
+			continue
+		}
+		if expired(c.Caller) {
+			c.Caller = ""
+		}
+		c.Prior = slices.DeleteFunc(slices.Clone(c.Prior), expired)
+		c.Sources = slices.DeleteFunc(slices.Clone(c.Sources), expired)
+		g.Calls[key] = c
+	}
+	g.Sessions = maps.Clone(g.Sessions)
+	maps.DeleteFunc(g.Sessions, func(_ string, m Meta) bool { return m.Expired(now) })
+	g.Version = Digest([]byte(g.Version + "/" + strconv.FormatInt(last, 10)))
+	return g, next
+}
+
+// TrimObservations removes aged evidence in place from a private slice.
+// A long-lived caller may still need its root as a join key for a new dispatch.
+func TrimObservations(rows []Observation, cutoff int64) []Observation {
+	if !slices.ContainsFunc(rows, func(e Observation) bool { return e.RecordedAt > 0 && e.RecordedAt <= cutoff }) {
+		return rows
+	}
+	roots := map[string]bool{}
+	for _, e := range rows {
+		if (e.Kind == "dispatch" || e.Kind == "publish") && e.RecordedAt > cutoff {
+			roots[e.Trace+"/"+e.Parent] = true
+		}
+	}
+	return slices.DeleteFunc(rows, func(e Observation) bool {
+		return e.RecordedAt > 0 && e.RecordedAt <= cutoff && !(e.Kind == "open" && roots[e.Trace+"/"+e.Span])
+	})
 }

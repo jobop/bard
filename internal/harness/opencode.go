@@ -16,8 +16,8 @@ import (
 func init() {
 	register("opencode", Adapter{
 		Format: "native-json", Parse: opencode, Native: nativeExport,
-		ReadDatabase: readSQLite,
-		Sidecar:      func(path string) string { return path + "-wal" },
+		Store: DatabaseStore{Query: readSQLite,
+			Journal: func(path string) string { return path + "-wal" }},
 	})
 }
 

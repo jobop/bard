@@ -12,6 +12,7 @@ import (
 type archiveState struct {
 	pending, confirmed, evidence string
 	retry                        time.Time
+	start                        int64
 }
 
 func (d *Daemon) archiveLoop() {
@@ -29,8 +30,10 @@ func (d *Daemon) archivePass(states map[string]*archiveState) {
 	}
 	d.lib.RLock()
 	pending := map[string]string{}
+	starts := map[string]int64{}
 	for id, s := range d.lib.items {
-		if s.auto != nil && s.auto.source.AutoArchive {
+		if s.auto != nil && s.auto.source.AutoArchive && !d.lib.expired(id) {
+			starts[id] = d.lib.starts[id]
 			pending[id] = s.meta.Version
 		}
 	}
@@ -42,8 +45,8 @@ func (d *Daemon) archivePass(states map[string]*archiveState) {
 	}
 	for id, v := range pending {
 		s := states[id]
-		if s == nil {
-			s = &archiveState{}
+		if s == nil || s.start != starts[id] {
+			s = &archiveState{start: starts[id]}
 			states[id] = s
 		}
 		if s.pending != v {

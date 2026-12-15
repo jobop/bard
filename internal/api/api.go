@@ -25,10 +25,16 @@ type Spec struct {
 	Readers        []string
 }
 type Storage struct {
+	MaxBytes                       int64 `json:"maxBytes,omitempty"`
+	MaxSessions                    int   `json:"maxSessions,omitempty"`
 	Type, Endpoint, Bucket, Region string
 	Insecure                       bool
 }
 type MySQL struct {
+	AuditSeconds                                              int    `json:"auditSeconds,omitempty"`
+	StateDir                                                  string `json:"stateDir,omitempty"`
+	MaxPending                                                int    `json:"maxPending,omitempty"`
+	TombstoneRevisions                                        int64  `json:"tombstoneRevisions,omitempty"`
 	Cluster, Address, Socket, Database, User, PasswordEnv, CA string
 	Generation                                                uint64
 }
@@ -53,7 +59,17 @@ func (a Auth) Scheme() string {
 	return "https://"
 }
 
+const DefaultRetention int64 = 3 * 24 * 60 * 60
+
 type Config struct {
+	RetentionSeconds                                      int64             `json:"retentionSeconds,omitempty"`
+	MaxArchiveEvidence                                    int               `json:"maxArchiveEvidence,omitempty"`
+	MaxArchivedSessions                                   int               `json:"maxArchivedSessions,omitempty"`
+	CacheMaxBytes                                         int64             `json:"cacheMaxBytes,omitempty"`
+	CacheMaxFiles                                         int               `json:"cacheMaxFiles,omitempty"`
+	CacheIdleSeconds                                      int64             `json:"cacheIdleSeconds,omitempty"`
+	CallTTLSeconds                                        int64             `json:"callTTLSeconds,omitempty"`
+	CallIdleSeconds                                       int64             `json:"callIdleSeconds,omitempty"`
 	ReportPlugins                                         []Plugin          `json:"reportPlugins,omitempty"`
 	TopologyFilters                                       []Plugin          `json:"topologyFilters,omitempty"`
 	TopologyPostprocessors                                []Plugin          `json:"topologyPostprocessors,omitempty"`
@@ -75,6 +91,9 @@ type Config struct {
 	Nodes                                                 map[string]string
 }
 type Meta struct {
+	LiveAddress    string   `json:"live_address,omitempty"`
+	StartedAt      int64    `json:"started_at,omitempty"`
+	ExpiresAt      int64    `json:"expires_at,omitempty"`
 	Metadata       Metadata `json:"metadata,omitempty"`
 	Description    string   `json:"description,omitempty"`
 	Format         string   `json:"format,omitempty"`
@@ -90,11 +109,15 @@ type Meta struct {
 	Address        string   `json:"address,omitempty"`
 }
 type Registration struct {
+	Stamp        int64           `json:"stamp,omitempty"`
+	Recovered    bool            `json:"recovered,omitempty"`
 	Observations []Observation   `json:"observations,omitempty"`
 	Address      string          `json:"address"`
 	Sessions     map[string]Meta `json:"sessions"`
 }
 type Graph struct {
+	Degraded              bool                  `json:"degraded,omitempty"`
+	RetentionSeconds      int64                 `json:"retention_seconds,omitempty"`
 	PendingParents        []string              `json:"pending_parents,omitempty"`
 	Calls                 map[string]Invocation `json:"calls,omitempty"`
 	MaxSessionUploadBytes int                   `json:"max_session_upload_bytes"`

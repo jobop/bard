@@ -17,27 +17,33 @@ import (
 )
 
 type Daemon struct {
-	reports        extension.Reports
-	post           extension.Chain
-	remoteVersion  string
-	syncMu, missMu sync.Mutex
-	lastMiss       time.Time
-	Discovery      *discovery.Buffer
-	preferred      atomic.Uint32
-	uploadMu       sync.Mutex
-	fetchLocks     [64]sync.Mutex
-	lib            library
-	control        *http.Client
-	tls            *tls.Config
-	mu             sync.Mutex
-	graph          api.Graph
-	fetched        time.Time
-	failed         bool
-	interval       time.Duration
-	peers          sync.Map
+	topologyPath, topologyScope string
+	retention                   atomic.Int64
+	reports                     extension.Reports
+	post                        extension.Chain
+	remoteVersion               string
+	syncMu, missMu              sync.Mutex
+	lastMiss                    time.Time
+	Discovery                   *discovery.Buffer
+	preferred                   atomic.Uint32
+	uploadMu                    sync.Mutex
+	fetchLocks                  [64]sync.Mutex
+	cacheMu                     sync.Mutex
+	lib                         library
+	control                     *http.Client
+	tls                         *tls.Config
+	mu                          sync.Mutex
+	graph                       api.Graph
+	fetched                     time.Time
+	failed                      bool
+	interval                    time.Duration
+	peers                       sync.Map
 }
 
 func New(c api.Config, t *tls.Config) (*Daemon, error) {
+	if c.CacheMaxBytes < 0 || c.CacheMaxFiles < 0 || c.CacheIdleSeconds < 0 || c.CacheIdleSeconds > 31536000 {
+		return nil, fmt.Errorf("invalid cache limits")
+	}
 	reports, err := extension.NewReports(c)
 	if err != nil {
 		return nil, fmt.Errorf("reportPlugins: %w", err)
@@ -67,31 +73,80 @@ func (d *Daemon) catalog() (map[string]api.Meta, error) {
 }
 
 func (d *Daemon) Run() {
+	d.retention.Store(d.Discovery.Policy())
 	c := d.lib.cfg
+	if c.CacheDir != "" {
+		go func() {
+			for {
+				if err := d.expireCache(time.Now()); err != nil {
+					log.Println("cache expiry:", err)
+				}
+				time.Sleep(time.Minute)
+			}
+		}()
+	}
 	for _, src := range c.AutoPublish {
 		if src.AutoArchive {
 			go d.archiveLoop()
 			break
 		}
 	}
+	// Keep local discovery and checkpointing independent of remote timeouts.
+	// One complete pending snapshot is enough, even during a long outage.
+	updates := make(chan []api.Observation, 1)
 	go func() {
-		var renew, nextSync, retry time.Time
-		delay := time.Second
-		dirty := false
+		first := true
 		for {
+			ttl := d.retention.Load()
+			starts := d.Discovery.Starts(time.Now().Unix(), ttl)
 			events, changed := d.Discovery.Snapshot()
+			if ttl == 0 {
+				ttl = api.DefaultRetention
+			}
+			dirty := d.lib.setLeases(starts, ttl)
+			if err := d.Discovery.Flush(); err != nil {
+				log.Println("discovery checkpoint:", err)
+			}
 			dirty = changed || dirty
 			dirty = d.lib.refreshAuto(d.Discovery.Bindings()) || dirty
 			dirty = d.lib.refresh() || dirty
+
+			if dirty || first {
+				select {
+				case <-updates:
+				default:
+				}
+				updates <- events
+				first = false
+			}
+			time.Sleep(time.Second)
+		}
+	}()
+	go func() {
+		var stamp, mirrored int64
+		var lastMirror time.Time
+		var latest api.Registration
+		mirror := d.mirrors()
+		var renew, nextSync, retry time.Time
+		delay := time.Second
+		events := <-updates
+		dirty := true
+		for {
+			select {
+			case events = <-updates:
+				dirty = true
+			default:
+			}
 			if time.Now().After(retry) && (dirty || renew.IsZero() || time.Since(renew) > 15*time.Second) {
-				path := "/renew"
+				path := fmt.Sprintf("/renew?stamp=%d", stamp)
 				var payload any
 				var err error
 				if dirty || renew.IsZero() {
 					path = "/register"
 					var sessions map[string]api.Meta
 					sessions, err = d.catalog()
-					payload = api.Registration{Observations: events, Address: c.Advertise, Sessions: sessions}
+					stamp = max(stamp+1, time.Now().UnixMicro())
+					payload = api.Registration{Stamp: stamp, Recovered: d.Discovery.Recovered, Observations: events, Address: c.Advertise, Sessions: sessions}
 				}
 				var ok bool
 				if err == nil {
@@ -107,13 +162,13 @@ func (d *Daemon) Run() {
 					retry = time.Now().Add(delay)
 					delay = min(delay*2, 15*time.Second)
 				} else {
-					if dirty {
+					if path == "/register" {
+						latest = payload.(api.Registration)
 						nextSync = time.Time{}
 					}
 					renew = time.Now()
 					dirty = false
 					delay = time.Second
-
 				}
 			}
 			if time.Now().After(nextSync) && !renew.IsZero() {
@@ -121,7 +176,27 @@ func (d *Daemon) Run() {
 				if d.syncGraph() {
 					renew = time.Time{}
 					nextSync = time.Time{}
+				} else {
+					d.mu.Lock()
+					if d.failed {
+						nextSync = time.Now().Add(delay)
+						delay = min(delay*2, 15*time.Second)
+					} else {
+						delay = time.Second
+					}
+					d.mu.Unlock()
 				}
+			}
+			d.mu.Lock()
+			isolated := d.graph.Degraded && !d.failed
+			d.mu.Unlock()
+			if !isolated {
+				lastMirror = time.Time{}
+			}
+			if isolated && !renew.IsZero() && (latest.Stamp != mirrored || time.Since(lastMirror) >= 15*time.Second) {
+				mirror(latest)
+				lastMirror = time.Now()
+				mirrored = latest.Stamp
 			}
 			time.Sleep(time.Second)
 		}
@@ -153,13 +228,17 @@ func (d *Daemon) syncGraph() bool {
 	if version == "" {
 		version = d.graph.Version
 	}
+	// Replace the whole view after a gap, including deletions.
+	if d.failed {
+		version = ""
+	}
 	d.mu.Unlock()
 	var g api.Graph
 	err := d.registry("/topology?since="+url.QueryEscape(version), nil, &g)
 	remote := g.Version
 	calls, parents := g.Calls, g.PendingParents
-	if err == nil && g.Unchanged && (remote != version || version == "") {
-		err = fmt.Errorf("unexpected unchanged topology")
+	if err == nil && (remote == "" || g.Unchanged && remote != version) {
+		err = fmt.Errorf("invalid topology revision")
 	}
 	if err == nil && !g.Unchanged {
 		c := d.lib.cfg
@@ -171,13 +250,18 @@ func (d *Daemon) syncGraph() bool {
 		}
 	}
 	d.mu.Lock()
-	defer d.mu.Unlock()
 	d.failed = err != nil
 	if err != nil {
+		d.mu.Unlock()
 		return err.Error() == "register again"
 	}
 	// Policy is refreshed even when the graph revision has not changed.
+	if g.RetentionSeconds > 0 && g.RetentionSeconds <= 31536000 {
+		d.retention.Store(g.RetentionSeconds)
+	}
 	if g.Unchanged {
+		d.graph.Degraded = g.Degraded
+		d.graph.RetentionSeconds = g.RetentionSeconds
 		d.graph.MaxSessionUploadBytes = g.MaxSessionUploadBytes
 	} else {
 		if d.Discovery != nil {
@@ -187,8 +271,16 @@ func (d *Daemon) syncGraph() bool {
 		g.PendingParents = nil
 		d.remoteVersion = remote
 		d.graph = g
+		d.prunePeers(g)
 	}
 	d.fetched = time.Now()
+	at := d.fetched
+	d.mu.Unlock()
+	if !g.Unchanged {
+		if err := d.saveTopology(g, at); err != nil {
+			log.Print("topology checkpoint: ", err)
+		}
+	}
 	return false
 }
 func (d *Daemon) topology() (api.Graph, error) {
@@ -197,7 +289,7 @@ func (d *Daemon) topology() (api.Graph, error) {
 	if d.fetched.IsZero() {
 		return api.Graph{}, fmt.Errorf("topology not yet synchronized")
 	}
-	g := d.graph
+	g, _ := d.graph.Active(time.Now().Unix())
 	g.SyncedAt = d.fetched.UTC().Format(time.RFC3339)
 	g.Stale = d.failed || time.Since(d.fetched) > 2*d.interval
 	return g, nil
@@ -217,7 +309,7 @@ func (d *Daemon) dispatch(q api.Query) (any, error) {
 			return nil, e
 		}
 		if q.Since == g.Version {
-			return api.Graph{MaxSessionUploadBytes: g.MaxSessionUploadBytes, Version: g.Version, Stale: g.Stale, SyncedAt: g.SyncedAt, Unchanged: true}, nil
+			return api.Graph{Degraded: g.Degraded, MaxSessionUploadBytes: g.MaxSessionUploadBytes, Version: g.Version, Stale: g.Stale, SyncedAt: g.SyncedAt, Unchanged: true}, nil
 		}
 		return g, nil
 	case "fetch":
@@ -242,4 +334,34 @@ func (d *Daemon) Local(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	api.Reply(w, result)
+}
+
+// Discard clients for temporary agents that left the readable directory.
+// CloseIdleConnections does not interrupt a fetch already in progress.
+func (d *Daemon) prunePeers(g api.Graph) {
+	var live map[string]bool
+	d.peers.Range(func(key, value any) bool {
+		if live == nil {
+			live = map[string]bool{}
+			for id, m := range g.Sessions {
+				if !m.Readable {
+					continue
+				}
+				if m.Retrieval == "http" {
+					if m.LiveAddress != "" {
+						owner, _, _ := strings.Cut(id, "/")
+						live[owner] = true
+					}
+					live["archive"] = true
+				} else if m.Retrieval == "daemon" {
+					owner, _, _ := strings.Cut(id, "/")
+					live[owner] = true
+				}
+			}
+		}
+		if !live[key.(string)] && d.peers.CompareAndDelete(key, value) {
+			value.(*http.Client).CloseIdleConnections()
+		}
+		return true
+	})
 }

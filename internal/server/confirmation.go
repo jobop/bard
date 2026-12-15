@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/jobop/bard/internal/api"
 )
@@ -33,7 +34,7 @@ func (s *Registry) recoverable(n, t string, check api.ArchiveCheck) bool {
 	var events []api.Observation
 	s.mu.Lock()
 	row, ok := s.saved[t+"/"+check.Session]
-	matches := ok && row.Meta.Version == check.Version && row.Meta.Address != "" && row.Meta.Address == s.cfg.Archives[t]
+	matches := ok && !row.Meta.Expired(time.Now().Unix()) && row.Meta.Version == check.Version && row.Meta.Address != "" && row.Meta.Address == s.cfg.Archives[t]
 	if matches && !check.SnapshotOnly {
 		s.archives(g, n, t, &events)
 	}

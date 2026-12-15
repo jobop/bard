@@ -2,7 +2,9 @@ package server
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/jobop/bard/internal/api"
 )
@@ -57,12 +59,19 @@ func (s *Registry) retain(p api.Publication, node, topic string) (archived, bool
 			traces[e.Trace] = true
 		}
 	}
-	seen := map[string]bool{}
+	seen := map[string]int{}
 	add := func(events []api.Observation) {
 		for _, e := range events {
 			key := e.Trace + "/" + e.Span
-			if traces[e.Trace] && !seen[key] {
-				seen[key] = true
+			if traces[e.Trace] {
+				if i, exists := seen[key]; exists {
+					prev := &record.Evidence[i]
+					if sameObservation(*prev, e) && (prev.RecordedAt == 0 || e.RecordedAt > 0 && e.RecordedAt < prev.RecordedAt) {
+						prev.RecordedAt = e.RecordedAt
+					}
+					continue
+				}
+				seen[key] = len(record.Evidence)
 				record.Evidence = append(record.Evidence, e)
 			}
 		}
@@ -73,12 +82,15 @@ func (s *Registry) retain(p api.Publication, node, topic string) (archived, bool
 			add(l.Observations)
 		}
 	}
-	if old, ok := s.saved[topic+"/"+p.Session]; ok && old.Meta.Harness == p.Meta.Harness && old.Meta.Address == p.Meta.Address {
+	if old, ok := s.saved[topic+"/"+p.Session]; ok && !old.Meta.Expired(time.Now().Unix()) && old.Meta.Harness == p.Meta.Harness && old.Meta.Address == p.Meta.Address {
 		if len(traces) == 0 && old.Meta.Version == p.Meta.Version {
-			record.Evidence = old.Evidence
-			return record, true
+			record.Evidence = slices.Clone(old.Evidence)
+		} else {
+			add(old.Evidence)
 		}
-		add(old.Evidence)
+	}
+	if s.cfg.RetentionSeconds > 0 {
+		record.Evidence = api.TrimObservations(record.Evidence, time.Now().Unix()-s.cfg.RetentionSeconds)
 	}
 	record.Evidence = related(p.Session, record.Evidence)
 	return record, true
@@ -137,7 +149,16 @@ func related(id string, rows []api.Observation) []api.Observation {
 			}
 		}
 	}
-	index := receipts(rows)
+	index := receiptIndex{}
+	for _, r := range rows {
+		if r.Kind == "receive" {
+			parent := key{r.Trace, r.Parent}
+			if len(children[parent]) == 1 {
+				index.add(byID[parent], r)
+			}
+		}
+	}
+	index.sort()
 	for k := range children {
 		d := byID[k]
 		if d.Kind != "dispatch" {
@@ -167,7 +188,10 @@ func related(id string, rows []api.Observation) []api.Observation {
 	}
 	out := make([]api.Observation, 0, len(keep))
 	for _, e := range rows {
-		if keep[key{e.Trace, e.Span}] {
+		// Retain the final receipt even when no subsequent dispatch refers to it.
+		// Otherwise a cold restore assigns the longer idle timeout to a finished call.
+		parent := key{e.Trace, e.Parent}
+		if keep[key{e.Trace, e.Span}] || (e.Kind == "receive" && keep[parent] && validReceipt(byID[parent], e)) {
 			out = append(out, e)
 		}
 	}

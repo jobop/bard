@@ -37,11 +37,11 @@ import (
 func init() {
  register("exampleagent", Adapter{
   Format: "native-jsonl", Native: nativeLines,
-  Match: func(path, id string) bool {return filepath.Base(path) == id+".events"},
+  Store: DirectoryStore{Match: func(path, id string) bool {return filepath.Base(path) == id+".events"},
   Verify: func(raw []byte, id string) bool {
    var item struct{ Run string }
    return json.Unmarshal(raw, &item)==nil && item.Run == id
-  },
+  }},
   Parse: func(raw []byte, add emit) error {
    var item struct{ Note string }
    if err:=json.Unmarshal(raw,&item); err!=nil{return err}

@@ -5,7 +5,6 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -37,16 +36,12 @@ type Manifest struct {
 // select code, supply an installation destination or change a source root.
 type Adapter struct {
 	Manifest
-	Format       string
-	Parse        func([]byte, emit) error
-	Native       func([]byte) ([]byte, int, error)
-	Match        func(path, id string) bool
-	Verify       func(raw []byte, id string) bool
-	ReadDatabase func(path, id string) ([]byte, error)
-	Open         func(path string, r io.Reader) (io.ReadCloser, error)
-	Sidecar      func(path string) string
-	Patch        func([]byte) ([]byte, error)
-	Probe        func(root string) bool
+	Format string
+	Parse  func([]byte, emit) error
+	Native func([]byte) ([]byte, int, error)
+	Store  SessionStore
+	Patch  func([]byte) ([]byte, error)
+	Probe  func(root string) bool
 }
 
 func (a Adapter) Detected(home string) bool {
@@ -77,8 +72,8 @@ func register(name string, a Adapter) {
 }
 
 func validate(a Adapter) error {
-	if (a.Match != nil && a.Verify == nil) || !validName.MatchString(a.Name) || !validName.MatchString(a.Flag) || a.Executable == "" || a.Parse == nil || a.Native == nil ||
-		(a.Format != "native-json" && a.Format != "native-jsonl") || (a.Match == nil) == (a.ReadDatabase == nil) || (a.Profile != "") != (a.Patch != nil) {
+	if a.Store == nil || a.Store.Validate() != nil || !validName.MatchString(a.Name) || !validName.MatchString(a.Flag) || a.Executable == "" || a.Parse == nil || a.Native == nil ||
+		(a.Format != "native-json" && a.Format != "native-jsonl") || (a.Profile != "") != (a.Patch != nil) {
 		return fmt.Errorf("invalid adapter %q", a.Name)
 	}
 	for _, l := range []Location{a.Config, a.Source} {

@@ -13,6 +13,8 @@
   },
   "mysql": {
     "cluster": "production",
+    "stateDir": "/var/lib/bard/registry",
+    "maxPending": 10000,
     "generation": 1,
     "address": "mysql-writer.internal:3306",
     "database": "bard",

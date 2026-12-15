@@ -41,3 +41,19 @@ func TestRevisionAcrossReplicas(t *testing.T) {
 		t.Fatal("deletion and fresh snapshot disagree")
 	}
 }
+
+func TestCompactionCursorBoundary(t *testing.T) {
+	c := cluster{cursor: 12, tombstoneRevisions: 4}
+	for head, want := range map[int64]bool{10: true, 12: false, 13: false, 16: false, 17: true, 10000: true} {
+		if c.needsFullSync(head) != want {
+			t.Fatalf("head %d: expected full=%v", head, want)
+		}
+	}
+	c.tombstoneRevisions = 0
+	if c.needsFullSync(10000) {
+		t.Fatal("unbounded log forced full sync")
+	}
+	if _, err := clientConfig(api.MySQL{Cluster: "test", Database: "db", User: "bard", Socket: "/tmp/test", TombstoneRevisions: -1}); err == nil {
+		t.Fatal("negative compaction horizon")
+	}
+}

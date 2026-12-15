@@ -44,6 +44,12 @@ func (d *Daemon) prepareUpload(id string) ([]byte, api.Meta, error) {
 	if err != nil {
 		return nil, meta, err
 	}
+	d.lib.RLock()
+	meta = d.lib.stamp(id, meta)
+	d.lib.RUnlock()
+	if meta.Expired(time.Now().Unix()) {
+		return nil, meta, fmt.Errorf("session expired")
+	}
 	meta, err = d.reports.Apply(id, meta)
 	if err != nil {
 		return nil, meta, err
@@ -65,6 +71,15 @@ func (d *Daemon) uploadLocked(id, confirmed string) (api.Publication, error) {
 	}
 	if len(data) > graph.MaxSessionUploadBytes {
 		return pub, fmt.Errorf("session %s is %d bytes, exceeding the server upload limit of %d bytes", id, len(data), graph.MaxSessionUploadBytes)
+	}
+	if graph.RetentionSeconds > 0 {
+		if meta.StartedAt <= 0 {
+			return pub, fmt.Errorf("session not registered")
+		}
+		meta.ExpiresAt = meta.StartedAt + graph.RetentionSeconds
+		if meta.Expired(time.Now().Unix()) {
+			return pub, fmt.Errorf("session expired")
+		}
 	}
 	if confirmed != meta.Version {
 		cl := identity.ClientFor(c, d.tls, "archive."+c.Topic)

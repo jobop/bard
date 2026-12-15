@@ -12,3 +12,9 @@
 !/plugins/package-lock.json
 
 !/internal/harness/*.json
+
+.env
+*.sock.state
+*.sock.lock
+.bard-registry/
+*.sock.topology

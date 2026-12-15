@@ -12,7 +12,7 @@ import (
 )
 
 func TestUploadPolicy(t *testing.T) {
-	c := api.Config{Nodes: map[string]string{"a": "demo"}, Archives: map[string]string{"demo": "localhost:1234"}, Catalog: t.TempDir() + "/catalog.json"}
+	c := api.Config{MaxArchiveEvidence: 1, MaxArchivedSessions: 1, Nodes: map[string]string{"a": "demo"}, Archives: map[string]string{"demo": "localhost:1234"}, Catalog: t.TempDir() + "/catalog.json"}
 	s, err := New(c)
 	if err != nil || s.uploadLimit != 1<<20 {
 		t.Fatal("unexpected default", err)
@@ -63,4 +63,16 @@ func TestUploadPolicy(t *testing.T) {
 		}
 		call("/publish", api.Publication{Session: "a/fix", Meta: m}, want)
 	}
+	call("/publish", api.Publication{Session: "a/other", Meta: m}, 507)
+	call("/publish", api.Publication{Session: "a/fix", Meta: m}, 200)
+	first := api.Observation{Session: "a/fix", Harness: "pi", Trace: "11111111111111111111111111111111", Span: "2222222222222222", Kind: "open"}
+	other := first
+	other.Span = "3333333333333333"
+	m.Harness = "pi"
+	call("/publish", api.Publication{Session: "a/fix", Meta: m, Evidence: []api.Observation{first}}, 200)
+	call("/publish", api.Publication{Session: "a/fix", Meta: m, Evidence: []api.Observation{other}}, 507)
+	if err := s.LoadCatalog(); err != nil || len(s.saved) != 1 || len(s.saved["demo/a/fix"].Evidence) != 1 || s.saved["demo/a/fix"].Evidence[0].Span != first.Span {
+		t.Fatal("catalog changed on overflow", err)
+	}
+	call("/publish", api.Publication{Session: "a/other", Meta: m}, 507)
 }

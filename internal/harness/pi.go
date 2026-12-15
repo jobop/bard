@@ -9,11 +9,11 @@ import (
 
 func init() {
 	register("pi", Adapter{
-		Format: "native-jsonl", Parse: pi, Native: nativeLines, Verify: sessionHeader,
-		Match: func(path, id string) bool {
-			name := filepath.Base(path)
-			return strings.HasSuffix(name, "_"+id+".jsonl") || name == id+".jsonl"
-		},
+		Format: "native-jsonl", Parse: pi, Native: nativeLines, Store: DirectoryStore{Verify: sessionHeader,
+			Match: func(path, id string) bool {
+				name := filepath.Base(path)
+				return strings.HasSuffix(name, "_"+id+".jsonl") || name == id+".jsonl"
+			}},
 	})
 }
 

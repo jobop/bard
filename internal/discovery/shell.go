@@ -15,6 +15,7 @@ type candidate struct {
 	trace, span, root string
 	start, end        int64
 	expires           time.Time
+	dispatched        int64
 }
 type shellWindow struct {
 	changed bool
@@ -52,7 +53,7 @@ func (b *Buffer) consumeLogs(_ context.Context, data plog.Logs) error {
 			}
 		}
 	}
-	return nil
+	return b.Flush()
 }
 
 // Staging does not dirty the registry, occupy the observation window or
@@ -65,7 +66,10 @@ func (b *Buffer) stage(c candidate) {
 		w.items = map[string]candidate{}
 	}
 	key := c.trace + "/" + c.span
+	now := time.Now()
+	c.dispatched = now.Unix()
 	if prev, ok := w.items[key]; ok {
+		c.dispatched = prev.dispatched
 		if prev.start != c.start || prev.root != c.root || prev.end != 0 || c.end == 0 {
 			return
 		}
@@ -76,7 +80,8 @@ func (b *Buffer) stage(c candidate) {
 		}
 		w.order = append(w.order, key)
 	}
-	c.expires = time.Now().Add(10 * time.Minute)
+	c.expires = now.Add(10 * time.Minute)
+	b.unsaved = true
 	w.items[key] = c
 	w.changed = true
 }
@@ -117,13 +122,14 @@ func (b *Buffer) promote() {
 			keep = append(keep, key)
 			continue
 		}
-		d := api.Observation{Session: root.Session, Harness: root.Harness, Kind: "dispatch", Trace: c.trace, Span: c.span, Parent: c.root, Sequence: c.start}
+		d := api.Observation{RecordedAt: c.dispatched, Session: root.Session, Harness: root.Harness, Kind: "dispatch", Trace: c.trace, Span: c.span, Parent: c.root, Sequence: c.start}
 		b.record(d, "")
 		if c.end == 0 {
 			keep = append(keep, key)
 			continue
 		}
 		// Derive a stable receipt ID so retries cannot create a second receipt.
+		d.RecordedAt = c.expires.Add(-10 * time.Minute).Unix()
 		d.Kind, d.Parent, d.Span, d.Sequence = "receive", c.span, api.Digest([]byte("receive/" + key))[:16], c.end
 		b.record(d, "")
 		delete(w.items, key)

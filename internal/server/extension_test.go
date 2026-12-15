@@ -57,11 +57,11 @@ func TestMetadataRetentionAndViews(t *testing.T) {
 	register("c", nil)
 	call("a", "/publish", api.Publication{Session: "a/s", Meta: m})
 	b := call("b", "/topology", nil)
-	if len(b.Sessions) != 1 || b.Sessions["a/s"].Metadata["view"] != "b" || !call("b", "/topology?since="+b.Version, nil).Unchanged {
+	if b.Sessions["a/s"].LiveAddress != "localhost:2345" || len(b.Sessions) != 1 || b.Sessions["a/s"].Metadata["view"] != "b" || !call("b", "/topology?since="+b.Version, nil).Unchanged {
 		t.Fatal(b)
 	}
 	denied := call("c", "/topology?since="+b.Version, nil)
-	if denied.Unchanged || len(denied.Sessions["a/s"].Metadata) > 0 || denied.Sessions["a/s"].Address != "" {
+	if denied.Sessions["a/s"].LiveAddress != "" || denied.Unchanged || len(denied.Sessions["a/s"].Metadata) > 0 || denied.Sessions["a/s"].Address != "" {
 		t.Fatal(denied)
 	}
 	if original := call("a", "/topology", nil); len(original.Sessions) != 2 || len(original.Sessions["a/s"].Metadata) != 1 {

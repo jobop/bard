@@ -6,8 +6,8 @@ Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发
 
 | 路径 | 请求 | 成功响应 |
 | --- | --- | --- |
-| /register | address、sessions 和可选 observations，整体替换本节点实时目录 | true |
-| /renew | null，约每 15 秒续租 | true |
+| /register | address、sessions 和可选 observations、stamp，整体替换本节点实时目录 | true |
+| /renew?stamp=STAMP | null，约每 15 秒续租 | true |
 | /publish | session 和 meta，登记已上传的 HTTP 快照 | true |
 | /archive-check | 所属节点提交 session、version、预期 calls 或 snapshot_only=true | 仅依靠归档目录能否找回指定版本和依赖，返回布尔值 |
 | /topology?since=VERSION | null，首次省略 since | 当前视图，或 version 与 unchanged=true |
@@ -23,6 +23,8 @@ Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发
   "harness":"dsh","provider":"dsh","format":"native-jsonl","size":168,"version":"<64 hex>","count":2,"readers":["bob"]
 }}}
 ```
+
+集群模式下，Daemon 每次完整注册生成递增的 Unix 微秒值 `stamp`，同一次请求跨副本重试和补报沿用同一值。续租携带对应的 stamp，冲突返回 409。旧客户端省略时，Server 按接收时间标识注册，续租缺少版本校验。注册成功表示本副本已持久化并可查询。拓扑返回的 `degraded` 表示跨副本同步异常，`stale` 表示消费端目录可能过旧。详见[集群恢复](04-cluster.md)。
 
 租约 45 秒。中心失去注册记录时返回 409 register again，Daemon 重新注册。Server 从同 Topic 的实时 observations 和归档证据 构建[动态 calls](05-otel.md)。仅注册会话不会创建协作关系。升级时删除旧 Server 配置中的 `edges` 字段，保留该字段会导致启动失败。
 

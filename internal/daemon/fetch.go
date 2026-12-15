@@ -28,6 +28,10 @@ type File struct {
 	Cached         bool   `json:"cached"`
 }
 
+func privateCache(st os.FileInfo) bool {
+	return st != nil && st.IsDir() && st.Mode().Perm()&077 == 0 && int(st.Sys().(*syscall.Stat_t).Uid) == os.Getuid()
+}
+
 func (d *Daemon) fetch(q api.Query) (File, error) {
 	var out File
 	if !api.ValidID(q.Session) || q.Version != "" && !api.Version.MatchString(q.Version) {
@@ -78,6 +82,9 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 			return out, fmt.Errorf("unknown retrieval method")
 		}
 	}
+	if m.Expired(time.Now().Unix()) {
+		return out, fmt.Errorf("session expired")
+	}
 	if !m.Valid() {
 		return out, fmt.Errorf("invalid snapshot metadata")
 	}
@@ -92,39 +99,90 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 		return out, e
 	}
 	st, e := os.Lstat(dir)
-	if e != nil || !st.IsDir() || st.Mode().Perm()&077 != 0 || int(st.Sys().(*syscall.Stat_t).Uid) != os.Getuid() {
+	if e != nil || !privateCache(st) {
 		return out, fmt.Errorf("cache directory must be private")
 	}
-	out = File{Session: q.Session, Version: m.Version, Harness: m.Provider, HarnessVersion: m.HarnessVersion, Provider: m.Provider, Format: m.Format, Path: filepath.Join(dir, fmt.Sprintf("%x.snapshot", key))}
+	// A later fetch must not change a path returned for an explicit digest.
+	// The normal, unversioned cache remains one replaceable file per session.
+	other := sha256.Sum256(append(key[:], m.Version...))
+	if q.Version != "" {
+		key, other = other, key
+	}
+	suffix := ".snapshot"
+	if m.ExpiresAt > 0 {
+		suffix = ".ttl.snapshot"
+	}
+	out = File{Session: q.Session, Version: m.Version, Harness: m.Provider, HarnessVersion: m.HarnessVersion, Provider: m.Provider, Format: m.Format, Path: filepath.Join(dir, fmt.Sprintf("%x%s", key, suffix))}
 	out.Size, out.Cached = validCache(out.Path, m)
+	// A cache hit still requires remote authorization. Reuse bytes across
+	// versioned and latest reads only after the source confirms the ETag.
+	var reuse *os.File
+	if !out.Cached && local == nil {
+		alt := filepath.Join(dir, fmt.Sprintf("%x%s", other, suffix))
+		if _, ok := validCache(alt, m); ok {
+			if f, err := os.Open(alt); err == nil {
+				reuse = f
+				defer f.Close()
+			}
+		}
+	}
+	touch := func() (File, error) {
+		if e := d.cacheDeadline(out.Path, m); e != nil {
+			return File{}, e
+		}
+		return out, nil
+	}
 	var body io.Reader
 	if local != nil {
 		if out.Cached {
-			return out, nil
+			return touch()
 		}
 		body = bytes.NewReader(local.data)
 	} else {
-		cl, ok := d.peers.Load(owner)
-		if !ok {
-			client := identity.ClientFor(c, d.tls, owner+"."+c.Topic)
-			client.Timeout = 90 * time.Second
-			cl, _ = d.peers.LoadOrStore(owner, client)
-		}
-		req, err := http.NewRequest("GET", c.Auth.Scheme()+m.Address+api.Files+q.Session+"?version="+m.Version, nil)
-		if err != nil {
-			return File{}, err
-		}
 		tag := strconv.Quote(m.Version)
-		if out.Cached {
-			req.Header.Set("If-None-Match", tag)
+		get := func(peer, addr string, timeout time.Duration) (*http.Response, error) {
+			cl, ok := d.peers.Load(peer)
+			if !ok {
+				cl, _ = d.peers.LoadOrStore(peer, identity.ClientFor(c, d.tls, peer+"."+c.Topic))
+			}
+			req, err := http.NewRequest("GET", c.Auth.Scheme()+addr+api.Files+q.Session+"?version="+m.Version, nil)
+			if err != nil {
+				return nil, err
+			}
+			if out.Cached || reuse != nil {
+				req.Header.Set("If-None-Match", tag)
+			}
+			client := *cl.(*http.Client)
+			client.Timeout = timeout
+			return client.Do(req)
 		}
-		resp, err := cl.(*http.Client).Do(req)
+		fallback := m.Retrieval == "http" && m.LiveAddress != ""
+		wait := 8 * time.Second
+		if fallback {
+			wait = 3 * time.Second
+		}
+		resp, err := get(owner, m.Address, wait)
+		// Never retry a denial, an expired snapshot, a digest mismatch or a conflict.
+		if fallback && (err != nil || resp.StatusCode >= 500 || resp.StatusCode == http.StatusNotFound) {
+			if resp != nil {
+				resp.Body.Close()
+			}
+			peer, _, _ := strings.Cut(q.Session, "/")
+			resp, err = get(peer, m.LiveAddress, 5*time.Second)
+		}
 		if err != nil {
 			return File{}, err
 		}
 		defer resp.Body.Close()
-		if resp.StatusCode == 304 && out.Cached && resp.Header.Get("ETag") == tag {
-			return out, nil
+		if resp.StatusCode == 304 && resp.Header.Get("ETag") == tag {
+			if out.Cached {
+				return touch()
+			}
+			if reuse != nil {
+				out.Size, e = d.saveCache(out.Path, m, reuse)
+				out.Cached = e == nil
+				return out, e
+			}
 		}
 		if resp.StatusCode == http.StatusConflict {
 			return File{}, fmt.Errorf("stale version: wait for topology refresh and retry")
@@ -138,13 +196,16 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 		body = resp.Body
 	}
 	out.Cached = false
-	out.Size, e = saveFile(out.Path, m, body)
+	out.Size, e = d.saveCache(out.Path, m, body)
 	return out, e
 }
 
 func validCache(path string, m api.Meta) (int64, bool) {
 	st, e := os.Lstat(path)
 	if e != nil || !st.Mode().IsRegular() || st.Mode().Perm()&077 != 0 || st.Size() > api.MaxFile {
+		return 0, false
+	}
+	if strings.HasSuffix(path, ".ttl.snapshot") && st.ModTime().Unix() <= time.Now().Unix() {
 		return 0, false
 	}
 	f, e := os.Open(path)
@@ -166,7 +227,7 @@ func verify(dst io.Writer, r io.Reader, m api.Meta) (int64, error) {
 	}
 	return n, nil
 }
-func saveFile(path string, m api.Meta, r io.Reader) (int64, error) {
+func (d *Daemon) saveCache(path string, m api.Meta, r io.Reader) (int64, error) {
 	f, e := os.CreateTemp(filepath.Dir(path), ".fetch-*")
 	if e != nil {
 		return 0, e
@@ -179,5 +240,34 @@ func saveFile(path string, m api.Meta, r io.Reader) (int64, error) {
 	if e != nil {
 		return 0, e
 	}
+	if e = d.cacheDeadline(f.Name(), m); e != nil {
+		return 0, e
+	}
+	if d.lib.cfg.CacheMaxFiles != 0 || d.lib.cfg.CacheMaxBytes != 0 {
+		d.cacheMu.Lock()
+		defer d.cacheMu.Unlock()
+		if err := d.admitCache(path, n); err != nil {
+			return 0, err
+		}
+	}
 	return n, os.Rename(f.Name(), path)
+}
+
+// For managed .ttl.snapshot files the mtime encodes the absolute removal
+// deadline. Set it before rename, without an additional crash-prone sidecar.
+func (d *Daemon) cacheDeadline(path string, m api.Meta) error {
+	now := time.Now()
+	at := now
+	if m.ExpiresAt > 0 {
+		if m.Expired(now.Unix()) {
+			return fmt.Errorf("session expired")
+		}
+		at = time.Unix(m.ExpiresAt, 0)
+		if idle := d.lib.cfg.CacheIdleSeconds; idle > 0 && now.Unix()+idle < m.ExpiresAt {
+			at = time.Unix(now.Unix()+idle, 0)
+		}
+	} else if d.lib.cfg.CacheIdleSeconds == 0 {
+		return nil
+	}
+	return os.Chtimes(path, now, at)
 }

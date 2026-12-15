@@ -186,3 +186,68 @@ test('a launcher returning a job ID does not deliver the worker result', () => {
   assert.equal(notes[4].spanId, notes[3].spanId)
   assert.ok(notes[4].end > notes[3].sequence)
 })
+
+test('Pi ignores a broken observer and never waits for shutdown delivery', () => {
+  const hooks = {}
+  const fail = () => { throw new Error('observer unavailable') }
+  attachPi({ on(name, handler) { hooks[name] = handler } }, {
+    open: fail, shell: fail, shellResult: fail, flush: () => new Promise(() => {}),
+  })
+  const ctx = { sessionManager: { getSessionId: () => 'test' } }
+  const e = { toolName: 'bash', input: { command: 'echo intact' }, content: 'original' }
+  hooks.session_start({}, ctx)
+  hooks.tool_call(e, ctx)
+  hooks.tool_result(e, ctx)
+  assert.equal(e.input.command, 'echo intact')
+  assert.equal(e.content, 'original')
+  assert.equal(hooks.session_shutdown(), undefined)
+  assert.equal(setup('pi', { BARD_OTLP_PORT: '1234', BARD_SOURCE_CONTEXTS: 'bad' }), undefined)
+})
+
+test('slow loopback telemetry is bounded even under overload', {timeout: 3000}, async (t) => {
+  let requests = 0
+  const server = createServer((req, res) => {
+    requests++
+    const tick = setInterval(() => res.write('x'), 50)
+    res.on('close', () => clearInterval(tick))
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => { server.closeAllConnections(); server.close() })
+  const b = setup('pi', { BARD_OTLP_PORT: String(server.address().port) })
+  for (let i = 0; i < 500; i++) b.shell('s' + i, 'tool')
+  await b.flush()
+  assert.ok(requests > 0 && requests <= 16)
+})
+
+test('dsh and OpenCode callbacks preserve business results when the receiver is down', async () => {
+  const { apply } = await import('./dsh.js')
+  const { Bard } = await import('./opencode.js')
+  const server = createServer()
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const port = String(server.address().port)
+  server.close()
+  await once(server, 'close')
+  const old = process.env.BARD_OTLP_PORT
+  process.env.BARD_OTLP_PORT = port
+  try {
+    let observe, env
+    apply({ shellEnv: { register(hook) { env = hook } }, on(name, hook) { observe = hook } })
+    observe({ id: 'a' }, { type: 'session/start' })
+    assert.deepEqual(env.resolve(null), {})
+    const result = { type: 'tool/result', data: { content: 'approved' } }
+    observe({ id: 'a' }, result)
+    assert.equal(result.data.content, 'approved')
+    const oc = await Bard()
+    await oc.event({ event: { type: 'session.created' } })
+    const call = { sessionID: 'oc', callID: 'job', tool: 'task' }
+    const output = { metadata: { sessionId: 'worker' }, output: 'approved' }
+    await oc['tool.execute.before'](call)
+    await oc['tool.execute.after'](call, output)
+    assert.deepEqual(output, { metadata: { sessionId: 'worker' }, output: 'approved' })
+  } finally {
+    if (old == null) delete process.env.BARD_OTLP_PORT
+    else process.env.BARD_OTLP_PORT = old
+  }
+})

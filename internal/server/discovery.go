@@ -9,6 +9,17 @@ import (
 
 // Join by trace and dispatch, ignoring arrival order, clocks and ambiguous IDs.
 func discover(g *api.Graph, observations []api.Observation) {
+	joinCalls(g, observations, 0)
+}
+
+// Both values already have the same trace/span key. Ignore reception
+// timestamps when identifying a replay.
+func sameObservation(old, e api.Observation) bool {
+	return slices.Equal(old.Sources, e.Sources) && old.Sequence == e.Sequence && old.Session == e.Session && old.Kind == e.Kind && old.Parent == e.Parent && old.Harness == e.Harness && slices.Equal(old.Links, e.Links)
+}
+
+// Archive confirmation uses a zero retention window to check all historical evidence.
+func joinCalls(g *api.Graph, observations []api.Observation, ttl int64) {
 	events := map[string]api.Observation{}
 	children := map[string]string{}
 	for _, e := range observations {
@@ -17,7 +28,11 @@ func discover(g *api.Graph, observations []api.Observation) {
 		}
 		k := e.Trace + "/" + e.Span
 		if old, ok := events[k]; ok {
-			if slices.Equal(old.Sources, e.Sources) && old.Sequence == e.Sequence && old.Session == e.Session && old.Kind == e.Kind && old.Parent == e.Parent && old.Harness == e.Harness && slices.Equal(old.Links, e.Links) {
+			if sameObservation(old, e) {
+				// A replay never extends the lifetime of the original event.
+				if old.RecordedAt == 0 || e.RecordedAt > 0 && e.RecordedAt < old.RecordedAt {
+					events[k] = e
+				}
 				continue
 			}
 			events[k] = api.Observation{}
@@ -46,7 +61,7 @@ func discover(g *api.Graph, observations []api.Observation) {
 	for k, child := range children {
 		d := events[k]
 		root := events[d.Trace+"/"+d.Parent]
-		if child == "" || d.Kind != "dispatch" || root.Kind != "open" || root.Session != d.Session || d.Session == child {
+		if child == "" || d.Kind != "dispatch" || root.Kind != "open" || root.Session != d.Session || root.Harness != d.Harness || d.Session == child {
 			continue
 		}
 		if g.Calls == nil {
@@ -54,14 +69,31 @@ func discover(g *api.Graph, observations []api.Observation) {
 		}
 		g.Calls[k] = api.Invocation{Caller: d.Session, Callee: child}
 	}
-	index := receipts(observations)
+	// Live leases and archives can replay the same receipt many times.
+	// Build the index only from unambiguous, already joined events.
+	index := receiptIndex{}
+	for _, r := range events {
+		if r.Kind != "receive" {
+			continue
+		}
+		key := r.Trace + "/" + r.Parent
+		if _, ok := g.Calls[key]; ok {
+			index.add(events[key], r)
+		}
+	}
+	index.sort()
 	for k, c := range g.Calls {
 		d := events[k]
 		for _, link := range index.before(d) {
 			r := events[d.Trace+"/"+link]
 			previous := d.Trace + "/" + r.Parent
 			p, ok := g.Calls[previous]
-			if !ok || previous == k || r.Kind != "receive" || r.Session != c.Caller || p.Caller != c.Caller || events[previous].Parent != d.Parent || p.Callee == c.Callee {
+			if !ok || previous == k || !validReceipt(events[previous], r) || r.Session != c.Caller || p.Caller != c.Caller || events[previous].Parent != d.Parent || p.Callee == c.Callee {
+				continue
+			}
+			// Both records belong to the same caller. Keep the original
+			// upstream set of live calls, without adding stale results to new ones.
+			if ttl > 0 && (events[previous].RecordedAt == 0 || d.RecordedAt >= events[previous].RecordedAt+ttl) {
 				continue
 			}
 			if !slices.Contains(c.Prior, p.Callee) {
@@ -71,6 +103,29 @@ func discover(g *api.Graph, observations []api.Observation) {
 		g.Calls[k] = c
 	}
 	joinSources(g, events)
+	if ttl > 0 {
+		// The key names the original dispatch, or the open of a linked root.
+		// Neither a late result nor another activation can extend this lease.
+		for key, c := range g.Calls {
+			at := events[key].RecordedAt
+			if at <= 0 {
+				delete(g.Calls, key)
+				continue
+			}
+			c.ExpiresAt = at + ttl
+			g.Calls[key] = c
+		}
+		for _, e := range events {
+			if e.Kind != "open" && e.Kind != "dispatch" && e.Kind != "publish" {
+				continue
+			}
+			if m, ok := g.Sessions[e.Session]; ok && m.Retrieval == "observed" {
+				m.StartedAt = max(m.StartedAt, e.RecordedAt)
+				m.ExpiresAt = m.StartedAt + ttl
+				g.Sessions[e.Session] = m
+			}
+		}
+	}
 }
 
 // Return only orphan parent IDs on traces with a local caller. The node must

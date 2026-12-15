@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -23,19 +24,47 @@ import (
 )
 
 type cluster struct {
-	db           *sql.DB
-	name, policy string
-	generation   uint64
-	cancel       context.CancelFunc
-	healthy      atomic.Int64
-	cursor       int64
-	mods         map[string]map[string]int64
-	versions     map[string]string
+	appliedDirectory, appliedLease atomic.Int64
+	writes                         chan *localWrite
+	stopped                        chan struct{}
+	leaseCursor                    int64
+	readOnly, writeFailed, fenced  atomic.Bool
+	lastAudit, repairs             atomic.Int64
+	nextAudit                      time.Time
+	flush                          chan struct{}
+	// Only orders snapshot application and acknowledgements. Local requests
+	// and outgoing MySQL transactions never acquire this mutex.
+	snapshot            sync.Mutex
+	local               *sql.DB
+	maxPending          int
+	pending             atomic.Int64
+	available           atomic.Bool
+	lastSuccess         atomic.Int64
+	workers             sync.WaitGroup
+	maxArchivedSessions int
+	tombstoneRevisions  int64
+	db                  *sql.DB
+	name, policy        string
+	generation          uint64
+	cancel              context.CancelFunc
+	healthy             atomic.Int64
+	cursor              int64
+	mods                map[string]map[string]int64
+	versions            map[string]string
 }
 
 func clientConfig(c api.MySQL) (*mysql.Config, error) {
 	if !api.Name.MatchString(c.Cluster) || c.Database == "" || c.User == "" {
 		return nil, errors.New("mysql requires cluster, database and user")
+	}
+	if c.AuditSeconds < 0 || c.AuditSeconds > 86400 {
+		return nil, errors.New("invalid mysql auditSeconds")
+	}
+	if c.MaxPending < 0 {
+		return nil, errors.New("negative mysql maxPending")
+	}
+	if c.TombstoneRevisions < 0 {
+		return nil, errors.New("mysql tombstoneRevisions must be nonnegative")
 	}
 	cfg := mysql.NewConfig()
 	cfg.User = c.User
@@ -97,39 +126,88 @@ func (s *Registry) startCluster() error {
 	db.SetMaxOpenConns(24)
 	db.SetMaxIdleConns(6)
 	db.SetConnMaxLifetime(5 * time.Minute)
-	// Preserve the original mTLS generation hash during rolling upgrades.
+	// Replicas must agree on expiry semantics as well as access rules.
 	policy := []any{s.cfg.Nodes, s.cfg.Archives, s.uploadLimit}
 	if s.cfg.Auth.None() {
 		policy = append(policy, "none")
 	}
+	policy = append(policy, "writeBehindV2", "retentionSeconds", s.cfg.RetentionSeconds)
 	if len(s.cfg.TopologyFilters) > 0 {
 		policy = append(policy, s.cfg.TopologyFilters)
 	}
+	if s.cfg.MaxArchiveEvidence > 0 {
+		policy = append(policy, "maxArchiveEvidence", s.cfg.MaxArchiveEvidence)
+	}
+	if s.cfg.MaxArchivedSessions > 0 {
+		policy = append(policy, "maxArchivedSessions", s.cfg.MaxArchivedSessions)
+	}
+	if conf.TombstoneRevisions > 0 {
+		policy = append(policy, "tombstoneRevisions", conf.TombstoneRevisions)
+	}
 	data, _ := json.Marshal(policy)
 	ctx, cancel := context.WithCancel(context.Background())
-	c := &cluster{db: db, name: conf.Cluster, generation: conf.Generation, policy: api.Digest(data), cancel: cancel}
-	initial, done := context.WithTimeout(ctx, 6*time.Second)
-	defer done()
-	if err = c.claim(initial); err != nil {
-		cancel()
-		db.Close()
+	c := &cluster{maxArchivedSessions: s.cfg.MaxArchivedSessions, tombstoneRevisions: conf.TombstoneRevisions, db: db, name: conf.Cluster, generation: conf.Generation, policy: api.Digest(data), cancel: cancel}
+	s.shared = c
+	warm, err := s.openReplica()
+	if err != nil {
+		s.Close()
 		return err
 	}
-	s.shared = c
-	go s.follow(ctx)
+	initial, done := context.WithTimeout(ctx, 4*time.Second)
+	defer done()
+	if err = c.claim(initial); err != nil {
+		if errors.Is(err, mismatch) {
+			c.fence()
+		}
+		if !warm || errors.Is(err, mismatch) || errors.Is(err, oldSchema) {
+			s.Close()
+			return err
+		}
+		log.Printf("starting from last approved directory: %v", err)
+	}
+	c.available.Store(warm)
+	c.flush = make(chan struct{}, 1)
+	c.writes = make(chan *localWrite, 128)
+	c.stopped = make(chan struct{})
+	c.workers.Add(5)
+	go s.writeLoop(ctx)
+	go s.pullLoop(ctx)
+	go s.pushLoop(ctx)
+	go s.sweepLoop(ctx, true)
+	go s.sweepLoop(ctx, false)
 	return nil
 }
 func (s *Registry) Close() {
-	if s.shared != nil {
-		s.shared.cancel()
-		s.shared.db.Close()
+	if c := s.shared; c != nil {
+		c.cancel()
+		c.workers.Wait()
+		c.db.Close()
+		if c.local != nil {
+			c.local.Close()
+		}
 	}
 }
-func (c *cluster) ready() bool { return time.Since(time.Unix(0, c.healthy.Load())) < 8*time.Second }
+func (c *cluster) ready() bool { return !c.fenced.Load() && c.available.Load() }
+func (c *cluster) synced() bool {
+	return c.ready() && !c.readOnly.Load() && !c.writeFailed.Load() && time.Since(time.Unix(0, c.healthy.Load())) < 8*time.Second
+}
 
+var oldSchema = errors.New("missing lease revisions: run deploy/mysql-lease-upgrade.sql before upgrading")
 var mismatch = errors.New("cluster policy mismatch; check config and generation")
 
 func (c *cluster) claim(ctx context.Context) error {
+	// Fail before advancing policy_generation on an incompatible database.
+	rows, err := c.db.QueryContext(ctx, "SELECT c.lease_revision,d.lease_revision FROM bard_clusters c,bard_directory d LIMIT 0")
+	if err != nil {
+		var m *mysql.MySQLError
+		if errors.As(err, &m) && m.Number == 1054 {
+			return oldSchema
+		}
+		return err
+	}
+	if err = rows.Close(); err != nil {
+		return err
+	}
 	tx, e := c.db.BeginTx(ctx, nil)
 	if e != nil {
 		return e
@@ -166,6 +244,9 @@ func (c *cluster) change(ctx context.Context, key string, payload []byte) error 
 	defer tx.Rollback()
 	var rev int64
 	e = tx.QueryRowContext(ctx, `SELECT revision FROM bard_clusters WHERE cluster_id=? AND policy_generation=? AND policy_hash=? FOR UPDATE`, c.name, c.generation, c.policy).Scan(&rev)
+	if errors.Is(e, sql.ErrNoRows) {
+		return mismatch
+	}
 	if e != nil {
 		return e
 	}
@@ -177,15 +258,42 @@ func (c *cluster) change(ctx context.Context, key string, payload []byte) error 
 		if err != nil {
 			return err
 		}
-		if n, _ := r.RowsAffected(); n == 0 {
-			return nil
+		if n, err := r.RowsAffected(); err != nil || n == 0 {
+			return err
+		}
+		// Bound each sweep under the same revision lock as lease expiry.
+		// Only expired rows have null payloads.
+		if k := c.tombstoneRevisions; k > 0 && rev > k {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM bard_directory
+    WHERE cluster_id=? AND (entry_key LIKE 'nodes/%' OR entry_key LIKE 'archives/%') AND payload IS NULL AND revision<=?
+    ORDER BY revision LIMIT 512`, c.name, rev-k); err != nil {
+				return err
+			}
 		}
 	} else {
-		live := strings.HasPrefix(key, "nodes/")
+		var row archived
+		if err := json.Unmarshal(payload, &row); err != nil {
+			return err
+		}
+		var expires any
+		if row.Meta.ExpiresAt > 0 {
+			expires = time.Unix(row.Meta.ExpiresAt, 0).UTC()
+		}
+		// The revision lock serializes quota admission across all replicas.
+		if c.maxArchivedSessions > 0 {
+			var admit bool
+			err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM bard_directory WHERE cluster_id=? AND entry_key=? AND payload IS NOT NULL)
+     OR (SELECT COUNT(*) FROM bard_directory WHERE cluster_id=? AND entry_key LIKE 'archives/%' AND payload IS NOT NULL) < ?`, c.name, key, c.name, c.maxArchivedSessions).Scan(&admit)
+			if err != nil {
+				return err
+			}
+			if !admit {
+				return catalogFull
+			}
+		}
 		_, e = tx.ExecContext(ctx, `INSERT INTO bard_directory(cluster_id,entry_key,revision,payload,expires_at)
- VALUES(?,?,?,?,IF(?,UTC_TIMESTAMP(6)+INTERVAL 45 SECOND,NULL))
- ON DUPLICATE KEY UPDATE revision=?,payload=?,expires_at=IF(?,UTC_TIMESTAMP(6)+INTERVAL 45 SECOND,NULL)`,
-			c.name, key, rev, payload, live, rev, payload, live)
+ VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE revision=?,payload=?,expires_at=?`,
+			c.name, key, rev, payload, expires, rev, payload, expires)
 		if e != nil {
 			return e
 		}
@@ -200,29 +308,11 @@ func (c *cluster) put(w http.ResponseWriter, r *http.Request, key string, v any)
 	defer stop()
 	b, _ := json.Marshal(v)
 	if e := c.change(ctx, key, b); e != nil {
+		if errors.Is(e, catalogFull) {
+			http.Error(w, e.Error(), http.StatusInsufficientStorage)
+			return
+		}
 		http.Error(w, "shared store unavailable", 503)
-		return
-	}
-	api.Reply(w, true)
-}
-func (c *cluster) update(w http.ResponseWriter, r *http.Request, n, t string, reg api.Registration) {
-	key := "nodes/" + t + "/" + n
-	if r.URL.Path == "/register" {
-		c.put(w, r, key, reg)
-		return
-	}
-	ctx, stop := context.WithTimeout(r.Context(), 3*time.Second)
-	defer stop()
-	// Use database time. Heartbeats never invalidate the topology cache.
-	result, e := c.db.ExecContext(ctx, `UPDATE bard_directory d JOIN bard_clusters c ON d.cluster_id=c.cluster_id
- SET d.expires_at=UTC_TIMESTAMP(6)+INTERVAL 45 SECOND
- WHERE d.cluster_id=? AND d.entry_key=? AND d.expires_at>UTC_TIMESTAMP(6) AND c.policy_generation=? AND c.policy_hash=?`, c.name, key, c.generation, c.policy)
-	if e != nil {
-		http.Error(w, "cannot renew lease", 503)
-		return
-	}
-	if count, _ := result.RowsAffected(); count == 0 {
-		http.Error(w, "register again", 409)
 		return
 	}
 	api.Reply(w, true)
@@ -284,105 +374,15 @@ func (s *Registry) apply(key string, value []byte, rev int64, deleted bool) erro
 }
 
 type rowChange struct {
-	key  string
-	rev  int64
-	data []byte
+	beat  bool
+	until int64
+	key   string
+	rev   int64
+	data  []byte
 }
 
-func (s *Registry) syncDirectory(ctx context.Context, full bool) error {
-	c := s.shared
-	var expired bool
-	if e := c.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM bard_directory WHERE cluster_id=? AND expires_at<=UTC_TIMESTAMP(6))`, c.name).Scan(&expired); e != nil {
-		return e
-	}
-	if expired {
-		if e := c.change(ctx, "", nil); e != nil {
-			return e
-		}
-	}
-	// Read the cursor and its rows in the same consistent snapshot.
-	tx, e := c.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
-	if e != nil {
-		return e
-	}
-	defer tx.Rollback()
-	var head int64
-	e = tx.QueryRowContext(ctx, `SELECT revision FROM bard_clusters WHERE cluster_id=? AND policy_generation=? AND policy_hash=? AND @@global.read_only=0`, c.name, c.generation, c.policy).Scan(&head)
-	if errors.Is(e, sql.ErrNoRows) {
-		return errors.New("policy mismatch or read-only database")
-	}
-	if e != nil {
-		return e
-	}
-	if head < c.cursor {
-		full = true
-	}
-	if !full && head == c.cursor {
-		return tx.Commit()
-	}
-	since := c.cursor
-	if full {
-		since = 0
-	}
-	rows, e := tx.QueryContext(ctx, `SELECT entry_key,revision,payload FROM bard_directory WHERE cluster_id=? AND revision>?`, c.name, since)
-	if e != nil {
-		return e
-	}
-	defer rows.Close()
-	var delta []rowChange
-	for rows.Next() {
-		var row rowChange
-		if e = rows.Scan(&row.key, &row.rev, &row.data); e != nil {
-			return e
-		}
-		delta = append(delta, row)
-	}
-	if e = rows.Err(); e != nil {
-		return e
-	}
-	if e = tx.Commit(); e != nil {
-		return e
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if full {
-		s.nodes = map[string]lease{}
-		s.saved = map[string]archived{}
-		c.mods = map[string]map[string]int64{}
-		c.versions = map[string]string{}
-	}
-	for _, row := range delta {
-		if e = s.apply(row.key, row.data, row.rev, row.data == nil); e != nil {
-			c.healthy.Store(0)
-			return e
-		}
-	}
-	c.cursor = head
-	return nil
-}
-func (s *Registry) follow(parent context.Context) {
-	ticker := time.NewTicker(time.Second)
-	defer ticker.Stop()
-	full := true
-	for {
-		ctx, stop := context.WithTimeout(parent, 3*time.Second)
-		err := s.syncDirectory(ctx, full)
-		stop()
-		if err != nil {
-			s.shared.healthy.Store(0)
-			if parent.Err() != nil {
-				return
-			}
-			log.Printf("directory sync: %v", err)
-			full = true
-		} else {
-			s.shared.healthy.Store(time.Now().UnixNano())
-			full = false
-		}
-		select {
-		case <-parent.Done():
-			return
-		case <-ticker.C:
-		}
-	}
+// An older cursor could have missed a compacted deletion. Rebuild from the
+// same repeatable-read snapshot instead of merging an incomplete delta.
+func (c *cluster) needsFullSync(head int64) bool {
+	return head < c.cursor || c.tombstoneRevisions > 0 && head-c.cursor > c.tombstoneRevisions
 }

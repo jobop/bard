@@ -12,34 +12,31 @@ import (
 type scope struct{ trace, session, root string }
 type receiptIndex map[scope][]api.Observation
 
-func receipts(rows []api.Observation) receiptIndex {
-	idx := receiptIndex{}
-	dispatch := map[string]api.Observation{}
-	children := map[string]bool{}
-	for _, e := range rows {
-		switch e.Kind {
-		case "dispatch":
-			dispatch[e.Trace+"/"+e.Span] = e
-		case "open":
-			children[e.Trace+"/"+e.Parent] = true
-		}
+// A receipt must use the same caller and ordering scheme as its dispatch.
+// Older clients use explicit links with both counters set to zero.
+func validReceipt(d, r api.Observation) bool {
+	return d.Kind == "dispatch" && r.Kind == "receive" && d.Trace == r.Trace &&
+		d.Span == r.Parent && d.Session == r.Session && d.Harness == r.Harness &&
+		((d.Sequence == 0 && r.Sequence == 0) || (d.Sequence > 0 && r.Sequence > d.Sequence))
+}
+
+func (idx receiptIndex) add(d, r api.Observation) {
+	if r.Sequence == 0 || !validReceipt(d, r) {
+		return
 	}
-	for _, r := range rows {
-		if r.Kind != "receive" || r.Sequence == 0 {
-			continue
-		}
-		key := r.Trace + "/" + r.Parent
-		d := dispatch[key]
-		if !children[key] || d.Session != r.Session || d.Sequence <= 0 || r.Sequence <= d.Sequence {
-			continue
-		}
-		k := scope{d.Trace, d.Session, d.Parent}
-		idx[k] = append(idx[k], r)
-	}
+	k := scope{d.Trace, d.Session, d.Parent}
+	idx[k] = append(idx[k], r)
+}
+
+func (idx receiptIndex) sort() {
 	for _, list := range idx {
-		slices.SortFunc(list, func(a, b api.Observation) int { return cmp.Compare(b.Sequence, a.Sequence) })
+		slices.SortFunc(list, func(a, b api.Observation) int {
+			if a.Sequence != b.Sequence {
+				return cmp.Compare(b.Sequence, a.Sequence)
+			}
+			return cmp.Compare(a.Span, b.Span)
+		})
 	}
-	return idx
 }
 func (idx receiptIndex) before(d api.Observation) []string {
 	if d.Sequence == 0 {
