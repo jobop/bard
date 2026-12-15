@@ -1,0 +1,9 @@
+{
+  "name": "opencode",
+  "executable": "opencode",
+  "config": {"env":"XDG_CONFIG_HOME","base":".config","path":"opencode"},
+  "source": {"env":"XDG_DATA_HOME","base":".local/share","path":"opencode/opencode.db"},
+  "flag": "opencode-db",
+  "plugin": "plugins/bard.js",
+  "skill": "skills/bard/SKILL.md"
+}

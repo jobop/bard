@@ -1,0 +1,9 @@
+{
+  "name": "pi",
+  "executable": "pi",
+  "config": {"env":"PI_CODING_AGENT_DIR","base":".pi/agent"},
+  "source": {"env":"PI_CODING_AGENT_DIR","base":".pi/agent","path":"sessions"},
+  "flag": "pi-dir",
+  "plugin": "extensions/bard.js",
+  "skill": "skills/bard/SKILL.md"
+}

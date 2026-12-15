@@ -3,6 +3,7 @@ package api
 import (
 	"strings"
 
+	"github.com/jobop/bard/internal/harness"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -44,9 +45,7 @@ func (e Observation) Valid(node string) bool {
 	if !ValidID(e.Session) || !strings.HasPrefix(e.Session, node+"/") || len(e.Links) > MaxLinks {
 		return false
 	}
-	switch e.Harness {
-	case "dsh", "opencode", "pi":
-	default:
+	if _, ok := harness.Lookup(e.Harness); !ok {
 		return false
 	}
 	if _, err := trace.TraceIDFromHex(e.Trace); err != nil {

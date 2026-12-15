@@ -7,32 +7,32 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/jobop/bard/internal/harness"
 )
 
 type target struct {
 	name, root string
 	files      map[string]string
+	adapter    harness.Adapter
 }
 
 func targets(home string) []target {
-	dir := func(key, fallback string) string {
-		if value := os.Getenv(key); filepath.IsAbs(value) {
-			return filepath.Clean(value)
+	var list []target
+	for _, name := range harness.Names() {
+		a, _ := harness.Lookup(name)
+		files := map[string]string{a.Plugin: name + ".js", a.Skill: "SKILL.md"}
+		if a.Profile != "" {
+			files[a.Profile] = "profile"
 		}
-		return filepath.Join(home, fallback)
+		if a.Package != "" {
+			files[a.Package] = "package.json"
+		}
+		list = append(list, target{name, a.Config.Resolve(home), files, a})
 	}
-	return []target{
-		{"pi", dir("PI_CODING_AGENT_DIR", ".pi/agent"), map[string]string{"extensions/bard.js": "pi.js"}},
-		{"opencode", filepath.Join(dir("XDG_CONFIG_HOME", ".config"), "opencode"), map[string]string{"plugins/bard.js": "opencode.js"}},
-		{"dsh", dir("DSH_HOME", ".dsh"), map[string]string{
-			"profiles/headless/node_modules/bard-otel/dsh.js":       "dsh.js",
-			"profiles/headless/node_modules/bard-otel/package.json": "package.json",
-			"profiles/headless/cordis.patch.yml":                    "profile",
-		}},
-	}
+	return list
 }
 
 type receipt struct {
@@ -62,7 +62,9 @@ func regular(path string) ([]byte, error) {
 	}
 	return os.ReadFile(path)
 }
-func hash(b []byte) string  { return fmt.Sprintf("%x", sha256.Sum256(b)) }
+
+func hash(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
+
 func same(a, b []byte) bool { return (a == nil) == (b == nil) && bytes.Equal(a, b) }
 
 // State records file digests only. Destinations always come from the adapter.
@@ -78,8 +80,7 @@ func inspect(home string, t target, bundle map[string][]byte, remove, explicit b
 		return p, nil
 	}
 	if raw == nil && !explicit {
-		info, _ := os.Stat(t.root)
-		if _, err := exec.LookPath(t.name); err != nil && (info == nil || !info.IsDir()) {
+		if !t.adapter.Detected(home) {
 			p.Status = "not detected"
 			return p, nil
 		}
@@ -90,7 +91,7 @@ func inspect(home string, t target, bundle map[string][]byte, remove, explicit b
 			return p, fmt.Errorf("check installation record %s and configured root", state)
 		}
 	}
-	t.files["skills/bard/SKILL.md"] = "SKILL.md"
+
 	add := func(path string, old, new []byte) {
 		p.Changes = append(p.Changes, change{path, old, new})
 	}
@@ -124,7 +125,7 @@ func inspect(home string, t target, bundle map[string][]byte, remove, explicit b
 		}
 		next := bundle[key]
 		if key == "profile" {
-			next, err = profile(old)
+			next, err = t.adapter.Patch(old)
 			if err != nil {
 				return p, fmt.Errorf("%s: %w", path, err)
 			}
@@ -195,10 +196,11 @@ func Plans(names []string, remove bool) ([]Plan, error) {
 		plans = append(plans, plan)
 	}
 	if len(requested) > 0 {
-		return nil, fmt.Errorf("supported harnesses: pi opencode dsh")
+		return nil, fmt.Errorf("supported harnesses: %s", strings.Join(harness.Names(), " "))
 	}
 	return plans, nil
 }
+
 func (p Plan) Conflict() bool { return strings.HasPrefix(p.Status, "conflict:") }
 
 func write(c change) error {

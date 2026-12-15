@@ -3,6 +3,8 @@ package main
 import (
 	"path/filepath"
 	"testing"
+
+	"github.com/jobop/bard/internal/harness"
 )
 
 func TestLocalAndRemoteDefaults(t *testing.T) {
@@ -27,5 +29,16 @@ func TestLocalAndRemoteDefaults(t *testing.T) {
 	}
 	if _, err := quick("server", []string{"--listen", "127.0.0.1:8080"}); err == nil {
 		t.Fatal("implicit cleartext server")
+	}
+}
+
+func TestAdapterFlagsAreOptIn(t *testing.T) {
+	for _, name := range harness.Names() {
+		a, _ := harness.Lookup(name)
+		path := filepath.Join(t.TempDir(), "sessions")
+		c, err := quick("daemon", []string{"--server", "127.0.0.1:8080", "--listen", "127.0.0.1:0", "--" + a.Flag, path})
+		if err != nil || len(c.AutoPublish) != 1 || c.AutoPublish[name].Path != path {
+			t.Fatalf("%s: unexpected publication scope %v: %v", name, c.AutoPublish, err)
+		}
 	}
 }

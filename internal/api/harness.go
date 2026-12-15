@@ -4,25 +4,25 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+
+	"github.com/jobop/bard/internal/harness"
 )
 
 // Keep the legacy provider alias in sync during rolling upgrades.
-func normalizeHarness(harness, provider *string, version string) error {
-	if *harness == "" {
-		*harness = *provider
+func normalizeHarness(id, provider *string, version string) error {
+	if *id == "" {
+		*id = *provider
 	}
-	if *provider != "" && *provider != *harness {
+	if *provider != "" && *provider != *id {
 		return errors.New("conflicting harness and provider")
 	}
-	switch *harness {
-	case "dsh", "opencode", "pi":
-	default:
+	if _, ok := harness.Lookup(*id); !ok {
 		return errors.New("unsupported session harness")
 	}
 	if len(version) > 128 {
 		return errors.New("harnessVersion exceeds 128 bytes")
 	}
-	*provider = *harness
+	*provider = *id
 	return nil
 }
 

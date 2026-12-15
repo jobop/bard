@@ -130,3 +130,7 @@ bard topology
 确认上传成功，目录里该会话的 `retrieval` 为 `http`，`version` 与上传结果匹配，接续依赖的调用关系也已登记。在授权消费端执行 `bard fetch NODE/ALIAS`，核对返回路径中的内容。验证外部存储时使用空缓存，检查 `cached` 为 `false`。同一标识只提供最近一次成功上传的快照。归档也无法追回已被下载的材料。
 
 [自动发布](06-auto-publish.md) · [归档协议](02-transfer.md) · [网络与认证](08-trusted.md) · [MySQL 故障切换](04-cluster.md)
+
+## 扩展 Harness
+
+[适配器开发指南](../internal/harness/README.md)说明如何接入新的探测机制、插件、Skill 和 Session 来源。内置适配器随 Bard 一起构建。

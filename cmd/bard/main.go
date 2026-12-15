@@ -7,12 +7,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"github.com/jobop/bard/internal/api"
-	"github.com/jobop/bard/internal/archive"
-	"github.com/jobop/bard/internal/daemon"
-	"github.com/jobop/bard/internal/identity"
-	"github.com/jobop/bard/internal/provider"
-	"github.com/jobop/bard/internal/server"
 	"io"
 	"log"
 	"net"
@@ -23,6 +17,14 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/archive"
+	"github.com/jobop/bard/internal/daemon"
+	"github.com/jobop/bard/internal/harness"
+	"github.com/jobop/bard/internal/identity"
+	"github.com/jobop/bard/internal/provider"
+	"github.com/jobop/bard/internal/server"
 )
 
 func serve(mode, file, socket string, args []string, setupMode string) error {
@@ -275,10 +277,7 @@ func run() error {
 	case "upstream":
 		q.Current = flag.Arg(1)
 		if q.Current == "" {
-			q.Invocation = os.Getenv("DSH_BARD_INVOCATION")
-			if q.Invocation == "" {
-				q.Invocation = os.Getenv("BARD_INVOCATION")
-			}
+			q.Invocation = harness.Invocation()
 			if q.Invocation == "" {
 				q.Current = os.Getenv("BARD_SESSION")
 			}
@@ -318,6 +317,7 @@ func run() error {
 	}
 	return json.NewEncoder(os.Stdout).Encode(result)
 }
+
 func main() {
 	if e := run(); e != nil {
 		json.NewEncoder(os.Stderr).Encode(map[string]string{"error": e.Error()})

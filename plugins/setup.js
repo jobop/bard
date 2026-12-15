@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isSeq, parseDocument } from 'yaml'
 
 const dist = dirname(fileURLToPath(import.meta.url))
 const read = name => readFileSync(join(dist, name), 'utf8')
 const yamlEntry = '- insert:\n    - id: bard-otel\n      name: bard-otel\n'
-const usage = 'Usage: bard-setup pi | opencode | dsh [profile]'
+const usage = 'Usage: bard-setup ' + BARD_ADAPTERS.map(a => a.name + (a.profile ? ' [profile]' : '')).join(' | ')
 const home = homedir()
 const env = process.env
 
@@ -42,25 +42,21 @@ function patchProfile(path, original = '') {
 }
 
 function install(target, profile = 'headless') {
-  let root, plugin, patch
+  const a = BARD_ADAPTERS.find(item => item.name === target)
+  const base = env[a.config.env]
+  const root = join(base && isAbsolute(base) ? base : join(home, a.config.base), a.config.path || '')
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(profile)) throw new Error('Invalid profile')
+  const resolve = path => join(root, path.replace('profiles/headless/', 'profiles/' + profile + '/'))
+  const plugin = resolve(a.plugin)
+  const patch = a.profile && resolve(a.profile)
   const files = new Map()
-  if (target === 'pi') {
-    root = env.PI_CODING_AGENT_DIR || join(home, '.pi', 'agent')
-    plugin = join(root, 'extensions', 'bard.js')
-  } else if (target === 'opencode') {
-    root = join(env.XDG_CONFIG_HOME || join(home, '.config'), 'opencode')
-    plugin = join(root, 'plugins', 'bard.js')
-  } else {
-    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(profile)) throw new Error('Invalid dsh profile')
-    root = env.DSH_HOME || join(home, '.dsh')
-    const dir = join(root, 'profiles', profile)
-    plugin = join(dir, 'node_modules', 'bard-otel', 'dsh.js')
-    const { name, version, type, main } = JSON.parse(read('package.json'))
-    files.set(join(dirname(plugin), 'package.json'), JSON.stringify({ name, version, type, main, engines: { dsh: '*' } }))
-    patch = join(dir, 'cordis.patch.yml')
+  if (a.package) {
+    const { name, version, type, main, engines } = JSON.parse(read('package.json'))
+    delete engines.node
+    files.set(resolve(a.package), JSON.stringify({ name, version, type, main, engines }))
   }
   files.set(plugin, read(target + '.js'))
-  files.set(join(root, 'skills', 'bard', 'SKILL.md'), read('SKILL.md'))
+  files.set(resolve(a.skill), read('SKILL.md'))
   const original = patch && existing(patch)
   const next = patch && patchProfile(patch, original)
   // Validate every destination before writing any files.
@@ -82,15 +78,15 @@ function install(target, profile = 'headless') {
     renameSync(tmp, patch)
   }
   console.log('Bard plugin: ' + plugin)
-  console.log('Bard skill: ' + join(root, 'skills', 'bard', 'SKILL.md'))
+  console.log('Bard skill: ' + resolve(a.skill))
   if (patch) console.log('Bard profile: ' + patch)
   console.log('Start the Bard daemon before starting or restarting ' + target + '.')
 }
 
 try {
   const [target, profile, ...rest] = process.argv.slice(2)
-  if (!['pi', 'dsh', 'opencode'].includes(target) || rest.length ||
-      (profile !== undefined && target !== 'dsh')) throw new Error(usage)
+  const adapter = BARD_ADAPTERS.find(a => a.name === target)
+  if (!adapter || rest.length || (profile !== undefined && !adapter.profile)) throw new Error(usage)
   install(target, profile)
 } catch (err) {
   console.error(err.message)

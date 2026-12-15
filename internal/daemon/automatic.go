@@ -7,6 +7,7 @@ import (
 
 	"github.com/jobop/bard/internal/api"
 	"github.com/jobop/bard/internal/discovery"
+	"github.com/jobop/bard/internal/harness"
 	"github.com/jobop/bard/internal/provider"
 )
 
@@ -14,12 +15,13 @@ type automatic struct {
 	binding discovery.Binding
 	source  api.Source
 	path    string
-	wal     os.FileInfo
+	sidecar os.FileInfo
 }
 
 func (a *automatic) read() ([]byte, api.Meta, error) {
 	return provider.Automatic(a.binding.Harness, a.binding.NativeID, a.path, a.source)
 }
+
 func sameFile(a, b os.FileInfo) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
@@ -52,10 +54,10 @@ func (l *library) refreshAuto(bindings []discovery.Binding) bool {
 		if err != nil || !info.Mode().IsRegular() {
 			continue
 		}
-		if b.Harness == "opencode" {
-			a.wal, _ = os.Stat(a.path + "-wal")
+		if adapter, ok := harness.Lookup(b.Harness); ok && adapter.Sidecar != nil {
+			a.sidecar, _ = os.Stat(adapter.Sidecar(a.path))
 		}
-		if old != nil && sameFile(info, old.info) && sameFile(a.wal, old.auto.wal) {
+		if old != nil && sameFile(info, old.info) && sameFile(a.sidecar, old.auto.sidecar) {
 			active[id] = true
 			continue
 		}

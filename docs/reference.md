@@ -130,3 +130,7 @@ bard topology
 Check the upload exit code, confirm `retrieval` is `http`, compare the directory's `version` with the upload result and verify the required calls are present. On an authorized consumer, run `bard fetch NODE/ALIAS` and inspect the returned file. Use a fresh cache and confirm `cached` is `false` when testing remote storage. Only the latest successful snapshot is served for an ID. Revocation cannot recall downloaded copies.
 
 [Automatic publication](06-auto-publish.md) · [Archive protocol](02-transfer.md) · [Network and authentication](08-trusted.md) · [MySQL failover](04-cluster.md)
+
+## Add a harness
+
+The [adapter guide](../internal/harness/README.md) covers detection, plugin and Skill installation, and session sources. Built-in adapters ship with the Bard executable.

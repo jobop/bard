@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/jobop/bard/internal/harness"
 )
 
 func sandbox(t *testing.T) string {
@@ -26,6 +28,7 @@ func getPlan(t *testing.T, name string, remove bool) Plan {
 	}
 	return plans[0]
 }
+
 func put(t *testing.T, path string, data []byte) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
@@ -35,6 +38,7 @@ func put(t *testing.T, path string, data []byte) {
 		t.Fatal(err)
 	}
 }
+
 func check(t *testing.T, path string, want []byte) {
 	t.Helper()
 	got, err := regular(path)
@@ -42,6 +46,7 @@ func check(t *testing.T, path string, want []byte) {
 		t.Fatalf("unexpected file state: %s: %v", path, err)
 	}
 }
+
 func TestDetectAndReconcile(t *testing.T) {
 	home := sandbox(t)
 	put(t, filepath.Join(home, "pi"), nil)
@@ -51,10 +56,17 @@ func TestDetectAndReconcile(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "conf"))
 	put(t, filepath.Join(home, "conf", "opencode", "config"), nil)
 	plans, err := Plans(nil, false)
-	if err != nil || plans[0].Status != "install" || plans[1].Status != "install" || plans[2].Status != "not detected" {
+	status := map[string]string{}
+	for _, plan := range plans {
+		status[plan.Name] = plan.Status
+	}
+	if err != nil || status["pi"] != "install" || status["opencode"] != "install" || status["dsh"] != "not detected" {
 		t.Fatalf("detection: %v %v", plans, err)
 	}
-	for _, p := range plans[:2] {
+	for _, p := range plans {
+		if p.Status != "install" {
+			continue
+		}
 		if err := p.Apply(); err != nil {
 			t.Fatal(err)
 		}
@@ -78,6 +90,7 @@ func TestDetectAndReconcile(t *testing.T) {
 		}
 	}
 }
+
 func TestProfileRoundtrip(t *testing.T) {
 	for _, input := range []string{"", "# Comments\n[]\n", "- id: my-plugin\n  disabled: !!js \"true\""} {
 		home := sandbox(t)
@@ -97,13 +110,16 @@ func TestProfileRoundtrip(t *testing.T) {
 		check(t, patch+".before-bard", nil)
 	}
 }
+
 func TestRefuseProfileConflict(t *testing.T) {
 	for _, s := range []string{"[invalid", "configuration: {}", "- insert:\n    - id: bard-otel\n      name: something-else\n", "- id: settings\n---\n[]"} {
-		if _, err := profile([]byte(s)); err == nil {
+		a, _ := harness.Lookup("dsh")
+		if _, err := a.Patch([]byte(s)); err == nil {
 			t.Fatalf("accepted %q", s)
 		}
 	}
 }
+
 func TestOwnershipAndRollback(t *testing.T) {
 	home := sandbox(t)
 	bundle, err := assets()
@@ -132,6 +148,7 @@ func TestOwnershipAndRollback(t *testing.T) {
 	check(t, skill, nil)
 	check(t, last, []byte("concurrent"))
 }
+
 func TestEmbeddedSkill(t *testing.T) {
 	b, err := assets()
 	if err != nil {

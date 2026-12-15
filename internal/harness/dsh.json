@@ -1,0 +1,12 @@
+{
+  "name": "dsh",
+  "invocationEnv": "DSH_BARD_INVOCATION",
+  "executable": "dsh",
+  "config": {"env":"DSH_HOME","base":".dsh"},
+  "source": {"env":"DSH_HOME","base":".dsh","path":"sessions"},
+  "flag": "dsh-dir",
+  "plugin": "profiles/headless/node_modules/bard-otel/dsh.js",
+  "skill": "skills/bard/SKILL.md",
+  "profile": "profiles/headless/cordis.patch.yml",
+  "package": "profiles/headless/node_modules/bard-otel/package.json"
+}

@@ -7,10 +7,12 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/jobop/bard/internal/harness"
 )
 
 const Files = "/v2/sessions/"
-const MaxFile = 64 << 20
+const MaxFile = harness.MaxFile
 
 var Version = regexp.MustCompile("^[a-f0-9]{64}$")
 
@@ -23,6 +25,7 @@ type Publication struct {
 func ValidDescription(s string) bool {
 	return utf8.ValidString(s) && len(s) <= 256 && strings.IndexFunc(s, unicode.IsControl) < 0
 }
+
 func (m Meta) Valid() bool {
 	if !ValidDescription(m.Description) {
 		return false
@@ -38,20 +41,8 @@ func (m Meta) Valid() bool {
 			return false
 		}
 	}
-	switch m.Format {
-	case "", "visible-json":
-	case "native-json":
-		if m.Provider != "opencode" {
-			return false
-		}
-	case "native-jsonl":
-		if m.Provider == "opencode" {
-			return false
-		}
-	default:
-		return false
-	}
-	return true
+	a, _ := harness.Lookup(m.Harness)
+	return m.Format == "" || m.Format == "visible-json" || m.Format == a.Format
 }
 
 // SendFile must only be called after authorizing the requesting node.

@@ -1,10 +1,11 @@
-import './build.js'
+import { adapters, entries } from './build.js'
 import { build } from 'esbuild'
 import { execFileSync } from 'node:child_process'
 import { chmodSync, copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 
 await build({
   entryPoints: ['setup.js'],
+  define: { BARD_ADAPTERS: JSON.stringify(adapters) },
   bundle: true,
   platform: 'node',
   format: 'esm',
@@ -21,7 +22,7 @@ const notices = Object.entries(lock.packages)
 writeFileSync('dist/THIRD_PARTY.txt', notices.join('\n\n'))
 const pkg = JSON.parse(readFileSync('dist/package.json', 'utf8'))
 pkg.bin = { 'bard-setup': 'setup.js' }
-pkg.files = ['pi.js', 'opencode.js', 'dsh.js', 'setup.js', 'SKILL.md', 'THIRD_PARTY.txt']
+pkg.files = [...entries, 'setup.js', 'SKILL.md', 'THIRD_PARTY.txt']
 pkg.engines.node = '>=22'
 writeFileSync('dist/package.json', JSON.stringify(pkg, null, 2) + '\n')
 execFileSync('npm', ['pack', './dist', '--ignore-scripts'], { stdio: 'inherit' })

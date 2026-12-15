@@ -1,7 +1,19 @@
 import { build } from 'esbuild'
-import { writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+
+// Share the source of installation paths with the Go daemon.
+const root = '../internal/harness'
+export const adapters = readdirSync(root).filter(file => file.endsWith('.json')).sort().map(file => {
+  const manifest = JSON.parse(readFileSync(root + '/' + file, 'utf8'))
+  if (file !== manifest.name + '.json' || !/^[a-z][a-z0-9-]*$/.test(manifest.name)) {
+    throw new Error('Invalid harness manifest: ' + file)
+  }
+  return manifest
+})
+export const entries = adapters.map(a => a.name + '.js')
+
 await build({
-  entryPoints: ['opencode.js', 'pi.js', 'dsh.js'],
+  entryPoints: entries,
   bundle: true,
   platform: 'node',
   format: 'esm',

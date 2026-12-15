@@ -10,3 +10,5 @@
 /plugins/dist/
 !/plugins/package.json
 !/plugins/package-lock.json
+
+!/internal/harness/*.json

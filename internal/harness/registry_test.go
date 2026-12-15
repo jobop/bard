@@ -1,0 +1,57 @@
+package harness
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestManifestsHaveAdapters(t *testing.T) {
+	files, err := manifests.ReadDir(".")
+	if err != nil || len(files) != len(Names()) {
+		t.Fatalf("manifests %v, adapters %v, error %v", files, Names(), err)
+	}
+	for _, file := range files {
+		name := strings.TrimSuffix(file.Name(), ".json")
+		if _, ok := Lookup(name); !ok {
+			t.Fatalf("missing adapter for %s", file.Name())
+		}
+	}
+}
+
+func TestRejectConflictingIntegrations(t *testing.T) {
+	base, _ := Lookup("pi")
+	base.Name, base.Flag = "fixture", "fixture-dir"
+	if err := validate(base); err != nil {
+		t.Fatal(err)
+	}
+	for _, edit := range []func(*Adapter){
+		func(a *Adapter) { a.Name = "pi" },
+		func(a *Adapter) { a.Flag = "pi-dir" },
+		func(a *Adapter) { a.Skill = a.Plugin },
+		func(a *Adapter) { a.Plugin = "../escape.js" },
+		func(a *Adapter) { a.Source.Path = "/outside" },
+		func(a *Adapter) { a.Verify = nil },
+		func(a *Adapter) { a.Native = nil },
+	} {
+		a := base
+		edit(&a)
+		if validate(a) == nil {
+			t.Errorf("invalid manifest accepted: %+v", a.Manifest)
+		}
+	}
+}
+
+func TestLocationAndCustomProbe(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FIXTURE_HOME", "relative")
+	a := Adapter{Manifest: Manifest{Config: Location{Env: "FIXTURE_HOME", Base: ".agent", Path: "config"}}}
+	a.Probe = func(root string) bool { return root == filepath.Join(home, ".agent/config") }
+	if !a.Detected(home) {
+		t.Fatal("relative override escaped the default root")
+	}
+	t.Setenv("FIXTURE_HOME", filepath.Join(home, "other"))
+	if a.Detected(home) {
+		t.Fatal("custom probe ignored an absolute location")
+	}
+}

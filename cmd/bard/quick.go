@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/harness"
 )
 
 // Called only after binding the private Unix socket. Its path identifies a
@@ -72,7 +73,9 @@ func quick(mode string, args []string) (api.Config, error) {
 	}
 	paths := map[string]*string{}
 	if mode == "daemon" {
-		for h, name := range map[string]string{"pi": "pi-dir", "dsh": "dsh-dir", "opencode": "opencode-db"} {
+		for _, h := range harness.Names() {
+			a, _ := harness.Lookup(h)
+			name := a.Flag
 			paths[h] = f.String(name, "", "explicitly share visible text from "+h)
 		}
 	}
@@ -128,16 +131,11 @@ func localDefaults() (api.Config, error) {
 	if err != nil {
 		return api.Config{}, err
 	}
-	root := func(key, fallback string) string {
-		if dir := os.Getenv(key); filepath.IsAbs(dir) {
-			return dir
-		}
-		return filepath.Join(home, fallback)
+	sources := map[string]api.Source{}
+	for _, name := range harness.Names() {
+		a, _ := harness.Lookup(name)
+		sources[name] = api.Source{Path: a.Source.Resolve(home)}
 	}
 	return api.Config{Auth: api.Auth{Mode: "none"}, Topic: "default", Server: "localhost:0", Advertise: "localhost:0",
-		OTLPListen: "127.0.0.1:19438", SyncSeconds: 1, AutoPublish: map[string]api.Source{
-			"dsh":      {Path: filepath.Join(root("DSH_HOME", ".dsh"), "sessions")},
-			"pi":       {Path: filepath.Join(root("PI_CODING_AGENT_DIR", ".pi/agent"), "sessions")},
-			"opencode": {Path: filepath.Join(root("XDG_DATA_HOME", ".local/share"), "opencode", "opencode.db")},
-		}}, nil
+		OTLPListen: "127.0.0.1:19438", SyncSeconds: 1, AutoPublish: sources}, nil
 }

@@ -1,58 +1,14 @@
 package provider
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
-	"github.com/jobop/bard/internal/api"
-	"github.com/klauspost/compress/zstd"
 	"io"
 	"os"
-	"strings"
+
+	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/harness"
 )
 
-type message struct {
-	Role    string
-	Content json.RawMessage
-}
-type block struct {
-	Type, Text         string
-	Synthetic, Ignored bool
-}
-type emit func(string, string)
-
-func (m message) write(add emit) {
-	var text string
-	if json.Unmarshal(m.Content, &text) == nil {
-		add(m.Role, text)
-		return
-	}
-	var parts []block
-	if json.Unmarshal(m.Content, &parts) == nil {
-		writeParts(m.Role, parts, add)
-	}
-}
-func writeParts(role string, parts []block, add emit) {
-	for _, p := range parts {
-		if p.Type == "text" && !p.Synthetic && !p.Ignored {
-			add(role, p.Text)
-		}
-	}
-}
-func lines(raw []byte, fn func([]byte) error) error {
-	for {
-		row, rest, ok := bytes.Cut(raw, []byte("\n"))
-		if !ok {
-			return nil
-		}
-		raw = rest
-		if len(bytes.TrimSpace(row)) != 0 {
-			if e := fn(row); e != nil {
-				return e
-			}
-		}
-	}
-}
 func rawFile(s api.Spec) ([]byte, error) {
 	f, e := os.Open(s.Path)
 	if e != nil {
@@ -61,20 +17,25 @@ func rawFile(s api.Spec) ([]byte, error) {
 	defer f.Close()
 	return readFile(s, f)
 }
+
 func readFile(s api.Spec, f *os.File) ([]byte, error) {
-	const max = 64 << 20
+	const max = api.MaxFile
 	info, e := f.Stat()
 	if e != nil || !info.Mode().IsRegular() || info.Size() > max {
 		return nil, fmt.Errorf("expected regular file up to 64 MiB")
 	}
 	var input io.Reader = f
-	if s.Provider == "dsh" && strings.HasSuffix(s.Path, ".zstd") {
-		z, e := zstd.NewReader(f, zstd.WithDecoderMaxMemory(max), zstd.WithDecoderConcurrency(1))
-		if e != nil {
-			return nil, e
+	a, ok := harness.Lookup(s.Provider)
+	if !ok {
+		return nil, fmt.Errorf("unsupported session harness")
+	}
+	if a.Open != nil {
+		r, err := a.Open(s.Path, f)
+		if err != nil {
+			return nil, err
 		}
-		defer z.Close()
-		input = z
+		defer r.Close()
+		input = r
 	}
 	raw, e := io.ReadAll(io.LimitReader(input, max+1))
 	if e != nil {
@@ -85,6 +46,7 @@ func readFile(s api.Spec, f *os.File) ([]byte, error) {
 	}
 	return raw, nil
 }
+
 func Load(s api.Spec) ([]api.Record, error) {
 	if err := s.Normalize(); err != nil {
 		return nil, err
@@ -95,14 +57,15 @@ func Load(s api.Spec) ([]api.Record, error) {
 	}
 	return parseRecords(s, raw)
 }
+
 func parseRecords(s api.Spec, raw []byte) ([]api.Record, error) {
-	parse := map[string]func([]byte, emit) error{"pi": pi, "dsh": dsh, "opencode": opencode}[s.Provider]
-	if parse == nil {
+	a, ok := harness.Lookup(s.Provider)
+	if !ok {
 		return nil, fmt.Errorf("invalid provider")
 	}
 	var records []api.Record
 	i := 0
-	e := parse(raw, func(role, text string) {
+	e := a.Parse(raw, func(role, text string) {
 		if role != "user" && role != "assistant" {
 			return
 		}
