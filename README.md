@@ -10,7 +10,7 @@ English · [简体中文](README.zh-CN.md)
 [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-43853d)](plugins/package.json)
 [![OpenTelemetry](https://img.shields.io/badge/Tracing-OpenTelemetry-425980)](docs/05-otel.md)
 
-[Quick start](#quick-start) · [Examples](samples/README.md) · [Paper](book/en/README.md) · [PDF](docs/editions/bard-en-v4.pdf) · [Contributing](#contributing)
+[Quick start](#quick-start) · [Reference](docs/reference.md) · [Examples](samples/README.md) · [Paper](book/en/README.md) · [PDF](docs/editions/bard-en-v5.pdf) · [Contributing](#contributing)
 
 </div>
 
@@ -65,6 +65,8 @@ Start the directory service in the first terminal and leave it running.
 bard server --auth none --listen 127.0.0.1:8080
 ```
 
+A single server keeps live registrations and topology in memory and needs no external database. Online daemons register again after a restart. A local `--catalog` file can preserve archive references. [Multiple server replicas](docs/reference.md) share directory metadata through MySQL. Session content stays on the source host or in the archive.
+
 This configuration uses unauthenticated HTTP. Use it only on a trusted single-user machine. For multiple hosts, review [network and access settings](docs/08-trusted.md) first.
 
 #### 2. Start the daemon on the harness host
@@ -106,10 +108,9 @@ bard topology
 | Goal | Start here |
 | --- | --- |
 | Understand the design | [English paper](book/en/README.md) · [中文论文](book/zh/README.md) · [Downloads](book/README.md) |
-| Review the experiments | [Retry rules](book/en/handoff-study.md) · [11 patterns](book/en/topology-study.md) · [Large sessions](book/en/window-study.md) |
 | Explore the protocols | [Discovery](docs/01-topology.md) · [Transfer](docs/02-transfer.md) · [Agent CLI](docs/03-agent.md) |
 | Deploy across machines | [Local and trusted modes](docs/08-trusted.md) · [Archive before teardown](docs/06-auto-publish.md) · [MySQL cluster](docs/04-cluster.md) |
-| Configure and upgrade | [Operations guide](docs/09-operations.md) · [Runtime discovery](docs/05-otel.md) |
+| Configure and upgrade | [Reference](docs/reference.md) · [Operations guide](docs/09-operations.md) · [Runtime discovery](docs/05-otel.md) |
 
 The paper is bilingual. Detailed operations guides and sample instructions are in Chinese.
 
@@ -124,7 +125,7 @@ go test -race ./...
 bash samples/run.sh serial swarm
 ```
 
-For paper edits, update the paired Markdown chapters in [book/en](book/en) and [book/zh](book/zh) and keep [SUMMARY.md](book/SUMMARY.md) in sync. [GitBook Git Sync](.gitbook.yaml) reads the book from `book/` on `main`. The [PDF and HTML editions](docs/editions) are versioned snapshots.
+Keep the single-page [English](book/en/README.md) and [Chinese](book/zh/README.md) papers in sync. [GitBook Git Sync](.gitbook.yaml) reads the book from `book/` on `main`. The [PDF and HTML editions](docs/editions) are versioned snapshots.
 
 ### Publishing a release
 

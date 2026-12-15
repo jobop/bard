@@ -10,7 +10,7 @@
 [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-43853d)](plugins/package.json)
 [![OpenTelemetry](https://img.shields.io/badge/Tracing-OpenTelemetry-425980)](docs/05-otel.md)
 
-[快速开始](#快速开始) · [协作样例](samples/README.md) · [中文论文](book/zh/README.md) · [PDF](docs/editions/bard-zh-v4.pdf) · [参与贡献](#参与贡献)
+[快速开始](#快速开始) · [配置参考](docs/reference.zh-CN.md) · [协作样例](samples/README.md) · [中文论文](book/zh/README.md) · [PDF](docs/editions/bard-zh-v5.pdf) · [参与贡献](#参与贡献)
 
 </div>
 
@@ -65,6 +65,8 @@ bard daemon
 bard server --auth none --listen 127.0.0.1:8080
 ```
 
+单个 Server 默认把在线注册信息和拓扑放在内存中，无需外接数据库。重启后，在线 Daemon 会重新注册。需要保留归档索引时，可用 `--catalog` 指定本地文件。[多副本部署](docs/reference.zh-CN.md)使用 MySQL 共享目录元数据，Session 正文仍保存在源节点或归档服务中。
+
 此配置使用明文 HTTP 且无认证，仅限可信单用户环境。跨机部署请先阅读[网络与访问配置](docs/08-trusted.md)。
 
 #### 2. 启动 Harness 所在机器上的 Daemon
@@ -106,10 +108,9 @@ bard topology
 | 目标 | 阅读入口 |
 | --- | --- |
 | 理解设计 | [中文论文](book/zh/README.md) · [English paper](book/en/README.md) · [双语下载](book/README.md) |
-| 查看实验 | [重试规则](book/zh/handoff-study.md) · [11 种协作形态](book/zh/topology-study.md) · [大文件与窗口](book/zh/window-study.md) |
 | 了解协议 | [拓扑发现](docs/01-topology.md) · [快照传输](docs/02-transfer.md) · [Agent CLI](docs/03-agent.md) |
 | 跨机部署 | [本机与可信网络](docs/08-trusted.md) · [沙箱销毁前归档](docs/06-auto-publish.md) · [MySQL 集群](docs/04-cluster.md) |
-| 配置与升级 | [操作指南](docs/09-operations.md) · [运行时发现](docs/05-otel.md) |
+| 配置与升级 | [配置参考](docs/reference.zh-CN.md) · [操作指南](docs/09-operations.md) · [运行时发现](docs/05-otel.md) |
 
 ## 参与贡献
 
@@ -122,7 +123,7 @@ go test -race ./...
 bash samples/run.sh serial swarm
 ```
 
-论文按对应章节维护在 [book/zh](book/zh) 和 [book/en](book/en)，调整目录时请同步更新 [SUMMARY.md](book/SUMMARY.md)。[GitBook Git Sync 配置](.gitbook.yaml)指向 `book/`，连接时选择 `main` 分支。[PDF 和 HTML](docs/editions) 按版本保存。
+论文的[中文全文](book/zh/README.md)和[英文全文](book/en/README.md)各自维护在一个 Markdown 文件中，修改时请同步两个版本。[GitBook Git Sync 配置](.gitbook.yaml)指向 `book/`，连接时选择 `main` 分支。[PDF 和 HTML](docs/editions) 按版本保存。
 
 ### 发布版本
 

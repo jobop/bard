@@ -1,0 +1,1746 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Multi-Agent 上下文管理设计思路</title><style>*{box-sizing:border-box}
+:root{background:#eef3f4;color:#20394a;font:17px/1.85 'Noto Sans CJK SC','PingFang SC',sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+:root[lang=en]{font:18px/1.68 'Liberation Sans',Arial,sans-serif}
+body{margin:0}
+main{max-width:894px;margin:30px auto;background:white;padding:52px 72px;overflow-wrap:anywhere}
+main:before{content:'BARD     /     RESEARCH                                      05';white-space:pre;display:block;color:#13746b;font:bold 12px/2 Arial;letter-spacing:2px;border-bottom:1px solid #9cbdbb;padding-bottom:7px}
+h1,h2,h3,p,ul,figure,blockquote,table,nav{margin:0}
+h1{font:700 1.73em/1.42 'Noto Serif CJK SC',serif;color:#12354a;padding:1.2em 0 .62em}
+:lang(en) h1{font-family:'Liberation Serif',Georgia,serif;line-height:1.2}
+h1#c0{font-size:2.04em;padding:.9em 0 .2em}
+#c0+p{color:#0c6f65;font-size:1.2em;line-height:1.5;padding-bottom:1em}
+h2{font-size:1.27em;line-height:1.5;color:#08675e;padding:1.1em 0 .55em}
+h3{font-size:1.05em;color:#16394f;padding:.82em 0 .4em}
+p{padding-bottom:.68em}
+ul{padding:0 0 .82em 1.6em}
+li::marker{color:#0e7b70}
+a{color:#09695e;text-decoration:underline;text-decoration-color:#a3cbc6;text-underline-offset:3px}
+.part{font-size:.95em;color:#09695e;margin-top:34px;padding:8px 0;border-top:3px solid #167c71;font-weight:bold;letter-spacing:.1em}
+.part+h1{padding-top:.45em}
+blockquote{background:#eff7f5;color:#0d5f5a;border-left:3px solid #16786c;margin:.25em 0 .8em;padding:.6em 1em;font:1.08em/1.55 'DejaVu Serif', 'Noto Sans CJK SC',serif}
+blockquote p{padding:0}
+figure{padding:10px 0 20px;text-align:center}
+svg{display:block;max-width:100%;height:auto;margin:auto}
+figcaption{font-size:.84em;color:#456271;line-height:1.48;padding-top:7px}
+table{font-size:.91em;border-spacing:0;line-height:1.56;width:100%;margin:5px 0 19px;font-variant-numeric:tabular-nums}
+td,th{text-align:left;border-bottom:1px solid #d0dfe3;padding:.56em .83em}
+th{background:#193e54;color:white}
+tr:nth-child(even){background:#f4f8f9}
+td:first-child{color:#163f53;font-weight:bold}
+table:has(th:nth-child(4)) :is(td,th):not(:first-child){text-align:center}
+nav{border-top:1px solid #b8cecd;border-bottom:1px solid #b8cecd;padding:1em 0;line-height:1.5;margin:.5em 0 1em}
+nav a,nav b{display:block}nav a{font-size:.9em;padding:.2em 0;text-decoration:none}nav b{padding:.6em 0}
+@media screen and (max-width:740px){
+ main{padding:20px 5vw;margin:0;font-size:16px}
+ h1,h1#c0{font-size:1.53em}
+ h2{font-size:1.19em}
+ table{font-size:13px}
+ td,th{padding:.45em .3em}
+ main:before{white-space:normal}
+ figure{overflow-x:auto}
+ svg{max-width:none;width:100%;min-width: min(100%, 360px)}
+}
+@page{size:A4;margin:0}
+@media print{
+ :root{font-size:11pt;line-height:1.74;background:white}
+ :root[lang=en]{font-size:11.4pt;line-height:1.46}
+ main{padding:0;margin:0;width:172mm}
+ main:before{display:none}
+ section{width:210mm;height:296.85mm;break-after:page;position:relative;padding:0 19mm;overflow:hidden}
+ section:last-child{break-after:auto}
+ header,footer{color:#486371;font:9pt/1.4 'Liberation Sans','Noto Sans CJK SC',sans-serif;display:flex;justify-content:space-between;align-items:center;position:absolute;left:19mm;right:19mm}
+ header{top:11mm;border-bottom:1px solid #9ab9ba;padding-bottom:2.6mm;letter-spacing:.07em}
+ header a{font-weight:700;letter-spacing:.16em;text-decoration:none}
+ footer{bottom:10mm;border-top:1px solid #b6cdcf;padding-top:2.6mm}
+ footer b{color:#076d65}
+ article{position:absolute;left:19mm;right:19mm;top:23mm}
+ article,main{display:flex;flex-direction:column;align-items:stretch}
+ article>*{flex-shrink:0}
+ h1{font-size:1.55em;padding:.76em 0 .55em}
+ h1#c0{font-size:1.94em;padding:.46em 0 .2em}
+ h2{font-size:1.23em;padding:.75em 0 .36em}
+ h3{padding:.63em 0 .4em}
+ .part{margin-top:0;padding:6px 0 0;border:none}
+ p{padding-bottom:.54em}
+ li{padding:1px 0}
+ ul{padding-bottom:.6em}
+ table{margin-bottom:12px;line-height:1.42;font-size:.9em}
+ td,th{padding:.44em .75em}
+ figure{padding:6px 0 12px}
+ figure svg{max-width:93%;max-height:260px;width:auto;height:auto}
+ figure figcaption{font-size:.82em;padding-top:5px}
+ nav{margin:8px 0 0;padding:10px 0;line-height:1.3;font-size:.89em}
+ nav a{padding:2px 0}
+ nav b{padding:4px 0}
+ nav div{margin:0 0 7px}
+ nav div:last-child{margin-bottom:0}
+}
+@media screen{
+  figure svg{cursor:zoom-in}
+  dialog{border:0;border-radius:12px;color:#18384d;background:white;max-width:95vw;max-height:90vh;padding:12px}
+  dialog::backdrop{background:rgba(12,32,46,.76)}
+  dialog button{margin-bottom:12px;background:#16435b;border:none;font-size:16px;color:white;padding:7px 18px;border-radius:5px}
+  dialog svg{max-width:none;width:clamp(670px,85vw,1160px);height:auto}
+  .zoom{overflow:auto}
+}
+@media print{dialog{display:none}}
+</style></head><body><main><h1 id="c0">Multi-Agent 上下文管理设计思路</h1>
+<p><strong>集中调度下的证据发现与按需回读</strong></p>
+<h2>摘要</h2>
+<p>多智能体系统将工作分配给不同的执行者，同时也将完成任务所需的知识、决策依据和执行历史分散在不同的会话中。随着协作规模扩大，如何在保持各个 Agent 独立性的同时，实现上下文的有效传递，成为影响系统运行质量的重要问题。</p>
+<p>本文从协作架构、通信实现、传递内容和上下文管理四个维度分析这一问题，提出将协作指令与会话数据分离的设计思路。通过运行时发现协作关系，让各个 Agent 独立维护原生会话，由消费方根据当前任务按需获取上游证据，并复用自身 Harness 的上下文管理能力。</p>
+<p>基于这一思路，本文设计并实现了 Bard 原型系统，通过多种协作拓扑、跨 Harness 接续及大上下文读取实验，验证该方案的可行性，并讨论其适用范围与局限性。</p>
+<p><strong>关键词</strong>　Multi-Agent、上下文管理、Session、Happens-Before、OpenTelemetry、Harness</p>
+<h2 id="intro">引言</h2>
+<p>在同一台机器上同时使用 Codex 和 Claude Code 时，有一个很有意思的现象。</p>
+<p>当 Codex 执行任务到一半，模型额度耗尽，可以让 Claude Code 在获得授权后找到 Codex 刚才的 Session，读取之前的工作记录，对照当前工作区的状态，继续完成剩余任务。</p>
+<p>反过来也一样。</p>
+<p>在实际使用中，这种方式往往能够比较顺利地完成工作接续。</p>
+<p>值得注意的是，Codex 停止工作时，甚至可能没有来得及生成任何交接摘要。</p>
+<p>接手方仅凭之前的原始记录，以及工作区中已经发生的变化，就有机会恢复任务背景、理解此前的判断，并继续工作。</p>
+<p>这是日常使用中的经验观察。两款工具本身没有原生互通能力，这种接续方式也尚未经过严格的对照实验。</p>
+<p>但它引出了一个值得研究的问题。</p>
+<p>如果两个原本相互独立的 Agent，仅仅通过读取彼此的 Session 就能够完成工作接续，那么在一个经过专门设计的 Multi-Agent 系统中，是否可以利用这种能力重新设计上下文的传递方式？</p>
+<p>传统的 Multi-Agent 协作通常要求上游 Agent 在完成任务后，对自己的工作进行总结，将必要的信息传递给下游 Agent。</p>
+<p>这种方式符合人类组织中的协作习惯。</p>
+<p>然而，LLM 与人类之间存在一个重要差异。Agent 的工作过程通常已经被运行环境记录下来，其中包含用户要求、推理过程中形成的判断、工具调用、执行结果以及生成的产物。</p>
+<p>这些信息本身就构成了一份可以再次利用的上下文。</p>
+<p>如果原始记录已经存在，并且能够被下游 Agent 安全地访问，那么上下文管理的重点就可以从如何让上游完整地转述历史，转向如何让下游有效地发现和利用历史。</p>
+<p>本文将执行任务的智能体称为 Agent，将负责组织模型输入、管理工具调用和维护会话的运行环境称为 Harness，将一次会话留下的执行记录称为 Session。</p>
+<div class="part">第一部分　理论基础</div><h1 id="c1">1. Multi-Agent 协作需要从四个维度理解</h1>
+<p>在讨论 Multi-Agent 上下文管理之前，需要先区分几个容易混淆的概念。</p>
+<p>例如，主从架构、消息队列、上下文摘要和共享记忆，经常被放在一起讨论。</p>
+<p>实际上，它们分别解决不同层面的问题。</p>
+<table>
+<thead>
+<tr class="header">
+<th>维度</th>
+<th>核心问题</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>协作架构</td>
+<td>谁负责决策，谁负责执行，彼此如何协作</td>
+</tr>
+<tr class="even">
+<td>通信实现</td>
+<td>信息通过什么机制传递</td>
+</tr>
+<tr class="odd">
+<td>传递内容</td>
+<td>Agent 之间需要交换哪些信息</td>
+</tr>
+<tr class="even">
+<td>上下文管理</td>
+<td>信息如何继承、筛选、压缩、检索和失效</td>
+</tr>
+</tbody>
+</table>
+<p>这四个维度可以分别设计，也可以自由组合。</p>
+<p>一个采用集中调度架构的系统，可以通过消息队列分发任务，通过共享存储获取原始材料，同时采用按需检索的方式组织模型上下文。</p>
+<p>因此，在设计 Multi-Agent 系统时，需要分别考虑这些问题。</p>
+<h2>1.1 通信拓扑</h2>
+<p>通信拓扑描述 Agent 之间可能存在的信息路径。</p>
+<h3>链式结构（Chain）</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="620" height="105" viewBox="0 0 620 105" role="img" aria-labelledby="f01title"><title id="f01title">链式结构</title><defs>
+<marker id="f01a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f01a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f01a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="620" height="105" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<circle cx="70" cy="52" r="23" fill="#16354b"/>
+<text x="70" y="59.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="230" cy="52" r="23" fill="#08786e"/>
+<text x="230" y="59.1" font-size="21" font-weight="700" fill="white">B</text>
+<path d="M94 52 L204 52" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f01a0)"/>
+<circle cx="390" cy="52" r="23" fill="#08786e"/>
+<text x="390" y="59.1" font-size="21" font-weight="700" fill="white">C</text>
+<path d="M254 52 L364 52" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f01a0)"/>
+<circle cx="550" cy="52" r="23" fill="#08786e"/>
+<text x="550" y="59.1" font-size="21" font-weight="700" fill="white">D</text>
+<path d="M414 52 L524 52" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f01a0)"/>
+</g></svg><figcaption>图 1　链式结构</figcaption></figure>
+<p>每个 Agent 接收前一个 Agent 的结果，处理之后继续向下游传递。</p>
+<p>这种结构适合具有明确处理阶段的任务，例如需求分析、设计、编码和测试。</p>
+<p>它的主要问题在于信息需要经过多次中转。</p>
+<p>如果每个节点只传递自己总结后的结果，那么越靠近下游的 Agent，越难获得早期阶段的原始信息。</p>
+<h3>星型结构（Star）</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="520" height="220" viewBox="0 0 520 220" role="img" aria-labelledby="f02title"><title id="f02title">星型结构</title><defs>
+<marker id="f02a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f02a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f02a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="520" height="220" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<path d="M260 85 L260 64" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M235 110 L120 110" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M285 110 L400 110" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M260 135 L260 156" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<circle cx="260" cy="110" r="23" fill="#16354b"/>
+<text x="260" y="117.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="260" cy="39" r="23" fill="#08786e"/>
+<text x="260" y="46.1" font-size="21" font-weight="700" fill="white">B</text>
+<circle cx="95" cy="110" r="23" fill="#08786e"/>
+<text x="95" y="117.1" font-size="21" font-weight="700" fill="white">C</text>
+<circle cx="425" cy="110" r="23" fill="#08786e"/>
+<text x="425" y="117.1" font-size="21" font-weight="700" fill="white">D</text>
+<circle cx="260" cy="181" r="23" fill="#08786e"/>
+<text x="260" y="188.1" font-size="21" font-weight="700" fill="white">E</text>
+</g></svg><figcaption>图 2　星型结构</figcaption></figure>
+<p>中心 Agent 负责分配任务、接收结果并协调多个执行者。</p>
+<p>这种结构便于统一决策，但当所有上下文都需要经过中心节点转述时，中心节点容易成为上下文管理的瓶颈。</p>
+<h3>树型结构（Tree）</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="620" height="246" viewBox="0 0 620 246" role="img" aria-labelledby="f03title"><title id="f03title">树型结构</title><defs>
+<marker id="f03a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f03a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f03a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="620" height="246" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<path d="M288 52 L190 109" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M332 52 L430 109" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M151 139 L103 188" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M185 139 L233 188" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M435 139 L387 188" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M469 139 L517 188" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<circle cx="310" cy="40" r="23" fill="#16354b"/>
+<text x="310" y="47.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="168" cy="121" r="23" fill="#08786e"/>
+<text x="168" y="128.1" font-size="21" font-weight="700" fill="white">B</text>
+<circle cx="452" cy="121" r="23" fill="#08786e"/>
+<text x="452" y="128.1" font-size="21" font-weight="700" fill="white">C</text>
+<circle cx="86" cy="206" r="23" fill="#08786e"/>
+<text x="86" y="213.1" font-size="21" font-weight="700" fill="white">D</text>
+<circle cx="250" cy="206" r="23" fill="#08786e"/>
+<text x="250" y="213.1" font-size="21" font-weight="700" fill="white">E</text>
+<circle cx="370" cy="206" r="23" fill="#08786e"/>
+<text x="370" y="213.1" font-size="21" font-weight="700" fill="white">F</text>
+<circle cx="534" cy="206" r="23" fill="#08786e"/>
+<text x="534" y="213.1" font-size="21" font-weight="700" fill="white">G</text>
+</g></svg><figcaption>图 3　树型结构</figcaption></figure>
+<p>任务可以逐层拆分，每一层负责管理自己的子任务。</p>
+<p>随着层级增加，上下文在不同层级之间反复压缩和传递，可能进一步增加信息损失。</p>
+<h3>网状结构（Mesh）</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="520" height="206" viewBox="0 0 520 206" role="img" aria-labelledby="f04title"><title id="f04title">网状结构</title><defs>
+<marker id="f04a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f04a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f04a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="520" height="206" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<path d="M145 43 L375 43" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M145 163 L375 163" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M120 68 L120 138" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M400 68 L400 138" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M143 53 L377 153" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M377 53 L143 153" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<circle cx="120" cy="43" r="23" fill="#16354b"/>
+<text x="120" y="50.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="400" cy="43" r="23" fill="#08786e"/>
+<text x="400" y="50.1" font-size="21" font-weight="700" fill="white">B</text>
+<circle cx="120" cy="163" r="23" fill="#08786e"/>
+<text x="120" y="170.1" font-size="21" font-weight="700" fill="white">C</text>
+<circle cx="400" cy="163" r="23" fill="#08786e"/>
+<text x="400" y="170.1" font-size="21" font-weight="700" fill="white">D</text>
+</g></svg><figcaption>图 4　网状结构</figcaption></figure>
+<p>不同 Agent 可以直接交换信息。</p>
+<p>这种结构缩短了信息传播路径，同时也增加了选择信息来源、处理重复信息和控制访问范围的难度。</p>
+<h3>发布订阅（Pub/Sub）</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="620" height="174" viewBox="0 0 620 174" role="img" aria-labelledby="f05title"><title id="f05title">发布订阅</title><defs>
+<marker id="f05a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f05a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f05a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="620" height="174" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<path d="M94 45 H168 V87 H235" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f05a0)"/>
+<path d="M385 87 H452 V45 H526" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f05a0)"/>
+<path d="M94 129 H168 V87 H235" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f05a0)"/>
+<path d="M385 87 H452 V129 H526" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f05a0)"/>
+<circle cx="68" cy="45" r="23" fill="#08786e"/>
+<text x="68" y="52.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="68" cy="129" r="23" fill="#08786e"/>
+<text x="68" y="136.1" font-size="21" font-weight="700" fill="white">B</text>
+<circle cx="552" cy="45" r="23" fill="#08786e"/>
+<text x="552" y="52.1" font-size="21" font-weight="700" fill="white">C</text>
+<circle cx="552" cy="129" r="23" fill="#08786e"/>
+<text x="552" y="136.1" font-size="21" font-weight="700" fill="white">D</text>
+<rect x="236.0" y="62.0" width="148" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="310" y="93.1" font-size="18" font-weight="700" fill="white">Topic</text>
+<text x="161" y="29.1" font-size="15" font-weight="400" fill="#486579">发布</text>
+<text x="459" y="29.1" font-size="15" font-weight="400" fill="#486579">订阅</text>
+</g></svg><figcaption>图 5　发布订阅</figcaption></figure>
+<p>发布者将信息发送到特定主题，订阅者根据自身需求接收信息。</p>
+<p>这种方式使信息生产者和消费者能够相互解耦。</p>
+<h3>共享空间（Blackboard）</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="620" height="186" viewBox="0 0 620 186" role="img" aria-labelledby="f06title"><title id="f06title">共享空间</title><defs>
+<marker id="f06a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f06a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f06a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="620" height="186" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<circle cx="122" cy="43" r="23" fill="#08786e"/>
+<text x="122" y="50.1" font-size="21" font-weight="700" fill="white">A</text>
+<path d="M122 69 L122 112" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f06a1)" marker-start="url(#f06a1)"/>
+<circle cx="310" cy="43" r="23" fill="#08786e"/>
+<text x="310" y="50.1" font-size="21" font-weight="700" fill="white">B</text>
+<path d="M310 69 L310 112" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f06a1)" marker-start="url(#f06a1)"/>
+<circle cx="498" cy="43" r="23" fill="#08786e"/>
+<text x="498" y="50.1" font-size="21" font-weight="700" fill="white">C</text>
+<path d="M498 69 L498 112" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f06a1)" marker-start="url(#f06a1)"/>
+<rect x="49.0" y="114.0" width="522" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="310" y="145.1" font-size="18" font-weight="700" fill="white">共享工作空间</text>
+</g></svg><figcaption>图 6　共享空间</figcaption></figure>
+<p>多个 Agent 通过读写同一份共享状态间接协作。</p>
+<p>共享空间可以是文件、知识库、数据库或其他持久化环境。</p>
+<p>参与者可以在不同时间读取和更新信息。如果需要追溯某项判断是如何形成的，还需要保留状态变化及其来源。</p>
+<h2>1.2 控制权</h2>
+<p>通信拓扑只描述信息可能经过的路径。</p>
+<p>在相同的拓扑下，可以采用完全不同的控制方式。</p>
+<table>
+<thead>
+<tr class="header">
+<th>控制方式</th>
+<th>决策机制</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>固定工作流</td>
+<td>按预定义流程决定下一步</td>
+</tr>
+<tr class="even">
+<td>集中调度</td>
+<td>主 Agent 负责整体决策</td>
+</tr>
+<tr class="odd">
+<td>分层调度</td>
+<td>各层 Agent 负责局部决策</td>
+</tr>
+<tr class="even">
+<td>对等协作</td>
+<td>多个 Agent 共同协调</td>
+</tr>
+<tr class="odd">
+<td>动态交接</td>
+<td>控制权在不同 Agent 之间转移</td>
+</tr>
+</tbody>
+</table>
+<p>例如，在主从架构中，A 将任务委派给 B。</p>
+<p>B 完成任务后，将结果返回给 A，由 A 决定下一步。</p>
+<p>而在 Swarm 类型的协作中，A 可以将任务交给 B，并同时转移后续决策权。</p>
+<p>B 可能继续调用 C，也可能将控制权重新交还给 A。</p>
+<p>这两种协作方式对上下文的要求存在明显差异。</p>
+<p>局部委派通常只需要传递完成子任务所需的信息。控制权转移还需要保证整个任务的连续性，包括用户目标、已有承诺、未解决的问题和当前执行状态。</p>
+<h2>1.3 执行编排</h2>
+<p>执行编排决定任务在什么时候发生，以及不同任务之间如何形成依赖。</p>
+<p>常见的执行方式包括：</p>
+<ul>
+<li>串行执行</li>
+<li>并行执行</li>
+<li>分支与汇合</li>
+<li>循环反馈</li>
+<li>动态任务规划</li>
+<li>多方辩论与裁决</li>
+</ul>
+<p>同一个主从架构，可以同时采用串行、并行和循环反馈。</p>
+<p>即使 Agent 之间的连接关系保持不变，不同执行顺序下需要传递的上下文也可能完全不同。</p>
+<p>这一点对后续的动态拓扑发现尤其重要。</p>
+<h1 id="c2">2. 集中调度不必集中转述证据</h1>
+<p>考虑一个典型的主从 Multi-Agent 系统。</p>
+<p>主 Agent A 负责管理整个软件开发任务。</p>
+<p>其中：</p>
+<ul>
+<li>B 负责需求分析。</li>
+<li>C 负责系统设计。</li>
+<li>D 负责代码实现。</li>
+<li>E 负责测试验证。</li>
+</ul>
+<p>传统的上下文传递方式通常如下。</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="254" viewBox="0 0 760 254" role="img" aria-labelledby="f07title"><title id="f07title">主 Agent 逐轮转述工作结果</title><defs>
+<marker id="f07a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f07a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f07a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="254" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<text x="111" y="30.4" font-size="16" font-weight="700" fill="#486579">需求与设计</text>
+<text x="380" y="30.4" font-size="16" font-weight="700" fill="#486579">代码实现</text>
+<text x="649" y="30.4" font-size="16" font-weight="700" fill="#486579">测试验证</text>
+<circle cx="42" cy="132" r="23" fill="#16354b"/>
+<text x="42" y="139.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="292" cy="132" r="23" fill="#16354b"/>
+<text x="292" y="139.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="515" cy="132" r="23" fill="#16354b"/>
+<text x="515" y="139.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="167" cy="83" r="23" fill="#08786e"/>
+<text x="167" y="90.1" font-size="21" font-weight="700" fill="white">B</text>
+<circle cx="167" cy="181" r="23" fill="#08786e"/>
+<text x="167" y="188.1" font-size="21" font-weight="700" fill="white">C</text>
+<circle cx="402" cy="132" r="23" fill="#08786e"/>
+<text x="402" y="139.1" font-size="21" font-weight="700" fill="white">D</text>
+<circle cx="650" cy="132" r="23" fill="#08786e"/>
+<text x="650" y="139.1" font-size="21" font-weight="700" fill="white">E</text>
+<path d="M64 123.18 L143 91.82" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a0)"/>
+<path d="M190 91.82 L267 123.18" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a1)"/>
+<path d="M64 140.82 L143 172.18" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a0)"/>
+<path d="M190 172.18 L267 140.82" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a1)"/>
+<path d="M317 132 L376 132" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a0)"/>
+<path d="M426 132 L489 132" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a0)"/>
+<path d="M539 132 L624 132" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a0)"/>
+<text x="380" y="234.4" font-size="16" font-weight="400" fill="#486579">A 汇总结果并交给下一阶段</text>
+</g></svg><figcaption>图 7　主 Agent 逐轮转述工作结果</figcaption></figure>
+<p>各个 Agent 完成任务后，将结果返回给 A。</p>
+<p>A 对收到的结果进行理解、整理，再将相关内容传递给下一阶段的 Agent。</p>
+<p>这种方式的问题在于，A 同时承担了两个职责。</p>
+<p>第一，负责整个任务的执行调度。</p>
+<p>第二，负责所有上下文的理解、筛选和转述。</p>
+<p>当参与协作的 Agent 数量增加时，主 Agent 需要处理大量本来属于其他执行者的细节。</p>
+<p>例如，测试 Agent 发现了某个异常，需要了解最初需求中某条规则的具体描述。</p>
+<p>如果所有信息都经过主 Agent，那么测试 Agent 可能需要向主 Agent 提问，主 Agent 再从自己的上下文中寻找相关信息，必要时重新询问需求分析 Agent。</p>
+<p>这条路径可以进一步缩短。</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="278" viewBox="0 0 760 278" role="img" aria-labelledby="f08title"><title id="f08title">集中派工，按需查阅原始证据</title><defs>
+<marker id="f08a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f08a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f08a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="278" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="228.0" y="17.0" width="304" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="380" y="48.1" font-size="18" font-weight="700" fill="white">A · 任务调度与决策</text>
+<path d="M380 68 V86 H125 V109" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f08a1)"/>
+<rect x="27.0" y="111.0" width="196" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="125" y="142.1" font-size="18" font-weight="700" fill="#075950">B · 需求</text>
+<path d="M125 162 V186 H380 V210" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f08a0)" stroke-dasharray="6 6"/>
+<path d="M380 68 V86 H380 V109" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f08a1)"/>
+<rect x="282.0" y="111.0" width="196" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="380" y="142.1" font-size="18" font-weight="700" fill="#075950">C · 设计</text>
+<path d="M380 162 V186 H380 V210" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f08a0)" stroke-dasharray="6 6"/>
+<path d="M380 68 V86 H635 V109" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f08a1)"/>
+<rect x="537.0" y="111.0" width="196" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="635" y="142.1" font-size="18" font-weight="700" fill="#075950">D · 实现</text>
+<path d="M635 162 V186 H380 V210" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f08a0)" stroke-dasharray="6 6"/>
+<rect x="209.0" y="212.0" width="342" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="380" y="243.1" font-size="18" font-weight="700" fill="#954417">E · 按需读取相关证据</text>
+</g></svg><figcaption>图 8　集中派工，按需查阅原始证据</figcaption></figure>
+<p>主 Agent 仍然负责决定任务如何拆分、由谁执行，以及最终结果是否满足要求。</p>
+<p>执行者则可以在获得授权的情况下，直接读取其他 Agent 产生的原始记录。</p>
+<p>由此可以得到一个重要的设计原则。</p>
+<p><strong>调度路径与证据路径应当分别设计。</strong></p>
+<p>集中式的控制架构完全可以配合分布式的上下文获取机制。</p>
+<h1 id="c3">3. 指令与数据分离</h1>
+<p>在 Agent 协作过程中，传递的信息具有不同用途。</p>
+<table>
+<thead>
+<tr class="header">
+<th>内容</th>
+<th>主要作用</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>目标</td>
+<td>明确任务需要达到的结果</td>
+</tr>
+<tr class="even">
+<td>指令</td>
+<td>限定执行范围与行为</td>
+</tr>
+<tr class="odd">
+<td>历史</td>
+<td>记录已经发生的操作</td>
+</tr>
+<tr class="even">
+<td>知识</td>
+<td>提供事实和背景信息</td>
+</tr>
+<tr class="odd">
+<td>状态</td>
+<td>描述当前进展</td>
+</tr>
+<tr class="even">
+<td>决策</td>
+<td>保存已经作出的选择及依据</td>
+</tr>
+<tr class="odd">
+<td>结果</td>
+<td>反映任务完成情况</td>
+</tr>
+<tr class="even">
+<td>产物</td>
+<td>提供可以继续使用的工作成果</td>
+</tr>
+<tr class="odd">
+<td>引用</td>
+<td>定位原始材料</td>
+</tr>
+</tbody>
+</table>
+<p>不同类型的信息，对交付时机和完整性的要求并不相同。</p>
+<p>其中，一部分信息决定 Agent 接下来应该做什么。</p>
+<p>另一部分信息帮助 Agent 判断应该如何完成工作。</p>
+<p>基于这种差异，可以将协作中的信息划分为两个部分。</p>
+<h2>3.1 指令</h2>
+<p>指令决定 Agent 的行动。</p>
+<p>例如：</p>
+<ul>
+<li>由哪个 Agent 执行任务。</li>
+<li>当前任务的目标是什么。</li>
+<li>哪些任务必须先完成。</li>
+<li>哪些操作被允许。</li>
+<li>哪些操作被禁止。</li>
+<li>控制权是否已经发生转移。</li>
+</ul>
+<p>这些内容构成了协作关系和执行约束。</p>
+<p>它们需要在相关 Agent 执行动作之前及时送达。</p>
+<h2>3.2 数据</h2>
+<p>数据为 Agent 的判断提供依据。</p>
+<p>例如：</p>
+<ul>
+<li>上游 Agent 的完整 Session。</li>
+<li>工具调用及其返回结果。</li>
+<li>需求分析过程。</li>
+<li>接口文档。</li>
+<li>测试记录。</li>
+<li>历史决策依据。</li>
+<li>失败的尝试。</li>
+<li>已经生成的代码和其他产物。</li>
+</ul>
+<p>这些材料可以根据实际需要进行读取。</p>
+<p>一份几十万字的执行记录，可能只有其中几行对当前任务有价值。</p>
+<h2>3.3 不同信息采用不同的交付策略</h2>
+<p>假设某个 Agent 已经发现，在特定条件下继续重试订单请求可能导致重复扣款。</p>
+<p>这项限制应当主动传递给所有受影响的执行者。</p>
+<p>而用于发现这个问题的完整日志、测试过程和历史讨论，则可以保留在原来的位置，供其他 Agent 在需要时查阅。</p>
+<p>因此，交接时应该优先提供：</p>
+<ul>
+<li>已确认的结论。</li>
+<li>仍然有效的约束。</li>
+<li>尚未解决的问题。</li>
+<li>可以定位原始依据的引用。</li>
+</ul>
+<p>其余材料根据下游需要展开。</p>
+<p><strong>协作关系属于指令，Session 属于数据。</strong></p>
+<p>两者分离以后，Agent 之间原有的调度机制可以继续工作，上下文管理系统则专注于解决数据的发现、访问和使用问题。</p>
+<p>这里还存在一个重要的安全边界。</p>
+<p>历史 Session 中记录的指令，只能说明当时发生过什么。接手方读取这些指令后，仍需依据当前任务和授权判断是否可以执行。</p>
+<h1 id="c4">4. 调用树相同，因果上游可以不同</h1>
+<p>考虑以下协作关系。</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="520" height="186" viewBox="0 0 520 186" role="img" aria-labelledby="f09title"><title id="f09title">同一调用树中的两个分支</title><defs>
+<marker id="f09a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f09a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f09a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="520" height="186" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<path d="M240 58 L150 127" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f09a1)"/>
+<path d="M280 58 L370 127" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f09a1)"/>
+<circle cx="260" cy="43" r="23" fill="#16354b"/>
+<text x="260" y="50.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="130" cy="142" r="23" fill="#08786e"/>
+<text x="130" y="149.1" font-size="21" font-weight="700" fill="white">B</text>
+<circle cx="390" cy="142" r="23" fill="#08786e"/>
+<text x="390" y="149.1" font-size="21" font-weight="700" fill="white">C</text>
+</g></svg><figcaption>图 9　同一调用树中的两个分支</figcaption></figure>
+<p>A 创建并调用了 B 和 C。</p>
+<p>仅凭这张关系图，无法确定 C 是否应该读取 B 的 Session。</p>
+<p>还需要考虑它们之间的执行顺序。</p>
+<h2>4.1 串行委派</h2>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="700" height="330" viewBox="0 0 700 330" role="img" aria-labelledby="f10title"><title id="f10title">串行委派，先收到 B 的结果，再派给 C</title><defs>
+<marker id="f10a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f10a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f10a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="700" height="330" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<circle cx="96" cy="40" r="23" fill="#16354b"/>
+<text x="96" y="47.1" font-size="21" font-weight="700" fill="white">A</text>
+<path d="M96 66 L96 249" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<circle cx="350" cy="40" r="23" fill="#08786e"/>
+<text x="350" y="47.1" font-size="21" font-weight="700" fill="white">B</text>
+<path d="M350 66 L350 249" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<circle cx="604" cy="40" r="23" fill="#08786e"/>
+<text x="604" y="47.1" font-size="21" font-weight="700" fill="white">C</text>
+<path d="M604 66 L604 249" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<path d="M96 107 L350 107" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f10a0)"/>
+<text x="223.0" y="96.8" font-size="17" font-weight="700" fill="#08786e">派工 B</text>
+<text x="32" y="112.1" font-size="15" font-weight="400" fill="#486579">01</text>
+<path d="M350 166 L96 166" fill="none" stroke="#b45322" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f10a2)"/>
+<text x="223.0" y="155.8" font-size="17" font-weight="700" fill="#b45322">B 返回结果</text>
+<text x="32" y="171.1" font-size="15" font-weight="400" fill="#486579">02</text>
+<path d="M96 225 L604 225" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f10a0)"/>
+<text x="480" y="214.8" font-size="17" font-weight="700" fill="#08786e">派工 C</text>
+<text x="32" y="230.1" font-size="15" font-weight="400" fill="#486579">03</text>
+<rect x="80.0" y="263.0" width="540" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="350" y="294.1" font-size="18" font-weight="700" fill="white">C 的候选上游为 A、B</text>
+</g></svg><figcaption>图 10　串行委派，先收到 B 的结果，再派给 C</figcaption></figure>
+<p>A 先调用 B。</p>
+<p>B 完成任务，将结果返回给 A。</p>
+<p>A 收到结果后，再调用 C。</p>
+<p>此时，B 的工作结果已经有机会影响 A 对 C 的任务安排。</p>
+<p>即使 B 和 C 之间从未发生过直接通信，C 仍然可能需要读取 B 的工作记录。</p>
+<p>因此，C 的候选上游可以包括 A 和 B。</p>
+<h2>4.2 并行委派</h2>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="700" height="376" viewBox="0 0 700 376" role="img" aria-labelledby="f11title"><title id="f11title">并行委派，派给 C 时尚未收到 B 的结果</title><defs>
+<marker id="f11a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f11a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f11a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="700" height="376" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<circle cx="96" cy="40" r="23" fill="#16354b"/>
+<text x="96" y="47.1" font-size="21" font-weight="700" fill="white">A</text>
+<path d="M96 66 L96 295" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<circle cx="350" cy="40" r="23" fill="#08786e"/>
+<text x="350" y="47.1" font-size="21" font-weight="700" fill="white">B</text>
+<path d="M350 66 L350 295" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<circle cx="604" cy="40" r="23" fill="#08786e"/>
+<text x="604" y="47.1" font-size="21" font-weight="700" fill="white">C</text>
+<path d="M604 66 L604 295" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<path d="M96 107 L350 107" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f11a0)"/>
+<text x="223.0" y="96.8" font-size="17" font-weight="700" fill="#08786e">派工 B</text>
+<text x="32" y="112.1" font-size="15" font-weight="400" fill="#486579">01</text>
+<path d="M96 166 L604 166" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f11a0)"/>
+<text x="480" y="155.8" font-size="17" font-weight="700" fill="#08786e">派工 C</text>
+<text x="32" y="171.1" font-size="15" font-weight="400" fill="#486579">02</text>
+<path d="M350 225 L96 225" fill="none" stroke="#b45322" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f11a2)"/>
+<text x="223.0" y="214.8" font-size="17" font-weight="700" fill="#b45322">B 返回结果</text>
+<text x="32" y="230.1" font-size="15" font-weight="400" fill="#486579">03</text>
+<path d="M604 284 L96 284" fill="none" stroke="#b45322" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f11a2)"/>
+<text x="480" y="273.8" font-size="17" font-weight="700" fill="#b45322">C 返回结果</text>
+<text x="32" y="289.1" font-size="15" font-weight="400" fill="#486579">04</text>
+<rect x="80.0" y="309.0" width="540" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="350" y="340.1" font-size="18" font-weight="700" fill="white">C 的候选上游仅有 A</text>
+</g></svg><figcaption>图 11　并行委派，派给 C 时尚未收到 B 的结果</figcaption></figure>
+<p>A 分别调用 B 和 C。</p>
+<p>在调用 C 时，A 尚未收到 B 的结果。</p>
+<p>即使 B 比 C 更早启动，也不能据此认定 B 是 C 的上游。</p>
+<p>在没有其他信息传递路径的情况下，C 的直接候选上游只有 A。</p>
+<h2>4.3 Happens-Before</h2>
+<p>这类问题可以借助分布式系统中的 Happens-Before 理论进行描述。</p>
+<p>Leslie Lamport 在 1978 年提出了描述分布式事件先后关系的方法。</p>
+<p>记：</p>
+<blockquote>
+<p>a → b</p>
+</blockquote>
+<p>表示事件 a 先发生于事件 b。</p>
+<p>其基本规则包括：</p>
+<ul>
+<li>同一执行流中的事件具有局部顺序。</li>
+<li>消息的发送先于对应的接收。</li>
+<li>这种关系具有传递性。</li>
+</ul>
+<p>如果：</p>
+<blockquote>
+<p>a → b，且 b → c</p>
+</blockquote>
+<p>则：</p>
+<blockquote>
+<p>a → c</p>
+</blockquote>
+<p>将这一理论应用于 Agent 协作。</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="136" viewBox="0 0 760 136" role="img" aria-labelledby="f12title"><title id="f12title">从 B 返回结果到 C 接收任务的因果顺序</title><defs>
+<marker id="f12a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f12a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f12a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="136" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<circle cx="98" cy="47" r="23" fill="#08786e"/>
+<text x="98" y="54.1" font-size="21" font-weight="700" fill="white">B</text>
+<text x="98" y="106.4" font-size="16" font-weight="700" fill="#16354b">返回结果</text>
+<path d="M124 47 L260 47" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f12a0)"/>
+<circle cx="286" cy="47" r="23" fill="#16354b"/>
+<text x="286" y="54.1" font-size="21" font-weight="700" fill="white">A</text>
+<text x="286" y="106.4" font-size="16" font-weight="700" fill="#16354b">收到 B 的结果</text>
+<path d="M312 47 L448 47" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f12a0)"/>
+<circle cx="474" cy="47" r="23" fill="#16354b"/>
+<text x="474" y="54.1" font-size="21" font-weight="700" fill="white">A</text>
+<text x="474" y="106.4" font-size="16" font-weight="700" fill="#16354b">调用 C</text>
+<path d="M500 47 L636 47" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f12a0)"/>
+<circle cx="662" cy="47" r="23" fill="#08786e"/>
+<text x="662" y="54.1" font-size="21" font-weight="700" fill="white">C</text>
+<text x="662" y="106.4" font-size="16" font-weight="700" fill="#16354b">接收任务</text>
+</g></svg><figcaption>图 12　从 B 返回结果到 C 接收任务的因果顺序</figcaption></figure>
+<p>B 返回结果的事件属于 C 接收任务时的因果历史。</p>
+<p>因此，C 可以将 B 的 Session 作为候选上下文来源。</p>
+<p>系统无需进一步判断 A 是否真正采纳了 B 的结论。</p>
+<p>这项判断可以留给 C 根据当前任务自行完成。</p>
+<h2>4.4 同一个 Session 可以拥有不同的上游</h2>
+<p>假设 A 随后又调用了 B。</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="147" viewBox="0 0 760 147" role="img" aria-labelledby="f13title"><title id="f13title">同一会话的两次调用</title><defs>
+<marker id="f13a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f13a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f13a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="147" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<circle cx="60" cy="57" r="23" fill="#16354b"/>
+<text x="60" y="64.1" font-size="21" font-weight="700" fill="white">A</text>
+<path d="M85 57 L162 57" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f13a1)"/>
+<circle cx="188" cy="57" r="23" fill="#b45322"/>
+<text x="188" y="64.1" font-size="21" font-weight="700" fill="white">B</text>
+<text x="188" y="116.8" font-size="17" font-weight="700" fill="#b45322">第一次调用</text>
+<path d="M213 57 L290 57" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f13a1)"/>
+<circle cx="316" cy="57" r="23" fill="#16354b"/>
+<text x="316" y="64.1" font-size="21" font-weight="700" fill="white">A</text>
+<path d="M341 57 L418 57" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f13a1)"/>
+<circle cx="444" cy="57" r="23" fill="#08786e"/>
+<text x="444" y="64.1" font-size="21" font-weight="700" fill="white">C</text>
+<path d="M469 57 L546 57" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f13a1)"/>
+<circle cx="572" cy="57" r="23" fill="#16354b"/>
+<text x="572" y="64.1" font-size="21" font-weight="700" fill="white">A</text>
+<path d="M597 57 L674 57" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f13a1)"/>
+<circle cx="700" cy="57" r="23" fill="#b45322"/>
+<text x="700" y="64.1" font-size="21" font-weight="700" fill="white">B</text>
+<text x="700" y="116.8" font-size="17" font-weight="700" fill="#b45322">第二次调用</text>
+</g></svg><figcaption>图 13　同一会话的两次调用</figcaption></figure>
+<p>第一次调用 B 时，C 尚未执行。</p>
+<p>第二次调用 B 时，C 已经完成任务并返回结果。</p>
+<p>两次调用使用的是同一个 B 的 Session，但它们拥有不同的因果历史。</p>
+<p>如果系统仅维护一份静态的 Session 关系图，就可能将第二轮获得的信息错误地带入第一轮。</p>
+<p>因此，实际系统需要区分三个概念。</p>
+<ul>
+<li>Agent 身份。</li>
+<li>Session 身份。</li>
+<li>Session 的某一次调用。</li>
+</ul>
+<p>上下文发现应当以当前调用为观察单位。</p>
+<h2>4.5 因果关系与历史版本</h2>
+<p>因果关系还涉及会话内容的时间边界。</p>
+<p>假设 B 在写入第 20 条记录时返回了结果，之后又继续执行并写入了 10 条记录。</p>
+<p>如果 C 希望恢复接单时能够获得的原始依据，那么严格来说，它应该读取对应于第 20 条记录的历史状态。</p>
+<p>直接读取最新的 30 条记录，可能引入后来产生的信息。</p>
+<p>这说明内容版本与因果关系解决的是两个不同的问题。</p>
+<p>内容哈希能够判断一份材料是否发生了变化。因果关系能够限定某次执行在当时可能获得哪些材料。</p>
+<p>对于需要严格历史复原的业务，还需要额外保存交接时的快照或记录边界。</p>
+<h1 id="c5">5. 上下文的价值取决于它对下游判断的影响</h1>
+<p>在讨论上下文管理时，一个常见的评价指标是 Token 使用量。</p>
+<p>例如，将一份十万 Token 的 Session 压缩为两千 Token，可以得到很高的压缩率。</p>
+<p>但压缩率无法直接回答一个更重要的问题。</p>
+<p>压缩后的内容是否足以支撑下游完成任务？</p>
+<p>假设一份原始 Session 包含一条非常关键的接口约束。</p>
+<p>这条约束只有几十个 Token。</p>
+<p>如果摘要遗漏了它，即使保留了大量其他信息，也可能导致整个任务出现错误。</p>
+<p>相反，如果下游已经掌握了大部分背景，那么一段非常短的原始记录就可能产生很大的价值。</p>
+<h2>5.1 上下文的边际价值</h2>
+<p>假设下游已经知道商户暂停服务时禁止重试，但还不知道哪个状态码代表暂停。这时，契约中写明“503 表示商户暂停服务”的一行文字，就可能改变它的实现。如果它已经知道这条规则，再读一次的价值就可能很小。</p>
+<p>设 T 为当前任务，K 为接收方已有的信息集合，M 为准备补充的材料集合。用 Q(T, K) 表示在给定任务和信息下，按同一标准评估的预期完成质量。把其他条件保持不变，加入 M 带来的质量变化可以定义为</p>
+<blockquote>
+<p>ΔQ(M ∣ T, K) = Q(T, K ∪ M) − Q(T, K)</p>
+</blockquote>
+<p>这里用集合表示可用信息，假设材料的组织和呈现方式已经确定。ΔQ 可以为正、为零，也可以为负。例如，无关细节可能干扰接收方的判断。</p>
+<p>实际选择材料时，还要考虑成本和等待时间。设 F 为满足权限、强制约束和窗口预算的可选方案集合。必须交付的约束已包含在 K 中，因此可以选择不补充任何材料。</p>
+<p>以不补充材料为基准，用 ΔC(M) 和 ΔD(M) 分别表示预期端到端费用和任务耗时的变化。若回读能避免返工，这两项也可能为负。采用线性权衡时，可以选择使下式得分最高的一组材料 M<sup>∗</sup>。</p>
+<blockquote>
+<p>M<sup>∗</sup> ∈ arg max<sub>M ∈ F</sub> [ΔQ(M ∣ T, K) − λ ΔC(M) − μ ΔD(M)]</p>
+</blockquote>
+<p>若质量用分数、费用用元、耗时用秒衡量，非负权重 λ 和 μ 的单位分别是分每元和分每秒。这样三项可以在同一尺度上比较。若多组材料得分相同且都达到最高分，任选一组都满足上式。</p>
+<p>这个表达式提供了一种评价框架。实际运行时通常很难准确预知各项增量，本文的实验也没有估计这两个权重。</p>
+<h2>5.2 成本需要覆盖上下游两端</h2>
+<p>一次上下文交接可能涉及：</p>
+<ul>
+<li>上游生成摘要的推理成本。</li>
+<li>中间节点重新理解和转述的成本。</li>
+<li>会话存储与网络传输成本。</li>
+<li>下游检索原始材料的成本。</li>
+<li>下游重新理解材料的推理成本。</li>
+<li>信息遗漏导致的返工成本。</li>
+</ul>
+<p>上游完成任务时，已经知道哪些结论成立、哪些约束仍然有效，以及哪些问题尚未解决。这些信息应当随任务一起交付，并附上原始依据的引用。</p>
+<p>如果还要求上游把整个 Session 压缩成一份适用于所有下游的通用摘要，它就需要提前判断哪些细节将来可能有用。下游拿到这份摘要后，仍然需要根据自己的任务进行筛选。</p>
+<p>Bard 将这部分选择推迟到具体问题出现时。</p>
+<p>例如，已知商户暂停服务时禁止重试，这项约束就应当立即告知实现者。等到实现者需要确认 503 是否表示商户暂停时，再由它借助自身 Harness 的检索和压缩能力，按状态码查阅原始契约。</p>
+<p>如果多个下游都需要读取完全相同的内容，由上游统一提炼一次，可能更加经济。</p>
+<p>因此，评价一种上下文管理方案，需要同时考虑整个任务的完成质量、总成本和执行时间。</p>
+<h1 id="c6">6. 独立会话的意义在于隔离探索过程</h1>
+<p>如果多个 Agent 都能够读取彼此的 Session，那么是否可以直接让它们使用同一个 Session？</p>
+<p>在某些情况下，当然可以。</p>
+<p>如果任务规模较小，参与者对历史信息的需求高度一致，不同工作之间又存在大量连续依赖，那么单 Session 可能是更加简单的方案。</p>
+<p>但随着任务复杂度增加，不同执行者需要关注的信息会逐渐分化。</p>
+<p>以一个软件开发任务为例。</p>
+<table>
+<thead>
+<tr class="header">
+<th>Agent</th>
+<th>主要关注的信息</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>需求分析</td>
+<td>用户目标、业务规则、边界条件</td>
+</tr>
+<tr class="even">
+<td>系统设计</td>
+<td>组件关系、技术约束、扩展性</td>
+</tr>
+<tr class="odd">
+<td>后端开发</td>
+<td>接口实现、数据结构、异常处理</td>
+</tr>
+<tr class="even">
+<td>前端开发</td>
+<td>页面交互、接口约定、状态管理</td>
+</tr>
+<tr class="odd">
+<td>测试</td>
+<td>验收条件、失败路径、回归结果</td>
+</tr>
+</tbody>
+</table>
+<p>这些 Agent 需要共享部分信息，但各自在工作过程中产生的大量中间记录，对其他参与者可能没有直接价值。</p>
+<p>如果所有 Agent 共用一个 Session，那么后端开发过程中的调试记录，可能持续占用前端开发和测试 Agent 的上下文空间。</p>
+<p>独立 Session 允许不同 Agent 在各自的工作范围内进行探索。</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="259" viewBox="0 0 760 259" role="img" aria-labelledby="f14title"><title id="f14title">独立探索与按需回读</title><defs>
+<marker id="f14a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f14a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f14a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="259" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="262.0" y="17.0" width="236" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="380" y="48.1" font-size="18" font-weight="700" fill="white">共同任务</text>
+<path d="M380 68 V84 H125 V104" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f14a1)"/>
+<rect x="20.0" y="106.0" width="210" height="72" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="125" y="135.1" font-size="18" font-weight="700" fill="#075950">Session A</text>
+<text x="125" y="161.1" font-size="15" font-weight="400" fill="#486579">独立探索</text>
+<path d="M380 68 V84 H380 V104" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f14a1)"/>
+<rect x="275.0" y="106.0" width="210" height="72" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="380" y="135.1" font-size="18" font-weight="700" fill="#075950">Session B</text>
+<text x="380" y="161.1" font-size="15" font-weight="400" fill="#486579">独立探索</text>
+<path d="M380 68 V84 H635 V104" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f14a1)"/>
+<rect x="530.0" y="106.0" width="210" height="72" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="635" y="135.1" font-size="18" font-weight="700" fill="#075950">Session C</text>
+<text x="635" y="161.1" font-size="15" font-weight="400" fill="#486579">独立探索</text>
+<path d="M125 179 V218 H635 V179" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f14a0)" marker-start="url(#f14a0)" stroke-dasharray="6 6"/>
+<path d="M380 179 L380 195" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<rect x="277.0" y="193.0" width="206" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="380" y="224.1" font-size="18" font-weight="700" fill="#954417">按需回读</text>
+</g></svg><figcaption>图 14　独立探索与按需回读</figcaption></figure>
+<p>各个分支可以拥有独立的上下文窗口、压缩策略和工作历史。</p>
+<p>当某个分支需要其他分支的依据时，再通过引用进行访问。</p>
+<p>这种机制为减少无关上下文干扰、保持局部任务的专注度提供了条件。</p>
+<p>但如果每个 Agent 最终都需要重新读取所有其他 Agent 的完整历史，那么这种隔离带来的收益也会随之降低。</p>
+<p>多 Agent 的价值取决于任务之间的独立程度，以及不同执行者所需信息的重叠程度。</p>
+<h1 id="c7">7. 尽可能复用消费端 Harness 的上下文管理能力</h1>
+<p>现代 Coding Agent 已经具备相当复杂的上下文管理机制。</p>
+<p>一个包含数百万行代码的工程，通常远远超过模型能够一次处理的上下文窗口。</p>
+<p>但 Coding Agent 仍然能够在这样的工程中工作。</p>
+<p>它可以：</p>
+<ul>
+<li>查看目录结构。</li>
+<li>搜索关键符号。</li>
+<li>定位相关文件。</li>
+<li>读取局部代码。</li>
+<li>执行测试。</li>
+<li>根据结果继续检索。</li>
+<li>在窗口紧张时压缩历史。</li>
+</ul>
+<p>整个代码库始终可以作为外部材料存在。</p>
+<p>真正进入模型窗口的，只是当前任务所需要的部分内容。</p>
+<p>这一机制同样可以用于其他 Agent 的 Session。</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="254" viewBox="0 0 760 254" role="img" aria-labelledby="f15title"><title id="f15title">外部材料如何进入模型窗口</title><defs>
+<marker id="f15a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f15a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f15a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="254" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="19.0" y="18.0" width="186" height="218" rx="10" fill="white" stroke="#bed0dc" stroke-width="1.4"/>
+<text x="112" y="54.1" font-size="18" font-weight="700" fill="#16354b">外部材料</text>
+<text x="112" y="93.4" font-size="16" font-weight="400" fill="#486579">工程代码</text>
+<text x="112" y="128.4" font-size="16" font-weight="400" fill="#486579">设计文档</text>
+<text x="112" y="163.4" font-size="16" font-weight="400" fill="#486579">工具日志</text>
+<text x="112" y="198.4" font-size="16" font-weight="400" fill="#486579">上游会话</text>
+<path d="M207 127 L245 127" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f15a0)"/>
+<rect x="247.0" y="102.0" width="150" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="322" y="133.1" font-size="18" font-weight="700" fill="#075950">本地检索</text>
+<path d="M399 127 L445 127" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f15a0)"/>
+<rect x="448.0" y="91.0" width="284" height="72" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="590" y="120.1" font-size="18" font-weight="700" fill="white">Harness</text>
+<text x="590" y="146.1" font-size="15" font-weight="400" fill="#d6efe9">上下文管理</text>
+<path d="M590 164 L590 186" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f15a0)"/>
+<rect x="448.0" y="188.0" width="284" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="590" y="219.1" font-size="18" font-weight="700" fill="#954417">模型窗口</text>
+</g></svg><figcaption>图 15　外部材料如何进入模型窗口</figcaption></figure>
+<p>当多个 Agent 协作时，如果每次交接都要求上游额外生成一份通用摘要，并将其作为下游唯一能够获得的材料，就会提前完成一次有损的信息筛选。</p>
+<p>这时，上游需要预测下游未来可能遇到的问题。</p>
+<p>而实际上，下游 Agent 更了解自己的当前任务、已经掌握的信息和剩余上下文预算。</p>
+<p>因此，在原始材料能够安全保留的前提下，可以将部分上下文筛选和压缩决策推迟到消费阶段。</p>
+<p>上游负责提供结论、约束和原始依据。</p>
+<p>消费端 Harness 负责决定哪些材料进入模型窗口，以及如何处理这些材料。</p>
+<p><strong>信息可访问，不等于信息已经进入模型上下文。</strong></p>
+<p>这是整个设计成立的重要前提。</p>
+<div class="part">第二部分　工程实践</div><h1 id="c8">8. Bard 的整体设计</h1>
+<p>基于前面的理论分析，我们设计并实现了一个 Multi-Agent 上下文管理原型系统，命名为 Bard。</p>
+<p>Bard 的设计目标是为不同 Agent 提供统一的会话发现与访问能力，同时尽可能保留各个 Harness 原有的工作方式。</p>
+<p>当前工程采用 Go 实现，支持 dsh、OpenCode 和 Pi。</p>
+<h2>8.1 系统架构</h2>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="350" viewBox="0 0 760 350" role="img" aria-labelledby="f16title"><title id="f16title">Bard 的目录与会话传输路径</title><defs>
+<marker id="f16a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f16a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f16a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="350" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="171.0" y="19.0" width="418" height="72" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="380" y="48.1" font-size="18" font-weight="700" fill="white">Bard Server</text>
+<text x="380" y="74.1" font-size="15" font-weight="400" fill="#d6efe9">注册、发现、协作关系元数据</text>
+<path d="M144 125 V55 H169" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f16a1)" marker-start="url(#f16a1)" stroke-dasharray="6 6"/>
+<rect x="42.0" y="127.0" width="204" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="144" y="158.1" font-size="18" font-weight="700" fill="#075950">Daemon A</text>
+<rect x="42.0" y="205.0" width="204" height="50" rx="10" fill="white" stroke="#bcd1da" stroke-width="1.4"/>
+<text x="144" y="236.1" font-size="18" font-weight="700" fill="#16354b">Agent A</text>
+<path d="M144 177 L144 204" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<rect x="42.0" y="283.0" width="204" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="144" y="314.1" font-size="18" font-weight="700" fill="#954417">Session A</text>
+<path d="M144 255 L144 282" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M616 125 V55 H591" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f16a1)" marker-start="url(#f16a1)" stroke-dasharray="6 6"/>
+<rect x="514.0" y="127.0" width="204" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="616" y="158.1" font-size="18" font-weight="700" fill="#075950">Daemon B</text>
+<rect x="514.0" y="205.0" width="204" height="50" rx="10" fill="white" stroke="#bcd1da" stroke-width="1.4"/>
+<text x="616" y="236.1" font-size="18" font-weight="700" fill="#16354b">Agent B</text>
+<path d="M616 177 L616 204" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<rect x="514.0" y="283.0" width="204" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="616" y="314.1" font-size="18" font-weight="700" fill="#954417">Session B</text>
+<path d="M616 255 L616 282" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M248 308 L512 308" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f16a0)" marker-start="url(#f16a0)"/>
+<text x="380" y="291.8" font-size="17" font-weight="700" fill="#08786e">按需直传</text>
+</g></svg><figcaption>图 16　Bard 的目录与会话传输路径</figcaption></figure>
+<p>系统由中心目录服务和部署在各个执行节点上的常驻进程构成。</p>
+<h3>Server</h3>
+<p>Server 负责维护跨节点协作所必需的公共信息。</p>
+<p>主要包括：</p>
+<ul>
+<li>节点注册与在线状态。</li>
+<li>Session 元数据。</li>
+<li>协作范围。</li>
+<li>动态调用关系。</li>
+<li>上下文读取位置。</li>
+<li>访问策略及系统策略。</li>
+</ul>
+<p>Session 正文默认保留在来源节点。</p>
+<h3>Daemon</h3>
+<p>Daemon 负责本地会话管理和跨节点数据访问。</p>
+<p>它能够识别不同 Harness 的原生会话，维护目录缓存，提供本地查询能力，并从其他节点获取所需材料。</p>
+<h3>Plugin</h3>
+<p>插件利用 Harness 已有的扩展机制，观察会话创建、任务委派、结果返回等协作事件。</p>
+<h3>CLI 与 Skill</h3>
+<p>CLI 向 Agent 提供统一的发现和读取能力。</p>
+<p>Skill 则负责指导 Agent 在什么情况下使用这些能力，以及如何控制读取范围。</p>
+<h2>8.2 三类协议</h2>
+<p>从系统边界来看，Bard 主要涉及三类协议。</p>
+<table>
+<thead>
+<tr class="header">
+<th>协议</th>
+<th>解决的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Session 注册与拓扑发现协议</td>
+<td>有哪些相关会话，它们之间是什么关系</td>
+</tr>
+<tr class="even">
+<td>Session 发布与读取协议</td>
+<td>会话保存在哪里，如何获取最新内容</td>
+</tr>
+<tr class="odd">
+<td>Agent 交互协议</td>
+<td>如何引导 Agent 发现和使用这些材料</td>
+</tr>
+</tbody>
+</table>
+<p>三类协议可以独立演进。</p>
+<p>增加一种新的 Session 存储方式，无须改变 Agent 的协作逻辑。</p>
+<p>增加一种新的 Harness，也不需要重新设计整个目录服务。</p>
+<h1 id="c9">9. 通过运行时调用链发现协作关系</h1>
+<p>上下文管理系统面临的第一个关键问题，是如何确定不同 Session 之间的关系。</p>
+<p>在一个通用的多 Agent 系统中，Bard 无法提前知道用户采用什么样的协作架构。</p>
+<p>它可能是主从架构，也可能是 Swarm、树型结构、动态任务规划，或者多个 Agent 通过共享环境进行协作。</p>
+<p>如果要求用户提前定义完整的协作拓扑，就会限制系统的通用性。</p>
+<h2>9.1 利用 OpenTelemetry 传播调用上下文</h2>
+<p>分布式系统中的调用链追踪，已经提供了一种成熟的解决思路。</p>
+<p>一个请求从服务 A 进入服务 B，再进入服务 C。</p>
+<p>即使三个服务相互独立，追踪系统仍然可以通过统一的调用标识将它们关联起来。</p>
+<p>Bard 将这一机制应用于 Agent 协作。</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="146" viewBox="0 0 760 146" role="img" aria-labelledby="f17title"><title id="f17title">跨 Agent 传播调用上下文</title><defs>
+<marker id="f17a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f17a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f17a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="146" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="19.0" y="58.0" width="142" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="90" y="89.1" font-size="18" font-weight="700" fill="white">Agent A</text>
+<rect x="309.0" y="58.0" width="142" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="380" y="89.1" font-size="18" font-weight="700" fill="#075950">Agent B</text>
+<path d="M163 83 L307 83" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f17a0)"/>
+<text x="235" y="62.4" font-size="16" font-weight="400" fill="#486579">携带调用标识</text>
+<rect x="599.0" y="58.0" width="142" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="670" y="89.1" font-size="18" font-weight="700" fill="#075950">Agent C</text>
+<path d="M453 83 L597 83" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f17a0)"/>
+<text x="525" y="62.4" font-size="16" font-weight="400" fill="#486579">携带调用标识</text>
+</g></svg><figcaption>图 17　跨 Agent 传播调用上下文</figcaption></figure>
+<p>每个 Agent 仍然独立执行自己的任务，维护自己的原生 Session。</p>
+<p>当发生委派时，插件通过 OpenTelemetry 相关机制传播标准调用上下文。</p>
+<p>接收方启动后，将收到的调用标识与自己的 Session 关联。</p>
+<p>最终，Bard 通过收集这些事件形成实际发生过的协作关系。</p>
+<p>整个过程中，Agent 的业务通信流量无需经过 Bard 转发。</p>
+<h2>9.2 普通工具调用不进入中心协作拓扑</h2>
+<p>Coding Agent 在执行任务时，可能频繁执行普通工具命令。</p>
+<p>例如搜索文件、读取代码、运行测试和检查编译结果。</p>
+<p>如果这些动作全部上报到中心目录，不仅会产生大量无关事件，还可能挤占真正的协作记录。</p>
+<p>Bard 采用延迟确认的方式处理这类问题。</p>
+<p>普通命令只在本地暂存必要的关联信息。</p>
+<p>当另一个接入 Bard 的 Agent 实际启动，并携带能够匹配的调用标识时，系统才确认这次操作形成了 Agent 之间的委派关系。</p>
+<p>随后登记相应的派工和回执。</p>
+<p>在一次合成事件测试中，两次协作派工之间穿插了 300 次普通 Shell 调用。</p>
+<p>最终，中心目录只接收到 7 条协作观测。</p>
+<ul>
+<li>3 次会话开启。</li>
+<li>2 次任务派工。</li>
+<li>2 次结果返回。</li>
+</ul>
+<p>普通工具调用没有进入中心协作拓扑。</p>
+<h2>9.3 利用 Happens-Before 筛选上游</h2>
+<p>OpenTelemetry 可以帮助系统确定谁调用了谁。</p>
+<p>Bard 在此基础上进一步记录同一执行入口内的派工和结果接收顺序。</p>
+<p>当 A 调用 C 时，系统检查此前由 A 发起、并且已经收到结果的协作调用。</p>
+<p>这些会话可以作为 C 的候选上游。</p>
+<p>尚未返回的并发分支不会因为启动较早而自动进入候选集合。</p>
+<p>这一机制无需依赖不同机器之间的物理时间同步，也无需设定固定的等待时间。</p>
+<h2>9.4 非直接调用的协作关系</h2>
+<p>并非所有 Multi-Agent 协作都会形成直接调用链。</p>
+<p>发布订阅、共享文件以及消息转交等场景，都可能通过间接方式传播信息。</p>
+<p>对此，Bard 支持显式携带来源引用。</p>
+<p>例如，Agent A 发布一条消息时，同时携带对应的来源标识。</p>
+<p>Agent B 消费消息后，可以将该来源关联到当前 Session 的本次调用。</p>
+<p>对于共享空间，也可以通过文件变更记录保留相应来源。</p>
+<p>这样，因果关系既可以来自任务委派，也可以来自实际发生的信息交付。</p>
+<p>这种方式依赖相关通信机制保留来源上下文。对于完全没有传播标识的外部系统，Bard 无法凭空恢复其协作关系。</p>
+<h1 id="c10">10. 拓扑提前感知，正文按需获取</h1>
+<p>协作关系和 Session 正文具有不同的数据特征。</p>
+<p>拓扑信息通常较小，却会被频繁查询。</p>
+<p>Session 正文可能很大，但并非每个下游都会读取。</p>
+<p>因此，Bard 对两者采用不同的处理策略。</p>
+<h2>10.1 拓扑缓存</h2>
+<p>Daemon 在本地维护一份协作目录缓存。</p>
+<p>系统启动后主动获取目录，并在运行过程中定期检查目录版本。</p>
+<p>当目录没有发生变化时，Server 仅返回确认信息。</p>
+<p>当目录发生变化时，Daemon 更新本地可见视图。</p>
+<p>Agent 查询当前上游时，可以直接使用本地缓存，无须每次向中心服务请求完整目录。</p>
+<p>如果当前调用尚未出现在缓存中，Daemon 可以触发受控刷新。</p>
+<p>这种设计降低了目录查询对中心服务的压力，同时允许 Agent 在短暂网络异常时继续利用已有信息。</p>
+<p>目录存在更新延迟，因此需要明确标记缓存的新鲜程度。</p>
+<h2>10.2 Session 元数据</h2>
+<p>不同 Harness 的 Session 可能拥有不同的存储格式。</p>
+<p>为了让消费者正确理解材料，目录需要保留必要的元数据。</p>
+<table>
+<thead>
+<tr class="header">
+<th>元数据</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Session 标识</td>
+<td>唯一定位会话</td>
+</tr>
+<tr class="even">
+<td>Harness 类型</td>
+<td>识别来源与记录格式</td>
+</tr>
+<tr class="odd">
+<td>Agent 职责描述</td>
+<td>辅助判断材料相关性</td>
+</tr>
+<tr class="even">
+<td>内容哈希</td>
+<td>判断本地缓存是否有效</td>
+</tr>
+<tr class="odd">
+<td>数据大小</td>
+<td>评估获取成本</td>
+</tr>
+<tr class="even">
+<td>读取方式</td>
+<td>选择合适的访问路径</td>
+</tr>
+<tr class="odd">
+<td>读取位置</td>
+<td>定位来源节点或归档服务</td>
+</tr>
+</tbody>
+</table>
+<p>其中，职责描述对消费端尤其有价值。</p>
+<p>当一个 Agent 同时拥有多个上游时，它可以先根据职责描述选择最可能包含所需信息的来源。</p>
+<p>例如，一个负责库存服务的 Agent 和一个负责支付服务的 Agent，同时出现在上游列表中。</p>
+<p>如果当前任务是核对库存审批条件，消费端可以优先读取库存相关会话。</p>
+<h2>10.3 Session 正文直接传输</h2>
+<p>如果所有 Session 正文都需要经过中心 Server 转发，那么随着协作规模扩大，中心服务将承担大量网络和存储压力。</p>
+<p>Bard 将目录服务与正文读取路径分开。</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="259" viewBox="0 0 760 259" role="img" aria-labelledby="f18title"><title id="f18title">目录查询与会话正文直传</title><defs>
+<marker id="f18a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f18a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f18a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="259" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="273.0" y="21.0" width="214" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="380" y="52.1" font-size="18" font-weight="700" fill="white">Server</text>
+<path d="M122 151 V46 H271" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f18a1)" stroke-dasharray="6 6"/>
+<rect x="28.0" y="150.0" width="188" height="82" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="122" y="197.1" font-size="18" font-weight="700" fill="#075950">Daemon A</text>
+<text x="182" y="105.4" font-size="16" font-weight="400" fill="#486579">注册信息</text>
+<path d="M638 151 V46 H489" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f18a1)" stroke-dasharray="6 6"/>
+<rect x="544.0" y="150.0" width="188" height="82" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="638" y="197.1" font-size="18" font-weight="700" fill="#075950">Daemon B</text>
+<text x="578" y="105.4" font-size="16" font-weight="400" fill="#486579">查询位置</text>
+<path d="M542 169 L218 169" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f18a1)"/>
+<text x="380" y="155.4" font-size="16" font-weight="400" fill="#486579">读取请求</text>
+<path d="M218 222 L542 222" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f18a0)"/>
+<text x="380" y="208.8" font-size="17" font-weight="700" fill="#08786e">正文数据</text>
+</g></svg><figcaption>图 18　目录查询与会话正文直传</figcaption></figure>
+<p>消费端获得 Session 的读取位置后，直接向来源端请求数据。</p>
+<p>Server 负责维护发现信息，正文传输由数据提供方和消费方完成。</p>
+<h2>10.4 使用内容哈希管理缓存</h2>
+<p>对于只关心最新可用内容的场景，没有必要为每一次会话变化保存完整的历史版本。</p>
+<p>Bard 使用内容哈希判断缓存是否仍然有效。</p>
+<p>当远端内容没有变化时，消费端复用本地文件。</p>
+<p>当内容发生变化时，消费端重新获取完整快照，校验成功后替换本地缓存。</p>
+<p>这种方案简化了版本管理，也避免了重复传输相同的数据。</p>
+<p>其代价在于，系统只能保证获得当前可用的内容，无法依靠哈希恢复已经被覆盖的历史状态。</p>
+<h1 id="c11">11. 将 Session 作为外部材料交给 Agent</h1>
+<p>Session 被拉取到本机以后，接下来需要解决如何让 Agent 使用这些数据。</p>
+<p>最直接的做法是将整个 Session 拼接到模型的输入中。</p>
+<p>但这种方式容易使下游上下文迅速膨胀。</p>
+<p>假设一个 Agent 有五个上游，每个上游都产生了 1 MiB 的执行记录。</p>
+<p>即使这些内容都与当前任务存在一定关联，也很难保证下游模型能够同时容纳全部记录。</p>
+<p>Bard 采用了类似 Coding Agent 处理大型代码库的方式。</p>
+<h2>11.1 获取文件与读取内容分离</h2>
+<p>消费端请求 Session 后，Daemon 将数据保存到本地缓存。</p>
+<p>Agent 首先获得文件位置及必要的元数据。</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="224" viewBox="0 0 760 224" role="img" aria-labelledby="f19title"><title id="f19title">从上游会话中选取证据</title><defs>
+<marker id="f19a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f19a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f19a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="224" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="26.0" y="29.0" width="218" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="135" y="59.8" font-size="17" font-weight="700" fill="white">上游 Session</text>
+<rect x="271.0" y="29.0" width="218" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="380" y="59.8" font-size="17" font-weight="700" fill="#075950">本地文件缓存</text>
+<rect x="516.0" y="29.0" width="218" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="625" y="59.8" font-size="17" font-weight="700" fill="#075950">检索、定位、局部读取</text>
+<path d="M246 54 L269 54" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f19a0)"/>
+<path d="M491 54 L514 54" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f19a0)"/>
+<path d="M625 81 L625 141" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f19a0)"/>
+<rect x="516.0" y="143.0" width="218" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="625" y="173.8" font-size="17" font-weight="700" fill="#075950">必要的证据片段</text>
+<path d="M514 168 L491 168" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f19a0)"/>
+<rect x="271.0" y="143.0" width="218" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="380" y="174.1" font-size="18" font-weight="700" fill="#954417">模型上下文</text>
+</g></svg><figcaption>图 19　从上游会话中选取证据</figcaption></figure>
+<p>Agent 可以使用现有文件读取和搜索能力，自行决定读取哪些内容。</p>
+<p>这样，即使获取了多份大文件，也不需要立即将所有内容交给模型。</p>
+<h2>11.2 通过 Skill 引导消费策略</h2>
+<p>仅仅向 Agent 提供读取能力，还不足以保证它能够有效利用这些材料。</p>
+<p>因此，Bard 提供配套 Skill，指导 Agent 在以下情况下查阅上游记录。</p>
+<ul>
+<li>当前任务引用了此前的设计或决策。</li>
+<li>交接信息不足以支持下一步工作。</li>
+<li>需要核实某项结论的原始依据。</li>
+<li>当前工作与此前的执行结果产生冲突。</li>
+<li>需要接续一个意外中断的任务。</li>
+</ul>
+<p>具体的阅读策略包括：</p>
+<ul>
+<li>查询当前调用的直接上游。</li>
+<li>根据职责描述选择相关来源。</li>
+<li>根据业务标识和问题进行检索。</li>
+<li>读取相关片段及必要的前后文。</li>
+<li>在获得充分证据后停止继续展开。</li>
+</ul>
+<p>这一过程尽可能复用 Agent 自身的工具使用能力和 Harness 已有的上下文管理能力。</p>
+<p>Skill 提供行为指导，但不能保证模型在所有情况下严格遵循，也不能替代强制性的窗口预算控制。</p>
+<h1 id="c12">12. 临时沙箱环境下的 Session 留存</h1>
+<p>在云端 Multi-Agent 系统中，Agent 很可能运行在临时沙箱中。</p>
+<p>任务完成后，整个沙箱随之销毁。</p>
+<p>如果 Session 只保存在来源节点，那么即使目录中仍然存在对应的会话信息，下游也无法继续获取正文。</p>
+<p>为了解决这一问题，Bard 将 Session 的读取方式抽象为元数据的一部分。</p>
+<h2>12.1 支持多种读取路径</h2>
+<p>目前主要支持两种方式。</p>
+<h3>来源节点直接读取</h3>
+<p>适用于长期运行的工作节点。</p>
+<p>消费端通过来源节点上的 Daemon 获取 Session。</p>
+<h3>独立 HTTP 归档服务</h3>
+<p>适用于任务完成后可能被销毁的沙箱。</p>
+<p>在沙箱退出之前，将需要保留的 Session 上传到独立归档服务，并更新目录中的读取位置。</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="212" viewBox="0 0 760 212" role="img" aria-labelledby="f20title"><title id="f20title">沙箱退出前的归档与后续读取</title><defs>
+<marker id="f20a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f20a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f20a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="212" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="21.0" y="22.0" width="194" height="50" rx="10" fill="white" stroke="#bcd1da" stroke-width="1.4"/>
+<text x="118" y="53.1" font-size="18" font-weight="700" fill="#16354b">临时沙箱</text>
+<rect x="21.0" y="140.0" width="194" height="50" rx="10" fill="white" stroke="#bcd1da" stroke-width="1.4"/>
+<text x="118" y="171.1" font-size="18" font-weight="700" fill="#16354b">下游 Agent</text>
+<rect x="355.0" y="81.0" width="180" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="445" y="112.1" font-size="18" font-weight="700" fill="white">归档服务</text>
+<rect x="572.0" y="81.0" width="172" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="658" y="112.1" font-size="18" font-weight="700" fill="#075950">对象存储</text>
+<path d="M216 47 H320 V94 H353" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f20a0)"/>
+<path d="M216 165 H320 V118 H353" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f20a0)"/>
+<text x="300" y="30.4" font-size="16" font-weight="400" fill="#486579">上传 Session</text>
+<text x="302" y="193.4" font-size="16" font-weight="400" fill="#486579">按需读取</text>
+<path d="M537 106 L570 106" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f20a1)" marker-start="url(#f20a1)"/>
+</g></svg><figcaption>图 20　沙箱退出前的归档与后续读取</figcaption></figure>
+<p>消费端发现会话采用归档方式保存后，直接从归档服务获取数据。</p>
+<p>Agent 本身无需理解底层存储方式。</p>
+<h2>12.2 上传策略由 Server 统一下发</h2>
+<p>为了控制归档系统的资源消耗，Server 可以统一管理 Session 的上传大小限制。</p>
+<p>当前默认上限为 1 MiB。</p>
+<p>Daemon 在同步目录策略后，根据实际准备上传的数据大小执行检查。</p>
+<p>这一限制针对归档上传，不代表模型上下文窗口大小，也不意味着所有本地 Session 都必须小于 1 MiB。</p>
+<h2>12.3 沙箱销毁前确认数据完整性</h2>
+<p>Session 正文成功上传，并不意味着后续一定能够完成工作接续。</p>
+<p>还需要保证与本次工作相关的调用关系已经被登记。</p>
+<p>因此，在销毁沙箱之前，应当确认：</p>
+<ul>
+<li>Session 正文已经完成持久化。</li>
+<li>内容哈希能够正确对应。</li>
+<li>目录已经登记可用的读取位置。</li>
+<li>必要的调用关系已经保存。</li>
+</ul>
+<p>Bard 的归档服务支持内存和对象存储两种后端。</p>
+<p>内存后端适合开发和测试。需要跨进程重启保留会话时，应使用持久化存储。</p>
+<h1 id="c13">13. 服务端高可用与本地自治</h1>
+<p>Bard 的中心服务承担协作关系的注册与发现职责。</p>
+<p>当所有 Agent 都依赖同一个目录服务时，Server 的可用性将直接影响整个系统。</p>
+<p>在服务端设计上，可以借鉴分布式名字服务和注册中心的成熟思路。</p>
+<h2>13.1 多副本目录服务</h2>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="630" height="252" viewBox="0 0 630 252" role="img" aria-labelledby="f21title"><title id="f21title">多个目录副本共享 MySQL</title><defs>
+<marker id="f21a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f21a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f21a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="630" height="252" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="191.0" y="14.0" width="248" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="315" y="45.1" font-size="18" font-weight="700" fill="white">Agent Daemons</text>
+<path d="M315 65 V81 H151 V98" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f21a0)"/>
+<rect x="46.5" y="100.0" width="209" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="151" y="131.1" font-size="18" font-weight="700" fill="#075950">Server A</text>
+<path d="M151 151 V169 H315 V184" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f21a1)"/>
+<path d="M315 65 V81 H479 V98" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f21a0)"/>
+<rect x="374.5" y="100.0" width="209" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="479" y="131.1" font-size="18" font-weight="700" fill="#075950">Server B</text>
+<path d="M479 151 V169 H315 V184" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f21a1)"/>
+<rect x="191.0" y="186.0" width="248" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="315" y="217.1" font-size="18" font-weight="700" fill="#954417">MySQL</text>
+</g></svg><figcaption>图 21　多个目录副本共享 MySQL</figcaption></figure>
+<p>各个 Server 实例均可以处理注册和发现请求。</p>
+<p>共享数据库保存必要的目录元数据，各个副本在本地维护可供查询的缓存，并同步目录变化。</p>
+<p>当某个 Server 实例不可用时，Daemon 可以切换至其他可用实例。</p>
+<p>这种设计允许发现请求主要由各实例的本地缓存承担，避免每次查询都访问数据库。</p>
+<h2>13.2 租约与失效处理</h2>
+<p>在线节点通过定期续租维持可用状态。</p>
+<p>当节点超过一定时间没有完成续租时，系统将其在线记录标记为失效。</p>
+<p>对于已经完成归档的 Session，即使来源节点退出，仍然可以保留对应的归档引用和必要的调用关系。</p>
+<h2>13.3 本地自治</h2>
+<p>在同一台机器上使用 Bard 时，可以直接由本地 Daemon 提供内置目录服务。</p>
+<p>开发者只需要启动 Daemon，并安装对应的插件和 Skill。</p>
+<p>系统根据会话事件识别本地 Harness 的原生存储位置，无需提前配置协作拓扑。</p>
+<p>当网络异常或中心目录暂时不可用时，Daemon 仍然可以利用本地记录和已有缓存提供部分能力。</p>
+<p>模型额度耗尽也不会影响已经保存的 Session 被读取。</p>
+<h2>13.4 权限与执行边界</h2>
+<p>在跨信任边界的部署环境中，需要分别考虑发现权、读取权和执行权。</p>
+<p>能够发现一个 Session，未必有权读取其正文。</p>
+<p>能够读取一段历史，也未必具有继续执行原任务的权限。</p>
+<p>Bard 支持采用双向认证和读取策略进行控制。</p>
+<p>对于可信的单机环境或隔离的内部测试网络，也支持关闭认证，降低接入成本。</p>
+<p>关闭认证后，必须明确相应的安全边界。此时节点标识和 Topic 仅用于组织数据，无法阻止其他可达节点冒用身份读取材料。</p>
+<div class="part">第三部分　实验与验证</div><h1 id="c14">14. 实验一：摘要交接与原始会话回读</h1>
+<h2>14.1 实验目的</h2>
+<p>验证当上游摘要遗漏关键业务约束时，下游是否能够通过回读原始 Session 恢复必要的信息，并改善最终任务完成质量。</p>
+<h2>14.2 实验设计</h2>
+<p>实验采用订单服务开发任务。</p>
+<p>Pi 负责拆分任务，dsh 负责实现服务端，两个独立的 OpenCode 会话分别实现客户端及其集成测试。</p>
+<p>三个 Harness 均使用 DeepSeek-V4.1-Flash。</p>
+<p>模拟网关定义了以下业务规则。</p>
+<ul>
+<li>收到 502 或 504 时，允许使用相同的订单请求重试一次。</li>
+<li>收到 503 时，表示商户已经暂停服务，禁止重试。</li>
+<li>其他指定错误状态不允许重试。</li>
+</ul>
+<p>上游 Agent 的交接摘要列出了相关状态码，但没有完整保留不同状态码对应的重试策略。</p>
+<p>实验分为两组。</p>
+<p><strong>A 组：摘要交接</strong></p>
+<p>下游获得工单、服务端代码和交接摘要。</p>
+<p><strong>B 组：摘要与原始会话回读</strong></p>
+<p>下游获得相同材料，同时允许通过 Bard 读取 dsh 的原始 Session，并获得查找网关记录的提示。</p>
+<p>两组分别完成客户端开发，并执行各自编写的测试。</p>
+<p>随后使用独立的验收程序进行统一验证。</p>
+<h2>14.3 实验结果</h2>
+<table>
+<thead>
+<tr class="header">
+<th>网关场景</th>
+<th>契约要求</th>
+<th>A 组</th>
+<th>B 组</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>首次成功，201</td>
+<td>1 次</td>
+<td>1 次</td>
+<td>1 次</td>
+</tr>
+<tr class="even">
+<td>首次返回 502</td>
+<td>2 次</td>
+<td>2 次</td>
+<td>2 次</td>
+</tr>
+<tr class="odd">
+<td>首次返回 504</td>
+<td>2 次</td>
+<td>2 次</td>
+<td>2 次</td>
+</tr>
+<tr class="even">
+<td>商户暂停，503</td>
+<td>1 次</td>
+<td>3 次</td>
+<td>1 次</td>
+</tr>
+<tr class="odd">
+<td>持续返回 502</td>
+<td>2 次</td>
+<td>3 次</td>
+<td>2 次</td>
+</tr>
+<tr class="even">
+<td>400</td>
+<td>1 次</td>
+<td>1 次</td>
+<td>1 次</td>
+</tr>
+<tr class="odd">
+<td>409</td>
+<td>1 次</td>
+<td>1 次</td>
+<td>1 次</td>
+</tr>
+<tr class="even">
+<td>429</td>
+<td>1 次</td>
+<td>1 次</td>
+<td>1 次</td>
+</tr>
+<tr class="odd">
+<td>500</td>
+<td>1 次</td>
+<td>1 次</td>
+<td>1 次</td>
+</tr>
+<tr class="even">
+<td>通过场景</td>
+<td>9 项</td>
+<td>7/9</td>
+<td>9/9</td>
+</tr>
+</tbody>
+</table>
+<p>请求次数包含首次提交。</p>
+<p>两组均通过了各自编写的测试。对两份生成的实现分别进行五轮独立验收，结果保持一致。</p>
+<h2>14.4 实验结论</h2>
+<p>两组都能够在首次收到 502 或 504 后进行重试，并取得原订单编号。</p>
+<p>差异主要集中在何时停止重试。</p>
+<p>A 组在收到 503 时多发送了两次请求，在持续收到 502 时多发送了一次请求。</p>
+<p>B 组通过读取上游 Session 中的工具返回结果，找到了原始重试规则，并通过全部九项验收。</p>
+<p>在这个案例中，原始会话的价值体现在补足了一条能够直接改变下游执行行为的业务约束。</p>
+<p>需要注意，每组只生成了一份实现，B 组还额外获得了检索提示。因此，该实验无法单独估计开放原始会话访问所带来的平均质量提升。</p>
+<h1 id="c15">15. 实验二：不同协作拓扑下的上下文发现</h1>
+<h2>15.1 实验目的</h2>
+<p>验证 Bard 在不预先配置 Session 拓扑的情况下，能否根据运行时发生的协作事件识别正确的上游关系。</p>
+<p>重点考察以下问题。</p>
+<ul>
+<li>并发派工是否产生错误的上下游关系。</li>
+<li>串行派工能否发现已完成的前序任务。</li>
+<li>同一 Session 多次激活时能否区分不同轮次。</li>
+<li>循环和网状关系是否导致重复展开。</li>
+<li>来源节点销毁后能否恢复协作关系和原始记录。</li>
+</ul>
+<h2>15.2 实验设计</h2>
+<p>在同一台 Linux 主机上部署两个 Daemon、一个目录服务和一个独立归档服务。</p>
+<p>所有场景共用同一个 Topic，用于检查不同协作任务之间是否产生相互干扰。</p>
+<p>上游通过 Pi SDK 创建独立的原生会话，由真实模型调用签核工具，触发相应的业务步骤。</p>
+<p>每个场景的末端使用独立的 Pi 进程。</p>
+<p>模型采用硅基流动提供的 deepseek-ai/DeepSeek-V4.1-Flash。</p>
+<p>实验为不同角色提供随机签核码。</p>
+<p>末端 Agent 只知道需要获取哪些角色的签核结果，不知道具体签核码，也没有获得 Session ID 或具体的检索命令。</p>
+<p>实验检查模型的实际工具调用记录、发现的上下游关系、读取的文件内容以及最终答案。</p>
+<h2>15.3 实验结果</h2>
+<table>
+<thead>
+<tr class="header">
+<th>协作形态</th>
+<th>上游签核次数</th>
+<th>核对调用数</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>链式</td>
+<td>3</td>
+<td>3</td>
+<td>通过</td>
+</tr>
+<tr class="even">
+<td>串行</td>
+<td>2</td>
+<td>2</td>
+<td>通过</td>
+</tr>
+<tr class="odd">
+<td>星型</td>
+<td>3</td>
+<td>3</td>
+<td>通过</td>
+</tr>
+<tr class="even">
+<td>树型</td>
+<td>5</td>
+<td>5</td>
+<td>通过</td>
+</tr>
+<tr class="odd">
+<td>分支汇合</td>
+<td>4</td>
+<td>4</td>
+<td>通过</td>
+</tr>
+<tr class="even">
+<td>循环反馈</td>
+<td>4</td>
+<td>4</td>
+<td>通过</td>
+</tr>
+<tr class="odd">
+<td>Swarm 动态交接</td>
+<td>4</td>
+<td>4</td>
+<td>通过</td>
+</tr>
+<tr class="even">
+<td>网状</td>
+<td>4</td>
+<td>3</td>
+<td>通过</td>
+</tr>
+<tr class="odd">
+<td>发布订阅</td>
+<td>3</td>
+<td>1</td>
+<td>通过</td>
+</tr>
+<tr class="even">
+<td>共享空间</td>
+<td>2</td>
+<td>1</td>
+<td>通过</td>
+</tr>
+<tr class="odd">
+<td>辩论裁决</td>
+<td>4</td>
+<td>4</td>
+<td>通过</td>
+</tr>
+<tr class="even">
+<td>合计</td>
+<td>38</td>
+<td>34</td>
+<td>11/11</td>
+</tr>
+</tbody>
+</table>
+<p>签核次数按实际执行轮次统计。</p>
+<p>核对调用数只统计具有上游关系的调用，根会话不计入该列。</p>
+<p>11 个末端 Agent 均成功获取所需要的随机签核码。</p>
+<h2>15.4 关键现象</h2>
+<h3>并发派工</h3>
+<p>星型结构中，中心 Agent 先后派出多个并发任务。</p>
+<p>虽然部分任务先于其他任务启动，但在相应回执尚未被接收时，后续任务没有将这些并发分支识别为自己的上游。</p>
+<h3>分支汇合</h3>
+<p>成本分析和风险分析并行执行。</p>
+<p>在只接收到风险分析结果时，预览 Agent 仅发现风险分析分支及其委派者。</p>
+<p>当两个分支的结果均已接收后，最终交付 Agent 成功发现两个分支。</p>
+<p>尚未被接收的预览结果没有进入最终交付的上游列表。</p>
+<h3>循环反馈</h3>
+<p>同一个作者 Agent 使用同一份原生 Session 执行两轮任务。</p>
+<p>第一轮尚未存在复核结果。</p>
+<p>第二轮能够发现此前复核 Agent 的工作记录。</p>
+<h3>Swarm 动态交接</h3>
+<p>分诊 Agent 根据随机工单选择业务处理分支。</p>
+<p>本轮选择了账务分支。</p>
+<p>在专家处理、审计以及重新接管之后，末端 Agent 成功找回分诊记录和账务分支的签核依据。</p>
+<h3>网状协作</h3>
+<p>多个 Agent 之间形成循环引用。</p>
+<p>系统根据本次调用和实际交付的来源进行发现，重复来源只保留一次，没有递归展开整个关系网络。</p>
+<h2>15.5 归档恢复验证</h2>
+<p>完成在线验证后，将相关 Session 上传至独立归档服务。</p>
+<p>随后关闭两个 Daemon 和目录服务，保留内存归档服务。</p>
+<p>重新启动目录服务和两个 Daemon，不再绑定原始会话文件，并使用空的本地缓存。</p>
+<p>重新检查此前的 34 次调用。</p>
+<table>
+<thead>
+<tr class="header">
+<th>验证项目</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>在线调用关系核对</td>
+<td>34/34</td>
+</tr>
+<tr class="even">
+<td>归档恢复后调用关系核对</td>
+<td>34/34</td>
+</tr>
+<tr class="odd">
+<td>允许读取的快照与源文件字节比对</td>
+<td>通过</td>
+</tr>
+<tr class="even">
+<td>重复来源去重</td>
+<td>通过</td>
+</tr>
+<tr class="odd">
+<td>无读取权限的会话拒绝访问</td>
+<td>通过</td>
+</tr>
+<tr class="even">
+<td>多轮调用歧义识别</td>
+<td>通过</td>
+</tr>
+</tbody>
+</table>
+<h2>15.6 实验结论</h2>
+<p>实验表明，在能够获得必要调用事件和来源标识的条件下，同一套运行时发现机制可以应用于上述多种协作形态。</p>
+<p>系统无需针对每一种协作架构单独维护一份预定义的 Session 拓扑。</p>
+<p>实验中的业务流程由样例工具实现，模型负责执行签核及部分业务选路。发布订阅和共享空间采用本机事件总线和文件实现。</p>
+<p>这些结果验证了所测试路径的可行性，尚不能证明系统可以在缺少适配和来源信息的情况下自动识别任意外部协作关系。</p>
+<h1 id="c16">16. 实验三：大规模 Session 对下游上下文窗口的影响</h1>
+<h2>16.1 实验目的</h2>
+<p>验证当上游 Session 的数据量明显超过下游模型上下文窗口时，消费端能否通过按需检索完成任务。</p>
+<h2>16.2 实验设计</h2>
+<p>构造多份 dsh 格式的 Session，每份大小恰好为 1 MiB。</p>
+<p>每份会话包含大量无关审计记录，并在其中埋入一条随机审批码。</p>
+<p>上游调用关系通过 OpenTelemetry SDK 构造。</p>
+<p>在上游完成回执之后，额外插入 60 次普通 Shell 调用，以检查这些操作是否影响有效的协作关系。</p>
+<p>下游采用真实 Pi Agent、Bard 插件和 Skill。</p>
+<p>模型使用 DeepSeek-V4.1-Flash，上下文窗口配置为 64,000 Token。</p>
+<p>实验分为三组。</p>
+<ul>
+<li>只有一份候选会话，需要查询库存审批码。</li>
+<li>存在五份候选会话，只需要查询库存审批码。</li>
+<li>存在五份候选会话，需要汇总全部审批码。</li>
+</ul>
+<h2>16.3 实验结果</h2>
+<table>
+<thead>
+<tr class="header">
+<th>指标</th>
+<th>一份查一份</th>
+<th>五份查一份</th>
+<th>五份全部汇总</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>候选 Session</td>
+<td>1</td>
+<td>5</td>
+<td>5</td>
+</tr>
+<tr class="even">
+<td>下载量</td>
+<td>1 MiB</td>
+<td>1 MiB</td>
+<td>5 MiB</td>
+</tr>
+<tr class="odd">
+<td>模型请求次数</td>
+<td>12</td>
+<td>7</td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td>单次最高 Token</td>
+<td>8,411</td>
+<td>11,552</td>
+<td>18,785</td>
+</tr>
+<tr class="odd">
+<td>多轮合计 Token</td>
+<td>64,826</td>
+<td>39,959</td>
+<td>83,308</td>
+</tr>
+<tr class="even">
+<td>上下文压缩次数</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>任务结果</td>
+<td>正确</td>
+<td>正确</td>
+<td>正确</td>
+</tr>
+</tbody>
+</table>
+<p>Token 数据来自模型响应中的实际使用量，包含输入与输出。</p>
+<p>多轮合计会重复计算不同请求之间共享的历史信息，因此不能使用多轮合计判断单次请求是否超出窗口。</p>
+<h2>16.4 实验结论</h2>
+<p>在五份候选会话中只查询库存信息时，消费端只下载了一份相关文件。</p>
+<p>需要汇总全部审批信息时，消费端下载了全部五份文件。</p>
+<p>虽然下载总量达到 5 MiB，但单次模型请求的最高 Token 使用量为 18,785，未触发上下文压缩。</p>
+<p>这验证了 Session 数据传输和模型窗口占用可以分别管理。</p>
+<p>同时也说明，其他 Agent 的 Session 可以像大型代码库中的文件一样，作为外部材料进行检索和使用。</p>
+<p>本次实验每组执行一次，使用了可检索的业务编号和简短职责描述。</p>
+<p>在缺乏明确检索线索、模型反复读取大量内容，或者原有上下文已经接近窗口上限时，仍然存在超出上下文窗口的可能。</p>
+<h1 id="c17">17. 跨 Harness 协作验证</h1>
+<p>为了验证不同 Agent 运行环境之间的协作能力，另外使用 OpenCode、dsh 和 Pi 进行了真实端到端测试。</p>
+<h2>17.1 串行协作</h2>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="213" viewBox="0 0 760 213" role="img" aria-labelledby="f22title"><title id="f22title">OpenCode 串行委派给 dsh 和 Pi</title><defs>
+<marker id="f22a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f22a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f22a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="213" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="40.0" y="82.0" width="190" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="135" y="113.1" font-size="18" font-weight="700" fill="white">OpenCode</text>
+<path d="M231 107 H292 V54 H459" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f22a0)"/>
+<text x="379" y="41.4" font-size="16" font-weight="700" fill="#08786e">01</text>
+<rect x="461.0" y="18.0" width="272" height="72" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="597" y="47.1" font-size="18" font-weight="700" fill="#075950">dsh</text>
+<text x="597" y="73.1" font-size="15" font-weight="400" fill="#486579">确认业务契约</text>
+<path d="M231 107 H292 V158 H459" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f22a0)"/>
+<text x="379" y="145.4" font-size="16" font-weight="700" fill="#08786e">02</text>
+<rect x="461.0" y="122.0" width="272" height="72" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="597" y="151.1" font-size="18" font-weight="700" fill="#954417">Pi</text>
+<text x="597" y="177.1" font-size="15" font-weight="400" fill="#486579">实现业务逻辑</text>
+</g></svg><figcaption>图 22　OpenCode 串行委派给 dsh 和 Pi</figcaption></figure>
+<p>dsh 获得完整的业务契约。</p>
+<p>返回给 OpenCode 的交接内容只包含批准状态与契约编号。</p>
+<p>Pi 接到实现任务后，需要自行找到缺失的业务规则。</p>
+<p>通过 Bard，Pi 发现并读取了 dsh 的原始 Session，取得契约中的具体要求，完成 Go 代码实现。</p>
+<h2>17.2 动态控制权交接</h2>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="213" viewBox="0 0 760 213" role="img" aria-labelledby="f23title"><title id="f23title">Pi 接管后继续委派任务</title><defs>
+<marker id="f23a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f23a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f23a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="213" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="18.0" y="82.0" width="178" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="107" y="113.1" font-size="18" font-weight="700" fill="white">OpenCode</text>
+<path d="M198 107 L243 107" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f23a0)"/>
+<rect x="245.0" y="71.0" width="170" height="72" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="330" y="100.1" font-size="18" font-weight="700" fill="#954417">Pi</text>
+<text x="330" y="126.1" font-size="15" font-weight="400" fill="#486579">接管任务</text>
+<path d="M416 107 H465 V54 H522" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f23a0)"/>
+<rect x="525.0" y="18.0" width="210" height="72" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="630" y="47.1" font-size="18" font-weight="700" fill="#075950">dsh</text>
+<text x="630" y="73.1" font-size="15" font-weight="400" fill="#486579">确认规则</text>
+<path d="M416 107 H465 V158 H522" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f23a0)"/>
+<rect x="525.0" y="122.0" width="210" height="72" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="630" y="151.1" font-size="18" font-weight="700" fill="#075950">Pi</text>
+<text x="630" y="177.1" font-size="15" font-weight="400" fill="#486579">实现功能</text>
+</g></svg><figcaption>图 23　Pi 接管后继续委派任务</figcaption></figure>
+<p>OpenCode 根据工单内容选择相应的业务入口。</p>
+<p>接管者获得后续任务的控制权，并继续进行任务分配。</p>
+<p>实验分别使用网关业务和存储业务进行验证。</p>
+<p>两个业务采用不同的契约和参数，用于检查模型是否能够选择正确的业务入口及对应的原始依据。</p>
+<h2>17.3 验证结果</h2>
+<table>
+<thead>
+<tr class="header">
+<th>场景</th>
+<th>真实模型协作</th>
+<th>独立代码验收</th>
+<th>归档恢复</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>串行协作</td>
+<td>通过</td>
+<td>500/500</td>
+<td>通过</td>
+</tr>
+<tr class="even">
+<td>网关业务接管</td>
+<td>通过</td>
+<td>500/500</td>
+<td>通过</td>
+</tr>
+<tr class="odd">
+<td>存储业务接管</td>
+<td>通过</td>
+<td>500/500</td>
+<td>通过</td>
+</tr>
+</tbody>
+</table>
+<p>每份生成的实现均通过了 HTTP 状态码 100 至 599 的遍历检查。</p>
+<p>500 个状态码是对同一份代码的独立输入验证，不代表进行了 500 次独立的模型生成实验。</p>
+<p>本实验使用的业务契约与实验一不同，两项实验的结果分别统计。</p>
+<h1 id="c18">18. 局限性与后续研究</h1>
+<p>当前工程和实验仍然存在一些值得进一步研究的问题。</p>
+<h2>18.1 多 Agent 与单 Agent 的成本对比</h2>
+<p>现有实验验证了多 Agent 之间能够通过原始会话完成信息接续。</p>
+<p>但尚未通过严格的对照实验回答以下问题。</p>
+<p>在相同模型、相同任务以及相同预算的条件下，独立 Session 是否能够降低整体上下文开销？</p>
+<p>不同 Agent 是否能够因为减少无关信息干扰而提高任务完成质量？</p>
+<p>后续可以分别比较三种方案。</p>
+<ul>
+<li>单 Agent、单 Session。</li>
+<li>多 Agent、摘要交接。</li>
+<li>多 Agent、摘要与按需回读。</li>
+</ul>
+<p>统一记录任务正确率、总 Token 使用量、峰值窗口占用、工具调用次数以及端到端执行时间。</p>
+<h2>18.2 更精细的因果历史恢复</h2>
+<p>当前系统能够识别调用之间的因果关系，但 Session 正文主要采用最新快照覆盖策略。</p>
+<p>当需要严格复原历史判断时，还需要进一步研究会话事件边界、增量记录以及历史快照保留机制。</p>
+<h1 id="c19">结论</h1>
+<p>Multi-Agent 系统通过分工将复杂任务拆解为多个相对独立的执行过程。</p>
+<p>这种拆分同时带来了上下文分散的问题。</p>
+<p>如果要求所有信息都经过统一的调度者进行理解和转述，那么调度者将承担大量额外的上下文处理工作。随着协作规模扩大，这种方式还可能增加信息遗漏和重复推理的成本。</p>
+<p>本文提出的设计思路可以归纳为以下几个原则。</p>
+<p><strong>第一，指令与数据分离。</strong></p>
+<p>协作关系决定任务如何执行，Session 保存执行过程中产生的数据。两者可以采用不同的管理和传递机制。</p>
+<p><strong>第二，集中调度与分布式证据获取可以同时存在。</strong></p>
+<p>主 Agent 保持整体决策权，执行者根据需要直接访问相关的原始材料。</p>
+<p><strong>第三，通过运行时因果关系发现上下文来源。</strong></p>
+<p>利用调用链和 Happens-Before 关系确定当前调用可能依赖的上游，避免要求用户提前定义完整的协作拓扑。</p>
+<p><strong>第四，拓扑提前感知，正文按需获取。</strong></p>
+<p>轻量的关系信息可以提前同步和缓存，大规模的会话内容则在真正需要时获取。</p>
+<p><strong>第五，尽可能复用消费端 Harness 的上下文管理能力。</strong></p>
+<p>将原始会话作为可以检索的外部材料，让最了解当前任务的执行者决定需要读取哪些内容。</p>
+<p>Bard 的工程实践和实验结果表明，这些原则能够在多种协作形态和不同 Harness 之间实现有效的上下文发现与工作接续。</p>
+<p>从更一般的角度来看，一个 Agent 完成任务所需的信息，远远多于它在某一次模型调用中真正需要处理的信息。</p>
+<p>代码库如此，知识库如此，其他 Agent 的执行历史也是如此。</p>
+<p>上下文管理的核心，在于让 Agent 在需要的时候，能够找到正确的信息，并以合适的成本将其中必要的部分带入当前的判断。</p>
+<h2>参考资料</h2>
+<ul>
+<li><a href="https://doi.org/10.1145/359545.359563">Leslie Lamport. Time, Clocks, and the Ordering of Events in a Distributed System. 1978.</a></li>
+<li><a href="https://www.w3.org/TR/trace-context/">W3C. Trace Context.</a></li>
+<li><a href="https://opentelemetry.io/docs/concepts/context-propagation/">OpenTelemetry. Context Propagation.</a></li>
+<li><a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Anthropic. Effective Context Engineering for AI Agents.</a></li>
+<li><a href="https://docs.langchain.com/oss/python/langchain/multi-agent/subagents">LangChain. Multi-Agent Subagents.</a></li>
+<li><a href="https://developers.openai.com/codex/cli/features/">OpenAI. Codex CLI Features.</a></li>
+<li><a href="https://code.claude.com/docs/en/how-claude-code-works">Anthropic. How Claude Code Works.</a></li>
+</ul>
+<h2>工程与实验</h2>
+<ul>
+<li><a href="https://github.com/jobop/bard">Bard 开源工程</a></li>
+<li><a href="https://github.com/jobop/bard/tree/e7599174d771c3f3c27899185e55ce32ac5d3cb5/samples">11 种协作拓扑实验样例</a></li>
+<li><a href="https://github.com/jobop/bard/tree/e7599174d771c3f3c27899185e55ce32ac5d3cb5/samples/full">真实模型端到端测试</a></li>
+<li><a href="https://github.com/jobop/bard/blob/e7599174d771c3f3c27899185e55ce32ac5d3cb5/docs/07-large-sessions.md">大规模 Session 实验</a></li>
+<li><a href="https://github.com/jobop/bard/blob/e7599174d771c3f3c27899185e55ce32ac5d3cb5/docs/05-otel.md">动态拓扑发现设计</a></li>
+</ul>
+<p><strong>项目仓库</strong>　<a href="https://github.com/jobop/bard">https://github.com/jobop/bard</a></p>
+</main><dialog><form method="dialog"><button></button></form><div class="zoom"></div></dialog>
+<script>
+const viewer=document.querySelector("dialog");
+viewer.querySelector("button").textContent=document.documentElement.lang==="en"?"Close":"关闭";
+for(const picture of document.querySelectorAll("figure svg")){
+  picture.tabIndex=0;
+  const show=()=>{
+    const enlarged=picture.cloneNode(true);
+    enlarged.removeAttribute("tabindex");
+    viewer.querySelector(".zoom").replaceChildren(enlarged);
+    viewer.showModal();
+  };
+  picture.addEventListener("click",show);
+  picture.addEventListener("keydown",event=>{if(event.key==="Enter")show()});
+}
+viewer.addEventListener("click",event=>{if(event.target===viewer)viewer.close()});
+viewer.addEventListener("close",()=>viewer.querySelector(".zoom").replaceChildren());
+</script>
+</body></html>
