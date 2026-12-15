@@ -35,7 +35,17 @@ jq --arg socket "$socket" 'del(.catalog) | .mysql={cluster:"test",generation:1,s
 jq '.listen="127.0.0.1:18404"' one.json > two.json
 jq '.otlpListen="127.0.0.1:18431"|.sessions.fix.nativeId="fix"|.sessions.review.nativeId="review"|del(.server)|.servers=["127.0.0.1:18400","127.0.0.1:18404"]' alice.json > a.json
 jq '.otlpListen="127.0.0.1:18432"|.sessions.check.nativeId="demo"|del(.server)|.servers=["127.0.0.1:18404","127.0.0.1:18400"]' bob.json > b.json
+if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]];then
+ for config in one.json two.json a.json b.json archive.json;do
+   jq 'del(.cert,.key,.ca,.nodes) | .auth={mode:"none"} | if .sessions then .sessions |= map_values(del(.readers)) else . end' "$config" > trusted.json
+   mv trusted.json "$config"
+ done
+fi
 rpc(){
+ if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]];then
+   curl -fsS --max-time 5 --noproxy '*' -H 'Bard-Node: bob' -H 'Bard-Topic: demo' "http://127.0.0.1:$1/$2" "${@:3}"
+   return
+ fi
  curl -fsS --max-time 5 --noproxy '*' --resolve "registry.bard:$1:127.0.0.1" --cacert ca.pem --cert bob.demo.pem --key bob.demo.key "https://registry.bard:$1/$2" "${@:3}"
 }
 graph(){ rpc "$1" topology -d null | jq -e "$2" >/dev/null; }

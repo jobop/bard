@@ -38,7 +38,7 @@ func New(c api.Config, t *tls.Config) *Daemon {
 	if interval <= 0 {
 		interval = 15 * time.Second
 	}
-	return &Daemon{Discovery: discovery.New(c), interval: interval, lib: library{cfg: c, items: map[string]*snapshot{}}, control: identity.Client(t, "registry"), tls: t}
+	return &Daemon{Discovery: discovery.New(c), interval: interval, lib: library{cfg: c, items: map[string]*snapshot{}}, control: identity.ClientFor(c, t, "registry"), tls: t}
 }
 func (d *Daemon) Run() {
 	c := d.lib.cfg
@@ -97,7 +97,7 @@ func (d *Daemon) Run() {
 	}()
 }
 func (d *Daemon) Remote(w http.ResponseWriter, r *http.Request) {
-	n, t := identity.Peer(r)
+	n, t := identity.PeerFor(d.lib.cfg.Auth, r)
 	id := strings.TrimPrefix(r.URL.Path, api.Files)
 	if n == "" || t != d.lib.cfg.Topic || id == r.URL.Path || !api.ValidID(id) || r.Method != "GET" {
 		http.Error(w, "denied", 403)

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/identity"
 )
 
 func ValidateServers(c api.Config) error {
@@ -43,7 +44,7 @@ func (d *Daemon) registry(path string, in, out any) error {
 			cl.Timeout = 4 * time.Second
 		}
 		var response json.RawMessage
-		err := api.Call(&cl, "https://"+servers[idx]+path, in, &response)
+		err := api.Call(&cl, d.lib.cfg.Auth.Scheme()+servers[idx]+path, in, &response)
 		if err == nil {
 			d.preferred.Store(uint32(idx))
 			return json.Unmarshal(response, out)
@@ -54,4 +55,11 @@ func (d *Daemon) registry(path string, in, out any) error {
 		last = err
 	}
 	return last
+}
+
+// NewLocal keeps both registry and session traffic on the same machine.
+func NewLocal(c api.Config, socket string) *Daemon {
+	d := New(c, nil)
+	d.control = identity.LocalClient(c, socket)
+	return d
 }

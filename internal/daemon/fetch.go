@@ -106,11 +106,11 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 	} else {
 		cl, ok := d.peers.Load(owner)
 		if !ok {
-			client := identity.Client(d.tls, owner+"."+c.Topic)
+			client := identity.ClientFor(c, d.tls, owner+"."+c.Topic)
 			client.Timeout = 90 * time.Second
 			cl, _ = d.peers.LoadOrStore(owner, client)
 		}
-		req, err := http.NewRequest("GET", "https://"+m.Address+api.Files+q.Session+"?version="+m.Version, nil)
+		req, err := http.NewRequest("GET", c.Auth.Scheme()+m.Address+api.Files+q.Session+"?version="+m.Version, nil)
 		if err != nil {
 			return File{}, err
 		}

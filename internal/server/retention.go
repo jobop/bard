@@ -9,6 +9,7 @@ import (
 
 // Store discovery evidence in the same atomic record as its archive pointer.
 type archived struct {
+	Open     bool              `json:"unauthenticated,omitempty"`
 	Meta     api.Meta          `json:"meta"`
 	Evidence []api.Observation `json:"evidence,omitempty"`
 }
@@ -49,9 +50,9 @@ func (s *Registry) retain(p api.Publication, node, topic string) (archived, bool
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	record := archived{Meta: p.Meta}
+	record := archived{Meta: p.Meta, Open: s.cfg.Auth.None()}
 	// Cover an explicit upload racing the publisher's first registration.
-	for _, e := range s.nodes[node].Observations {
+	for _, e := range s.nodes[topic+"/"+node].Observations {
 		if e.Session == p.Session && e.Kind == "open" && e.Harness == p.Meta.Harness {
 			traces[e.Trace] = true
 		}
@@ -68,13 +69,14 @@ func (s *Registry) retain(p api.Publication, node, topic string) (archived, bool
 	}
 	add(p.Evidence)
 	for n, l := range s.nodes {
-		if s.cfg.Nodes[n] == topic {
+		if strings.HasPrefix(n, topic+"/") {
 			add(l.Observations)
 		}
 	}
 	if old, ok := s.saved[topic+"/"+p.Session]; ok && old.Meta.Harness == p.Meta.Harness && old.Meta.Address == p.Meta.Address {
 		if len(traces) == 0 && old.Meta.Version == p.Meta.Version {
-			return archived{Meta: p.Meta, Evidence: old.Evidence}, true
+			record.Evidence = old.Evidence
+			return record, true
 		}
 		add(old.Evidence)
 	}
@@ -85,7 +87,7 @@ func (s *Registry) retain(p api.Publication, node, topic string) (archived, bool
 func (s *Registry) restore(topic string, record archived, events *[]api.Observation) {
 	for _, e := range record.Evidence {
 		owner, _, _ := strings.Cut(e.Session, "/")
-		if s.cfg.Nodes[owner] == topic && e.Valid(owner) {
+		if s.accepts(owner, topic) && e.Valid(owner) {
 			*events = append(*events, e)
 		}
 	}

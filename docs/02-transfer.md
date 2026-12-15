@@ -1,5 +1,7 @@
 # 2 · Session 文件传输 v2
 
+下文以原有 mTLS 部署为例。[本机模式和可信网络模式](08-trusted.md)使用不同的接入方式。
+
 Daemon 与归档服务采用相同的 HTTPS GET。只有归档服务接受 PUT。所有请求使用 TLS 1.3 双向认证，证书名分别为 NODE.TOPIC.bard 和 archive.TOPIC.bard。archive 为保留节点名。消费端只接受本地允许的归档地址。Server 只接收目录元数据。
 
 ## PUT /v2/sessions/NODE/ALIAS

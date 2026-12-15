@@ -30,6 +30,9 @@ type Registry struct {
 }
 
 func New(c api.Config) (*Registry, error) {
+	if err := identity.Validate(c); err != nil {
+		return nil, err
+	}
 	limit := 1 << 20
 	if c.MaxSessionUploadBytes != nil {
 		limit = *c.MaxSessionUploadBytes
@@ -38,6 +41,9 @@ func New(c api.Config) (*Registry, error) {
 		return nil, fmt.Errorf("maxSessionUploadBytes must be between 1 and %d", api.MaxFile)
 	}
 	return &Registry{uploadLimit: limit, cfg: c, nodes: map[string]lease{}, revisions: map[string]uint64{}}, nil
+}
+func (s *Registry) accepts(n, t string) bool {
+	return api.Name.MatchString(n) && api.Name.MatchString(t) && (s.cfg.Auth.None() || s.cfg.Nodes[n] == t)
 }
 func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "GET" && r.URL.Path == "/livez" {
@@ -52,8 +58,8 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		api.Reply(w, true)
 		return
 	}
-	n, t := identity.Peer(r)
-	if !api.Name.MatchString(n) || !api.Name.MatchString(t) || s.cfg.Nodes[n] != t || r.Method != "POST" {
+	n, t := identity.PeerFor(s.cfg.Auth, r)
+	if !s.accepts(n, t) || r.Method != "POST" {
 		http.Error(w, "denied", 403)
 		return
 	}
@@ -99,7 +105,7 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	now := time.Now()
 	if r.URL.Path != "/topology" {
-		l, ok := s.nodes[n]
+		l, ok := s.nodes[t+"/"+n]
 		if r.URL.Path == "/register" {
 			l.Registration = reg
 			s.revisions[t]++
@@ -109,7 +115,7 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		l.until = now.Add(45 * time.Second)
-		s.nodes[n] = l
+		s.nodes[t+"/"+n] = l
 		s.mu.Unlock()
 		api.Reply(w, true)
 		return
@@ -119,11 +125,12 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for id, l := range s.nodes {
 			if now.After(l.until) {
 				delete(s.nodes, id)
-				s.revisions[s.cfg.Nodes[id]]++
+				topic, _, _ := strings.Cut(id, "/")
+				s.revisions[topic]++
 			}
 		}
 	}
-	if _, ok := s.nodes[n]; !ok {
+	if _, ok := s.nodes[t+"/"+n]; !ok {
 		s.mu.Unlock()
 		http.Error(w, "register again", 409)
 		return
@@ -139,13 +146,14 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	g := api.Graph{MaxSessionUploadBytes: s.uploadLimit, Version: version, Sessions: map[string]api.Meta{}}
 	var observations []api.Observation
-	for owner, l := range s.nodes {
-		if s.cfg.Nodes[owner] != t {
+	for key, l := range s.nodes {
+		topic, owner, _ := strings.Cut(key, "/")
+		if topic != t {
 			continue
 		}
 		observations = append(observations, l.Observations...)
 		for id, m := range l.Sessions {
-			m.Readable = owner == n || slices.Contains(m.Readers, n)
+			m.Readable = s.cfg.Auth.None() || owner == n || slices.Contains(m.Readers, n)
 			m.Retrieval = "daemon"
 			m.Address = ""
 			if m.Readable {

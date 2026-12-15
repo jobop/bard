@@ -20,31 +20,65 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 )
 
-func serve(mode, file, socket string) error {
-	raw, e := os.ReadFile(file)
-	if e != nil {
-		return e
-	}
+func serve(mode, file, socket string, args []string) error {
 	var c api.Config
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	if mode == "server" {
-		dec.DisallowUnknownFields()
+	standalone := mode == "daemon" && args == nil && file == ""
+	if standalone {
+		var err error
+		c, err = localDefaults()
+		if err != nil {
+			return err
+		}
+	} else if len(args) > 0 {
+		var err error
+		c, err = quick(mode, args)
+		if err != nil {
+			return err
+		}
+	} else {
+		raw, e := os.ReadFile(file)
+		if e != nil {
+			return e
+		}
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		if mode == "server" {
+			dec.DisallowUnknownFields()
+		}
+		if e = dec.Decode(&c); e != nil {
+			return e
+		}
+		if dec.Decode(new(any)) != io.EOF {
+			return errors.New("invalid trailing config data")
+		}
 	}
-	if e = dec.Decode(&c); e != nil {
-		return e
-	}
-	if dec.Decode(new(any)) != io.EOF {
-		return errors.New("invalid trailing config data")
+	if c.Auth.None() {
+		if c.Topic == "" {
+			c.Topic = "default"
+		}
+		if c.Listen == "" {
+			c.Listen = map[string]string{"daemon": "127.0.0.1:0", "server": "127.0.0.1:8080", "archive": "127.0.0.1:8081"}[mode]
+		}
+		if !standalone {
+			log.Print("WARNING: auth.mode=none uses cleartext HTTP with no access controls; use an isolated network")
+		}
 	}
 	t, e := identity.Load(c)
 	if e != nil {
 		return e
 	}
-	listener, e := net.Listen("tcp", c.Listen)
+	network, addr := "tcp", c.Listen
+	if standalone {
+		network, addr = "unix", socket+".registry"
+		if err := privateDir(socket); err != nil {
+			return err
+		}
+	}
+	listener, e := net.Listen(network, addr)
 	if e != nil {
 		return e
 	}
@@ -68,12 +102,12 @@ func serve(mode, file, socket string) error {
 		if err != nil {
 			return err
 		}
-		handler = archive.Service{Topic: c.Topic, Store: store}
+		handler = archive.Service{Auth: c.Auth, Topic: c.Topic, Store: store}
 	} else {
 		if err := daemon.ValidateServers(c); err != nil {
 			return err
 		}
-		if !api.Name.MatchString(c.Node) || !api.Name.MatchString(c.Topic) || c.SyncSeconds < 0 || c.SyncSeconds > 3600 {
+		if (c.Node != "" || !c.Auth.None()) && !api.Name.MatchString(c.Node) || !api.Name.MatchString(c.Topic) || c.SyncSeconds < 0 || c.SyncSeconds > 3600 {
 			return fmt.Errorf("invalid daemon configuration")
 		}
 		if err := provider.ValidateSources(c); err != nil {
@@ -92,32 +126,67 @@ func serve(mode, file, socket string) error {
 				return fmt.Errorf("invalid alias")
 			}
 		}
-		dir := filepath.Dir(socket)
-		if e = os.MkdirAll(dir, 0700); e != nil {
-			return e
-		}
-		info, e := os.Stat(dir)
-		if e != nil || info.Mode().Perm()&077 != 0 || int(info.Sys().(*syscall.Stat_t).Uid) != os.Getuid() {
-			return fmt.Errorf("use a private socket directory (0700)")
+		if err := privateDir(socket); err != nil {
+			return err
 		}
 		local, e := net.Listen("unix", socket)
 		if e != nil {
 			return e
 		}
 		defer local.Close()
+		if c.Auth.None() {
+			if c.Node == "" {
+				c.Node, e = nodeID(socket + ".node")
+				if e != nil {
+					return e
+				}
+			}
+			if c.Advertise == "" {
+				c.Advertise = listener.Addr().String()
+			}
+			if !standalone {
+				if listener.Addr().(*net.TCPAddr).IP.IsUnspecified() && c.Advertise == listener.Addr().String() {
+					return fmt.Errorf("specify --advertise for a wildcard daemon listener")
+				}
+				log.Printf("node=%s topic=%s advertise=%s", c.Node, c.Topic, c.Advertise)
+			}
+		}
 		if c.CacheDir == "" {
 			c.CacheDir = socket + ".cache"
 		}
-		d := daemon.New(c, t)
+		var d *daemon.Daemon
+		if standalone {
+			reg, err := server.New(api.Config{Auth: c.Auth})
+			if err != nil {
+				return err
+			}
+			defer reg.Close()
+			handler = reg
+			d = daemon.NewLocal(c, addr)
+		} else {
+			d = daemon.New(c, t)
+			handler = http.HandlerFunc(d.Remote)
+		}
+		if err := os.Remove(socket + ".otlp"); err != nil && !os.IsNotExist(err) {
+			return err
+		}
 		if c.OTLPListen != "" {
 			r, err := d.Discovery.Start(context.Background())
 			if err != nil {
 				return err
 			}
 			defer r.Shutdown(context.Background())
+			_, port, err := net.SplitHostPort(c.OTLPListen)
+			if err != nil {
+				return err
+			}
+			if err = os.WriteFile(socket+".otlp", []byte(port), 0600); err != nil {
+				return err
+			}
+			defer os.Remove(socket + ".otlp")
 		}
 		d.Run()
-		handler = http.HandlerFunc(d.Remote)
+
 		go func() {
 			localAPI := api.HTTP(http.HandlerFunc(d.Local))
 			localAPI.WriteTimeout = 110 * time.Second
@@ -127,7 +196,9 @@ func serve(mode, file, socket string) error {
 		}()
 	}
 	srv := api.HTTP(handler)
-	srv.TLSConfig = t.Clone()
+	if !c.Auth.None() {
+		srv.TLSConfig = t.Clone()
+	}
 	if mode == "archive" || mode == "daemon" {
 		srv.WriteTimeout = 110 * time.Second
 		srv.ReadTimeout = 95 * time.Second
@@ -135,7 +206,12 @@ func serve(mode, file, socket string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() { <-ctx.Done(); srv.Close() }()
-	e = srv.ServeTLS(listener, "", "")
+	if c.Auth.None() {
+		log.Printf("%s listening on %s", mode, listener.Addr())
+		e = srv.Serve(listener)
+	} else {
+		e = srv.ServeTLS(listener, "", "")
+	}
 	if e == http.ErrServerClosed {
 		return nil
 	}
@@ -153,7 +229,16 @@ func run() error {
 	f := flag.NewFlagSet(q.Op, flag.ContinueOnError)
 	switch q.Op {
 	case "daemon", "server", "archive":
-		return serve(q.Op, flag.Arg(1), sock)
+		if q.Op == "daemon" && flag.NArg() == 1 {
+			return serve(q.Op, "", sock, nil)
+		}
+		if flag.NArg() > 1 && strings.HasPrefix(flag.Arg(1), "-") {
+			return serve(q.Op, "", sock, flag.Args()[1:])
+		}
+		if flag.NArg() != 2 {
+			return fmt.Errorf("expected a config file or startup flags")
+		}
+		return serve(q.Op, flag.Arg(1), sock, nil)
 	case "upstream":
 		q.Current = flag.Arg(1)
 		if q.Current == "" {
@@ -189,7 +274,7 @@ func run() error {
 			return fmt.Errorf("unexpected fetch arguments")
 		}
 	default:
-		return fmt.Errorf("usage: bard [--socket PATH] server CONFIG | archive CONFIG | upload NODE/ALIAS | daemon CONFIG | local | topology | upstream [NODE/ALIAS [TRACE/SPAN]] | fetch NODE/ALIAS [--version HASH]")
+		return fmt.Errorf("usage: bard [--socket PATH] server CONFIG | archive CONFIG | upload NODE/ALIAS | daemon [CONFIG | --server HOST:PORT] | local | topology | upstream [NODE/ALIAS [TRACE/SPAN]] | fetch NODE/ALIAS [--version HASH]")
 	}
 	client := &http.Client{Timeout: 110 * time.Second, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", sock)
@@ -205,4 +290,16 @@ func main() {
 		json.NewEncoder(os.Stderr).Encode(map[string]string{"error": e.Error()})
 		os.Exit(1)
 	}
+}
+
+func privateDir(socket string) error {
+	dir := filepath.Dir(socket)
+	if e := os.MkdirAll(dir, 0700); e != nil {
+		return e
+	}
+	info, e := os.Stat(dir)
+	if e != nil || info.Mode().Perm()&077 != 0 || int(info.Sys().(*syscall.Stat_t).Uid) != os.Getuid() {
+		return fmt.Errorf("use a private socket directory (0700)")
+	}
+	return nil
 }

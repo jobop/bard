@@ -37,7 +37,20 @@ type Source struct {
 	Native      bool
 	AutoArchive bool
 }
+type Auth struct {
+	Mode string `json:"mode"`
+}
+
+func (a Auth) None() bool { return a.Mode == "none" }
+func (a Auth) Scheme() string {
+	if a.None() {
+		return "http://"
+	}
+	return "https://"
+}
+
 type Config struct {
+	Auth                                                  Auth              `json:"auth"`
 	AutoPublish                                           map[string]Source `json:"autoPublish,omitempty"`
 	OTLPListen                                            string            `json:"otlpListen,omitempty"`
 	MySQL                                                 *MySQL

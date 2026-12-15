@@ -1,3 +1,6 @@
+import { readFileSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { candidate, journal } from './shell.js'
 import {
   ROOT_CONTEXT,
@@ -23,7 +26,17 @@ import { ProtobufTraceSerializer } from '@opentelemetry/otlp-transformer'
 
 // Keep the harness's global provider and exporter untouched.
 export function setup(harness) {
-  const port = Number(process.env.BARD_OTLP_PORT)
+  let configured = process.env.BARD_OTLP_PORT
+  if (configured === undefined) {
+    const socket = process.env.BARD_SOCKET || join(homedir(), '.bard', 'agent.sock')
+    try {
+      if (!statSync(socket).isSocket()) return
+      configured = readFileSync(socket + '.otlp', 'utf8')
+    } catch {
+      return
+    }
+  }
+  const port = Number(configured)
   if (!Number.isInteger(port) || port < 1 || port > 65535) return
   // Never forward OTEL_EXPORTER_OTLP_HEADERS from a user's remote collector.
   const exporter = new OTLPExporterBase(

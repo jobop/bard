@@ -1,7 +1,8 @@
 // Exercise three SDK instances against two daemons without a model or credentials.
 import { setup } from './sdk.js'
 function client(port, harness, parent) {
-  process.env.BARD_OTLP_PORT = port
+  if (process.argv[2] === '--local') delete process.env.BARD_OTLP_PORT
+  else process.env.BARD_OTLP_PORT = port
   process.env.BARD_TRACEPARENT = parent?.BARD_TRACEPARENT || ''
   return setup(harness)
 }

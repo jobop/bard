@@ -2,6 +2,19 @@
 
 Bard 让不同的 Coding Agent 接续同一项工作。Server 维护协作目录，Daemon 支持直连和独立 HTTP 归档服务。Agent 通过 CLI 选择需要的证据。Go 原型支持 DeepSeek Harness（dsh）、OpenCode 和 Pi。
 
+## 本机快速启动
+
+使用 Go 1.23+ 和 Node.js 22+。在仓库根目录构建，按各 Harness 的方式安装[插件](docs/05-otel.md)和 [Skill](skills/bard/SKILL.md)。启动 Daemon 后再打开 Agent，确保启动 Agent 的终端也能从 PATH 找到 bard。
+
+```bash
+go build -o bard ./cmd/bard
+export PATH="$PWD:$PATH"
+(cd plugins && npm ci && npm run build)
+bard daemon
+```
+
+本机模式内置目录，按插件事件自动定位 dsh、OpenCode、Pi 的默认会话，无需证书、角色表、端口变量或单独启动 Server。仅在本机提供可见文本。跨机共享需显式选择来源。参阅[本机与可信网络](docs/08-trusted.md)。
+
 ## 运行协作拓扑样例
 
 [11 组可运行样例](samples/README.md)覆盖链式、星型、树型、网状、发布订阅、共享空间，以及串行、汇合、反馈、Swarm 交接和辩论复核。默认使用真实 OTel SDK、两个 Daemon、Server 和 Archive，不调用模型。加 `--live` 可用真实 Pi 验证末端的证据消费。另有三个真实 Harness 的串行与 Swarm 实验。
@@ -34,7 +47,7 @@ bash samples/run.sh serial swarm
 
 普通 Shell 命令只在本机暂存关联标识。出现匹配的子会话后，Daemon 才向 Server 登记这次派工和回执。原生子 Agent 委派直接登记。升级时依次更新 Server、Daemon 和插件。
 
-在 Daemon 配置中加入 `"otlpListen":"127.0.0.1:4318"`，按[插件安装说明](docs/05-otel.md)加载对应插件并设置 `BARD_OTLP_PORT=4318`。使用 `bard topology` 查看动态 `calls`。用 `bard upstream` 查询当前调用可参考的直接上游。标记为 `observed` 的会话仅供发现，发布正文仍需源端授权。
+无参数本机模式已开启发现。使用 JSON 配置时，在 Daemon 配置中加入 `"otlpListen":"127.0.0.1:4318"`，按[插件安装说明](docs/05-otel.md)加载对应插件，插件默认从本机 socket 旁读取端口。使用 `bard topology` 查看动态 `calls`。用 `bard upstream` 查询当前调用可参考的直接上游。标记为 `observed` 的会话仅供发现，发布正文仍需源端授权。
 
 可以按 Harness 配置一次 [自动发布与沙箱归档](docs/06-auto-publish.md)。插件发现新会话后，Daemon 从指定目录或 SQLite 生成快照，无需预填每个 Session ID。文档包含真实模型的三 Agent 接续实验和复现步骤。
 
@@ -87,13 +100,13 @@ Agent 用 `bard upstream` 选择会话，随后执行 `bard fetch alice/fix`。D
 
 ## 拓扑缓存与正文独立更新
 
-- 启动注册后首次同步，之后 Daemon 在后台按 `syncSeconds` 检查 Topic 版本，默认 15 秒，演示为 2 秒。版本相同时只返回确认，变化时替换完整可见视图。拓扑没有逐边增量或磁盘缓存，正文另有本地文件缓存。
+- 启动注册后首次同步，之后 Daemon 在后台按 `syncSeconds` 检查 Topic 版本。JSON 省略该参数时为 15 秒，本机快速启动为 1 秒，跨机快速启动为 2 秒。版本相同时只返回确认，变化时替换完整可见视图。拓扑没有逐边增量或磁盘缓存，正文另有本地文件缓存。
 - `topology` 只读内存。`upstream` 带具体调用标识且本地无法解析时可触发一次限频刷新。同步失败或超过两个周期未成功，结果标记 `stale: true` 并保留 `synced_at`。冷启动尚未同步时报错。节点约每 15 秒续租，租约 45 秒。租约过期后移除实时记录，保留已登记的归档及关联调用证据。
 - `upstream` 返回直接上游。delegates 指向本次委派的接收者，depends_on 关联派发前已收到结果的上游。多分支分别按需取证，也可以通过 topology 直接定位有权读取的更早来源。
-- `fetch` 不查询 Server，直连失败也不经中心中继。源端按客户端证书的 Topic、节点和源端 readers 复核权限。中心删除成员只影响目录，不能撤销已有直连凭证。撤权须在源端移除 readers 对应成员并重启源 Daemon。已交付副本无法收回。
+- `fetch` 不查询 Server，直连失败也不经中心中继。在 mTLS 部署中，源端按客户端证书的 Topic、节点和源端 readers 复核权限。中心删除成员只影响目录，不能撤销已有直连凭证。撤权须在源端移除 readers 对应成员并重启源 Daemon。已交付副本无法收回。
 - Daemon 周期检查显式配置的文件，修改后重新解析。源端只保留当前快照。若目录同步落后于源端，等待下次同步再取。文件和解压后的内容各限 64 MiB。
 
-## 接入真实会话
+## 在 mTLS 部署中显式绑定真实会话
 
 参考 [演示配置生成脚本](scripts/demo.sh)。在节点配置的 sessions 中设置别名、harness、path 和 readers。相对路径以 Daemon 工作目录为准。只发布经审查的记录，文本里也可能有密钥。默认延续旧配置的可见文本范围，跳过工具结果与推理块。下表描述默认模式。
 

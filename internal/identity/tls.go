@@ -13,6 +13,12 @@ import (
 )
 
 func Load(c api.Config) (*tls.Config, error) {
+	if err := Validate(c); err != nil {
+		return nil, err
+	}
+	if c.Auth.None() {
+		return nil, nil
+	}
 	cert, e := tls.LoadX509KeyPair(c.Cert, c.Key)
 	if e != nil {
 		return nil, e
@@ -30,7 +36,10 @@ func Load(c api.Config) (*tls.Config, error) {
 func Client(t *tls.Config, id string) *http.Client {
 	c := t.Clone()
 	c.ServerName = id + ".bard"
-	return &http.Client{Transport: &http.Transport{TLSClientConfig: c, IdleConnTimeout: 30 * time.Second}, Timeout: 7 * time.Second,
+	return client(&http.Transport{TLSClientConfig: c, IdleConnTimeout: 30 * time.Second})
+}
+func client(rt http.RoundTripper) *http.Client {
+	return &http.Client{Transport: rt, Timeout: 7 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 func Peer(r *http.Request) (string, string) {

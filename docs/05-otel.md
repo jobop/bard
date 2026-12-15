@@ -4,7 +4,9 @@ A 发起 B 和 C 时，两种执行方式的调用树相同。只有 A 在派发
 
 ## 启用
 
-先升级所有 Server，再升级 Daemon，最后重新构建并安装插件。只更新 Server 无法过滤旧插件已经生成的 Shell Span。旧 Server 会拒绝新注册字段。在每个节点原有的 Daemon JSON 顶层添加以下字段，保留节点身份、证书和 Server 地址。
+本机开发可直接运行 [bard daemon](08-trusted.md)，跳过 JSON 配置。先启动 Daemon，再启动 Harness。插件默认读取 Unix Socket 旁的 .otlp 文件，多实例可以设置 BARD_SOCKET 或显式指定 BARD_OTLP_PORT。
+
+已有跨机部署先升级所有 Server，再升级 Daemon，最后重新构建并安装插件。只更新 Server 无法过滤旧插件已经生成的 Shell Span。旧 Server 会拒绝新注册字段。在每个节点原有的 Daemon JSON 顶层添加以下字段，保留节点身份、证书和 Server 地址。
 
 ```json
 {
@@ -19,7 +21,6 @@ A 发起 B 和 C 时，两种执行方式的调用树相同。只有 A 在派发
 
 ```sh
 (cd plugins && npm ci && npm run build)
-export BARD_OTLP_PORT=4318
 ```
 
 - OpenCode 1.19.6 将 plugins/dist/opencode.js 复制到项目的 .opencode/plugins/bard.js 并重启。支持 shell.env 和原生 Task 的子会话元数据。

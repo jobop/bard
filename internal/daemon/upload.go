@@ -54,10 +54,10 @@ func (d *Daemon) uploadLocked(id, confirmed string) (api.Publication, error) {
 		return pub, fmt.Errorf("session %s is %d bytes, exceeding the server upload limit of %d bytes", id, len(data), graph.MaxSessionUploadBytes)
 	}
 	if confirmed != meta.Version {
-		cl := identity.Client(d.tls, "archive."+c.Topic)
+		cl := identity.ClientFor(c, d.tls, "archive."+c.Topic)
 		defer cl.CloseIdleConnections()
 		cl.Timeout = 90 * time.Second
-		req, err := http.NewRequest(http.MethodPut, "https://"+c.Archive+api.Files+id, bytes.NewReader(data))
+		req, err := http.NewRequest(http.MethodPut, c.Auth.Scheme()+c.Archive+api.Files+id, bytes.NewReader(data))
 		if err != nil {
 			return pub, err
 		}

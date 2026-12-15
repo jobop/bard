@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -96,7 +97,12 @@ func (s *Registry) startCluster() error {
 	db.SetMaxOpenConns(24)
 	db.SetMaxIdleConns(6)
 	db.SetConnMaxLifetime(5 * time.Minute)
-	data, _ := json.Marshal([]any{s.cfg.Nodes, s.cfg.Archives, s.uploadLimit})
+	// Preserve the original mTLS generation hash during rolling upgrades.
+	policy := []any{s.cfg.Nodes, s.cfg.Archives, s.uploadLimit}
+	if s.cfg.Auth.None() {
+		policy = append(policy, "none")
+	}
+	data, _ := json.Marshal(policy)
 	ctx, cancel := context.WithCancel(context.Background())
 	c := &cluster{db: db, name: conf.Cluster, generation: conf.Generation, policy: api.Digest(data), cancel: cancel}
 	initial, done := context.WithTimeout(ctx, 6*time.Second)
@@ -234,17 +240,17 @@ func (s *Registry) apply(key string, value []byte, rev int64, deleted bool) erro
 	topic, id, _ := strings.Cut(suffix, "/")
 	switch kind {
 	case "nodes":
-		if s.cfg.Nodes[id] != topic {
+		if !s.accepts(id, topic) {
 			return nil
 		}
 		if deleted {
-			delete(s.nodes, id)
+			delete(s.nodes, suffix)
 		} else {
 			var l lease
 			if err := json.Unmarshal(value, &l.Registration); err != nil {
 				return err
 			}
-			s.nodes[id] = l
+			s.nodes[suffix] = l
 		}
 	case "archives":
 		if deleted {
@@ -253,6 +259,9 @@ func (s *Registry) apply(key string, value []byte, rev int64, deleted bool) erro
 			var m archived
 			if err := json.Unmarshal(value, &m); err != nil {
 				return err
+			}
+			if m.Open != s.cfg.Auth.None() {
+				return fmt.Errorf("archive auth mode mismatch")
 			}
 			s.saved[suffix] = m
 		}

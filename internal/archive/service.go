@@ -12,6 +12,7 @@ import (
 )
 
 type Service struct {
+	Auth  api.Auth
 	Topic string
 	Store Store
 }
@@ -24,7 +25,7 @@ type stored struct {
 }
 
 func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	n, t := identity.Peer(r)
+	n, t := identity.PeerFor(s.Auth, r)
 	if n == "" || t != s.Topic {
 		http.Error(w, "access denied", 403)
 		return
@@ -56,13 +57,13 @@ func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "snapshot too large", 413)
 			return
 		}
-		if err := s.Store.Put(r.Context(), key(t, id), data); err != nil {
+		if err := s.Store.Put(r.Context(), s.objectKey(t, id), data); err != nil {
 			http.Error(w, "storage write failed", 502)
 			return
 		}
 		api.Reply(w, m.Version)
 	case "GET":
-		b, e := s.Store.Get(r.Context(), key(t, id))
+		b, e := s.Store.Get(r.Context(), s.objectKey(t, id))
 		if errors.Is(e, missing) {
 			http.Error(w, "snapshot unavailable", 404)
 			return
@@ -72,7 +73,7 @@ func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "storage read failed", 502)
 			return
 		}
-		if !owner && !slices.Contains(doc.Meta.Readers, n) {
+		if !s.Auth.None() && !owner && !slices.Contains(doc.Meta.Readers, n) {
 			http.Error(w, "access denied", 403)
 			return
 		}
@@ -87,5 +88,11 @@ func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.Error(w, "unsupported method", 405)
 	}
+}
+func (s Service) objectKey(topic, id string) string {
+	if s.Auth.None() {
+		return "bard/none/v1/" + topic + "/" + id + ".json"
+	}
+	return key(topic, id)
 }
 func key(topic, sid string) string { return "bard/v1/" + topic + "/" + sid + ".json" }

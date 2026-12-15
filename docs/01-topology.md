@@ -1,5 +1,7 @@
 # 1 · Session 拓扑注册与发现
 
+下文以原有 mTLS 部署为例。[本机模式和可信网络模式](08-trusted.md)使用不同的接入方式。
+
 Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发的节点证书仅含一个 DNS SAN，格式为 NODE.TOPIC.bard。中心证书为 registry.bard。Server 检查 nodes 中的节点与 Topic 对应关系。请求和成功响应为 JSON，失败为非 200 状态和文本。注册与发布请求上限 1 MiB。
 
 | 路径 | 请求 | 成功响应 |

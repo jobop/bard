@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Exercise discovery, transfer and recovery without certificates or a model.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+root=$PWD
+lab=$(mktemp -d)
+trap 'jobs -pr | xargs -r kill 2>/dev/null || true; wait || true; rm -rf "$lab"' EXIT
+go build -buildvcs=false -o "$lab/bard" ./cmd/bard
+cd "$lab"
+unset BARD_SOURCE_CONTEXTS BARD_INVOCATION DSH_BARD_INVOCATION BARD_TRACEPARENT DSH_BARD_TRACEPARENT BARD_SESSION
+export BARD_SOCKET=$PWD/b.sock
+mkdir -p src/fix dst
+echo '{"type":"session","version":4,"id":"fix"}' >src/fix/session.v4.jsonl
+echo '{"type":"user/message","data":{"role":"user","content":"Original evidence"}}' >>src/fix/session.v4.jsonl
+echo '{"type":"session","id":"demo","version":3}' >dst/time_demo.jsonl
+echo '{"type":"message","id":"a","parentId":null,"message":{"role":"user","content":"Verify fix"}}' >>dst/time_demo.jsonl
+poll(){
+ for i in {1..100};do
+  if ./bard --socket "$1" topology 2>/dev/null | jq -e ".stale==false and ($2)" >/dev/null;then return;fi
+  sleep .25
+ done
+ ./bard --socket "$1" topology
+ exit 1
+}
+if [[ ${1:-} == --local ]];then
+ unset BARD_SOCKET BARD_OTLP_PORT DSH_HOME PI_CODING_AGENT_DIR XDG_DATA_HOME
+ export HOME=$lab
+ mkdir -p .dsh .pi/agent
+ mv src .dsh/sessions
+ mv dst .pi/agent/sessions
+ ./bard daemon &
+ poll .bard/agent.sock '(.sessions|length)==0'
+ node "$root/plugins/fixture.js" --local
+ poll .bard/agent.sock '(.calls|length)==2 and ([.calls[].prior[]?]|length)==1 and ([.sessions[]|select(.readable)]|length)==2'
+ BARD_INVOCATION=$(./bard topology|jq -er '.calls|to_entries[]|select((.value.prior|length)==1)|.key')
+ export BARD_INVOCATION
+ id=$(./bard upstream|jq -er '.sessions|to_entries[]|select(.value.harness=="dsh" and .value.readable)|.key')
+ grep -q 'Original evidence' "$(./bard fetch "$id"|jq -er .path)"
+ echo 'Standalone daemon, plugin port discovery and upstream fetch passed'
+ exit 0
+fi
+registry=(server --auth none --listen 127.0.0.1:25400 --archive 127.0.0.1:25403 --catalog catalog.json)
+client=(daemon --server 127.0.0.1:25400 --sync 1 --archive 127.0.0.1:25403)
+./bard archive --auth none --listen 127.0.0.1:25403 &
+./bard "${registry[@]}" & registry_pid=$!
+./bard --socket a.sock "${client[@]}" --otlp 127.0.0.1:25431 --dsh-dir src & a=$!
+./bard "${client[@]}" --otlp 127.0.0.1:25432 --pi-dir dst & b=$!
+poll a.sock '(.sessions|length)==0'
+poll b.sock '(.sessions|length)==0'
+node "$root/plugins/fixture.js" 25431 25432
+poll b.sock '(.calls|length)==2 and ([.calls[].prior[]?]|length)==1 and ([.sessions[]|select(.readable)]|length)==2'
+node=$(cat b.sock.node)
+./bard --socket other.sock daemon --server 127.0.0.1:25400 --node "$node" --topic other --otlp= &
+poll other.sock '(.sessions|length)==0'
+BARD_INVOCATION=$(./bard topology|jq -er '.calls|to_entries[]|select((.value.prior|length)==1)|.key')
+export BARD_INVOCATION
+id=$(./bard upstream|jq -er '.sessions|to_entries[]|select(.value.harness=="dsh" and .value.readable)|.key')
+file=$(./bard fetch "$id"|jq -er 'select(.cached==false)|.path')
+grep -q 'Original evidence' "$file"
+./bard fetch "$id"|jq -e .cached
+cp "$file" expected
+./bard --socket a.sock upload "$id" >/dev/null
+poll b.sock 'any(.sessions[];.retrieval=="http")'
+! grep -q 'Original evidence' catalog.json || exit 1
+kill "$a" "$b" "$registry_pid"
+wait "$a";wait "$b";wait "$registry_pid"
+mv b.sock.cache previous
+./bard "${registry[@]}" &
+./bard "${client[@]}" --otlp= &
+poll b.sock 'any(.sessions[];.retrieval=="http")'
+test "$(cat b.sock.node)" = "$node"
+./bard upstream | jq -e --arg id "$id" '.sessions[$id].readable'
+cmp expected "$(./bard fetch "$id"|jq -er 'select(.cached==false)|.path')"
+echo 'Trusted discovery, topic isolation, cache and cold archive fetch passed'

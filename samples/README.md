@@ -2,6 +2,10 @@
 
 先在仓库根目录执行一次 `(cd plugins && npm ci)`。准备 Linux、Go 1.23+、Node.js 22+、Bash 和 OpenSSL 3。所有命令均在本机临时目录中启动服务和生成测试证书。不要在生产节点上运行。
 
+## 不配置证书
+
+`bash samples/trusted.sh` 使用无认证的独立 Server、Daemon 和 Archive 检查同名节点分组、直连、缓存、重启与归档恢复。它使用 SDK 事件和测试文件。用 `bash samples/trusted.sh --local` 可以离线检查单机默认目录、插件端口发现和上游读取。准备好下文的模型网关和三个 Harness 后，还可以执行 `bash samples/agents.sh --local serial` 或 `bash samples/agents.sh --local swarm storage`。这两条使用无参数 `bard daemon`，不设置 Bard 端口、会话路径或节点身份。验证真实消费和本机缓存，不测试外部归档。
+
 ## 先复现任意一条路径
 
 ```bash
@@ -76,3 +80,7 @@ OpenCode
 本地验证使用两个 Daemon 和一个 Server。11 个样例共 34 次调用，直连和归档恢复分别检查同一批调用。真实消费测试使用硅基流动 `deepseek-ai/DeepSeek-V4.1-Flash`，11 个末端 Pi 都从证据中找回了所需随机码。三个真实 Harness 的串行、网关接管、存储接管各完成一次验证，两个工单均选择了对应入口，每份实现通过 500 个输入检查。这里的 Swarm 指动态控制权交接模式，没有依赖特定 Swarm 框架。该结果只覆盖这些输入、适配器和本机网络条件，不能估计生产成功率。
 
 完整机制和接入限制见[运行时发现](../docs/05-otel.md)。调用关系只筛选候选来源。当前读取的是最新可用快照，无法按历史时刻切片。共享文件版本与 Session 正文版本各自独立。
+
+### 单机默认接入实测
+
+使用同一硅基流动模型，在临时 HOME 中启动一个无参数 Daemon。串行与 Swarm 存储分支各完成一次完整验证。串行记录 3 个会话、2 次委派。存储分支由 OpenCode 在两个入口中选择存储，Pi 接管后先调用 dsh 再调用另一个 Pi，目录记录 4 个会话、3 次委派。两次均核对了消费方读取 Skill、执行 upstream 和 fetch 的工具记录，以及 dsh 缓存命中。每份产物独立通过 500 个状态码的检查。未配置 Bard 端口、会话路径、节点名或拓扑。实验脚本仍负责模型接入、插件和 Skill 安装、可选业务入口和任务提示。其余九种形状尚未逐节点使用真实模型验证。

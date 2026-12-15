@@ -1,5 +1,7 @@
 # Server 多副本与故障切换
 
+下文以原有 mTLS 部署为例。[本机模式和可信网络模式](08-trusted.md)使用不同的接入方式。
+
 Bard 借鉴 Polaris 的[实例缓存更新](https://github.com/polarismesh/polaris/blob/df0ce073395eca9f5724f855f3777db73cfb9012/cache/service/instance.go#L147-L190)和[目录版本计算](https://github.com/polarismesh/polaris/blob/df0ce073395eca9f5724f855f3777db73cfb9012/cache/service/service_bucket.go#L140-L160)。参考其 [MySQL 增量查询](https://github.com/polarismesh/polaris/blob/df0ce073395eca9f5724f855f3777db73cfb9012/store/mysql/instance.go#L490-L506)，Bard 用事务版本号同步变更和删除标记。注册发现使用 Bard 自己的协议。
 
 ```text

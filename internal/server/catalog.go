@@ -35,6 +35,11 @@ func (s *Registry) LoadCatalog() error {
 	if json.Unmarshal(data, &s.saved) != nil || s.saved == nil {
 		return fmt.Errorf("invalid archive catalog")
 	}
+	for _, row := range s.saved {
+		if row.Open != s.cfg.Auth.None() {
+			return fmt.Errorf("archive catalog auth mode mismatch")
+		}
+	}
 	return nil
 }
 func save(path string, rows map[string]archived) error {
@@ -97,14 +102,14 @@ func (s *Registry) archives(g api.Graph, n, t string, events *[]api.Observation)
 		m := record.Meta
 		topic, id, _ := strings.Cut(key, "/")
 		owner, _, _ := strings.Cut(id, "/")
-		if topic != t || s.cfg.Nodes[owner] != t || m.Address != s.cfg.Archives[t] {
+		if topic != t || !s.accepts(owner, t) || m.Address != s.cfg.Archives[t] {
 			continue
 		}
 		if live, ok := g.Sessions[id]; ok && (live.Description != m.Description || live.Version != m.Version || live.Provider != m.Provider || live.HarnessVersion != m.HarnessVersion || live.Format != m.Format || !slices.Equal(live.Readers, m.Readers)) {
 			continue
 		}
 		s.restore(t, record, events)
-		m.Readable = n == owner || slices.Contains(m.Readers, n)
+		m.Readable = s.cfg.Auth.None() || n == owner || slices.Contains(m.Readers, n)
 		if !m.Readable {
 			m.Address = ""
 		}
