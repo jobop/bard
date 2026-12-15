@@ -224,6 +224,12 @@ Check the upload exit code, confirm `retrieval` is `http`, compare the directory
 
 [Automatic publication](06-auto-publish.md) · [Archive protocol](02-transfer.md) · [Network and authentication](08-trusted.md) · [MySQL failover](04-cluster.md)
 
+## Topology query cache
+
+Each Server caches filtered JSON for full and unchanged responses in memory. The cache holds up to 1,024 views and 32 MiB of response buffers per process. It evicts the least recently used views and serves oversized responses without caching them. It requires no database migration or Daemon changes.
+
+Every request still checks identity and lease validity. Views are scoped to the requesting node when mTLS, server filters or unresolved parent hints apply. Use a revision only with the same identity and Topic. Filters must produce deterministic results since cache hits skip filter execution. Directory updates and expiry invalidate reuse. Heartbeat renewal alone preserves the view. A replica can still lag behind another replica during synchronization.
+
 ## Session metadata and topology plugins
 
 Alice publishes research sessions. Bob wants upstream evidence from project red. Merge the following fragments into the corresponding mTLS configurations and restart each process. All chains are optional and run in array order.

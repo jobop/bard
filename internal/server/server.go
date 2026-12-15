@@ -8,7 +8,6 @@ import (
 	"github.com/jobop/bard/internal/identity"
 	"net"
 	"net/http"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -21,6 +20,7 @@ type lease struct {
 }
 type Registry struct {
 	ages        map[string]ageWindow
+	responses   topologyCache
 	filters     extension.Chain
 	shared      *cluster
 	uploadLimit int
@@ -180,10 +180,8 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.topology(w, r, n, t, false)
 }
 
-func (s *Registry) topology(w http.ResponseWriter, r *http.Request, n, t string, web bool) {
-	s.mu.Lock()
-	now := time.Now()
-	degraded := s.shared != nil && !s.shared.synced()
+// Caller holds s.mu. Lease expiry must run even on a response cache hit.
+func (s *Registry) expireLeases(now time.Time) {
 	if !now.Before(s.nextSweep) {
 		s.nextSweep = time.Time{}
 		for id, l := range s.nodes {
@@ -200,72 +198,6 @@ func (s *Registry) topology(w http.ResponseWriter, r *http.Request, n, t string,
 			}
 		}
 	}
-	if _, ok := s.nodes[t+"/"+n]; !ok && !web {
-		s.mu.Unlock()
-		http.Error(w, "register again", 409)
-		return
-	}
-	version := fmt.Sprintf("%d-%d", epoch, s.revisions[t])
-	if s.shared != nil {
-		version = s.shared.version(t)
-	}
-	window := s.ages[t]
-	cached := s.filters.Version(n, t, window.version)
-	if window.valid(version, now.Unix()) && cached == r.URL.Query().Get("since") {
-		s.mu.Unlock()
-		if web {
-			api.Reply(w, map[string]any{"degraded": degraded, "unchanged": true, "now": now.Unix()})
-			return
-		}
-		api.Reply(w, api.Graph{Degraded: degraded, RetentionSeconds: s.cfg.RetentionSeconds, MaxSessionUploadBytes: s.uploadLimit, Version: cached, Unchanged: true})
-		return
-	}
-	g := api.Graph{Degraded: degraded, RetentionSeconds: s.cfg.RetentionSeconds, MaxSessionUploadBytes: s.uploadLimit, Version: version, Sessions: map[string]api.Meta{}}
-	var observations []api.Observation
-	for key, l := range s.nodes {
-		topic, owner, _ := strings.Cut(key, "/")
-		if topic != t {
-			continue
-		}
-		observations = append(observations, l.Observations...)
-		for id, m := range l.Sessions {
-			m.Readable = s.cfg.Auth.None() || owner == n || slices.Contains(m.Readers, n)
-			m.Retrieval = "daemon"
-			m.Address = ""
-			m.LiveAddress = ""
-			if m.Readable {
-				m.Address = l.Address
-			}
-			g.Sessions[id] = m
-		}
-	}
-	s.archives(g, n, t, &observations)
-	s.mu.Unlock()
-	joinCalls(&g, observations, s.cfg.RetentionSeconds)
-	g, next := g.Active(now.Unix())
-	s.mu.Lock()
-	s.ages[t] = ageWindow{base: version, version: g.Version, next: next}
-	s.mu.Unlock()
-	g.Version = s.filters.Version(n, t, g.Version)
-	g.PendingParents = unmatchedParents(observations, n)
-	for id, m := range g.Sessions {
-		if !m.Readable {
-			m.Description = ""
-			m.Metadata = nil
-		}
-		m.Readers = nil
-		g.Sessions[id] = m
-	}
-	view, err := s.filters.Apply(n, t, g)
-	if err != nil {
-		http.Error(w, "topology filter failed", http.StatusInternalServerError)
-		return
-	}
-	if web {
-		s.webView(w, view, n, t)
-		return
-	}
-	api.Reply(w, view)
 }
 
 var epoch = time.Now().UnixNano()

@@ -92,3 +92,5 @@ Server 高可用不覆盖独立 Archive 进程、S3 或源端 Daemon。需要归
 在隔离测试机上运行 `bash scripts/server-load.sh`，依赖上述工具及带 sqlite3 的 Python 3。脚本启动独立的临时 MySQL 和两个普通构建的 Server，绑定回环端口 28600、28604。测试结束后强杀两个副本，执行 SQLite 完整性检查，核对两份队列均排空，并逐行比较主库与本地的内容摘要、目录修订号和截止时间。
 
 默认 128 个节点、每节点一份会话、8 和 32 并发，每阶段 6 秒。可用 `WORKERS="8 32" NODES=128 DURATION=6s bash scripts/server-load.sh` 复现。输出每行一个 JSON，延迟统计覆盖成功的客户端往返请求。混合请求约 10% 注册、20% 续租、10% 全量查询、60% 条件查询。每阶段结束后再次检查两个副本的拓扑应答相同、计数匹配最后成功写入的值，记录停止写入至验证完成的时间。
+
+单测服务端读取开销时，运行 `go test ./internal/server -run '^$' -bench '^BenchmarkTopologyHTTP$' -benchmem -cpu=4 -count=3`。基准预热 128 份 Session，分别测全量读取、版本未变化和包含 64 次委派的全量读取。响应写入计数器，不含网络和消费端 JSON 解码。要比较端到端表现，请在相同环境下分别运行 `GOMAXPROCS=2 WORKERS=32 PHASES=full,cached,mixed bash scripts/server-load.sh`，保留各阶段的吞吐、尾延迟及一致性检查结果。

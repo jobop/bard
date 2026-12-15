@@ -53,11 +53,11 @@ func TestConfirmationScope(t *testing.T) {
 		{Trace: "t", Kind: "open", Session: "b/child", Parent: "d"},
 		{Trace: "other", Kind: "open", Session: "b/other", Parent: "d"},
 	}
-	if !slices.Equal(unmatchedParents(rows, "a"), []string{"t/d"}) {
+	if hints, private := unmatchedParents(rows, "a"); !private || !slices.Equal(hints, []string{"t/d"}) {
 		t.Fatal("incorrect confirmation scope")
 	}
 	rows = append(rows, api.Observation{Kind: "dispatch", Trace: "t", Span: "d"})
-	if len(unmatchedParents(rows, "a")) != 0 {
+	if hints, _ := unmatchedParents(rows, "a"); len(hints) != 0 {
 		t.Fatal("already confirmed")
 	}
 }

@@ -123,15 +123,30 @@ func (s *Registry) publish(w http.ResponseWriter, r *http.Request, n, t string) 
 	s.mu.Unlock()
 	api.Reply(w, true)
 }
-func (s *Registry) archives(g api.Graph, n, t string, events *[]api.Observation) {
-	now := time.Now().Unix()
-	var lastExpired int64
-	for key, record := range s.saved {
-		m := record.Meta
 
-		topic, id, _ := strings.Cut(key, "/")
+type archiveInput struct {
+	id     string
+	record archived
+}
+
+// Capture references to immutable records while the registry is locked.
+func (s *Registry) archiveRows(t string) []archiveInput {
+	var rows []archiveInput
+	for key, record := range s.saved {
+		if id, ok := strings.CutPrefix(key, t+"/"); ok {
+			rows = append(rows, archiveInput{id, record})
+		}
+	}
+	return rows
+}
+
+func (s *Registry) archives(g *api.Graph, n, t string, events *[]api.Observation, rows []archiveInput, now int64) int64 {
+	var lastExpired, next int64
+	for _, row := range rows {
+		id, record := row.id, row.record
+		m := record.Meta
 		owner, _, _ := strings.Cut(id, "/")
-		if topic != t || !s.accepts(owner, t) || m.Address != s.cfg.Archives[t] {
+		if !s.accepts(owner, t) || m.Address != s.cfg.Archives[t] {
 			continue
 		}
 		if m.Expired(now) {
@@ -145,8 +160,19 @@ func (s *Registry) archives(g api.Graph, n, t string, events *[]api.Observation)
 		m.Readable = s.cfg.Auth.None() || n == owner || slices.Contains(m.Readers, n)
 		m.LiveAddress = ""
 		// Only include the independently authorized live copy of this exact snapshot.
-		if live, ok := g.Sessions[id]; ok && live.Readable && m.Readable && !live.Expired(now) && live.Harness == m.Harness && live.Retrieval == "daemon" {
-			m.LiveAddress = live.Address
+		if live, ok := g.Sessions[id]; ok && live.Harness == m.Harness && live.Retrieval == "daemon" {
+			// The fallback can expire before the archive. Track this boundary
+			// for every viewer so the topic-wide window is independent of ACLs.
+			if live.Expired(now) {
+				lastExpired = max(lastExpired, live.ExpiresAt)
+			} else {
+				if live.ExpiresAt > 0 && (next == 0 || live.ExpiresAt < next) {
+					next = live.ExpiresAt
+				}
+				if live.Readable && m.Readable {
+					m.LiveAddress = live.Address
+				}
+			}
 		}
 		if !m.Readable {
 			m.Address = ""
@@ -158,4 +184,5 @@ func (s *Registry) archives(g api.Graph, n, t string, events *[]api.Observation)
 	if lastExpired > 0 {
 		g.Version = api.Digest([]byte(g.Version + "/expired/" + strconv.FormatInt(lastExpired, 10)))
 	}
+	return next
 }

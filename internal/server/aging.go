@@ -5,6 +5,7 @@ package server
 type ageWindow struct {
 	base, version string
 	next          int64
+	private       bool
 }
 
 func (w ageWindow) valid(base string, now int64) bool {

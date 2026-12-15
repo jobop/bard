@@ -1,0 +1,219 @@
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/jobop/bard/internal/api"
+)
+
+// Registrations and archive records are replaced as units. Copy just their
+// headers under mu, then join events and project permissions outside the lock.
+type liveInput struct {
+	owner string
+	reg   api.Registration
+}
+
+func (s *Registry) liveRows(topic string) []liveInput {
+	var rows []liveInput
+	prefix := topic + "/"
+	for id, l := range s.nodes {
+		if owner, ok := strings.CutPrefix(id, prefix); ok {
+			rows = append(rows, liveInput{owner, l.Registration})
+		}
+	}
+	return rows
+}
+
+func (s *Registry) directoryVersion(t string) string {
+	if s.shared != nil {
+		return s.shared.version(t)
+	}
+	return fmt.Sprintf("%d-%d", epoch, s.revisions[t])
+}
+
+func (s *Registry) viewVersion(n, t string, window ageWindow) string {
+	if len(s.cfg.TopologyFilters) > 0 {
+		return s.filters.Version(n, t, window.version)
+	}
+	if window.private {
+		return api.Digest([]byte(n + "/" + t + "/" + window.version))
+	}
+	return window.version
+}
+
+func (s *Registry) buildView(n, t, base string, degraded bool, now int64, live []liveInput, saved []archiveInput) (api.Graph, ageWindow, error) {
+	count := 0
+	for _, l := range live {
+		count += len(l.reg.Sessions)
+	}
+	g := api.Graph{
+		Degraded: degraded, RetentionSeconds: s.cfg.RetentionSeconds,
+		MaxSessionUploadBytes: s.uploadLimit, Version: base,
+		Sessions: make(map[string]api.Meta, count),
+	}
+	var observations []api.Observation
+	for _, l := range live {
+		observations = append(observations, l.reg.Observations...)
+		for id, m := range l.reg.Sessions {
+			m.Readable = s.cfg.Auth.None() || l.owner == n || slices.Contains(m.Readers, n)
+			m.Retrieval = "daemon"
+			m.Address = ""
+			m.LiveAddress = ""
+			if m.Readable {
+				m.Address = l.reg.Address
+			}
+			g.Sessions[id] = m
+		}
+	}
+	fallback := s.archives(&g, n, t, &observations, saved, now)
+	joinCalls(&g, observations, s.cfg.RetentionSeconds)
+	g, next := g.Active(now)
+	if fallback > 0 && (next == 0 || fallback < next) {
+		next = fallback
+	}
+	hints, private := unmatchedParents(observations, n)
+	window := ageWindow{base: base, version: g.Version, next: next, private: private || !s.cfg.Auth.None() || len(s.cfg.TopologyFilters) > 0}
+	g.Version = s.viewVersion(n, t, window)
+	g.PendingParents = hints
+	for id, m := range g.Sessions {
+		if !m.Readable {
+			m.Description = ""
+			m.Metadata = nil
+		}
+		m.Readers = nil
+		g.Sessions[id] = m
+	}
+	view, err := s.filters.Apply(n, t, g)
+	return view, window, err
+}
+
+func replyBytes(w http.ResponseWriter, body []byte) {
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(body)
+}
+
+func (s *Registry) unchanged(version string, degraded bool) api.Graph {
+	return api.Graph{Degraded: degraded, RetentionSeconds: s.cfg.RetentionSeconds, MaxSessionUploadBytes: s.uploadLimit, Version: version, Unchanged: true}
+}
+
+func (s *Registry) topology(w http.ResponseWriter, r *http.Request, n, t string, web bool) {
+	var since string
+	if r.URL.RawQuery != "" {
+		// The daemon sends a single unescaped version. Preserve the standard
+		// query parser for encoded values, repeated fields and Web requests.
+		if v, ok := strings.CutPrefix(r.URL.RawQuery, "since="); ok && !strings.ContainsAny(v, "%+&;") {
+			since = v
+		} else {
+			since = r.URL.Query().Get("since")
+		}
+	}
+	// Wait at most once. A large uncached reply or a busy writer must not
+	// serialize all following reads behind a succession of cache misses.
+	waited := false
+	for {
+		s.mu.Lock()
+		if waited && s.shared != nil && !s.shared.ready() {
+			s.mu.Unlock()
+			http.Error(w, "registry not synchronized", 503)
+			return
+		}
+		now := time.Now()
+		s.expireLeases(now)
+		if _, ok := s.nodes[t+"/"+n]; !ok && !web {
+			s.mu.Unlock()
+			http.Error(w, "register again", 409)
+			return
+		}
+		degraded := s.shared != nil && !s.shared.synced()
+		base := s.directoryVersion(t)
+		window := s.ages[t]
+		key := viewKey{topic: t, degraded: degraded}
+		if window.private || !s.cfg.Auth.None() || len(s.cfg.TopologyFilters) > 0 {
+			key.viewer = n
+		}
+		if window.valid(base, now.Unix()) {
+			if !web {
+				if hit := s.responses.get(key, window.version); hit != nil {
+					s.mu.Unlock()
+					if hit.version == since {
+						replyBytes(w, hit.probe)
+					} else {
+						replyBytes(w, hit.body)
+					}
+					return
+				}
+			}
+			if since != "" && since == s.viewVersion(n, t, window) {
+				s.mu.Unlock()
+				if web {
+					api.Reply(w, map[string]any{"degraded": degraded, "unchanged": true, "now": now.Unix()})
+				} else {
+					api.Reply(w, s.unchanged(since, degraded))
+				}
+				return
+			}
+		}
+		flight := viewBuild{key, base}
+		leader := false
+		if !web {
+			var done <-chan struct{}
+			done, leader = s.responses.begin(flight)
+			if !leader && !waited {
+				s.mu.Unlock()
+				select {
+				case <-done:
+					waited = true
+					continue
+				case <-r.Context().Done():
+					return
+				}
+			}
+		}
+		live, saved := s.liveRows(t), s.archiveRows(t)
+		s.mu.Unlock()
+		s.renderTopology(w, n, t, web, now.Unix(), live, saved, flight, leader)
+		return
+	}
+}
+
+func (s *Registry) renderTopology(w http.ResponseWriter, n, t string, web bool, now int64, live []liveInput, saved []archiveInput, flight viewBuild, leader bool) {
+	view, window, err := s.buildView(n, t, flight.base, flight.degraded, now, live, saved)
+	var buf, probe bytes.Buffer
+	if !web && err == nil {
+		err = json.NewEncoder(&buf).Encode(view)
+		if err == nil {
+			err = json.NewEncoder(&probe).Encode(s.unchanged(view.Version, flight.degraded))
+		}
+	}
+	s.mu.Lock()
+	// A slow filter must never replace a newer generation or extend a deadline.
+	if err == nil && window.valid(s.directoryVersion(t), time.Now().Unix()) {
+		s.ages[t] = window
+		if !web {
+			key := viewKey{topic: t, degraded: flight.degraded}
+			if window.private {
+				key.viewer = n
+			}
+			s.responses.put(&cachedView{key: key, base: window.version, version: view.Version, body: buf.Bytes(), probe: probe.Bytes()})
+		}
+	}
+	if leader {
+		s.responses.finish(flight)
+	}
+	s.mu.Unlock()
+	if err != nil {
+		http.Error(w, "topology filter failed", http.StatusInternalServerError)
+		return
+	}
+	if web {
+		s.webView(w, view, n, t)
+	} else {
+		replyBytes(w, buf.Bytes())
+	}
+}

@@ -130,7 +130,9 @@ func joinCalls(g *api.Graph, observations []api.Observation, ttl int64) {
 
 // Return only orphan parent IDs on traces with a local caller. The node must
 // still match the full trace/span pair to its own pending shell invocation.
-func unmatchedParents(rows []api.Observation, node string) []string {
+// The second result flags potential hints for *any* node, even if this
+// particular viewer receives none. Such responses cannot be shared.
+func unmatchedParents(rows []api.Observation, node string) ([]string, bool) {
 	roots, known := map[string]bool{}, map[string]bool{}
 	for _, e := range rows {
 		if e.Kind == "open" && strings.HasPrefix(e.Session, node+"/") {
@@ -141,15 +143,19 @@ func unmatchedParents(rows []api.Observation, node string) []string {
 		}
 	}
 	var out []string
+	private := false
 	for _, e := range rows {
-		if e.Kind != "open" || e.Parent == "" || !roots[e.Trace] || strings.HasPrefix(e.Session, node+"/") {
+		if e.Kind != "open" || e.Parent == "" {
 			continue
 		}
 		key := e.Trace + "/" + e.Parent
 		if !known[key] {
-			out = append(out, key)
-			known[key] = true
+			private = true
+			if roots[e.Trace] && !strings.HasPrefix(e.Session, node+"/") {
+				out = append(out, key)
+				known[key] = true
+			}
 		}
 	}
-	return out
+	return out, private
 }

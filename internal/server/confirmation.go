@@ -36,7 +36,7 @@ func (s *Registry) recoverable(n, t string, check api.ArchiveCheck) bool {
 	row, ok := s.saved[t+"/"+check.Session]
 	matches := ok && !row.Meta.Expired(time.Now().Unix()) && row.Meta.Version == check.Version && row.Meta.Address != "" && row.Meta.Address == s.cfg.Archives[t]
 	if matches && !check.SnapshotOnly {
-		s.archives(g, n, t, &events)
+		s.archives(&g, n, t, &events, s.archiveRows(t), time.Now().Unix())
 	}
 	s.mu.Unlock()
 	if !matches || check.SnapshotOnly {
