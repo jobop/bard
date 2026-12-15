@@ -1,6 +1,6 @@
-# Context Management for Multi-Agent Systems
+# bard: A Method for Multi-Agent Context Management and Its Practical Implementation
 
-[简体中文](../zh/README.md) · [PDF](https://github.com/jobop/bard/blob/main/docs/editions/bard-en-v5.pdf) · [HTML](https://github.com/jobop/bard/raw/refs/heads/main/docs/editions/bard-en-v5.html)
+[简体中文](../zh/README.md) · [PDF](https://github.com/jobop/bard/blob/main/docs/editions/bard-en-v8.pdf) · [HTML](https://github.com/jobop/bard/raw/refs/heads/main/docs/editions/bard-en-v8.html)
 
 **Finding and revisiting evidence on demand under centralized coordination**
 
@@ -8,9 +8,11 @@
 
 Multi-agent systems distribute work across agents. They also scatter the knowledge, evidence behind decisions and execution history needed to complete that work across sessions. As collaboration grows, the ability to transfer context effectively while preserving each agent’s independence becomes an important factor in the quality of the system’s work.
 
+**We treat a handoff as an ongoing process.** The upstream agent passes on known conclusions and constraints. As new questions arise, the recipient can revisit the original evidence.
+
 This paper examines four dimensions of the problem, covering collaboration architecture, communication mechanisms, the content exchanged and context management. We propose separating collaboration instructions from session data. Each agent maintains its native session. Runtime discovery identifies collaboration relationships so recipients can retrieve upstream evidence for their current tasks and use the context management capabilities of their own harnesses.
 
-We designed and implemented Bard, a prototype based on these principles. We examine its feasibility across collaboration topologies, handoffs between harnesses and retrieval from large sessions, and discuss where the approach applies and where its limits lie.
+We built Bard to test these ideas in two experiments. The first asks whether a recipient can recover a business rule missing from a summary. The second tests whether Bard can identify the expected upstream sessions across different collaboration topologies.
 
 **Keywords**　Multi-Agent, context management, Session, Happens-Before, OpenTelemetry, Harness
 
@@ -34,13 +36,23 @@ It raises a research question.
 
 If two otherwise independent agents can take over each other’s work simply by reading each other’s sessions, could a purpose-built multi-agent system use that capability to redesign how context travels?
 
-In conventional multi-agent collaboration, an upstream agent typically summarizes its work on completion and passes the necessary information downstream.
+### Handoffs continue as the work unfolds
 
-This resembles familiar practice in human organizations.
+Some multi-agent systems have an upstream agent summarize its work when it finishes. The next agent then works from that summary. If the summary is the only record available, the design assumes that the author can already tell which details the recipient will need.
 
-There is, however, an important difference between LLMs and people. An agent’s runtime usually already records its work, including user requirements, judgments made during reasoning, tool calls, execution results and generated artifacts.
+Consider two colleagues handing over a daily sales report. A spends an hour explaining data sources, the reporting schedule and common failures. The next day B encounters an order placed just before midnight and paid just after it. Which day gets the sale? B asks A and learns that the report uses the payment date. Later, a refund crosses a month boundary. This time they look up the original agreement with Finance.
 
-Together, these records form a reusable body of context.
+**The meeting has ended, but the handoff continues.** As work proceeds, the recipient discovers gaps, asks questions or consults records, and uses the answers to make decisions.
+
+A summary can omit a detail for at least two reasons.
+
+First, the author may overestimate what the recipient knows. A has used the payment date for years and may assume that B knows the convention. In human communication, the curse of knowledge offers one possible explanation for this judgment (Camerer et al., 1989).
+
+Second, the downstream use case may emerge later. If Finance subsequently asks B to reconcile the report with bank statements, the delay between payment and settlement may become critical. Even colleagues who understand the original task equally well may have little reason to anticipate that request.
+
+We use the example as a design analogy. Our experiments did not test whether models exhibit the same cognitive bias. For agent systems, **the task and knowledge that guide selection at handoff can differ from those that determine relevance at the point of use**.
+
+A harness often records user requirements, tool calls, results and artifacts. Preserving these records and their provenance under appropriate access controls lets the recipient revisit a question even after the upstream agent has stopped.
 
 If the original records already exist and downstream agents can access them safely, the focus of context management can shift from helping upstream agents retell the entire history to helping downstream agents discover and use that history effectively.
 
@@ -302,9 +314,29 @@ This separation lets agents keep their existing scheduling mechanisms. The conte
 
 There is an important security boundary here.
 
-Instructions recorded in a historical session establish what happened at the time. A successor must still consult the current task and authorization to decide whether it may act on them.
+Instructions recorded in a historical session establish what happened at the time. **A successor must still consult the current task and authorization to decide whether it may act on them.**
 
-### 4. Identical call trees can have different causal upstreams
+#### 3.4 Clarification during execution
+
+Known constraints that affect behavior must reach the worker before the relevant action. Later retrieval addresses questions that emerge as work proceeds.
+
+| Situation | Response |
+| --- | --- |
+| Existing conclusions and constraints settle the question | Proceed without reading the full session. |
+| The applicability of an existing rule is unclear | Follow the reference and verify the source and scope of the rule. |
+| Records are missing, conflict, or do not cover the new case | Defer the affected decision and ask a specific question of the person or agent authorized to resolve it. |
+
+The record may establish that the sales report uses the payment date. If Finance has never decided how to account for refunds across months, another search cannot create that rule. Once decided, the rule should reach affected workers through the existing collaboration channel, with a reference to its basis.
+
+Bard supports discovery and retrieval. The existing workflow determines who resolves disputes, approves new rules and informs the workers.
+
+### 4. Topology enables progressive disclosure of upstream sessions
+
+A project has dozens of sessions. An agent taking over the order client needs to check a retry rule. Where should it look first?
+
+**Discover candidate sources first, select a session, then read the evidence.** The topology identifies possible sources for this assignment from the delegation and the results already received. Role descriptions point the recipient to the session responsible for the gateway contract. If the handoff leaves the rule unclear, the agent can fetch that session and search for “503” to check the original terms. The other transcripts can stay at their sources.
+
+#### Identical call trees can have different causal upstreams
 
 Consider the following relationship.
 
@@ -402,7 +434,7 @@ A working system therefore needs to distinguish three concepts.
 - Session identity.
 - A particular invocation of a session.
 
-The current invocation should be the unit of observation for context discovery.
+**The current invocation should be the unit of observation for context discovery.**
 
 #### 4.5 Causality and historical versions
 
@@ -479,7 +511,7 @@ For example, if retries are prohibited when a merchant suspends service, tell th
 
 If several recipients all need exactly the same information, it may be cheaper for the upstream agent to distill it once.
 
-Evaluating context management therefore requires considering quality, total cost and elapsed time for the entire task.
+**Evaluating context management therefore requires considering quality, total cost and elapsed time for the entire task.**
 
 ### 6. Independent sessions isolate exploration
 
@@ -509,7 +541,7 @@ Independent sessions let each agent explore within its own scope.
 
 ![Independent exploration and selective retrieval](assets/f14-isolation.svg)
 
-Each branch can have its own context window, compression strategy and work history.
+**Each branch can have its own context window, compression strategy and work history.**
 
 When a branch needs evidence from another, it can follow a reference.
 
@@ -563,7 +595,7 @@ This distinction is a premise of the design.
 
 ## Part II · Engineering practice
 
-### 8. Bard’s overall design
+### 1. Bard’s overall design
 
 Based on the preceding analysis, we designed and implemented a prototype system for multi-agent context management called Bard.
 
@@ -571,7 +603,7 @@ Bard aims to provide consistent session discovery and access across agents while
 
 The current implementation uses Go and supports dsh, OpenCode and Pi.
 
-#### 8.1 System architecture
+#### 1.1 System architecture
 
 ![Directory and session transfer paths in Bard](assets/f16-system.svg)
 
@@ -608,7 +640,7 @@ The CLI gives agents a consistent interface for discovery and retrieval.
 
 The skill guides agents on when to use those capabilities and how to limit the scope of a read.
 
-#### 8.2 Three protocols
+#### 1.2 Three protocols
 
 At the system boundaries, Bard uses three main protocols.
 
@@ -624,7 +656,7 @@ A new session storage mechanism leaves the agents’ collaboration logic intact.
 
 Adding a harness also leaves the directory design intact.
 
-### 9. Discovering collaboration through runtime traces
+### 2. Discovering collaboration through runtime traces
 
 The first major challenge for a context management system is determining how separate sessions relate to one another.
 
@@ -634,7 +666,7 @@ The user might employ a coordinator and workers, a swarm, a tree, dynamic planni
 
 Requiring a full topology up front would restrict the system’s usefulness.
 
-#### 9.1 Propagating call context with OpenTelemetry
+#### 2.1 Propagating call context with OpenTelemetry
 
 Distributed tracing offers a well-established approach to this problem.
 
@@ -656,7 +688,7 @@ By collecting these events, Bard reconstructs collaboration relationships that a
 
 The agents’ application traffic never needs to pass through Bard.
 
-#### 9.2 Ordinary tool calls stay out of the central collaboration graph
+#### 2.2 Ordinary tool calls stay out of the central collaboration graph
 
 A coding agent can execute many routine commands during a task.
 
@@ -682,7 +714,7 @@ The central directory received only 7 collaboration observations.
 
 The ordinary tool calls stayed out of the central collaboration graph.
 
-#### 9.3 Filtering upstreams with happens-before
+#### 2.3 Filtering upstreams with happens-before
 
 OpenTelemetry helps determine who called whom.
 
@@ -692,11 +724,11 @@ When A calls C, the system examines earlier collaborative calls initiated by A w
 
 Those sessions are candidate upstreams for C.
 
-An outstanding parallel branch gains no place in the candidate set merely by starting earlier.
+**An outstanding parallel branch gains no place in the candidate set merely by starting earlier.**
 
 This mechanism requires neither synchronized machine clocks nor a fixed waiting period.
 
-#### 9.4 Collaboration without a direct call
+#### 2.4 Collaboration without a direct call
 
 Some forms of multi-agent collaboration leave no direct chain of calls.
 
@@ -714,7 +746,7 @@ Causal relationships can therefore arise through task delegation or actual deliv
 
 This approach depends on communication mechanisms preserving source context. Bard cannot reconstruct relationships in an external system that propagates no identifying information.
 
-### 10. Discover topology early and retrieve content on demand
+### 3. Discover topology early and retrieve content on demand
 
 Collaboration relationships and session content have different data characteristics.
 
@@ -724,7 +756,7 @@ Session content can be large, and only some downstream agents will read it.
 
 Bard therefore treats the two differently.
 
-#### 10.1 Topology caching
+#### 3.1 Topology caching
 
 The daemon maintains a local cache of the collaboration directory.
 
@@ -742,7 +774,7 @@ This reduces the load on the directory and lets agents use existing information 
 
 Directory updates can lag, so the cache must clearly indicate its freshness.
 
-#### 10.2 Session metadata
+#### 3.2 Session metadata
 
 Harnesses may use different storage formats for their sessions.
 
@@ -758,19 +790,13 @@ The directory retains metadata that helps recipients interpret the material corr
 | Retrieval method | Choose an access path. |
 | Retrieval location | Locate the source node or archive. |
 
-Role descriptions are particularly useful to recipients.
+Suppose the directory lists both inventory and payments. An agent checking an inventory approval can use the role descriptions to select the inventory session, fetch its snapshot and search by order ID. Only the matching record and the surrounding lines needed to interpret it need to reach the model. The payments session can stay at its source.
 
-An agent with several upstreams can use these descriptions to select the most promising source first.
-
-Suppose an inventory agent and a payments agent both appear in the upstream list.
-
-To check the conditions for inventory approval, the recipient can start with the inventory session.
-
-#### 10.3 Direct transfer of session content
+#### 3.3 Direct transfer of session content
 
 Routing every session through the central server would place growing demands on network and storage capacity as collaboration expands.
 
-Bard separates directory operations from content retrieval.
+**Bard separates directory operations from content retrieval.**
 
 ![Directory lookup and direct session transfer](assets/f18-transfer.svg)
 
@@ -778,7 +804,7 @@ Once the consumer has the retrieval location for a session, it requests data dir
 
 The server maintains discovery information. The provider and consumer handle the content transfer.
 
-#### 10.4 Managing the cache with content hashes
+#### 3.4 Managing the cache with content hashes
 
 When only the latest available content matters, keeping a full historical version for every session change is unnecessary.
 
@@ -792,7 +818,7 @@ This simplifies version management and avoids duplicate transfers of identical d
 
 The tradeoff is that the system can provide only the currently available content. A hash cannot recover overwritten historical state.
 
-### 11. Giving agents sessions as external material
+### 4. Giving agents sessions as external material
 
 Once a session reaches the local machine, the next question is how an agent should use the data.
 
@@ -806,7 +832,7 @@ Even if all five have some relevance to the current task, the downstream model m
 
 Bard takes a similar approach to the one coding agents use with large codebases.
 
-#### 11.1 Separating file retrieval from reading
+#### 4.1 Separating file retrieval from reading
 
 When a consumer requests a session, the daemon saves the data in the local cache.
 
@@ -818,7 +844,7 @@ It can use its existing file-reading and search tools to decide which passages t
 
 Even after retrieving several large files, the agent can defer sending their contents to the model.
 
-#### 11.2 Guiding retrieval with a skill
+#### 4.2 Guiding retrieval with a skill
 
 Access alone cannot ensure that an agent will make effective use of the material.
 
@@ -842,7 +868,7 @@ The process reuses the agent’s tool skills and the context management capabili
 
 A skill guides behavior. It cannot guarantee that a model will always follow the guidance or replace enforcement of a context budget.
 
-### 12. Preserving sessions from temporary sandboxes
+### 5. Preserving sessions from temporary sandboxes
 
 Cloud-based multi-agent systems often run agents in temporary sandboxes.
 
@@ -852,7 +878,7 @@ If a session lives only on its source node, downstream agents will lose access t
 
 Bard addresses this by making the retrieval method part of session metadata.
 
-#### 12.1 Multiple retrieval paths
+#### 5.1 Multiple retrieval paths
 
 Bard currently supports two main methods.
 
@@ -874,7 +900,7 @@ When the directory indicates an archived session, the consumer retrieves its dat
 
 The agent needs no knowledge of the storage mechanism.
 
-#### 12.2 The server distributes upload policy
+#### 5.2 The server distributes upload policy
 
 To control archive resource consumption, the server can centrally set the session upload size limit.
 
@@ -884,7 +910,7 @@ After synchronizing directory policy, the daemon checks the actual size of the d
 
 This limit applies to archive uploads. It says nothing about the model’s context window and places no 1 MiB requirement on every local session.
 
-#### 12.3 Verifying integrity before sandbox teardown
+#### 5.3 Verifying integrity before sandbox teardown
 
 A successful upload alone cannot guarantee a successful handoff.
 
@@ -901,7 +927,7 @@ Bard’s archive supports in-memory and object storage backends.
 
 The in-memory backend suits development and testing. Use persistent storage when sessions must survive a process restart.
 
-### 13. Server availability and local autonomy
+### 6. Server availability and local autonomy
 
 Bard’s central service registers and discovers collaboration relationships.
 
@@ -909,7 +935,7 @@ When all agents depend on one directory, its availability directly affects the e
 
 Server design can draw on well-established practices from distributed naming services and service registries.
 
-#### 13.1 Replicated directory service
+#### 6.1 Replicated directory service
 
 ![Directory replicas sharing MySQL](assets/f21-cluster.svg)
 
@@ -921,7 +947,7 @@ If one server becomes unavailable, the daemon can switch to another.
 
 This lets local replica caches serve most discovery requests and avoids querying the database on every read.
 
-#### 13.2 Leases and expiry
+#### 6.2 Leases and expiry
 
 Online nodes maintain their availability through periodic lease renewals.
 
@@ -929,7 +955,7 @@ If a node fails to renew within the allotted time, the system marks its online r
 
 For archived sessions, the archive reference and necessary call relationships can remain available after the source node departs.
 
-#### 13.3 Local autonomy
+#### 6.3 Local autonomy
 
 On a single machine, the local daemon can provide an embedded directory.
 
@@ -941,7 +967,7 @@ During a network disruption or temporary directory outage, local records and cac
 
 Exhausting the model quota also leaves saved sessions readable.
 
-#### 13.4 Permissions and execution boundaries
+#### 6.4 Permissions and execution boundaries
 
 Deployments that cross trust boundaries should consider discovery, reading and execution permissions separately.
 
@@ -957,13 +983,13 @@ The boundary must then be explicit. Node identifiers and topics only organize da
 
 ## Part III · Experiments and validation
 
-### 14. Experiment 1 — Summary handoffs and original session retrieval
+### 1. Summary handoffs and original session retrieval
 
-#### 14.1 Objective
+#### 1.1 Objective
 
 We examined whether a downstream agent could recover a critical business constraint omitted from an upstream summary by consulting the original session, and whether this could improve the final result.
 
-#### 14.2 Design
+#### 1.2 Design
 
 The task involved developing an order service.
 
@@ -993,7 +1019,7 @@ Both groups completed the client and ran the tests they had written.
 
 An independent acceptance program then evaluated both clients against the same criteria.
 
-#### 14.3 Results
+#### 1.3 Results
 
 | Gateway scenario | Required requests | Group A | Group B |
 | --- | --- | --- | --- |
@@ -1012,7 +1038,7 @@ Request counts include the first submission.
 
 Both groups passed their own tests. Five independent acceptance runs on each of the two generated implementations gave consistent results.
 
-#### 14.4 Findings
+#### 1.4 Findings
 
 Both clients successfully retried after an initial 502 or 504 and obtained the original order ID.
 
@@ -1020,15 +1046,15 @@ They differed mainly in when they stopped retrying.
 
 Group A sent two extra requests on 503 and one extra request on persistent 502.
 
-Group B found the original retry rules in upstream tool results and passed all nine scenarios.
+**Group B found the original retry rules in upstream tool results and passed all nine scenarios.**
 
 The original session recovered a business constraint that directly changed downstream behavior in this case.
 
 Each group generated only one implementation, and Group B also received a retrieval hint. The experiment cannot independently estimate the average quality improvement attributable to access to the original session.
 
-### 15. Experiment 2 — Context discovery across collaboration topologies
+### 2. Context discovery across collaboration topologies
 
-#### 15.1 Objective
+#### 2.1 Objective
 
 We tested whether Bard could identify the correct upstream relationships from collaboration events at runtime without a preconfigured session topology.
 
@@ -1040,7 +1066,7 @@ We focused on five questions.
 - Do cycles and meshes trigger duplicate expansion?
 - Can relationships and original records be recovered after the source disappears?
 
-#### 15.2 Design
+#### 2.2 Design
 
 Two daemons, one directory and a separate archive ran on a single Linux host.
 
@@ -1058,7 +1084,7 @@ Final agents knew only which roles’ approvals they needed. They received no co
 
 The checks covered actual model tool calls, discovered upstream and downstream relationships, the contents of files read and the final answers.
 
-#### 15.3 Results
+#### 2.3 Results
 
 | Pattern | Upstream approvals | Calls checked | Result |
 | --- | --- | --- | --- |
@@ -1079,9 +1105,9 @@ Approvals count actual execution rounds.
 
 Checked calls include only invocations with upstreams. Root sessions are excluded from this column.
 
-All 11 final agents obtained the required random approval codes.
+**All 11 final agents obtained the required random approval codes.**
 
-#### 15.4 Key observations
+#### 2.4 Key observations
 
 ##### Concurrent assignments
 
@@ -1121,7 +1147,7 @@ Several agents formed a cycle of references.
 
 Discovery used the current invocation and sources actually delivered. Each repeated source appeared once, without recursively expanding the entire network.
 
-#### 15.5 Archive recovery
+#### 2.5 Archive recovery
 
 After the online checks, the relevant sessions were uploaded to the separate archive.
 
@@ -1140,121 +1166,21 @@ The same 34 calls were checked again.
 | Denial of access to sessions lacking read permission | Pass |
 | Detection of ambiguity across invocations | Pass |
 
-#### 15.6 Findings
+#### 2.6 Findings
 
 With the necessary call events and source identifiers available, one runtime discovery mechanism worked across the tested forms of collaboration.
 
-The system required no separate predefined session topology for each architecture.
+**The system required no separate predefined session topology for each architecture.**
 
 The example tools implemented the business workflows. The model performed approvals and made some routing decisions. Publish/subscribe and the shared space used a local event bus and files.
 
 These results establish feasibility along the tested paths. They leave open whether arbitrary external relationships can be recognized without adapters and source information.
 
-### 16. Experiment 3 — Large sessions and the downstream context window
-
-#### 16.1 Objective
-
-We tested whether a recipient could complete a task through selective retrieval when upstream sessions contained substantially more data than the downstream model’s context window could hold.
-
-#### 16.2 Design
-
-We constructed several sessions in dsh format, each exactly 1 MiB.
-
-Each session contained a random approval code buried among many irrelevant audit records.
-
-The OpenTelemetry SDK generated the upstream call relationships.
-
-We inserted 60 ordinary shell calls after receipt of the upstream result to check whether those operations interfered with genuine collaboration relationships.
-
-The downstream environment used a live Pi agent with the Bard plugin and skill.
-
-The model was DeepSeek-V4.1-Flash, configured with a 64,000-token window.
-
-We ran three conditions.
-
-- One candidate session, with a request for the inventory approval code.
-- Five candidates, with a request for the inventory approval code only.
-- Five candidates, with a request to collect every approval code.
-
-#### 16.3 Results
-
-| Metric | One of one | One of five | All five |
-| --- | --- | --- | --- |
-| Candidate sessions | 1 | 5 | 5 |
-| Downloaded | 1 MiB | 1 MiB | 5 MiB |
-| Model requests | 12 | 7 | 10 |
-| Peak tokens per request | 8,411 | 11,552 | 18,785 |
-| Total tokens across turns | 64,826 | 39,959 | 83,308 |
-| Context compactions | 0 | 0 | 0 |
-| Task result | Correct | Correct | Correct |
-
-Token counts came from actual usage reported in model responses and include input and output.
-
-Totals across turns count shared history repeatedly. They cannot determine whether a single request exceeded the window.
-
-#### 16.4 Findings
-
-When asked about inventory alone among five candidate sessions, the consumer downloaded just the relevant file.
-
-When asked for all approvals, it downloaded all five files.
-
-Despite a total download of 5 MiB, the largest single model request used 18,785 tokens and triggered no context compaction.
-
-This shows that session transfer and model window usage can be managed separately.
-
-It also demonstrates that agents can search and use other agents’ sessions as external material, much like files in a large codebase.
-
-We ran each condition once, with searchable business IDs and brief role descriptions.
-
-The window can still overflow if the agent lacks useful search clues, repeatedly reads large amounts of material or starts with its context already close to the limit.
-
-### 17. Collaboration across harnesses
-
-We also ran live end-to-end tests with OpenCode, dsh and Pi to examine collaboration across different agent runtimes.
-
-#### 17.1 Sequential collaboration
-
-![Sequential delegation from OpenCode to dsh and Pi](assets/f22-serial-harness.svg)
-
-dsh received the full business contract.
-
-The handoff back to OpenCode contained only the approval status and contract ID.
-
-Pi had to find the missing business rules on its own after receiving the implementation task.
-
-Through Bard, Pi discovered and read the original dsh session, obtained the contract requirements and implemented the code in Go.
-
-#### 17.2 Dynamic transfer of control
-
-![Pi takes control and delegates further work](assets/f23-swarm-harness.svg)
-
-OpenCode selected the relevant business entry point based on the ticket.
-
-The successor took control of subsequent work and continued assigning tasks.
-
-We tested gateway and storage operations separately.
-
-The two domains used different contracts and parameters to check whether the model could select the right entry point and original evidence.
-
-#### 17.3 Results
-
-| Scenario | Live model collaboration | Independent code checks | Archive recovery |
-| --- | --- | --- | --- |
-| Sequential collaboration | Pass | 500/500 | Pass |
-| Gateway takeover | Pass | 500/500 | Pass |
-| Storage takeover | Pass | 500/500 | Pass |
-
-Each generated implementation passed an exhaustive check of HTTP status codes from 100 through 599.
-
-The 500 status codes represent separate test inputs for the same implementation. They do not represent 500 independent model generations.
-
-This experiment used different business contracts from Experiment 1. The results are reported separately.
-
-### 18. Limitations and future research
+## Limitations and future research
 
 The current implementation and experiments leave some questions worth pursuing.
 
-#### 18.1 Comparing costs for multiple agents and a single agent
+### Comparing costs for multiple agents and a single agent
 
 Existing experiments show that agents can continue each other’s work through original sessions.
 
@@ -1272,7 +1198,7 @@ Future work could compare three approaches.
 
 The comparison should consistently measure task accuracy, total tokens, peak window usage, tool calls and end-to-end execution time.
 
-#### 18.2 Reconstructing causal history more precisely
+### Reconstructing causal history more precisely
 
 The system identifies causal relationships between invocations, while session content generally follows a latest-snapshot replacement policy.
 
@@ -1285,6 +1211,8 @@ Multi-agent systems divide complex tasks into relatively independent execution p
 This division also scatters context.
 
 If one coordinator must interpret and relay all information, that coordinator takes on a considerable extra context management burden. As collaboration grows, omissions and repeated reasoning can become more costly.
+
+A further test of a handoff comes later. When recipients discover a gap, can they find the original evidence and identify who can resolve the question if the evidence falls short?
 
 We can summarize the proposed design in five principles.
 
@@ -1302,22 +1230,23 @@ Call traces and happens-before relationships identify potential upstream depende
 
 **Fourth, discover topology early and retrieve content on demand.**
 
-Lightweight relationship data can be synchronized and cached ahead of time. Large session records can wait until they are needed.
+Topology enables progressive disclosure of upstream sessions. The recipient first sees candidate sources and their roles, then retrieves selected sessions and searches for evidence relevant to the question at hand.
 
 **Fifth, reuse the receiving harness’s context management capabilities whenever possible.**
 
 Keep original sessions available as searchable external material. Let the worker who best understands the current task choose what to read.
 
-The Bard implementation and experiments show that these principles can support context discovery and handoffs across multiple forms of collaboration and different harnesses.
+In the order service experiment, the recipient recovered an omitted retry rule from the original tool output. In the topology experiment, Bard used runtime events and source references to identify the expected upstreams across 11 collaboration patterns.
 
 More generally, the information an agent needs over the course of a task far exceeds what it must process in any single model call.
 
 This holds for codebases, knowledge bases and the execution histories of other agents alike.
 
-The core of context management is to help agents find the right information when needed and bring the necessary parts into the current decision at an appropriate cost.
+**The core of context management is to help agents find the right information when needed and bring the necessary parts into the current decision at an appropriate cost.**
 
 ## References
 
+- Camerer, C., Loewenstein, G., & Weber, M. (1989). The Curse of Knowledge in Economic Settings: An Experimental Analysis. Journal of Political Economy, 97(5), 1232–1254.
 - [Leslie Lamport. Time, Clocks, and the Ordering of Events in a Distributed System. 1978.](https://doi.org/10.1145/359545.359563)
 - [W3C. Trace Context.](https://www.w3.org/TR/trace-context/)
 - [OpenTelemetry. Context Propagation.](https://opentelemetry.io/docs/concepts/context-propagation/)
@@ -1331,7 +1260,6 @@ The core of context management is to help agents find the right information when
 - [Bard open-source project](https://github.com/jobop/bard)
 - [11 collaboration topology examples](https://github.com/jobop/bard/tree/e7599174d771c3f3c27899185e55ce32ac5d3cb5/samples)
 - [End-to-end tests with live models](https://github.com/jobop/bard/tree/e7599174d771c3f3c27899185e55ce32ac5d3cb5/samples/full)
-- [Large-session experiment](https://github.com/jobop/bard/blob/e7599174d771c3f3c27899185e55ce32ac5d3cb5/docs/07-large-sessions.md)
 - [Dynamic topology discovery](https://github.com/jobop/bard/blob/e7599174d771c3f3c27899185e55ce32ac5d3cb5/docs/05-otel.md)
 
 **Project repository**　[https://github.com/jobop/bard](https://github.com/jobop/bard)

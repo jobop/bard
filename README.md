@@ -10,7 +10,7 @@ English · [简体中文](README.zh-CN.md)
 [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-43853d)](plugins/package.json)
 [![OpenTelemetry](https://img.shields.io/badge/Tracing-OpenTelemetry-425980)](docs/05-otel.md)
 
-[Quick start](#quick-start) · [Reference](docs/reference.md) · [Examples](samples/README.md) · [Paper](book/en/README.md) · [PDF](docs/editions/bard-en-v5.pdf) · [Contributing](#contributing)
+[Quick start](#quick-start) · [Reference](docs/reference.md) · [Examples](samples/README.md) · [Paper](book/en/README.md) · [PDF](docs/editions/bard-en-v8.pdf) · [Contributing](#contributing)
 
 </div>
 
@@ -107,7 +107,7 @@ bard topology
 
 | Goal | Start here |
 | --- | --- |
-| Read the article | [An agent handoff should leave a trail back to the evidence](docs/articles/en.md) · [中文版](docs/articles/zh-CN.md) |
+| Read the article | [bard: A Method for Multi-Agent Context Management and Its Practical Implementation](docs/articles/en.md) · [中文版](docs/articles/zh-CN.md) |
 | Understand the design | [English paper](book/en/README.md) · [中文论文](book/zh/README.md) · [Downloads](book/README.md) |
 | Explore the protocols | [Discovery](docs/01-topology.md) · [Transfer](docs/02-transfer.md) · [Agent CLI](docs/03-agent.md) |
 | Deploy across machines | [Local and trusted modes](docs/08-trusted.md) · [Archive before teardown](docs/06-auto-publish.md) · [MySQL cluster](docs/04-cluster.md) |

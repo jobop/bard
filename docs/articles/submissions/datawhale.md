@@ -23,6 +23,8 @@
 
 最容易填错的是最后一格。D 比 E 先启动，A 派 E 时却还没有收到 D 的结果。把 D 加进 E 的上游，只能说明程序知道谁先启动。
 
+**拓扑支持上游 Session 的渐进式披露。** D 先看到 A 和 C 的职责。如果预览只缺一条风险依据，就取回 C 的会话，按工单号查到那几行。
+
 这里可以借用 Lamport 的 Happens-Before 关系。同一执行流内的事件有局部顺序，消息发送先于对应的接收，先后关系可以传递。因此，从 C 返回结果，到 A 收到结果，再到 A 派 D，存在一条信息可能经过的路径。
 
 **候选来源表达信息有机会到达。** A 有没有采纳 C 的建议，D 要不要回读 C 的原文，仍需要看实际任务。
@@ -69,7 +71,7 @@ for run in ("preview", "final"):
 
 最小模型假定所有事件已经按顺序放在同一张表里。独立运行的 Agent 各自维护 Session，首先得认出两端说的是哪一次派工。可以让调度入口传播 OpenTelemetry 调用上下文，接收方把调用标识与原生会话关联，派工方记录本地收到结果的顺序。消息传递和共享文件还需要携带能追溯到发布者的来源引用。
 
-下面用我参与开发的 [Bard](https://github.com/jobop/bard) 做一组可选的对照实验。先准备 Linux 开发环境、Go 1.23+、Node.js 22+、npm、Bash 和 OpenSSL 3。脚本会启动本机临时服务，请在隔离的开发环境运行。
+下面用我们参与开发的 [Bard](https://github.com/jobop/bard) 做一组可选的对照实验。先准备 Linux 开发环境、Go 1.23+、Node.js 22+、npm、Bash 和 OpenSSL 3。脚本会启动本机临时服务，请在隔离的开发环境运行。
 
 ```sh
 git clone https://github.com/jobop/bard.git
@@ -93,7 +95,7 @@ direct feedback bob/feedback-author <- alice/feedback-lead
 direct feedback bob/feedback-author <- alice/feedback-lead, alice/feedback-review
 ```
 
-同一作者在第二轮才看到复核者。只用 Session ID 作为唯一查询条件，两轮会发生歧义。实际系统需要能指明是哪一次调用。
+同一作者在第二轮才看到复核者。只用 Session ID 作为唯一查询条件，两轮会发生歧义。**实际系统需要能指明是哪一次调用。**
 
 脚本还会保留内存归档服务，重启目录和两个端侧进程，清空消费端缓存并解除原文件绑定，再核对相同的关系。前缀为 `cold` 的输出来自这一步。四个场景在线和恢复后各检查 13 次调用。这个实验测的是来源发现与恢复行为，无法衡量模型回答质量。
 
