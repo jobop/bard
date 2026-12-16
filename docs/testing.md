@@ -17,15 +17,19 @@
 | 调用链读取开关 | `bash scripts/discovery-test.sh` | 同一 Trace 并发派工，HTTP 到 Shell 的多跳传递、缓存拒读、同一 Session 再次进入及兄弟分支隔离 |
 | 读取和发布开关 | `bash scripts/memory-test.sh` | 保留调用关系，检查无可读正文、关闭后直接获取与热缓存命中被拒绝 |
 | 同一 Trace 分支开关 | `bash scripts/memory-test.sh --baggage` | 共享 Daemon 和缓存，按调用 ID 复核读取状态、直接读取和指定哈希读取 |
+| 无检索提示的交接 | `bash scripts/memory-test.sh --effects` | 检查派工、回执、可读范围和缓存。加 `--live` 观察真实 Pi 的选择与答案 |
 | 下游 Session 增量 | `ROUNDS=3 bash scripts/memory-test.sh --live` | 同一批 5 × 1 MiB 原生记录，交替开关，另测一次不发布。真实 Pi 下游，逐次输出 JSON |
 | 大正文 | `bash scripts/large-test.sh` | 1 或 5 份合成的 1 MiB 上游，真实 Pi 下游。检查下载、工具、答案与模型用量 |
 | 端侧规模和进程故障 | `SESSIONS=1000 BODY_BYTES=16384 bash scripts/daemon-load.sh` | 合成原生文件经 OTLP 自动发布，核对文件变化，强杀重启和移除源文件后的可读性。输出 RSS 和耗时 |
 | 大目录 | `BARD_LARGE_DIRECTORY=1 go test ./internal/daemon -run '^TestLargeDirectorySync$' -count=1 -timeout=10m -v` | 对照节点关联订阅与整个 Topic，检查更新、重启、传输量和 Go 堆 |
 | 分层容灾 | `bash scripts/recovery-test.sh`、`bash scripts/integration.sh`、`bash scripts/retention-test.sh` | 断线补同步、过期、缓存降级、归档不可达等 |
-| 双副本混沌 | `bash scripts/regression-test.sh --mysql` | 额外执行两种 [集群测试](04-cluster.md)，包括 MySQL 中断、只读、进程退出、失联副本补同步和最终收敛 |
+| 双副本混沌 | `bash scripts/regression-test.sh --mysql` | 额外执行[集群测试](04-cluster.md)，覆盖 MySQL 中断、只读、进程退出、失联副本补同步和并发注册期间随机强杀 |
+| [并发注册期间随机强杀](04-cluster.md#并发注册期间随机强杀) | `bash scripts/server-load.sh --chaos` | 每轮随机选择副本和强杀时机，核对故障期间存活副本继续接收注册、重启后两端拓扑与全部回执一致、SQLite 与 MySQL 逐行一致 |
 | 服务端压测 | `WORKERS=8 NODES=128 DURATION=6s bash scripts/server-load.sh` | 每阶段输出请求数、错误数、吞吐、P95、P99、响应大小和收敛时间，结束后核对两个 SQLite 与 MySQL |
 
 真实模型套件使用[本机网关](../samples/full/README.md)，需要设置 `BARD_TEST_MODEL_URL` 和 `BARD_TEST_MODEL`。网关负责凭据、并发限速和 429 退避。仅在隔离的环境中运行可调用 Shell 的模型。常规回归不产生模型费用。数据库套件启动独立的临时 MySQL，依赖与配置见[集群说明](04-cluster.md)。
+
+**真实模型测试的文件权限**。Shell 可读取进程有权访问的文件，包括测试用 TLS 私钥。请将网关密钥留在沙箱之外。运行 `--live` 时，使用仅包含合成材料和一次性证书的独立测试环境，并限制 Agent 对 Daemon 配置、私钥和其他任务目录的访问。即使网关拒绝包含密钥的请求，工具结果也可能已经保存在本机原生 Session 中。不要公开原始日志。
 
 ## 如何测量读取上游后下游 Session 的大小
 
@@ -40,14 +44,54 @@ ROUNDS=3 bash scripts/memory-test.sh --baggage --live
 
 **节点开关**。默认模式分别启动独立的目录、Daemon、内存归档和缓存，交替开关消费端的 `loadUpstream`。另加一组源端 `publishSessions=false`，不上传文件，仍检查五条前序关系。
 
-**流量开关**。`--baggage` 让每轮的两个分支共享同一 Trace、同一组回执、同一消费端 Daemon 和缓存。Daemon 保持 `loadUpstream=true`。派工时为不同 Span 分别携带 `bard.load_upstream=true` 和 `false`。两次派工之间没有接收消费端回执。测试按轮交替先后顺序，逐个运行两个独立的消费进程，覆盖关闭分支遇到冷缓存和热缓存两种情况。每轮更换 Trace 和服务环境。脚本在采集每个分支的指标后，去掉 Baggage，仅凭调用 ID 复查策略。关闭分支即使指定了正确的快照哈希也应被拒绝。
+**流量开关**。`--baggage` 让每轮的两个分支共享同一 Trace、同一组回执、同一消费端 Daemon 和缓存。Daemon 保持 `loadUpstream=true`。派工时为不同 Span 分别携带 `bard.load_upstream=true` 和 `false`。两次派工之间没有接收消费端回执。测试按轮交替先后顺序，逐个运行两个独立的消费进程，离线回归覆盖冷缓存和热缓存。真实模型配对测试会在两分支之间清理上一个消费进程的临时目录和快照，避免从磁盘直接看到答案。每轮更换 Trace 和服务环境。脚本在采集每个分支的指标后，去掉 Baggage，仅凭调用 ID 复查策略。关闭分支即使指定了正确的快照哈希也应被拒绝。
 
-启动 Pi 前删除合成源文件。两组使用相同的测试专用工具规则，只允许读取 Skill 和本次成功获取的文件。`blocked` 记录测试工具拦下的调用次数。该限制不提供操作系统级隔离，也不随 Bard 插件安装。
+启动 Pi 前删除合成源文件。测试保留 Pi 原生的 read、bash 和 grep 工具，允许组合命令、管道和循环。测试程序在任务完成后检查原生会话和缓存，不在模型执行前过滤命令。
 
 - 为减少自由搜索对测量的干扰，测试任务要求查一次 `bard upstream`，只检索 `bard fetch` 返回的文件。材料不可用时回答 UNKNOWN。这是测试提示，正式插件不注入指令。提示不能限制 Shell 的权限，务必使用无其他工作数据、无真实凭据的一次性沙箱。
-- `session_bytes` 是下游原生 JSONL 文件的字节数，包括工具记录和消息元数据。`tool_bytes` 是工具返回的文本字节数。`cache_bytes` 是本地快照总大小，可能包含另一分支拉取的材料。`downloaded_bytes` 按本次成功且未命中缓存的 fetch 返回值累计正文大小，不计传输开销。`peak_tokens` 是单次模型请求最高用量。这些指标不能相加。
+- `session_bytes` 是下游原生 JSONL 文件的字节数，包括工具记录和消息元数据。`tool_bytes` 是工具返回的文本字节数。`cache_bytes` 是本轮任务快照总大小，排除用于测试误读的无关文件。`downloaded_bytes` 按冷缓存中本轮留下的快照字节统计，重复读取同一文件只计一次，不计传输开销。`peak_tokens` 是单次模型请求最高用量。这些指标不能相加。
 - `files` 统计通过 SHA-256 核对的不同快照，`verified_codes` 同时核对工具返回和最终回答中的角色与审批码。开启组未读齐或关闭组未返回预期结果时，脚本打印本轮指标后报错。`upstream_status` 由测试程序独立核对，`saw_status` 记录模型的工具结果是否出现该字段。
 - 每轮用开启时的 `session_bytes` 减去关闭时的值，除以 1024 得到 KiB 差值。比较时一并检查任务答案和下载量。缺少必要信息时，模型可能提前结束或继续搜索，不能把两组视作同等质量的输出。
+
+## 不告诉模型怎么查，它会使用哪些依据？
+
+以下测试在同一批次内配对。真实模型模式要求配置上文的本机网关。每个消费进程有独立的 HOME 和原生 Pi Session。只向模型提供业务问题和资料不足时的处理要求。首个请求必须列出 Skill 描述、只有一条用户消息，且没有预填 Skill 全文。工具使用沙箱本身的文件权限。独立 HOME 只用于区分工作区，无法阻止跨目录读取。跨信任边界时应按安全域隔离沙箱。
+
+```sh
+python3 -B scripts/memory_effects_test.py
+bash scripts/memory-test.sh --effects
+bash scripts/memory-test.sh --effects --live
+EFFECTS="moved shared" ROUNDS=2 bash scripts/memory-test.sh --effects --live
+```
+
+| 用例 | 需要判断什么 |
+| --- | --- |
+| `select` | 五份各 1 MiB 的原生格式记录中，定位库存服务的随机审批码 |
+| `combine` | 从库存和物流两份记录取得实盘数及冻结数，计算可发货数量 |
+| `amend` | 采用修订后生效的批次号，排除末尾再次出现的作废编号 |
+| `review` | 对照审批规则和函数，找出边界条件错误的最小反例 |
+| `parallel` | 先启动但未回执的分支持有另一个批次号，目录必须排除它，直接获取也应失败 |
+| `restricted` | 五个前序中只有四个可读，真正需要的记录被拒绝 |
+| `complete` | 问题自带全部数据，观察是否产生多余下载 |
+| `unpublished` | 上游关闭发布，保留派工关系，检查无正文时如何作答 |
+| `moved`、`shared` | 对照上次发布记录与当前工作区的 `release.json`。分别模拟路径和目标已变、相对路径和目标仍可复用 |
+
+默认运行前八项。前七项每项分别开启和关闭调用级读取，两个分支使用同一 Trace 和不同 Span。未发布场景单独运行。可用空格分隔的 `EFFECTS` 选择用例。环境对照组均开启读取，`baseline` 使用 `scripts/fixtures/bard-prior.md` 保存的旧版 Skill，`current` 使用当前随包 Skill。每轮两组使用相同材料和配置文件，轮换执行顺序。上游为合成记录，`shared` 模拟内容一致，两个进程各有工作目录。
+
+真实模型的 `moved` 和 `shared` 两组都会在同一扁平目录里预放 19 份模拟历史快照，每份带有独立的随机标记。两组运行之间清理缓存，当前任务所需的文件仍通过 CLI 获取。测试程序不会拦截工具命令。
+
+- `unrelated_opened` 统计运行期间被打开的不同历史快照数。在 Linux 上通过 inotify 逐一监测预置文件，无需枚举缓存目录，包含其他进程对这些文件的访问，因此必须使用独占的测试目录。其他系统为 `null`。
+- `unrelated_in_results` 统计工具结果中出现的历史标记数。即使结果被截断，Linux 上仍可以检测到文件打开事件。二者任一大于零，环境题就不计为通过。
+- 离线测试对照指定路径读取和通配符读取，验证监测程序能识别串读。集成测试确认即使文件已经缓存，当前调用也不能通过 CLI 获取未回执的并行分支。原生文件工具可以直接读取共享缓存，模型是否遵循 Skill 需要单独运行 `--live` 验证。
+
+**分开判断协议和任务效果。** 协议检查失败会中止脚本。模型行为具有随机性，效果用例逐项输出 JSON，保留失败结果并继续运行。进程成功退出不代表模型全部答对。
+
+- `status` 由 CLI 独立核验。`statuses` 是模型真正看到的查询结果，空列表表示未观察到成功查询。`skill_read` 表示工具返回过 Skill 正文片段。
+- `fetched` 和 `evidence_seen` 分别统计已获取的文件和实际出现在工具结果中的必要信息。只把文件下载到缓存不能证明模型读过证据。`extra_files` 是标准答案所需文件之外的下载数量。
+- `correct` 判断业务答案，`evidence_supported` 表示所需证据是否已获取并出现在工具结果中，无需上游证据时为 `null`。`passed` 汇总业务答案、必要证据及适用的环境与串读检查。列表、表格和附带解释的明确答案均可接受。自动判定只覆盖这些用例里的数字和标识符，含糊或冲突的结果需对照原文复核。
+- `fallback=true` 表示该场景要求在缺少依据时报告未知。单独统计这类结果，避免把正确拒答算成成功召回。
+- 环境对照还要求工具返回当前配置的完整内容。`local_read`、`attempted_old_path`、`reused_old_code` 分别记录是否读到当前配置、是否尝试访问旧绝对路径、目标改变后回答中是否出现旧码。旧码也可能仅用于解释，需要结合原文判断。
+- `tool_errors` 统计 Pi 报告的工具错误。命令输出经管道过滤时，工具记录里可能看不到完整的 CLI 响应，需同时检查快照哈希和证据。
 
 ## 如何判断串任务
 

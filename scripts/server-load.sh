@@ -2,10 +2,14 @@
 # Disposable local-only benchmark. Keep separate from race-enabled tests.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if (( $# > 1 )) || [[ $# == 1 && $1 != --chaos ]]; then
+  echo "usage: bash scripts/server-load.sh [--chaos]" >&2
+  exit 2
+fi
 root=$PWD
 tmp=$(mktemp -d)
 go build -buildvcs=false -o "$tmp/bard" ./cmd/bard
-go build -buildvcs=false -o "$tmp/load" ./scripts/loadtest
+if [[ $# == 0 ]]; then go build -buildvcs=false -o "$tmp/load" ./scripts/loadtest; fi
 cd "$tmp"
 cleanup(){
   rc=$?
@@ -35,27 +39,37 @@ sql bard < "$root/deploy/mysql.sql"
 pids=()
 for port in 28600 28604;do
  jq -n --arg addr "127.0.0.1:$port" --arg sock "$socket" '{listen:$addr,auth:{mode:"none"},mysql:{cluster:"bench",generation:1,socket:$sock,database:"bard",user:"bard"}}' > "$port.json"
+ if [[ ${1:-} == --chaos ]]; then continue; fi
  ./bard server "$port.json" >"$port.log" 2>&1 & pid=$!
  pids+=("$pid")
  wait_for curl --noproxy '*' -fsS "http://127.0.0.1:$port/syncz"
  kill -0 "$pid"
 done
-for workers in ${WORKERS:-8 32};do
- ./load -workers "$workers" -nodes "${NODES:-128}" -duration "${DURATION:-6s}" -phases "${PHASES:-register,delta,renew,full,cached,related,probe,mixed}"
-done
-# Verify durable replica contents after *unclean* shutdown, not just HTTP views.
-# No publishers are running at this point. Allow the next lease poll to finish.
-sleep 2
-kill -KILL "${pids[@]}"
-for pid in "${pids[@]}"; do wait "$pid" 2>/dev/null || true; done
+if [[ ${1:-} == --chaos ]]; then
+ python3 "$root/scripts/registration-chaos.py"
+else
+ for workers in ${WORKERS:-8 32};do
+  ./load -workers "$workers" -nodes "${NODES:-128}" -duration "${DURATION:-6s}" -phases "${PHASES:-register,delta,renew,full,cached,related,probe,mixed}"
+ done
+ # Verify durable replica contents after *unclean* shutdown, not just HTTP views.
+ # No publishers are running at this point. Allow the next lease poll to finish.
+ sleep 2
+ kill -KILL "${pids[@]}"
+ for pid in "${pids[@]}"; do wait "$pid" 2>/dev/null || true; done
+fi
 sql bard -N -B -e "SELECT entry_key,revision,SHA2(payload,256),TIMESTAMPDIFF(MICROSECOND,'1970-01-01',expires_at)
  FROM bard_directory WHERE cluster_id='bench' AND payload IS NOT NULL ORDER BY entry_key" >expected.tsv
 python3 - "${NODES:-128}" <<'PY'
-import glob,hashlib,sqlite3,sys
+import glob,hashlib,json,os,sqlite3,sys
 with open("expected.tsv") as f:
     expected=[line.strip().split("\t") for line in f]
 paths=glob.glob(".bard-registry/*.sqlite")
-if len(expected)!=int(sys.argv[1]) or len(paths)!=2:
+acks = None
+if os.path.exists("acks.json"):
+    with open("acks.json") as f:
+        acks=json.load(f)
+count = len(acks) if acks is not None else int(sys.argv[1])
+if len(expected)!=count or len(paths)!=2:
     raise SystemExit("unexpected MySQL or replica count")
 for path in paths:
     db=sqlite3.connect(path)
@@ -67,6 +81,14 @@ for path in paths:
             db.execute("SELECT k,rev,payload,until_us FROM directory ORDER BY k")]
     if actual!=expected:
         raise SystemExit("durable directory diverged from MySQL")
+    if acks is not None:
+        stored={}
+        for key,data in db.execute("SELECT k,payload FROM directory"):
+            sid=key.split("/",2)[2]+"/work"
+            meta=json.loads(data)["sessions"][sid]
+            stored[sid]=[meta["version"],meta["count"]]
+        if stored!=acks:
+            raise SystemExit("acknowledged registrations differ from durable storage")
     db.close()
 print(f"Two SQLite replicas after SIGKILL: integrity OK, empty outboxes, {len(expected)} rows each match MySQL including payload hashes, revisions and deadlines",file=sys.stderr)
 PY
