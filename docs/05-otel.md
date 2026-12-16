@@ -16,7 +16,7 @@ A 发起 B 和 C 时，两种执行方式的调用树相同。只有 A 在派发
 const development = previous.receive(controller, 'develop')
 const approval = previous.receive(controller, 'approve')
 await previous.flush()
-const next = setup('script')
+const next = setup('script', process.env, {})
 const headers = next.headers(controller, 'retell', {
   resumeFrom: development,
   after: approval,
@@ -26,7 +26,9 @@ await next.flush()
 
 `resumeFrom` 只恢复同一个原生会话指定的上一轮。可选的 `after` 单独交付此后返回的一份结果。它们对应派工 Span 上带有 `bard.link=resume` 和 `bard.link=after` 的链接。服务端核对调用方会话、Harness、回执、原派工和重新打开的子会话。两份回执必须来自同一旧入口且按逻辑序号递增。恢复历史不会倒改旧调用的候选集。没有明确接续时按原规则隔离；普通 Span Link 无法扩大读取范围。
 
-消费者继续使用新派工的 `traceparent` 和当前调用键。目录只在 `parent_calls` 中沿验证过的 `resume` 键跨 Trace 回溯，访问策略、关闭召回和 TTL 仍然生效。不要持久化整段提示词，也不要按 Session ID 合并全部调用。参考[开发小队样例](../samples/dev-squad/README.md)。
+**用户把一条消息交给新的 Agent 时**，聊天服务按被回复的消息取回回执，单独传入 `{ after: receipt }`。新调用可以沿该结果继续发现其上游。接入代码及边界见 [HITL 配置参考](reference.zh-CN.md#人在环路hitl下的跨-trace-交接)。
+
+消费者继续使用新派工的 `traceparent` 和当前调用键。目录只在 `parent_calls` 中沿验证过的 `resume` 或 `handoff` 键跨 Trace 回溯，访问策略、关闭召回和 TTL 仍然生效。不要持久化整段提示词，也不要按 Session ID 合并全部调用。参考[开发小队样例](../samples/dev-squad/README.md)。
 
 ## 启用
 

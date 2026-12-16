@@ -60,6 +60,7 @@ func project(g api.Graph) View {
 		// Invocation links are derived from observed spans, never plugin input.
 		c.ParentCalls = nil
 		c.Resume = ""
+		c.Handoff, c.HandoffSession = "", ""
 		c.Prior = slices.Clone(c.Prior)
 		c.Sources = slices.Clone(c.Sources)
 		v.Calls[key] = c
@@ -120,6 +121,10 @@ func (v View) apply(g api.Graph) (api.Graph, error) {
 		// Keep a visible invocation with zero remaining upstreams unambiguous.
 		c.ParentCalls = orig.ParentCalls
 		c.Resume = orig.Resume
+		c.Handoff, c.HandoffSession = "", ""
+		if slices.Contains(c.Sources, orig.HandoffSession) {
+			c.Handoff, c.HandoffSession = orig.Handoff, orig.HandoffSession
+		}
 		out.Calls[k] = c
 	}
 	return out, nil

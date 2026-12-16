@@ -13,7 +13,7 @@ export const adapters = readdirSync(root).filter(file => file.endsWith('.json'))
 export const entries = adapters.map(a => a.name + '.js')
 
 await build({
-  entryPoints: entries,
+  entryPoints: [...entries, 'sdk.js'],
   bundle: true,
   platform: 'node',
   format: 'esm',

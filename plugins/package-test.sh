@@ -8,6 +8,7 @@ export HOME="$lab/home" npm_config_cache="$lab/npm" npm_config_offline=true
 export XDG_CONFIG_HOME="$lab/config" DSH_HOME="$lab/dsh" PI_CODING_AGENT_DIR="$lab/pi"
 mkdir -p "$HOME" "$DSH_HOME/profiles/headless"
 archive=./bard-otel-0.1.0.tgz
+tar -xOf "$archive" package/sdk.js | cmp dist/sdk.js -
 setup() { npx --yes "file:$PWD/$archive" "$@"; }
 patch="$DSH_HOME/profiles/headless/cordis.patch.yml"
 printf '# Keep custom settings\n- id: agent-default-model\n  config:\n    model: custom\n' > "$patch"

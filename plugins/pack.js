@@ -22,7 +22,7 @@ const notices = Object.entries(lock.packages)
 writeFileSync('dist/THIRD_PARTY.txt', notices.join('\n\n'))
 const pkg = JSON.parse(readFileSync('dist/package.json', 'utf8'))
 pkg.bin = { 'bard-setup': 'setup.js' }
-pkg.files = [...entries, 'setup.js', 'SKILL.md', 'THIRD_PARTY.txt']
+pkg.files = [...entries, 'sdk.js', 'setup.js', 'SKILL.md', 'THIRD_PARTY.txt']
 pkg.engines.node = '>=22'
 writeFileSync('dist/package.json', JSON.stringify(pkg, null, 2) + '\n')
 execFileSync('npm', ['pack', './dist', '--ignore-scripts'], { stdio: 'inherit' })

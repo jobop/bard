@@ -122,16 +122,17 @@ export function instrumentation(harness, exporter, incoming, local, sources = []
     }
     return sessions.get(id)
   }
-  // An explicit re-entry may carry one completion and a later delivered result.
+  // A handoff selects one reply. A resume may also select a later reply.
   // Generic span links, trace IDs and reused session names are not receipts.
   function receiptLinks({resumeFrom, after}) {
-    if (!resumeFrom && !after) return []
-    if (!resumeFrom || resumeFrom === after) throw Error('Invalid continuation')
-    return [resumeFrom, after].filter(Boolean).map((traceparent, index) => {
+    if (resumeFrom == null && after == null) return []
+    if (resumeFrom === after) throw Error('Invalid continuation')
+    const refs = [['resume', resumeFrom], ['after', after]]
+    return refs.filter(([, value]) => value != null).map(([kind, traceparent]) => {
       const ctx = propagator.extract(ROOT_CONTEXT, {traceparent}, defaultTextMapGetter)
       const context = trace.getSpanContext(ctx)
       if (!context) throw Error('Invalid receipt traceparent')
-      return {context, attributes: {'bard.link': index ? 'after' : 'resume'}}
+      return {context, attributes: {'bard.link': kind}}
     })
   }
   function dispatch(id, call, shell = false, options = {}) {

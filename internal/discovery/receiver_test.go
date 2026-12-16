@@ -103,3 +103,36 @@ func TestContinuationLinkTypes(t *testing.T) {
 		t.Fatal(rows)
 	}
 }
+
+func TestStandaloneHandoffLink(t *testing.T) {
+	span := ptrace.NewSpan()
+	span.SetName("bard.dispatch")
+	span.SetTraceID(pcommon.TraceID{2})
+	span.SetSpanID(pcommon.SpanID{3})
+	span.SetParentSpanID(pcommon.SpanID{4})
+	span.Attributes().PutStr("gen_ai.conversation.id", "controller")
+	span.Attributes().PutStr("bard.harness", "script")
+	span.Attributes().PutInt("bard.sequence", 1)
+	link := span.Links().AppendEmpty()
+	link.SetTraceID(pcommon.TraceID{1})
+	link.SetSpanID(pcommon.SpanID{5})
+	link.Attributes().PutStr("bard.link", "after")
+	b := New(api.Config{Node: "n"})
+	b.observe(span)
+	rows, _ := b.Snapshot()
+	if len(rows) != 1 || rows[0].Resume != "" || rows[0].After != "01000000000000000000000000000000/0500000000000000" {
+		t.Fatal(rows)
+	}
+	link.SetTraceID(pcommon.TraceID{2})
+	b = New(api.Config{Node: "n"})
+	b.observe(span)
+	if rows, _ := b.Snapshot(); len(rows) != 0 {
+		t.Fatal("accepted same-trace standalone delivery", rows)
+	}
+	link.SetTraceID(pcommon.TraceID{1})
+	link.CopyTo(span.Links().AppendEmpty())
+	b.observe(span)
+	if rows, _ := b.Snapshot(); len(rows) != 0 {
+		t.Fatal("accepted duplicate delivery", rows)
+	}
+}

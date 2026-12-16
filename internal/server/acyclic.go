@@ -79,6 +79,7 @@ func (deps dependencies) linkCalls(g *api.Graph, events map[string]api.Observati
 				// adds no history beyond the receipt already in Prior.
 				prev := g.Calls[parent]
 				if parent != c.Resume && prev.Resume == "" && prev.Caller != "" && prev.Caller == c.Caller &&
+					events[parent].Trace == events[key].Trace &&
 					events[parent].Parent == events[key].Parent &&
 					len(prev.Prior) == 0 && len(prev.Sources) == 0 {
 					continue

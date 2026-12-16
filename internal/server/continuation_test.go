@@ -128,3 +128,72 @@ func TestAmbiguousSelfPublications(t *testing.T) {
 		t.Fatal("ambiguous cursor selected", g.Calls)
 	}
 }
+
+func handoffRows() []api.Observation {
+	r := continuationRows()
+	r[11].Resume, r[11].After = "", "old/rb"
+	r[12].Session, r[12].Harness = "x/fresh", "dsh"
+	return r
+}
+
+func TestExplicitHandoff(t *testing.T) {
+	rng := rand.New(rand.NewSource(85))
+	for _, tt := range []struct {
+		name   string
+		mutate func([]api.Observation)
+		want   bool
+	}{
+		{"selected earlier reply", func(r []api.Observation) {}, true},
+		{"no selection", func(r []api.Observation) { r[11].After = "" }, false},
+		{"missing receipt", func(r []api.Observation) { r[6].Span = "other" }, false},
+		{"dispatch instead of receipt", func(r []api.Observation) { r[11].After = "old/dev" }, false},
+		{"no child", func(r []api.Observation) { r[5].Parent = "" }, false},
+		{"ambiguous child", func(r []api.Observation) { r[8].Parent = "dev" }, false},
+		{"wrong controller", func(r []api.Observation) { r[10].Session = "n/other"; r[11].Session = r[10].Session }, false},
+		{"wrong harness", func(r []api.Observation) { r[10].Harness = "script"; r[11].Harness = "script" }, false},
+		{"no resume fallback", func(r []api.Observation) { r[11].Resume = "old/ra" }, false},
+		{"same session", func(r []api.Observation) { r[12].Session = "b/code"; r[12].Harness = "pi" }, false},
+		{"disabled", func(r []api.Observation) { r[12].UpstreamDisabled = true }, false},
+		{"expired", func(r []api.Observation) { r[11].RecordedAt = 200 }, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			rows := handoffRows()
+			tt.mutate(rows)
+			rows = append(rows, rows...)
+			for range 10 {
+				rng.Shuffle(len(rows), func(i, j int) { rows[i], rows[j] = rows[j], rows[i] })
+				g := api.Graph{Sessions: map[string]api.Meta{}}
+				joinCalls(&g, rows, 100)
+				c, ok := g.Calls["new/ask"]
+				if !ok || c.Resume != "" {
+					t.Fatal(c)
+				}
+				if !tt.want {
+					if c.Handoff != "" || len(c.Sources)+len(c.ParentCalls) != 0 {
+						t.Fatal(c)
+					}
+					continue
+				}
+				if c.Handoff != "old/dev" || !slices.Equal(c.Sources, []string{"b/code"}) || !slices.Equal(c.ParentCalls, []string{"old/dev"}) || !slices.Equal(g.Calls["old/dev"].Prior, []string{"a/design"}) {
+					t.Fatal(g.Calls)
+				}
+				missing := c
+				missing.ParentCalls = nil
+				if missing.Covers(c) || !c.Covers(c) {
+					t.Fatal("incorrect handoff confirmation")
+				}
+			}
+		})
+	}
+}
+
+func TestCrossTraceHandoffCycle(t *testing.T) {
+	rows := handoffRows()
+	rows[4].After = "new/r"
+	rows = append(rows, api.Observation{Trace: "new", Session: "n/controller", Kind: "receive", Span: "r", Parent: "ask", Harness: "pi", Sequence: 2})
+	g := api.Graph{Sessions: map[string]api.Meta{}}
+	discover(&g, rows)
+	if g.Calls["new/ask"].Callee != "" || g.Calls["old/dev"].Callee != "" || g.Calls["old/first"].Callee == "" {
+		t.Fatal(g.Calls)
+	}
+}

@@ -101,6 +101,50 @@ Given a trusted delivery digest, use `bard fetch NODE/ALIAS --version HASH`. A s
 
 Run `bash scripts/recovery-test.sh` for crash recovery, offline dispatch, reconnection and cold expiry. Run `bash scripts/integration.sh` for snapshot isolation after retrieval.
 
+## Human-in-the-loop (HITL) handoffs across traces
+
+A user replies to an earlier implementation message and asks a new reviewer to check the work. **The chat application selects the receipt for the message the user replied to.** The reviewer starts a fresh trace, finds that implementation, and can follow its verified upstream calls to the design. The user never handles trace IDs. Chat history, thread IDs and business roles stay in the application.
+
+| User action | Options for `sdk.headers` | History available to the new call |
+| --- | --- | --- |
+| Start an independent request | `{}` | No automatic cross-trace link, even with a reused session |
+| Deliver one reply to a different session | `{ after: receipt }` | The selected call and its reachable ancestors, even on another harness |
+| Resume a specific activation of the same native session | `{ resumeFrom: receipt }` | That activation's upstream calls |
+| Resume and deliver one later result | `{ resumeFrom, after }` | The resumed history plus the later result alone. Both receipts must belong to the same original dispatcher activation |
+
+**Integrate at the chat backend or orchestration script.** Connect to a local daemon with OTLP enabled. In a Node.js 22+ application, run `npm install /path/to/bard/plugins/bard-otel-0.1.0.tgz` using the package from this checkout. The application supplies `inbox` and `askAgent`.
+
+```js
+import { setup } from 'bard-otel/sdk.js'
+
+async function onMessage({ controller, requestId, replyTo, text }, inbox, askAgent) {
+  const ui = setup('script', process.env, {})
+  const after = replyTo ? await inbox.authorizedReceipt(replyTo) : undefined
+  let headers = {}
+  try {
+    headers = ui?.headers(controller, requestId, after ? { after } : {}) ?? {}
+  } catch {
+    // Discard a malformed receipt. Continue on a separate trace.
+    headers = ui?.headers(controller, requestId, {}) ?? {}
+  }
+  try {
+    const reply = await askAgent(text, headers)
+    const receipt = ui?.receive(controller, requestId)
+    await inbox.save(reply, receipt)
+    return reply
+  } finally {
+    await ui?.flush()
+  }
+}
+```
+
+1. Assign a stable opaque `controller` to the conversation and a unique `requestId` to each dispatch. Keep the dispatcher's Bard node identity, topic and `script` harness stable. The empty carrier `{}` starts a fresh trace per request.
+2. Store each result and its receipt by tenant, thread and message ID. Check the user's access to that exact message before returning its receipt. Use the W3C `traceparent` returned by `receive`, which contains the trace and span IDs. A Span Link has no ID of its own. Never trust a client-supplied receipt or default to the latest message in a thread.
+3. Forward the **new dispatch's** `traceparent` and optional `baggage` through `askAgent` to the worker. See [harness carriers](05-otel.md#启用). Call `receive` only after receiving an actual result. A launch or queue acknowledgment is insufficient. The SDK attaches the old receipt to the new dispatch span as a link tagged `bard.link=after`.
+4. The server checks the original dispatch, child activation, receipt and dispatcher. Missing or expired evidence produces no cross-trace edge. The application can continue and ask the user for details. Read permissions and recall switches still apply. The reference identifies an invocation. Fetching returns the currently available snapshot, which may have changed since delivery.
+
+Run `bash samples/trusted.sh --hitl` from the repository root with jq installed. The [local example](../samples/hitl.mjs) simulates five requests and verifies an earlier reply, two-hop recall, branch isolation and an independent request in a reused session.
+
 ## Bound the cache and archive
 
 Pass a reference at handoff. Ordinary `fetch` replaces one file per session. Use `--version` to isolate a snapshot already obtained. The two paths can reuse verified bytes after the remote source confirms access and the digest. They occupy separate files so a replacement cannot modify a pinned copy.

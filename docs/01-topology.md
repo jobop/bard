@@ -81,7 +81,7 @@ BARD_LARGE_DIRECTORY=1 go test ./internal/daemon -run '^TestLargeDirectorySync$'
 
 ### 召回只沿当前 Trace 的因果关系展开
 
-Trace ID 划定一次协作的范围。派工、已接收的回执和实际交付的同 Trace 来源决定当前调用的候选上游。两个并行分支即使共享 Trace ID，也不会仅凭启动顺序互相成为上游。普通跨 Trace 的 Span Link 不生成边。唯一例外是[校验过的接续回执](05-otel.md#跨-trace-接续)。
+Trace ID 划定一次协作的范围。派工、已接收的回执和实际交付的同 Trace 来源决定当前调用的候选上游。两个并行分支即使共享 Trace ID，也不会仅凭启动顺序互相成为上游。普通跨 Trace 的 Span Link 不生成边。跨 Trace 需要[校验过的接续或交付回执](05-otel.md#跨-trace-接续)，可由脚本或人机交互系统提供。
 
 Server 以每次会话入口的 Trace ID 和 open Span ID 区分调用轮次，检查派工、回执依赖和显式来源构成的有向图。自引用不产生边。对于能回到同一入口的依赖环，Server 排除环内调用，保留其他分支。A₁ → B₁ → A₂ 可以成立，A₂ 和 A₁ 是两次调用。只按 Session ID 合并节点会丢失这个区别。
 

@@ -36,7 +36,13 @@ const MaxLinks = 16
 
 func (e Observation) Valid(node string) bool {
 	if e.Resume != "" || e.After != "" {
-		if e.Kind != "dispatch" || e.Sequence <= 0 || !ValidCall(e.Resume) || e.After != "" && (!ValidCall(e.After) || e.After == e.Resume) {
+		if e.Kind != "dispatch" || e.Sequence <= 0 || e.After == e.Resume {
+			return false
+		}
+		if e.Resume != "" && !ValidCall(e.Resume) || e.After != "" && !ValidCall(e.After) {
+			return false
+		}
+		if e.Resume == "" && strings.HasPrefix(e.After, e.Trace+"/") {
 			return false
 		}
 	}
@@ -102,6 +108,10 @@ func (e Observation) Valid(node string) bool {
 
 // A linked activation without a dispatch uses its own open span as its key.
 type Invocation struct {
+	// Handoff pins the verified source invocation of a standalone delivery.
+	Handoff string `json:"handoff,omitempty"`
+	// Keep the binding so expiry can drop just this source, even offline.
+	HandoffSession string `json:"handoff_session,omitempty"`
 	// Resume identifies the only parent allowed to continue this native session.
 	Resume           string   `json:"resume,omitempty"`
 	ParentCalls      []string `json:"parent_calls,omitempty"`

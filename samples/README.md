@@ -2,6 +2,10 @@
 
 先在仓库根目录执行一次 `(cd plugins && npm ci)`。准备 Linux、Go 1.23+、Node.js 22+、Bash 和 OpenSSL 3。下表中的本地样例会在临时目录中启动服务和生成测试证书。不要在生产节点上运行。
 
+## 人在环路的跨 Trace 交接
+
+运行 `bash samples/trusted.sh --hitl`，需要 jq。[聊天服务示例](hitl.mjs)使用仓库内的 SDK 包、一个 Server 和三个本地 Daemon。用户引用一条较早的消息交给新 Agent，验证 CLI 能按层找到开发和设计记录，排除未选中的消息。在同一 Session 另起一轮时，旧证据不能再通过该调用拉取。此用例模拟用户操作和 Harness 事件，不调用模型。见 [HITL 接入说明](../docs/reference.zh-CN.md#人在环路hitl下的跨-trace-交接)。
+
 ## 跨沙箱实验
 
 [开发小队效果验证](dev-squad/README.md)保留论文中《光脉》的六轮流程，增加开发和测试分别在新 Trace 复述验收结论的两轮验证。产品 Pi、开发 OpenCode 和测试 dsh 各自使用一个 E2B 沙箱，前六轮在同一条 Trace 中交接。职责由各自的 Harness 在本地设置。Git 交付代码，Bard 提供上游工作记录。可先看[本地职责与跨 Trace 复述实测](dev-squad/echo-beacon.md)。

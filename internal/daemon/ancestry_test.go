@@ -147,4 +147,34 @@ func TestIndexedResumptionBounds(t *testing.T) {
 	c.ExpiresAt = time.Now().Unix() - 1
 	g.Calls[prev] = c
 	check("expired", []string{"c/product"})
+
+	// A fresh worker receives one selected message. A different activation
+	// of the same producer must not add its independent history.
+	first := key(3, 1)
+	g.Calls[first] = api.Invocation{Callee: "a/design"}
+	selected := api.Invocation{Callee: "c/product", Sources: []string{"a/design"}, Handoff: first, HandoffSession: "a/design", ParentCalls: []string{first}}
+	g.Calls[prev] = selected
+	g.Calls[peer] = api.Invocation{Callee: "c/product", Prior: []string{"b/other"}}
+	consumer := api.Invocation{Callee: "d/same", Sources: []string{"c/product"}, Handoff: prev, HandoffSession: "c/product", ParentCalls: []string{prev, peer}}
+	g.Calls[next] = consumer
+	check("handoff", []string{"c/product", "a/design"})
+	selected.UpstreamDisabled = true
+	g.Calls[prev] = selected
+	check("disabled ancestor", []string{"c/product"})
+	selected.UpstreamDisabled = false
+	g.Calls[prev] = selected
+	consumer.Sources = nil
+	g.Calls[next] = consumer
+	check("removed by filter", nil)
+	consumer.Sources = []string{"c/product"}
+	g.Calls[next] = consumer
+	selected.ExpiresAt = time.Now().Unix() - 1
+	g.Calls[prev] = selected
+	check("expired delivery", nil)
+	consumer.Sources = []string{"a/design", "c/product"}
+	g.Calls[next] = consumer
+	check("independent publication survives expired delivery", []string{"a/design"})
+	if _, err := d.dispatch(api.Query{Op: "fetch", Invocation: next, Session: "c/product"}); err == nil || err.Error() != "session outside current upstream" {
+		t.Fatal("expired delivery still readable", err)
+	}
 }

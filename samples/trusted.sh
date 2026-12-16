@@ -51,6 +51,36 @@ client=(daemon --server 127.0.0.1:25400 --sync 1 --archive 127.0.0.1:25403)
 ./bard "${client[@]}" --otlp 127.0.0.1:25432 --pi-dir dst & b=$!
 poll a.sock '(.sessions|length)==0'
 poll b.sock '(.sessions|length)==0'
+if [[ ${1:-} == --hitl ]]; then
+ ./bard --socket c.sock "${client[@]}" --otlp 127.0.0.1:25433 &
+ poll c.sock '(.sessions|length)==0'
+ mkdir -p node_modules/bard-otel
+ tar -xzf "$root/plugins/bard-otel-0.1.0.tgz" --strip-components=1 -C node_modules/bard-otel
+ cp "$root/samples/hitl.mjs" .
+ node hitl.mjs > calls.json
+ export BARD_SOCKET=$PWD/c.sock
+ review=$(jq -r .review calls.json)
+ independent=$(jq -r .independent calls.json)
+ implementation=$(jq -r .implementation calls.json)
+ design=$(jq -r .design calls.json)
+ poll c.sock ".calls[\"$review\"].handoff==\"$implementation\" and .calls[\"$implementation\"].handoff==\"$design\" and .calls[\"$independent\"]!=null"
+ export BARD_INVOCATION=$review
+ ./bard upstream > review.json
+ dev=$(jq -er --arg key "$implementation" '.calls[$key].callee' <(BARD_INVOCATION= ./bard topology))
+ spec=$(jq -er --arg key "$design" '.calls[$key].callee' <(BARD_INVOCATION= ./bard topology))
+ jq -e --arg dev "$dev" --arg spec "$spec" '
+   [.recall[] | select(.session==$dev or .session==$spec)] ==
+    [{session:$dev,depth:1},{session:$spec,depth:2,via:$dev}]
+   and ([.sessions[].harness] - ["script"] | sort)==["dsh","pi"]' review.json
+ grep -q 'Verify fix' "$(./bard fetch "$dev" | jq -er .path)"
+ grep -q 'Original evidence' "$(./bard fetch "$spec" | jq -er .path)"
+ export BARD_INVOCATION=$independent
+ ./bard upstream | jq -e 'all(.sessions[]?; .harness=="script")'
+ if ./bard fetch "$spec" >error.log 2>&1; then exit 1; fi
+ grep -q 'outside current upstream' error.log
+ echo 'HITL passed: selected reply, two-hop recall, unrelated branch excluded, same-session isolation'
+ exit 0
+fi
 node "$root/plugins/fixture.js" 25431 25432
 poll b.sock '(.calls|length)==1 and ([.calls[].prior[]?]|length)==1 and ([.sessions[]|select(.readable)]|length)==2'
 node=$(cat b.sock.node)

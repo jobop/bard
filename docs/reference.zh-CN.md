@@ -105,6 +105,50 @@ mTLS 部署使用浏览器的节点客户端证书，按证书所属 Topic、读
 
 通过 `bash scripts/recovery-test.sh` 复现崩溃、断线派工、重连和冷启动老化。通过 `bash scripts/integration.sh` 检查两份已取得的快照互不覆盖。
 
+## 人在环路（HITL）下的跨 Trace 交接
+
+用户在群里回复开发的某条消息，请一位新加入的测试 Agent 复核。开发之后又发了别的消息。**由聊天系统按用户回复的那一条消息选取回执**，测试就能从新 Trace 找到那次开发调用，并沿已确认的上游继续查找产品需求。人不需要复制 Trace ID，Bard 也不需要群聊记录、Thread ID 或角色字段。
+
+| 用户动作 | 调用方传给 `sdk.headers` 的选项 | 新调用可以发现的历史 |
+| --- | --- | --- |
+| 独立提问 | `{}` | 不自动关联旧 Trace，即使复用了 Session |
+| 回复一条结果，交给另一份 Session | `{ after: receipt }` | 被选中的调用及其可追溯上游，可换 Agent 和 Harness |
+| 恢复同一原生 Session 的指定轮次 | `{ resumeFrom: receipt }` | 该轮次已有的上游 |
+| 恢复旧轮次并补交一条较晚的结果 | `{ resumeFrom, after }` | 旧轮次的上游和补交的结果。两份回执须来自同一旧入口，补交结果不递归展开 |
+
+**接入点在聊天服务或编排脚本**。它在本机连接启用 OTLP 的 Daemon。Node.js 22+ 项目可从仓库安装 `npm install /path/to/bard/plugins/bard-otel-0.1.0.tgz`。以下示例中 `inbox` 和 `askAgent` 由应用实现。
+
+```js
+import { setup } from 'bard-otel/sdk.js'
+
+async function onMessage({ controller, requestId, replyTo, text }, inbox, askAgent) {
+  const ui = setup('script', process.env, {})
+  const after = replyTo ? await inbox.authorizedReceipt(replyTo) : undefined
+  let headers = {}
+  try {
+    headers = ui?.headers(controller, requestId, after ? { after } : {}) ?? {}
+  } catch {
+    // Discard a malformed receipt. Continue on a separate trace.
+    headers = ui?.headers(controller, requestId, {}) ?? {}
+  }
+  try {
+    const reply = await askAgent(text, headers)
+    const receipt = ui?.receive(controller, requestId)
+    await inbox.save(reply, receipt)
+    return reply
+  } finally {
+    await ui?.flush()
+  }
+}
+```
+
+1. 应用为会话分配稳定、不含业务含义的 `controller`，每次派工使用新的 `requestId`。同一调度方保持相同的 Bard 节点身份、Topic 和 `script` 类型。第三个参数 `{}` 让每次请求新建 Trace。
+2. `inbox` 按租户、线程和消息 ID 保存结果与回执的对应关系。先校验当前用户对所选消息的权限，只取该消息的回执。回执是 `receive` 返回的 W3C `traceparent`，包含 Trace ID 和 Span ID。Span Link 没有独立 ID。不要接受客户端自填的回执，也不要默认取线程中最后一条。
+3. `askAgent` 将**新派工**的 `traceparent` 和可选的 `baggage` 传给下游，[按 Harness 设置环境变量](05-otel.md#启用)。只有实际收到结果才调用 `receive`。任务入队或进程启动不能算作结果。SDK 将旧回执放在新派工 Span 的 `bard.link=after` 链接里。
+4. Server 校验原派工、子调用、回执与调度方。缺少有效证据或回执过期时，不建立这条跨 Trace 关系。业务仍可继续，界面可提示用户补充材料。读取权限与召回开关照常生效。引用定位调用，`fetch` 返回当前可读快照，无法冻结交付时的正文。
+
+在仓库根目录运行 `bash samples/trusted.sh --hitl`（需要 jq）。[本地用例](../samples/hitl.mjs)模拟五次请求，验证选择较早的消息、跨两跳读取、排除旁支，以及复用 Session 时不会自动接续。
+
 ## 控制缓存和归档容量
 
 一次交付只需要传递引用。普通 `fetch` 每个 Session 更新一个文件。需要隔离已取得的版本时再传 `--version`。两条路径可以复用已校验的正文，远端仍需确认访问权限和哈希。为了防止覆盖，两条路径各自占用磁盘空间。
