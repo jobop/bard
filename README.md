@@ -6,6 +6,7 @@
 
 English · [简体中文](README.zh-CN.md)
 
+[![CI](https://github.com/jobop/bard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jobop/bard/actions/workflows/ci.yml)
 [![Go 1.23+](https://img.shields.io/badge/Go-1.23%2B-007d9c)](go.mod)
 [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-43853d)](plugins/package.json)
 [![OpenTelemetry](https://img.shields.io/badge/Tracing-OpenTelemetry-425980)](docs/05-otel.md)
@@ -121,6 +122,8 @@ bard topology
 The paper is bilingual. Detailed operations guides and sample instructions are in Chinese.
 
 ## Contributing
+
+[CI](https://github.com/jobop/bard/actions/workflows/ci.yml) runs on every push. It checks replica failover, MySQL outages, crashes during concurrent registration, archive recovery and topology isolation without model credentials.
 
 Include the harness version, a minimal reproduction and the expected upstream set when reporting a discovery issue. Use synthetic records and keep credentials and private sessions out of reports. Run the checks relevant to your change from the repository root.
 

@@ -6,6 +6,7 @@
 
 [English](README.md) · 简体中文
 
+[![CI](https://github.com/jobop/bard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jobop/bard/actions/workflows/ci.yml)
 [![Go 1.23+](https://img.shields.io/badge/Go-1.23%2B-007d9c)](go.mod)
 [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-43853d)](plugins/package.json)
 [![OpenTelemetry](https://img.shields.io/badge/Tracing-OpenTelemetry-425980)](docs/05-otel.md)
@@ -119,6 +120,8 @@ bard topology
 | 配置与升级 | [配置参考](docs/reference.zh-CN.md) · [操作指南](docs/09-operations.md) · [运行时发现](docs/05-otel.md) |
 
 ## 参与贡献
+
+每次 push 都会触发 [CI](https://github.com/jobop/bard/actions/workflows/ci.yml)，自动检查双副本切换、MySQL 中断、并发注册期间的进程强杀、归档恢复和拓扑隔离。无需模型密钥。
 
 报告发现问题时，请附上 Harness 版本、最小复现步骤和预期的上游集合。用合成记录复现，避免公开凭证或私人会话。按改动范围在仓库根目录运行相关检查。
 

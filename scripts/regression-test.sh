@@ -17,8 +17,9 @@ for suite in adapter-test integration archive-test discovery-test automatic-test
 done
 bash scripts/memory-test.sh --baggage
 python3 -B scripts/memory_effects_test.py
-EFFECTS="parallel restricted moved shared" bash scripts/memory-test.sh --effects
+EFFECTS="select combine amend review parallel restricted complete unpublished moved shared" bash scripts/memory-test.sh --effects
 bash samples/trusted.sh --local
+bash samples/trusted.sh --hitl
 bash samples/trusted.sh
 bash samples/run.sh
 bash samples/run.sh --isolation
