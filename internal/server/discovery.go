@@ -15,7 +15,7 @@ func discover(g *api.Graph, observations []api.Observation) {
 // Both values already have the same trace/span key. Ignore reception
 // timestamps when identifying a replay.
 func sameObservation(old, e api.Observation) bool {
-	return old.UpstreamDisabled == e.UpstreamDisabled && slices.Equal(old.Sources, e.Sources) && old.Sequence == e.Sequence && old.Session == e.Session && old.Kind == e.Kind && old.Parent == e.Parent && old.Harness == e.Harness && slices.Equal(old.Links, e.Links)
+	return old.Resume == e.Resume && old.After == e.After && old.UpstreamDisabled == e.UpstreamDisabled && slices.Equal(old.Sources, e.Sources) && old.Sequence == e.Sequence && old.Session == e.Session && old.Kind == e.Kind && old.Parent == e.Parent && old.Harness == e.Harness && slices.Equal(old.Links, e.Links)
 }
 
 // Archive confirmation uses a zero retention window to check all historical evidence.
@@ -106,6 +106,7 @@ func joinCalls(g *api.Graph, observations []api.Observation, ttl int64) {
 		}
 		g.Calls[k] = c
 	}
+	joinContinuations(g, events, children, deps, ttl)
 	joinSources(g, events, deps)
 	deps.discardCycles(g, events)
 	deps.linkCalls(g, events, children)

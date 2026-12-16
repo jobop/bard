@@ -50,7 +50,8 @@ func (g Graph) WalkUpstream(roots []string, load func(string) error, visit func(
 			allowed[id] = true
 		}
 		for _, key := range c.ParentCalls {
-			if seen[key] || !strings.HasPrefix(key, trace+"/") {
+			resume := c.Resume != "" && c.Resume == key
+			if seen[key] || (!resume && !strings.HasPrefix(key, trace+"/")) {
 				continue
 			}
 			if load != nil {
@@ -59,7 +60,14 @@ func (g Graph) WalkUpstream(roots []string, load func(string) error, visit func(
 				}
 			}
 			parent, ok := g.Calls[key]
-			if !ok || parent.Callee == "" || !allowed[parent.Callee] {
+			if !ok || parent.Callee == "" {
+				continue
+			}
+			if resume {
+				if parent.Callee != c.Callee || parent.UpstreamDisabled || c.UpstreamDisabled {
+					continue
+				}
+			} else if !allowed[parent.Callee] {
 				continue
 			}
 			seen[key] = true

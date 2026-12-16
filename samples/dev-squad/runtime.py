@@ -66,6 +66,8 @@ def package_harness(folder, harness):
     dist = ROOT / "plugins/dist"
     skill = ROOT / "skills/bard/SKILL.md"
     with tarfile.open(folder / (harness + "-config.tgz"), "w:gz") as tar:
+        # Only the local harness receives its own instructions, outside the workspace.
+        tar.add(HERE / "instructions" / (harness + ".md"), "instructions.md")
         tar.add(HERE / "worker.mjs", "worker.mjs")
         tar.add(HERE / "harness.mjs", "harness.mjs")
         if harness == "opencode":

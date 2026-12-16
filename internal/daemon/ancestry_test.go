@@ -94,3 +94,57 @@ func TestRecallTraversesDistinctActivationsBeforeDedup(t *testing.T) {
 		t.Fatal(view, err)
 	}
 }
+
+func TestIndexedResumptionBounds(t *testing.T) {
+	d, err := New(api.Config{Auth: api.Auth{Mode: "none"}, Node: "d", Topic: "team"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	if err := d.RecoverTopology(t.TempDir() + "/view"); err != nil {
+		t.Fatal(err)
+	}
+	key := func(trace, span int) string { return fmt.Sprintf("%032x/%016x", trace, span) }
+	prev, peer, next := key(1, 1), key(1, 2), key(2, 3)
+	m := api.Meta{Harness: "pi", Readable: true, Version: api.Digest(nil)}
+	g := api.Graph{RetentionSeconds: 300, Sessions: map[string]api.Meta{"a/design": m, "b/other": m, "c/product": m, "d/same": m},
+		Calls: map[string]api.Invocation{
+			prev: {Caller: "a/design", Callee: "d/same"},
+			peer: {Caller: "b/other", Callee: "d/same"},
+			next: {Callee: "d/same", Sources: []string{"c/product"}, Resume: prev, ParentCalls: []string{peer, prev}},
+		}}
+	check := func(name string, want []string) {
+		t.Helper()
+		g.Version = name
+		var buf bytes.Buffer
+		if err := api.WriteDirectory(&buf, g, d.index.manifest); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.ingest(&buf, d.index.manifest); err != nil {
+			t.Fatal(err)
+		}
+		view, err := d.current(api.Query{Invocation: next})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, step := range view.Recall {
+			got = append(got, step.Session)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("%s: %v", name, got)
+		}
+		if _, err := d.dispatch(api.Query{Op: "fetch", Invocation: next, Session: "b/other"}); err == nil || err.Error() != "session outside current upstream" {
+			t.Fatal("unlinked branch not rejected", err)
+		}
+	}
+	check("initial", []string{"c/product", "a/design"})
+	c := g.Calls[prev]
+	c.Callee = "b/other"
+	g.Calls[prev] = c
+	check("mismatch", []string{"c/product"})
+	c.Callee = "d/same"
+	c.ExpiresAt = time.Now().Unix() - 1
+	g.Calls[prev] = c
+	check("expired", []string{"c/product"})
+}

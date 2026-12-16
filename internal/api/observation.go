@@ -12,6 +12,9 @@ import (
 
 // Observation is the complete allowlist for live trace metadata.
 type Observation struct {
+	// Typed links to receipts from the same dispatcher, never arbitrary remote spans.
+	Resume           string   `json:"resume,omitempty"`
+	After            string   `json:"after,omitempty"`
 	UpstreamDisabled bool     `json:"upstream_disabled,omitempty"`
 	RecordedAt       int64    `json:"recorded_at,omitempty"` // Unix seconds, for retention only.
 	Sources          []string `json:"sources,omitempty"`
@@ -32,6 +35,11 @@ const MaxObservations = 16384
 const MaxLinks = 16
 
 func (e Observation) Valid(node string) bool {
+	if e.Resume != "" || e.After != "" {
+		if e.Kind != "dispatch" || e.Sequence <= 0 || !ValidCall(e.Resume) || e.After != "" && (!ValidCall(e.After) || e.After == e.Resume) {
+			return false
+		}
+	}
 	if e.UpstreamDisabled && e.Kind != "open" {
 		return false
 	}
@@ -94,6 +102,8 @@ func (e Observation) Valid(node string) bool {
 
 // A linked activation without a dispatch uses its own open span as its key.
 type Invocation struct {
+	// Resume identifies the only parent allowed to continue this native session.
+	Resume           string   `json:"resume,omitempty"`
 	ParentCalls      []string `json:"parent_calls,omitempty"`
 	UpstreamDisabled bool     `json:"upstream_disabled,omitempty"`
 	ExpiresAt        int64    `json:"expires_at,omitempty"`

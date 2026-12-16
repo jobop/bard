@@ -3,7 +3,19 @@
 import json
 import re
 
-from plan import BASE, ROLES, TITLE, TURNS, save
+from plan import (
+    BASE,
+    ROLES,
+    TITLE,
+    TURNS,
+    SOURCE_REQUEST,
+    planned_turns,
+    save,
+    check_trace,
+    check_call,
+    ACCEPTANCE,
+    RESUME,
+)
 from recall import measure, table
 
 
@@ -125,6 +137,17 @@ def verify_direct(box, packets, prompt, ops, allowed):
     return verified
 
 
+def references_file(args, path):
+    if path in args:
+        return True
+    return any(
+        path.startswith(folder + "/")
+        and "cd " + folder + " && " in args
+        and path[len(folder) + 1 :] in args
+        for folder in (BASE, BASE + "/bard.sock.cache")
+    )
+
+
 def evidence(packets, prompt, source, fetch):
     # Positive proof requires output in a later provider request. A match
     # with the specific snapshot's ID, answer or original source prompt is
@@ -135,17 +158,30 @@ def evidence(packets, prompt, source, fetch):
     for name, args, text in tool_results(packets, prompt):
         # A shell command can cd to the application root and then read
         # the same exact file via a relative path.
-        relative = any(
-            path.startswith(folder + "/")
-            and "cd " + folder + " && " in args
-            and path[len(folder) + 1 :] in args
-            for folder in (BASE, BASE + "/bard.sock.cache")
-        )
-        if path not in args and not relative:
+        if not references_file(args, path):
             continue
         if source["native"] in text or source["prompt"] in text:
             return True
         if any(p[:64] in text for p in fragments):
+            return True
+    return False
+
+
+def acceptance_evidence(actions, source, path):
+    # Require a passage from the actual product answer. Native IDs, the
+    # product prompt and earlier design text alone are insufficient.
+    answer = source["answer"] or ""
+
+    def normalize(text):
+        return re.sub(r"\s+", "", text.replace("\\n", "").replace(r"\"", '"'))
+
+    pieces = [normalize(line) for line in answer.splitlines()]
+    spans = {part[i : i + 20] for part in pieces for i in range(0, len(part) - 19, 10)}
+    for _, args, text in actions:
+        if not references_file(args, path):
+            continue
+        body = normalize(text)
+        if any(piece in body for piece in spans):
             return True
     return False
 
@@ -179,21 +215,23 @@ def audit(out):
     previous = {}
     trace = None
     keys = set()
+    prompts = planned_turns(
+        len(history) > ACCEPTANCE and history[ACCEPTANCE]["prompt"] == SOURCE_REQUEST
+    )
     for i, r in enumerate(history, 1):
-        node, prompt = TURNS[i - 1]
+        node, prompt = prompts[i - 1]
         if r["prompt"] != prompt or r["node"] != node or r["index"] != i:
             raise ValueError("unexpected turn")
         trace = trace or r["key"].split("/")[0]
-        if r["key"].split("/")[0] != trace or r["key"] in keys:
-            raise ValueError("invalid trace or repeated activation")
+        check_trace(i, r["key"], keys)
         keys.add(r["key"])
         packets = read(out / f"{i}-requests.json")
         result = read(out / f"{i}-result.json")
         graph = read(out / f"{i}-graph.json")
         call = graph["calls"][r["key"]]
-        allowed = {k for k, v in previous.items() if v["node"] != node}
-        if set(call.get("prior", [])) != allowed or call["callee"] != r["session"]:
-            raise ValueError("unexpected candidates")
+        allowed = check_call(i, r["key"], history[: i - 1], graph, r["session"])
+        if i in RESUME and result["native"] != previous[r["session"]]["native"]:
+            raise ValueError("native session changed")
         events = [e for e in delivery if e["turn"] == i]
         for event in events:
             if event["action"] == "empty":
@@ -249,6 +287,7 @@ def audit(out):
         attempted = any("bard upstream" in args for _, args, _ in actions)
         got = set()
         fetches = []
+        acceptance_read = False
         unexpected = []
         queried = False
         direct = out / f"{i}-direct.json"
@@ -269,6 +308,8 @@ def audit(out):
                 continue
             source = previous[sid]
             exact = op["digest"] == op["version"] == source["version"]
+            if i in RESUME and source["index"] == ACCEPTANCE and exact:
+                acceptance_read |= acceptance_evidence(actions, source, op["path"])
             fetches.append(
                 {
                     "turn": source["index"],
@@ -293,6 +334,9 @@ def audit(out):
         rows.append(
             {
                 "turn": i,
+                "trace": r["key"].split("/")[0],
+                "resume_turn": RESUME.get(i),
+                "acceptance_read": acceptance_read,
                 "agent": r["harness"],
                 "role": ROLES[node],
                 "outcome": outcome(result, r["harness"]),
@@ -325,6 +369,7 @@ def audit(out):
     return {
         "experiment": TITLE,
         "trace": trace,
+        "traces": list(dict.fromkeys(row["trace"] for row in rows)),
         "complete": len(rows) == len(TURNS),
         "all_turns_returned": len(rows) == len(TURNS)
         and all(r["outcome"] == "returned" for r in rows),
@@ -345,10 +390,13 @@ def report(out):
         "",
         "Trace `" + result["trace"] + "`",
         "",
-        "六轮均已返回。"
+        "八轮均已返回。"
         if result["all_turns_returned"]
-        else ("**已记录六轮，部分调用未正常返回。**" if result["complete"]
-              else "**运行未完成，以下仅为已记录轮次。**"),
+        else (
+            "**已记录八轮，部分调用未正常返回。**"
+            if result["complete"]
+            else "**运行未完成，以下仅为已记录轮次。**"
+        ),
         "",
         "| 轮次 | 角色 | 可读上游轮次 | 本轮查询 | 已拉取 | 正文证据 | 工作区变化 |",
         "|---|---|---|---|---|---|---|",
@@ -378,7 +426,33 @@ def report(out):
             "是否真正采纳、是否运行游戏、结论是否准确仍需查看工具结果和回答。",
         ]
     )
-    lines.extend(table(result["turns"]))
+    lines.extend(table(result["turns"][:ACCEPTANCE]))
+    if len(result["turns"]) > ACCEPTANCE:
+        lines += [
+            "",
+            "## 产品验收后的跨 Trace 复述",
+            "",
+            "两次派工的消息均为「" + result["turns"][ACCEPTANCE]["prompt"] + "」",
+            "",
+            "| 轮次 | 复用原生会话 | 新 Trace | 读到第 6 轮原文 | 拉取过另一份复述 |",
+            "|---|---|---|---|---|",
+        ]
+        for row in result["turns"][ACCEPTANCE:]:
+            evidence = "已核对" if row["acceptance_read"] else "未确认"
+            peer = "是" if any(x["turn"] > ACCEPTANCE for x in row["fetched"]) else "否"
+            lines.append(
+                f"| {row['turn']} | 第 {row['resume_turn']} 轮 | `{row['trace']}` | {evidence} | {peer} |"
+            )
+        lines += [
+            "",
+            "原文核验要求本轮拉取的快照哈希匹配，且实际工具返回含产品答复中至少 20 个连续的非空白字符。复述是否准确需单独核对。",
+            "",
+        ]
+        for i in range(ACCEPTANCE, len(result["turns"]) + 1):
+            answer = read(out / f"{i}-result.json").get("answer") or "未收到答复"
+            lines += [f"### 第 {i} 轮 · {result['turns'][i - 1]['role']}", ""]
+            lines.extend("    " + line for line in answer.splitlines())
+            lines.append("")
     if result["delivery"]:
         lines += [
             "",

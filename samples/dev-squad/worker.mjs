@@ -17,6 +17,7 @@ const digest = (data) => createHash('sha256').update(data).digest('hex')
 const instance = randomUUID(),
   root = randomUUID()
 const dispatch = setup('script', { BARD_OTLP_PORT: '28731' })
+const controllers = new Map(), receipts = new Map()
 const [modelID, harness] = process.argv.slice(2)
 for (const d of [cwd, sessions, agentDir]) mkdirSync(d, { recursive: true })
 Object.assign(process.env, {
@@ -145,6 +146,7 @@ async function run({ prompt, traceparent }) {
       const resourceLoader = new DefaultResourceLoader({
         cwd,
         agentDir,
+        systemPrompt: readFileSync(join(base, 'instructions.md'), 'utf8').trim(),
         noExtensions: true,
         noContextFiles: true,
         extensionFactories: [(pi) => attachPi(pi, sdk)],
@@ -189,19 +191,28 @@ async function run({ prompt, traceparent }) {
   }
 }
 
-await serve(8920, '0.0.0.0', async (path, q) => {
+async function handle(path, q) {
   switch (path) {
     case '/status':
       return { instance, active, turns, version: cli('topology').version }
     case '/dispatch': {
-      const carrier = dispatch.headers(root, q.id)
-      await dispatch.flush()
+      // A fresh controller activation starts a fresh trace. Only span references
+      // travel with the dispatch. They carry no prompt, answer or session text.
+      const sdk = q.resume ? setup('script', { BARD_OTLP_PORT: '28731' }) : dispatch
+      const options = q.resume ? {resumeFrom: receipts.get(q.resume), after: receipts.get(q.after)} : {}
+      if (q.resume && (!options.resumeFrom || !options.after)) throw Error('missing receipt')
+      const carrier = sdk.headers(root, q.id, options)
+      controllers.set(q.id, sdk)
+      await sdk.flush()
       return carrier
     }
-    case '/receipt':
-      dispatch.receive(root, q.id)
-      await dispatch.flush()
+    case '/receipt': {
+      const sdk = controllers.get(q.id)
+      receipts.set(q.id, sdk.receive(root, q.id))
+      await sdk.flush()
+      controllers.delete(q.id)
       return {}
+    }
     case '/graph':
       return cli('topology')
     case '/job':
@@ -218,5 +229,15 @@ await serve(8920, '0.0.0.0', async (path, q) => {
       throw Error('unknown request')
   }
   return { ...(await next()), instance }
+}
+
+// The controller has one outstanding RPC per worker. Keep just the latest
+// promise so a transport retry can recover an already consumed response.
+let lastRPC
+await serve(8920, '0.0.0.0', (path, q) => {
+  if (!q.requestId) return handle(path, q)
+  if (lastRPC?.id === q.requestId && lastRPC.path === path) return lastRPC.result
+  lastRPC = { id: q.requestId, path, result: handle(path, q) }
+  return lastRPC.result
 })
 console.log('ready')

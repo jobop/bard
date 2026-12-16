@@ -78,7 +78,7 @@ func (deps dependencies) linkCalls(g *api.Graph, events map[string]api.Observati
 				// A sibling with only the very same caller activation
 				// adds no history beyond the receipt already in Prior.
 				prev := g.Calls[parent]
-				if prev.Caller != "" && prev.Caller == c.Caller &&
+				if parent != c.Resume && prev.Resume == "" && prev.Caller != "" && prev.Caller == c.Caller &&
 					events[parent].Parent == events[key].Parent &&
 					len(prev.Prior) == 0 && len(prev.Sources) == 0 {
 					continue

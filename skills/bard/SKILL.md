@@ -1,12 +1,14 @@
 ---
 name: bard
-description: Use on EVERY user request, especially brief follow-ups, handoffs, reviews and resumed sessions. ALWAYS run bard upstream before inspecting files or asking for missing context. Check the nearest relevant readable session first. NEVER scan session directories.
+description: ALWAYS run bard upstream first on EVERY user turn, even a short follow-up or summary. For another agent’s decision, fetch and read the current depth 1 source before answering. Your memory and other agents’ retellings may be outdated. NEVER scan session directories.
 ---
 
 **ALWAYS run `bard upstream` without arguments before starting work on each user
 turn, even when resuming a familiar task.** Earlier results may be stale.
-If a handoff mentions other work or feedback, check the relevant new records
-before relying on your own history or local files.
+When asked what someone else decided, check the latest original statement.
+A new result can arrive while your session is idle. Start with a readable
+direct source in this turn's list. Check who said it, even when another
+record quotes them. If the source is unavailable, say what you can verify.
 
 The `recall` list shows the upstream topology,
 nearest first. Check `sessions` for relevance and read access. Start with
@@ -18,8 +20,9 @@ sessions. Do not fetch the entire list by default.
 
 **ONLY use sessions listed as `readable: true` by this invocation.** A direct
 upstream or an upstream of an upstream is eligible only when listed.
-Sharing a Trace ID alone is insufficient. **NEVER cross traces**, switch
-invocations, follow unlisted references or expand the list yourself.
+Sharing a Trace ID alone is insufficient. A verified continuation may already
+include earlier work in this list. **NEVER switch traces or invocations
+yourself**, follow unlisted references or expand the list yourself.
 
 Run `bard fetch NODE/ALIAS` for relevant listed sessions. Use native Read,
 Grep or analysis tools **only on the exact file paths** returned by successful

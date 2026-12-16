@@ -145,6 +145,27 @@ func (b *Buffer) observe(s ptrace.Span) {
 	}
 	for i := 0; i < s.Links().Len(); i++ {
 		l := s.Links().At(i)
+		if kind, ok := l.Attributes().Get("bard.link"); ok {
+			if e.Kind != "dispatch" {
+				return
+			}
+			ref := l.TraceID().String() + "/" + l.SpanID().String()
+			switch kind.Str() {
+			case "resume":
+				if e.Resume != "" {
+					return
+				}
+				e.Resume = ref
+			case "after":
+				if e.After != "" {
+					return
+				}
+				e.After = ref
+			default:
+				return
+			}
+			continue
+		}
 		if l.TraceID() != s.TraceID() {
 			continue
 		}

@@ -69,11 +69,15 @@ def validate_repo(repo):
 class Delivery:
     def __init__(self, fleet, repo, include_prototype=False):
         self.include_prototype = include_prototype
-        self.remote = validate_repo(repo)
+        self.remote = (
+            validate_repo(repo) if repo else str(fleet.output.resolve() / "local.git")
+        )
         self.fleet = fleet
         self.folder = fleet.output / "artifacts.git"
         self.folder.mkdir()
         self.git("init", "--bare", "--quiet")
+        if not repo:
+            self.git("init", "--bare", "--quiet", self.remote)
         self.tip = None
         self.available = False
         self.tree = None

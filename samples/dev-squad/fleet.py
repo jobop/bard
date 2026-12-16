@@ -112,11 +112,25 @@ class Fleet:
 
     def rpc(self, node, path, **data):
         box = self.boxes[node]
-        res = self.http.post(
-            "https://" + box.get_host(8920) + "/" + path,
-            json=data,
-            headers={"e2b-traffic-access-token": box.traffic_access_token},
-        )
+        # Replay one lost response with the same request ID. A timeout must
+        # never launch another user turn or consume a second queued event.
+        data["requestId"] = secrets.token_hex(16)
+        for attempt in range(2):
+            try:
+                res = self.http.post(
+                    "https://" + box.get_host(8920) + "/" + path,
+                    json=data,
+                    headers={"e2b-traffic-access-token": box.traffic_access_token},
+                )
+                break
+            except (
+                httpx.TimeoutException,
+                httpx.NetworkError,
+                httpx.RemoteProtocolError,
+            ):
+                if attempt:
+                    raise
+                time.sleep(2)
         if not res.is_success:
             raise RuntimeError(f"{node} /{path}: HTTP {res.status_code}")
         return res.json()

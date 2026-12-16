@@ -1,4 +1,4 @@
-"""Six user turns. All experiment metadata stays on the controller."""
+"""Eight user turns. All experiment metadata stays on the controller."""
 
 import base64
 import hashlib
@@ -8,11 +8,21 @@ import re
 import time
 
 import httpx
-from plan import HARNESSES, NODES, TURNS, save
+from plan import (
+    ACCEPTANCE,
+    RESUME,
+    HARNESSES,
+    NODES,
+    planned_turns,
+    save,
+    check_call,
+    check_trace,
+)
 
 
 class Trial:
-    def __init__(self, fleet, delivery=None):
+    def __init__(self, fleet, delivery=None, *, request_source=False):
+        self.turns = planned_turns(request_source)
         self.delivery = delivery
         self.limit = int(os.getenv("BARD_SQUAD_MAX_REQUESTS", "96"))
         if self.limit <= 0:
@@ -67,33 +77,43 @@ class Trial:
         }
 
     def run(self):
-        while len(self.history) < len(TURNS):
+        while len(self.history) < len(self.turns):
             self.turn()
         return self.history
 
     def turn(self):
         index = len(self.history) + 1
-        node, prompt = TURNS[index - 1]
+        node, prompt = self.turns[index - 1]
         harness = HARNESSES[NODES.index(node)]
         rpc = self.fleet.rpc
         label = f"t{index}"
         pinned = (
             self.delivery.checkout(index, node)
-            if self.delivery and self.delivery.available and index >= 2
+            if self.delivery and self.delivery.available and 2 <= index <= ACCEPTANCE
             else None
         )
-        carrier = rpc("n1", "dispatch", id=label)["traceparent"]
+        options = {}
+        if index in RESUME:
+            # This fixture uses a single linear conversation per worker.
+            # Select its checkpoint from before acceptance, independently of
+            # the expected round numbers used by the offline checker.
+            branch = self.history[:ACCEPTANCE]
+            session_id = self.aliases[node]
+            anchor = next(r for r in reversed(branch) if r["session"] == session_id)
+            options = dict(
+                resume=f"t{anchor['index']}", after=f"t{branch[-1]['index']}"
+            )
+        carrier = rpc("n1", "dispatch", id=label, **options)["traceparent"]
         trace, span = carrier.split("-")[1:3]
         key = trace + "/" + span
-        if key in self.keys or self.keys and trace != self.keys[0].split("/")[0]:
-            raise RuntimeError("wrong invocation")
+        check_trace(index, key, self.keys)
         print(index, harness, prompt, flush=True)
         packets = []
         result = rpc(node, "job", prompt=prompt, traceparent=carrier)
         return self.finish(index, key, pinned, packets, result)
 
     def finish(self, index, key, pinned, packets, result):
-        node, prompt = TURNS[index - 1]
+        node, prompt = self.turns[index - 1]
         harness = HARNESSES[NODES.index(node)]
         rpc = self.fleet.rpc
         label = f"t{index}"
@@ -172,14 +192,15 @@ class Trial:
 
     def commit(self, index, node, harness, alias, key, result, packets, g):
         save(self.out / f"{index}-graph.json", g)
-        call = g["calls"][key]
-        want = {r["session"] for r in self.history if r["node"] != node}
-        if set(call.get("prior", [])) != want or call["callee"] != alias:
-            raise RuntimeError("unexpected happens-before candidates")
+        want = check_call(index, key, self.history, g, alias)
         from report import verify_direct
 
         observed = verify_direct(
-            self.fleet.boxes[node], packets, TURNS[index - 1][1], result["ops"], want
+            self.fleet.boxes[node],
+            packets,
+            self.turns[index - 1][1],
+            result["ops"],
+            want,
         )
         if observed:
             save(self.out / f"{index}-direct.json", observed)
@@ -188,7 +209,7 @@ class Trial:
             index=index,
             node=node,
             harness=harness,
-            prompt=TURNS[index - 1][1],
+            prompt=self.turns[index - 1][1],
             key=key,
             session=alias,
             version=version,
@@ -197,8 +218,10 @@ class Trial:
             changed=result["before"] != result["after"],
             ops=result["ops"],
         )
-        if self.delivery and (
-            node == "n2" or (index == 1 and self.delivery.include_prototype)
+        if (
+            self.delivery
+            and index <= ACCEPTANCE
+            and (node == "n2" or (index == 1 and self.delivery.include_prototype))
         ):
             row["published"] = self.delivery.publish(
                 index, key.split("/")[0], result["after"]

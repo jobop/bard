@@ -122,6 +122,18 @@ export function instrumentation(harness, exporter, incoming, local, sources = []
     }
     return sessions.get(id)
   }
+  // An explicit re-entry may carry one completion and a later delivered result.
+  // Generic span links, trace IDs and reused session names are not receipts.
+  function receiptLinks({resumeFrom, after}) {
+    if (!resumeFrom && !after) return []
+    if (!resumeFrom || resumeFrom === after) throw Error('Invalid continuation')
+    return [resumeFrom, after].filter(Boolean).map((traceparent, index) => {
+      const ctx = propagator.extract(ROOT_CONTEXT, {traceparent}, defaultTextMapGetter)
+      const context = trace.getSpanContext(ctx)
+      if (!context) throw Error('Invalid receipt traceparent')
+      return {context, attributes: {'bard.link': index ? 'after' : 'resume'}}
+    })
+  }
   function dispatch(id, call, shell = false, options = {}) {
     const s = open(id)
     if (!s.pending.has(call)) {
@@ -129,7 +141,7 @@ export function instrumentation(harness, exporter, incoming, local, sources = []
       const branch = baggage.restrict(s.root, options.loadUpstream)
       const entry = shell
         ? candidate(branch, ++s.sequence)
-        : { context: emit(id, 'dispatch', branch, ++s.sequence) }
+        : { context: emit(id, 'dispatch', branch, ++s.sequence, receiptLinks(options)) }
       s.pending.set(call, entry)
       if (entry.spanId) local?.note(entry)
     }
@@ -194,7 +206,7 @@ export function instrumentation(harness, exporter, incoming, local, sources = []
     if (!parent) return
     s.pending.delete(call)
     if (parent.spanId) local?.note(parent, ++s.sequence)
-    else emit(id, 'receive', parent.context, ++s.sequence)
+    else return inject(emit(id, 'receive', parent.context, ++s.sequence)).traceparent
   }
   return {
     open,

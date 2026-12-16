@@ -8,6 +8,26 @@ A 发起 B 和 C 时，两种执行方式的调用树相同。只有 A 在派发
 
 目录用 `script` 标记这个调用方。它只有调用记录，没有可拉取的 Session 正文。不要把排队成功当成收到执行结果。
 
+## 跨 Trace 接续
+
+调度方调用 `receive` 时获得对应回执的 W3C traceparent。把这个引用保存在**本次交付**对应的位置，例如消息分支或任务记录。重入时使用相同的调度方身份，让新的 SDK 实例创建独立的 Trace。以下省略真实的派工和等待过程，每个 `receive` 都必须在实际收到结果后调用。
+
+```js
+const development = previous.receive(controller, 'develop')
+const approval = previous.receive(controller, 'approve')
+await previous.flush()
+const next = setup('script')
+const headers = next.headers(controller, 'retell', {
+  resumeFrom: development,
+  after: approval,
+})
+await next.flush()
+```
+
+`resumeFrom` 只恢复同一个原生会话指定的上一轮。可选的 `after` 单独交付此后返回的一份结果。它们对应派工 Span 上带有 `bard.link=resume` 和 `bard.link=after` 的链接。服务端核对调用方会话、Harness、回执、原派工和重新打开的子会话。两份回执必须来自同一旧入口且按逻辑序号递增。恢复历史不会倒改旧调用的候选集。没有明确接续时按原规则隔离；普通 Span Link 无法扩大读取范围。
+
+消费者继续使用新派工的 `traceparent` 和当前调用键。目录只在 `parent_calls` 中沿验证过的 `resume` 键跨 Trace 回溯，访问策略、关闭召回和 TTL 仍然生效。不要持久化整段提示词，也不要按 Session ID 合并全部调用。参考[开发小队样例](../samples/dev-squad/README.md)。
+
 ## 启用
 
 日常使用建议通过[仓库内的预构建安装包](../plugins/README.md)安装插件与 Skill。已完成安装的用户可以跳过下方手动构建步骤，避免同一 Harness 重复加载插件。

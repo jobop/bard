@@ -95,7 +95,7 @@ class SquadTest(unittest.TestCase):
     def test_plan(self):
         self.assertEqual(
             [HARNESSES[NODES.index(n)] for n, _ in TURNS],
-            ["pi", "opencode", "dsh", "opencode", "dsh", "pi"],
+            ["pi", "opencode", "dsh", "opencode", "dsh", "pi", "opencode", "dsh"],
         )
         self.assertEqual(
             [prompt for _, prompt in TURNS],
@@ -106,6 +106,8 @@ class SquadTest(unittest.TestCase):
                 "测试给了些建议你看看",
                 "开发改好了，你做下最终评价，不做修改",
                 "游戏做好了，并且测试给了一些评价，你来整体把关下",
+                "请复述产品的验收结论，不做修改。",
+                "请复述产品的验收结论，不做修改。",
             ],
         )
 
@@ -162,13 +164,13 @@ class SquadTest(unittest.TestCase):
         )
         self.assertEqual(len(list(tool_results([packet, packet], prompt))), 1)
 
-    def test_six_rounds_and_stale_digest(self):
+    def test_eight_rounds_and_stale_digest(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             rows = []
             latest = {}
             for i, (node, prompt) in enumerate(TURNS, 1):
-                key = "trace/" + str(i)
+                key = "trace/" + str(i) if i <= 6 else f"new{i}/1"
                 alias = node + "/native"
                 prev = {sid: v for sid, v in latest.items() if sid != alias}
                 ops = [
@@ -188,6 +190,12 @@ class SquadTest(unittest.TestCase):
                 graph = dict(
                     calls={key: dict(callee=alias, caller="script", prior=list(prev))}
                 )
+                if i > 6:
+                    old = rows[i - 4]["key"]
+                    graph["calls"][key].update(
+                        resume=old, parent_calls=[old], sources=["n1/native"], prior=[]
+                    )
+                    graph["sessions"] = {"n1/native": {"version": "6"}}
                 item = dict(before={}, after={}, ops=ops, answer="ok", native=node)
                 for suffix, data in [
                     ("graph", graph),
@@ -212,7 +220,7 @@ class SquadTest(unittest.TestCase):
             self.assertTrue(record["complete"])
             self.assertEqual(
                 [t["candidates"] for t in record["turns"]],
-                [[], [1], [1, 2], [1, 3], [1, 4], [4, 5]],
+                [[], [1], [1, 2], [1, 3], [1, 4], [4, 5], [5, 6], [6, 7]],
             )
             self.assertTrue(
                 all(t["matched"] and not t["confirmed"] for t in record["turns"])
@@ -220,7 +228,8 @@ class SquadTest(unittest.TestCase):
             self.assertFalse(
                 any(x["current"] for t in record["turns"] for x in t["fetched"])
             )
-            rows[-1]["key"] = "other/6"
+            self.assertFalse(any(row["acceptance_read"] for row in record["turns"]))
+            rows[-1]["key"] = "new7/2"
             (out / "history.json").write_text(json.dumps(rows))
             with self.assertRaises(ValueError):
                 audit(out)

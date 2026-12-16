@@ -1,5 +1,5 @@
 // Headless OpenCode and dsh reopen their own persisted session on each
-// dispatch. No prior text, role prompt or work tree is supplied by the driver.
+// dispatch. Local instructions stay separate from the user's message.
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
@@ -54,6 +54,7 @@ export async function invoke(base, cwd, harness, { prompt, traceparent }) {
             models: { live: { name: 'live', limit: { context: 64000, output: 8192 } } },
           },
         },
+        instructions: [join(base, 'instructions.md')],
         model: 'bridge/live',
         lsp: false,
         permission: { external_directory: { [join(base, 'bard.sock.cache', '*')]: 'allow' } },
@@ -65,6 +66,7 @@ export async function invoke(base, cwd, harness, { prompt, traceparent }) {
     writeFileSync(
       join(profile, 'cordis.patch.yml'),
       JSON.stringify([
+        { id: 'system-prompt', config: { personaPrefix: readFileSync(join(base, 'instructions.md'), 'utf8').trim() } },
         { id: 'agent-default-model', config: { provider: 'bridge', model: 'live' } },
         {
           id: 'llm-pi-ai',

@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-from plan import BASE, HARNESSES, NODES, ROLES, TITLE, TURNS, save
+from plan import BASE, HARNESSES, NODES, ROLES, TITLE, planned_turns, save
 from report import report
 
 
@@ -27,9 +27,19 @@ def main():
         help="private GitHub repository for pinned game artifacts",
     )
     p.add_argument(
+        "--local-git",
+        action="store_true",
+        help="deliver through a private local bare repository",
+    )
+    p.add_argument(
         "--include-prototype",
         action="store_true",
         help="also deliver any code produced on the product turn",
+    )
+    p.add_argument(
+        "--request-source",
+        action="store_true",
+        help="explicitly ask both agents to consult the original decision in turns 7 and 8",
     )
     p.add_argument("--output", type=Path, help="new private run directory")
     p.add_argument("--cache", type=Path, default=Path(".bard-squad/cache"))
@@ -48,11 +58,13 @@ def main():
         "--report", type=Path, help="recompute the audit from an existing run"
     )
     args = p.parse_args()
-    if args.include_prototype and not args.git_repo:
-        p.error("--include-prototype requires --git-repo")
+    if args.local_git and args.git_repo:
+        p.error("choose one Git transport")
+    if args.include_prototype and not (args.git_repo or args.local_git):
+        p.error("--include-prototype requires --git-repo or --local-git")
     print(TITLE)
     if args.plan:
-        for i, (node, prompt) in enumerate(TURNS, 1):
+        for i, (node, prompt) in enumerate(planned_turns(args.request_source), 1):
             print(i, ROLES[node], HARNESSES[NODES.index(node)], prompt)
         return
     if args.report:
@@ -83,11 +95,11 @@ def main():
 
         delivery = (
             Delivery(fleet, args.git_repo, args.include_prototype)
-            if args.git_repo
+            if args.git_repo or args.local_git
             else None
         )
         fleet.create(folder)
-        trial = Trial(fleet, delivery)
+        trial = Trial(fleet, delivery, request_source=args.request_source)
         try:
             trial.run()
             if args.probe:

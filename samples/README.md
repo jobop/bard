@@ -4,14 +4,14 @@
 
 ## 跨沙箱实验
 
-[开发小队效果验证](dev-squad/README.md)是论文中《光脉》的六轮用例。产品 Pi、开发 OpenCode 和测试 dsh 各自使用一个 E2B 沙箱，在同一条 Trace 中交接。Git 交付代码，Bard 提供上游工作记录。可先看[本次实验的脱敏报告](dev-squad/light-vein.md)。
+[开发小队效果验证](dev-squad/README.md)保留论文中《光脉》的六轮流程，增加开发和测试分别在新 Trace 复述验收结论的两轮验证。产品 Pi、开发 OpenCode 和测试 dsh 各自使用一个 E2B 沙箱，前六轮在同一条 Trace 中交接。职责由各自的 Harness 在本地设置。Git 交付代码，Bard 提供上游工作记录。可先看[本地职责与跨 Trace 复述实测](dev-squad/echo-beacon.md)。
 
 ```bash
 # Preview the exact messages offline.
 bash samples/开发小队效果验证.sh --plan
 
 # Run with E2B, SiliconFlow and a dedicated private GitHub repository.
-bash samples/开发小队效果验证.sh --git-repo OWNER/REPO --include-prototype
+bash samples/开发小队效果验证.sh --git-repo OWNER/REPO
 ```
 
 正式运行前请按[用例说明](dev-squad/README.md)配置凭证。只运行无参数脚本且未设置仓库变量时，各端不交付文件。

@@ -30,6 +30,9 @@ func (c Invocation) Involves(id string) bool {
 
 // A processor may hide some upstreams, but every requested edge must survive.
 func (c Invocation) Covers(want Invocation) bool {
+	if want.Resume != "" && (want.Resume != c.Resume || !slices.Contains(c.ParentCalls, want.Resume)) {
+		return false
+	}
 	if want.UpstreamDisabled && !c.UpstreamDisabled || c.Callee != want.Callee || want.Caller != "" && c.Caller != want.Caller {
 		return false
 	}

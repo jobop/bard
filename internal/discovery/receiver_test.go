@@ -78,3 +78,28 @@ func TestOnlyRecentLocalOpensAllowWaiting(t *testing.T) {
 		t.Fatal("a burst of opens should produce one wake-up")
 	}
 }
+
+func TestContinuationLinkTypes(t *testing.T) {
+	b := New(api.Config{Node: "n"})
+	span := ptrace.NewSpan()
+	span.SetName("bard.dispatch")
+	span.SetTraceID(pcommon.TraceID{2})
+	span.SetSpanID(pcommon.SpanID{3})
+	span.SetParentSpanID(pcommon.SpanID{4})
+	span.Attributes().PutStr("gen_ai.conversation.id", "controller")
+	span.Attributes().PutStr("bard.harness", "script")
+	span.Attributes().PutInt("bard.sequence", 1)
+	for i, name := range []string{"resume", "after", ""} {
+		link := span.Links().AppendEmpty()
+		link.SetTraceID(pcommon.TraceID{1})
+		link.SetSpanID(pcommon.SpanID{byte(i + 1)})
+		if name != "" {
+			link.Attributes().PutStr("bard.link", name)
+		}
+	}
+	b.observe(span)
+	rows, _ := b.Snapshot()
+	if len(rows) != 1 || rows[0].Resume != "01000000000000000000000000000000/0100000000000000" || rows[0].After != "01000000000000000000000000000000/0200000000000000" || len(rows[0].Links) > 0 {
+		t.Fatal(rows)
+	}
+}

@@ -59,6 +59,7 @@ func project(g api.Graph) View {
 	for key, c := range g.Calls {
 		// Invocation links are derived from observed spans, never plugin input.
 		c.ParentCalls = nil
+		c.Resume = ""
 		c.Prior = slices.Clone(c.Prior)
 		c.Sources = slices.Clone(c.Sources)
 		v.Calls[key] = c
@@ -118,6 +119,7 @@ func (v View) apply(g api.Graph) (api.Graph, error) {
 		}
 		// Keep a visible invocation with zero remaining upstreams unambiguous.
 		c.ParentCalls = orig.ParentCalls
+		c.Resume = orig.Resume
 		out.Calls[k] = c
 	}
 	return out, nil

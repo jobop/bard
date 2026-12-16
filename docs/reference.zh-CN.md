@@ -52,7 +52,7 @@ mTLS 部署使用浏览器的节点客户端证书，按证书所属 Topic、读
 
 **近处优先，逐层回读**。A → B → D 时，D 执行一次 `bard upstream` 就能感知两层上游。`recall` 先列 B（`depth=1`），再列 A（`depth=2`，`via=B`）。Skill 引导 Agent 优先读取最近的相关证据，足够时停止。查询不会下载正文，D 可用原调用键按需获取任一可读候选。见[返回示例](03-agent.md#先看拓扑按需读取正文)。
 
-**同 Trace 召回**。Agent 的调用键和传入的 traceparent 必须属于同一 Trace。跨 Trace 的显式来源不参与建图。同一 Trace 内仍需匹配本次调用的派工、已接收结果或来源交付。Server 按调用轮次剔除环。复用同一份原生 Session 仍可能在正文里看到早期任务记录。需要隔离历史时请分开原生会话。
+**跨轮接续**。Agent 的调用键和传入的 traceparent 必须属于同一 Trace。普通跨 Trace 引用不参与建图。调度方可用 [OTel 回执链接](05-otel.md#跨-trace-接续) 精确恢复同一原生 Session 的一次调用，并可另行交付之后的结果。仅复用 Session ID 不会合并历史。同一 Trace 内仍需匹配本次调用的派工、已接收结果或来源交付。Server 按调用轮次剔除环。复用同一份原生 Session 仍可能在正文里看到早期任务记录。需要隔离历史时请分开原生会话。
 
 升级时先更新全部 Server，再更新 Daemon 和插件。首次启动会重新同步旧版拓扑缓存，原生会话不受影响。仅通过来源交接时需同时传播 `BARD_TRACEPARENT`，见[来源传播](05-otel.md)。
 
