@@ -224,6 +224,73 @@ JSON 配置默认启用双向 TLS。证书身份分别为 `registry.bard`、`arc
 - Server 顶层的 `maxSessionUploadBytes` 默认是 1048576 字节（1 MiB），允许 1 至 67108864 字节。Daemon 按待上传正文检查，超过上限会失败并保留原文件。此值不限制模型窗口，也不提供存储端配额。
 - `syncSeconds` 控制目录刷新周期。本机模式为 1 秒，带 `--server` 的快捷启动默认 2 秒，JSON 配置省略或填 0 时为 15 秒。检查 `bard topology` 返回的 `stale` 和 `max_session_upload_bytes`。策略过期时不能上传。
 
+## 读取与发布开关
+
+两个开关只在 Daemon 启动时读取，对接入该 Daemon 的所有 Agent 生效。只接受 `true` 或 `false`，省略时默认为 `true`。修改后重启 Daemon 即可，Harness、插件和 Skill 无需配置。
+
+| Daemon JSON 字段 | `true` | `false` |
+| --- | --- | --- |
+| `loadUpstream` | 允许按需读取上游 | 不返回候选，拒绝获取正文 |
+| `publishSessions` | 按已有来源和策略发布本机 Session | 只上报调用关系 |
+
+例如，允许读取上游，同时关闭本机发布，可在 Daemon 配置中加入以下两个字段。
+
+```json
+{
+  "loadUpstream": true,
+  "publishSessions": false
+}
+```
+
+直接启动时也可用 `bard daemon --load-upstream=true --publish-sessions=false`。启动参数和 JSON 配置文件二选一。
+
+| `bard upstream` 的 `upstream_status` | 含义与处理 |
+| --- | --- |
+| `available` | 至少一项标为 `readable: true`。根据任务选择来源。实际获取仍受在线状态和权限影响 |
+| `disabled` | 读取关闭。返回空候选，直接 `bard fetch` 也会失败，包括已缓存版本 |
+| `no_readable_sessions` | 已解析当前调用，暂时没有可读来源。未发布、无权限或没有上游都可能出现此状态 |
+
+关闭发布后，Daemon 不发布静态或自动发现的正文元数据，不提供直读，不执行归档，并拒绝 `upload` 和 `finalize`。插件仍上报协作事件，目录可能保留会话标识与 Harness 类型。串行和并行的因果关系不受影响。未同步或找不到当前调用仍会报告查询错误。Skill 保持安装，指导 Agent 在无材料时继续处理，必要时询问缺失信息。
+
+**使用范围。** 这些开关不会撤回已上传的归档、清除已有缓存、删除原生文件或阻止直接访问共享目录。需要隔离时，使用独立的文件权限、受控的 Daemon 和读取策略。调用外的管理命令 `bard topology` 仍可检查目录。
+
+### 按调用链控制上游读取
+
+同一个 Daemon 可以同时服务允许读取和禁止读取的任务。派工方通过 [OpenTelemetry Baggage](https://opentelemetry.io/docs/concepts/signals/baggage/) 在选定分支上关闭读取。假设 A 并发委派 B 和 C，只给 B 的请求添加下面的 HTTP 头。
+
+```http
+baggage: bard.load_upstream=false
+```
+
+B 和它继续委派的 D 都会收到关闭标记。C 沿用节点配置。Bard 用本次调用的 `TRACE/SPAN` 识别分支，因此 B 和 C 可以共享 Trace ID。稍后复用 B 的 Session 时，新调用按新收到的上下文执行。
+
+| 本地 `loadUpstream` | 本次调用的 `bard.load_upstream` | 读取行为 |
+| --- | --- | --- |
+| `false` | 任意值或缺省 | 禁止读取 |
+| `true` | `false` | 禁止读取 |
+| `true` | `true` 或缺省 | 仍须满足原有读取权限 |
+
+**接入方式。** 先升级 Server 和归档服务，再升级 Daemon、CLI 和插件。Shell 派工由插件随 `traceparent` 传递标记，无需调整 Harness 配置。自定义 HTTP 调度器需在两端接入仓库的 [JS SDK](../plugins/sdk.js)。下面分别展示发送端和接收端的调用。
+
+```js
+const headers = a.headers('review', 'job-b', { loadUpstream: false })
+const response = await fetch(workerURL, { method: 'POST', headers })
+```
+
+```js
+const b = setup('pi', process.env, request.headers)
+b.open(nativeSessionId)
+const childEnv = b.shell(nativeSessionId, 'job-d')
+```
+
+其中 `a` 为发送端 SDK 实例。接收端为每次请求创建实例，启动 D 时把 `childEnv` 合并到子进程环境。只在收到实际结果后调用 `a.receive('review', 'job-b')`。可运行 `bash scripts/discovery-test.sh` 验证[完整示例](../plugins/baggage-fixture.js)。
+
+**首次查询。** 新分支可能在源端确认派工前调用 `bard upstream`。本机最近 10 秒内观察到该调用、但目录还没有对应项时，Daemon 会在最多 2.5 秒内重试查询。并发请求共享刷新，每秒最多触发一次额外同步。超过等待时间仍未匹配时，CLI 返回错误，Agent 可以继续手头任务，稍后再查。传入的关闭标记立即生效。运行 `bash scripts/memory-test.sh --baggage` 可验证同一 Trace 内两个分支的首次查询。
+
+**执行边界。** 收到 `false` 后，SDK 会在后续委派中保留它。Daemon 对 `bard upstream` 返回 `disabled`，并拒绝 `bard fetch`，包括热缓存。调用关系和回执照常登记，目录只记录布尔标记 `upstream_disabled`，不保存原始 Baggage。仅传 `traceparent` 会丢失开关，此时新调用按节点配置执行。跨信任边界请使用节点限制和读取权限。
+
+`publishSessions` 仍由源 Daemon 决定。同一 Session 可能被多次调用，后一次发布完整快照也会包含早先的记录。Bard 不支持通过 Baggage 切换发布策略。
+
 ## Session 发布范围
 
 | sessions 或 autoPublish 中的 mode | 快照格式 | 内容 |

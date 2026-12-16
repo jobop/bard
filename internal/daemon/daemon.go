@@ -28,6 +28,7 @@ type Daemon struct {
 	pages                       api.Pages // Protected by syncMu. Never exposed to plugins.
 	syncMu, missMu              sync.Mutex
 	lastMiss                    time.Time
+	missDone                    chan struct{}
 	Discovery                   *discovery.Buffer
 	preferred                   atomic.Uint32
 	uploadMu                    sync.Mutex
@@ -72,6 +73,9 @@ func New(c api.Config, t *tls.Config) (*Daemon, error) {
 
 // Prepare a detached report. Re-registration and publication use the same rules.
 func (d *Daemon) catalog() (map[string]api.Meta, error) {
+	if !d.lib.cfg.Publishes() {
+		return map[string]api.Meta{}, nil
+	}
 	rows := d.lib.catalog()
 	for id, m := range rows {
 		entry, err := d.reports.Apply(id, m)
@@ -97,7 +101,7 @@ func (d *Daemon) Run() {
 		}()
 	}
 	for _, src := range c.AutoPublish {
-		if src.AutoArchive {
+		if c.Publishes() && src.AutoArchive {
 			go d.archiveLoop()
 			break
 		}
@@ -119,10 +123,12 @@ func (d *Daemon) Run() {
 				log.Println("discovery checkpoint:", err)
 			}
 			dirty = changed || dirty
-			dirty = d.lib.refreshAuto(d.Discovery.Bindings()) || dirty
-			dirty = d.lib.refresh() || dirty
-			if err := d.lib.persistSources(); err != nil {
-				log.Println("source index:", err)
+			if c.Publishes() {
+				dirty = d.lib.refreshAuto(d.Discovery.Bindings()) || dirty
+				dirty = d.lib.refresh() || dirty
+				if err := d.lib.persistSources(); err != nil {
+					log.Println("source index:", err)
+				}
 			}
 
 			if dirty || first {
@@ -133,7 +139,12 @@ func (d *Daemon) Run() {
 				updates <- events
 				first = false
 			}
-			time.Sleep(time.Second)
+			select {
+			case <-d.Discovery.Changes():
+				// Batch bursts without waiting for the periodic source scan.
+				time.Sleep(100 * time.Millisecond)
+			case <-time.After(time.Second):
+			}
 		}
 	}()
 	var lease atomic.Int64
@@ -182,7 +193,11 @@ func (d *Daemon) Run() {
 				lastMirror = time.Now()
 				mirrored = latest.Stamp
 			}
-			time.Sleep(time.Second)
+			select {
+			case events = <-updates:
+				dirty = true
+			case <-time.After(time.Second):
+			}
 		}
 	}()
 }
@@ -220,7 +235,7 @@ func (d *Daemon) pullLoop(lease *atomic.Int64, refresh <-chan struct{}) {
 func (d *Daemon) Remote(w http.ResponseWriter, r *http.Request) {
 	n, t := identity.PeerFor(d.lib.cfg.Auth, r)
 	id := strings.TrimPrefix(r.URL.Path, api.Files)
-	if n == "" || t != d.lib.cfg.Topic || id == r.URL.Path || !api.ValidID(id) || r.Method != "GET" {
+	if !d.lib.cfg.Publishes() || n == "" || t != d.lib.cfg.Topic || id == r.URL.Path || !api.ValidID(id) || r.Method != "GET" {
 		http.Error(w, "denied", 403)
 		return
 	}
@@ -348,7 +363,24 @@ func (d *Daemon) dispatch(q api.Query) (any, error) {
 	case "local":
 		return d.catalog()
 	case "upstream":
-		return d.current(q)
+		if q.UpstreamDisabled || !d.lib.cfg.LoadsUpstream() {
+			return api.Graph{UpstreamStatus: "disabled"}, nil
+		}
+		g, err := d.current(q)
+		if err != nil {
+			return nil, err
+		}
+		if g.UpstreamStatus == "disabled" {
+			return g, nil
+		}
+		g.UpstreamStatus = "no_readable_sessions"
+		for _, m := range g.Sessions {
+			if m.Readable {
+				g.UpstreamStatus = "available"
+				break
+			}
+		}
+		return g, nil
 	case "topology":
 		if q.Session != "" {
 			return d.lookupRemote(q.Session, true)
@@ -362,10 +394,16 @@ func (d *Daemon) dispatch(q api.Query) (any, error) {
 		}
 		return g, nil
 	case "fetch":
+		if q.UpstreamDisabled || !d.lib.cfg.LoadsUpstream() {
+			return nil, api.ErrLoadDisabled
+		}
 		if q.Invocation != "" {
 			g, err := d.current(api.Query{Invocation: q.Invocation})
 			if err != nil {
 				return nil, err
+			}
+			if g.UpstreamStatus == "disabled" {
+				return nil, api.ErrLoadDisabled
 			}
 			m, ok := g.Sessions[q.Session]
 			if !ok {
@@ -383,6 +421,10 @@ func (d *Daemon) Local(w http.ResponseWriter, r *http.Request) {
 	var q api.Query
 	if !api.Decode(w, r, &q) {
 		return
+	}
+	q.UpstreamDisabled = api.BaggageDisablesReads(strings.Join(r.Header.Values("Baggage"), ","))
+	if q.Op == "topology" && q.Invocation != "" {
+		q.Op = "upstream"
 	}
 	if q.Op == "topology" && q.Session == "" && d.serveIndex(w, q) {
 		return

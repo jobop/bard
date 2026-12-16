@@ -47,3 +47,25 @@ call=$(node "$root/plugins/fixture.js" 19431 19432 parallel)
 poll '(.calls|length)==2'
 ../bard upstream bob/check "$call" | jq -e '(.sessions|keys)==["alice/review"] and (.edges|length)==1'
 echo "OTLP discovery, scoped upstream, ACL and direct fetch passed"
+
+# No CLI baggage here. The invocation must retain its own decision in the directory.
+branches=$(node "$root/plugins/baggage-fixture.js")
+b=$(echo "$branches" | jq -er .b)
+c=$(echo "$branches" | jq -er .c)
+d=$(echo "$branches" | jq -er .d)
+again=$(echo "$branches" | jq -er .again)
+poll ".calls[\"$b\"].upstream_disabled and .calls[\"$d\"].upstream_disabled and .calls[\"$c\"] and .calls[\"$again\"]"
+BARD_INVOCATION="$b" BARD_BAGGAGE=bard.load_upstream=true ../bard upstream | jq -e '.upstream_status=="disabled" and (.sessions|length)==0'
+BARD_INVOCATION="$b" ../bard topology | jq -e '.upstream_status=="disabled"'
+BARD_INVOCATION="$d" ../bard --socket alice.sock upstream | jq -e '.upstream_status=="disabled"'
+if BARD_INVOCATION="$b" ../bard fetch alice/fix 2>err; then exit 1; fi
+grep -q 'upstream loading disabled' err
+for id in "$c" "$again"; do
+  BARD_INVOCATION="$id" ../bard upstream | jq -e '.sessions["alice/fix"].readable'
+  file=$(BARD_INVOCATION="$id" ../bard fetch alice/fix | jq -er .path)
+  cmp "$file" dsh.jsonl
+done
+BARD_INVOCATION="$c" BARD_BAGGAGE="other=redacted,bard.load_upstream=false" ../bard upstream | jq -e '.upstream_status=="disabled"'
+if DSH_BARD_INVOCATION="$c" DSH_BARD_BAGGAGE=bard.load_upstream=false ../bard fetch alice/fix 2>err; then exit 1; fi
+grep -q 'upstream loading disabled' err
+echo "W3C baggage across HTTP and shell, branch isolation, cached fetch and re-entry passed"

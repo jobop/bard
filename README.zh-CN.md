@@ -53,6 +53,8 @@ bard daemon
 
 非交互式启动默认跳过安装。其他 dsh profile 可用[独立安装包](plugins/README.md)。已安装的外部文件不纳入 Bard 的卸载范围。
 
+在 [Daemon 配置](docs/reference.zh-CN.md#读取与发布开关)中用 `loadUpstream` 控制读取上游，用 `publishSessions` 控制对外发布。两者默认均为 `true`，对共用该 Daemon 的所有 Agent 生效。
+
 ### 可选部署方式：独立 Server
 
 以下两步替代上面的单机启动命令。在同一台机器的两个终端分别执行，之后照常启动 Harness。

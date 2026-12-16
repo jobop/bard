@@ -64,3 +64,17 @@ func TestProtectRemoteDelegation(t *testing.T) {
 		t.Fatal("lost confirmed remote delegation")
 	}
 }
+
+func TestOnlyRecentLocalOpensAllowWaiting(t *testing.T) {
+	b := New(api.Config{Node: "worker"})
+	const tr = "11111111111111111111111111111111"
+	const span = "aaaaaaaaaaaaaaaa"
+	b.record(api.Observation{Kind: "open", Trace: tr, Span: "bbbbbbbbbbbbbbbb", Parent: span}, "native")
+	b.record(api.Observation{Kind: "open", Trace: tr, Span: "cccccccccccccccc", Parent: "dddddddddddddddd", RecordedAt: 1}, "old")
+	if !b.RecentOpen(tr+"/"+span) || b.RecentOpen(tr+"/dddddddddddddddd") || b.RecentOpen("other/"+span) || b.RecentOpen(tr+"/bbbbbbbbbbbbbbbb") {
+		t.Fatal("recent opens must match both trace and dispatch")
+	}
+	if len(b.Changes()) != 1 {
+		t.Fatal("a burst of opens should produce one wake-up")
+	}
+}

@@ -29,7 +29,13 @@ func TestDeferredShell(t *testing.T) {
 	if _, dirty := b.Snapshot(); dirty {
 		t.Fatal("matched wrong trace")
 	}
+	if len(b.Changes()) != 0 {
+		t.Fatal("ordinary shells or unrelated traces woke the reporter")
+	}
 	b.Confirm(nil, tr+"/"+span)
+	if len(b.Changes()) != 1 {
+		t.Fatal("matched dispatch did not wake the reporter")
+	}
 	rows, dirty := b.Snapshot()
 	if !dirty || len(rows) != 3 || rows[1].Span != span || rows[2].Parent != span || rows[2].Sequence != 3 {
 		t.Fatal(rows)

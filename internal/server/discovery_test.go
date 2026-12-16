@@ -100,3 +100,20 @@ func TestScriptReceiptGatesReview(t *testing.T) {
 	events[3].Sequence, events[4].Sequence = 3, 2
 	check(nil)
 }
+
+func TestLinkedRootKeepsItsOwnReadPolicy(t *testing.T) {
+	events := []api.Observation{
+		{Trace: "a", Span: "1", Kind: "open", Session: "a/source"},
+		{Trace: "a", Span: "2", Kind: "publish", Session: "a/source", Parent: "1"},
+		{Trace: "b", Span: "1", Kind: "open", Session: "b/shared", Sources: []string{"a/2"}, UpstreamDisabled: true},
+		{Trace: "b", Span: "2", Kind: "open", Session: "b/shared", Sources: []string{"a/2"}},
+	}
+	g := api.Graph{Sessions: map[string]api.Meta{}}
+	discover(&g, events)
+	if len(g.Calls) != 2 || !g.Calls["b/1"].UpstreamDisabled || g.Calls["b/2"].UpstreamDisabled {
+		t.Fatal(g.Calls)
+	}
+	if g.Calls["b/2"].Covers(g.Calls["b/1"]) {
+		t.Fatal("archive confirmation lost read restriction")
+	}
+}

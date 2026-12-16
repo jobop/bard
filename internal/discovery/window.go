@@ -12,6 +12,9 @@ func (b *Buffer) Confirm(calls map[string]api.Invocation, parents ...string) {
 	b.remote = make(map[string]bool, len(parents))
 	for _, key := range parents {
 		b.remote[key] = true
+		if _, staged := b.shell.items[key]; staged && !b.eventKeys[key] {
+			b.notify()
+		}
 	}
 }
 

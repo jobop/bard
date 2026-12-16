@@ -31,10 +31,10 @@ import (
 
 func serve(mode, file, socket string, args []string, setupMode string, metadata api.Metadata) error {
 	var c api.Config
-	standalone := mode == "daemon" && args == nil && file == ""
-	if standalone {
+	var standalone bool
+	if mode == "daemon" && file == "" {
 		var err error
-		c, err = localDefaults()
+		c, standalone, err = daemonOptions(args)
 		if err != nil {
 			return err
 		}
@@ -49,6 +49,11 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		if e != nil {
 			return e
 		}
+		if mode == "daemon" {
+			// Distinguish an omitted switch (enabled) from explicit JSON null.
+			load, publish := true, true
+			c.LoadUpstream, c.PublishSessions = &load, &publish
+		}
 		dec := json.NewDecoder(bytes.NewReader(raw))
 		if mode == "server" {
 			dec.DisallowUnknownFields()
@@ -59,6 +64,12 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		if dec.Decode(new(any)) != io.EOF {
 			return errors.New("invalid trailing config data")
 		}
+		if mode == "daemon" && (c.LoadUpstream == nil || c.PublishSessions == nil) {
+			return errors.New("loadUpstream and publishSessions must be true or false")
+		}
+	}
+	if mode != "daemon" && (c.LoadUpstream != nil || c.PublishSessions != nil) {
+		return errors.New("loadUpstream and publishSessions belong on the daemon")
 	}
 	if mode != "daemon" && c.TopologyScope != "" {
 		return errors.New("topologyScope belongs on the daemon")
@@ -404,11 +415,12 @@ func run() error {
 			return fmt.Errorf("unexpected fetch arguments")
 		}
 	default:
-		return fmt.Errorf("usage: bard [--socket PATH] version | receipt | server CONFIG | archive CONFIG | upload NODE/ALIAS | finalize NODE/ALIAS (--call TRACE/SPAN | --snapshot-only) [--timeout 45s] | daemon [--metadata KEY=VALUE] [--auto-install | --no-install] [CONFIG | --server HOST:PORT] | doctor | install [HARNESS...] | uninstall [HARNESS...] | local | topology [--session NODE/ALIAS | --since VERSION] | upstream [NODE/ALIAS [TRACE/SPAN]] | fetch NODE/ALIAS [--version HASH]")
+		return fmt.Errorf("usage: bard [--socket PATH] version | receipt | server CONFIG | archive CONFIG | upload NODE/ALIAS | finalize NODE/ALIAS (--call TRACE/SPAN | --snapshot-only) [--timeout 45s] | daemon [--metadata KEY=VALUE] [--auto-install | --no-install] [CONFIG | [--server HOST:PORT] [--load-upstream=true|false] [--publish-sessions=true|false]] | doctor | install [HARNESS...] | uninstall [HARNESS...] | local | topology [--session NODE/ALIAS | --since VERSION] | upstream [NODE/ALIAS [TRACE/SPAN]] | fetch NODE/ALIAS [--version HASH]")
 	}
 	// A shell inside a delegated task should not accidentally enumerate
 	// another task on its daemon. This is a scope default, not authentication.
-	if active := harness.Invocation(); active != "" {
+	_, active, bag := harness.CallContext()
+	if active != "" {
 		switch q.Op {
 		case "local":
 			return errors.New("node inventory unavailable in an invocation; use bard upstream")
@@ -424,6 +436,9 @@ func run() error {
 			}
 			q.Invocation = active
 		}
+	}
+	if q.Op == "upstream" || q.Op == "fetch" {
+		q.UpstreamDisabled = api.BaggageDisablesReads(bag)
 	}
 	client := &http.Client{Timeout: timeout, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", sock)

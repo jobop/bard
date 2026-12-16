@@ -21,6 +21,9 @@ func (d *Daemon) upload(id string) (api.Publication, error) {
 func (d *Daemon) prepareUpload(id string) ([]byte, api.Meta, error) {
 	c := d.lib.cfg
 	var meta api.Meta
+	if !c.Publishes() {
+		return nil, meta, api.ErrPublishDisabled
+	}
 	if c.Archive == "" {
 		return nil, meta, fmt.Errorf("archive not configured")
 	}

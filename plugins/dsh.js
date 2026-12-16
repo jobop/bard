@@ -8,6 +8,7 @@ export const apply = isolated(function apply(ctx) {
     name: 'bard-otel',
     variables: {
       DSH_BARD_TRACEPARENT: { description: 'Bard W3C trace context' },
+      DSH_BARD_BAGGAGE: { description: 'Bard W3C baggage' },
       DSH_BARD_INVOCATION: { description: 'Bard invocation' },
     },
     resolve: isolated((e) => {
@@ -17,6 +18,7 @@ export const apply = isolated(function apply(ctx) {
       return {
         DSH_BARD_TRACEPARENT: env.BARD_TRACEPARENT,
         DSH_BARD_INVOCATION: env.BARD_INVOCATION,
+        DSH_BARD_BAGGAGE: env.BARD_BAGGAGE,
       }
     }, {}),
   })

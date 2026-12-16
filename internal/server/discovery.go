@@ -15,7 +15,7 @@ func discover(g *api.Graph, observations []api.Observation) {
 // Both values already have the same trace/span key. Ignore reception
 // timestamps when identifying a replay.
 func sameObservation(old, e api.Observation) bool {
-	return slices.Equal(old.Sources, e.Sources) && old.Sequence == e.Sequence && old.Session == e.Session && old.Kind == e.Kind && old.Parent == e.Parent && old.Harness == e.Harness && slices.Equal(old.Links, e.Links)
+	return old.UpstreamDisabled == e.UpstreamDisabled && slices.Equal(old.Sources, e.Sources) && old.Sequence == e.Sequence && old.Session == e.Session && old.Kind == e.Kind && old.Parent == e.Parent && old.Harness == e.Harness && slices.Equal(old.Links, e.Links)
 }
 
 // Archive confirmation uses a zero retention window to check all historical evidence.
@@ -42,7 +42,7 @@ func joinCalls(g *api.Graph, observations []api.Observation, ttl int64) {
 	}
 	// Deduplicate live and archived spans before matching children. Distinct
 	// activations under a single dispatch are ambiguous even for the same ID.
-	for _, e := range events {
+	for openKey, e := range events {
 		if e.Kind != "open" {
 			continue
 		}
@@ -54,20 +54,21 @@ func joinCalls(g *api.Graph, observations []api.Observation, ttl int64) {
 			if _, ok := children[k]; ok {
 				children[k] = ""
 			} else {
-				children[k] = e.Session
+				children[k] = openKey
 			}
 		}
 	}
-	for k, child := range children {
+	for k, openKey := range children {
+		child := events[openKey]
 		d := events[k]
 		root := events[d.Trace+"/"+d.Parent]
-		if child == "" || d.Kind != "dispatch" || root.Kind != "open" || root.Session != d.Session || root.Harness != d.Harness || d.Session == child {
+		if child.Session == "" || d.Kind != "dispatch" || root.Kind != "open" || root.Session != d.Session || root.Harness != d.Harness || d.Session == child.Session {
 			continue
 		}
 		if g.Calls == nil {
 			g.Calls = map[string]api.Invocation{}
 		}
-		g.Calls[k] = api.Invocation{Caller: d.Session, Callee: child}
+		g.Calls[k] = api.Invocation{Caller: d.Session, Callee: child.Session, UpstreamDisabled: child.UpstreamDisabled}
 	}
 	// Live leases and archives can replay the same receipt many times.
 	// Build the index only from unambiguous, already joined events.

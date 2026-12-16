@@ -167,3 +167,38 @@ func TestSessionReentryUsesANewDeadline(t *testing.T) {
 		t.Fatal("receipt extended session", at)
 	}
 }
+
+func TestPrivateSessionKeepsCallWithoutBindingNativeFile(t *testing.T) {
+	off := false
+	cfg := api.Config{
+		Node: "a", Topic: "t", PublishSessions: &off,
+		AutoPublish: map[string]api.Source{"pi": {Path: "private", AutoArchive: true}},
+	}
+	b := New(cfg)
+	path := t.TempDir() + "/state"
+	if err := b.Recover(path); err != nil {
+		t.Fatal(err)
+	}
+	e := api.Observation{
+		Trace: "11111111111111111111111111111111", Span: "2222222222222222",
+		Harness: "pi", Session: "a/otel-" + api.Digest([]byte("pi\x00native"))[:32],
+		Kind: "open", RecordedAt: time.Now().Unix(),
+	}
+	b.record(e, "native")
+	if err := b.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	// Re-enabling publication must not create a file binding merely by
+	// replaying call history collected while publication was disabled.
+	cfg.PublishSessions = nil
+	resumed := New(cfg)
+	if err := resumed.Recover(path); err != nil {
+		t.Fatal(err)
+	}
+	for _, buffer := range []*Buffer{b, resumed} {
+		rows, _ := buffer.Snapshot()
+		if len(buffer.Bindings()) != 0 || len(rows) != 1 || rows[0].Session != e.Session {
+			t.Fatal(buffer.Bindings(), rows)
+		}
+	}
+}

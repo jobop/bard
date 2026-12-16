@@ -43,7 +43,13 @@ A 发起 B 和 C 时，两种执行方式的调用树相同。只有 A 在派发
       name: bard-otel
 ```
 
-插件使用独立 OTel SDK Provider，元数据 Span 独立采样，保留应用自己的全局 Provider、Exporter 和请求头。Shell 子进程通过 BARD_TRACEPARENT 或 dsh 的 DSH_BARD_TRACEPARENT 继承 W3C traceparent 值。启动脚本需要保留变量并加载目标插件。每次派发最多关联一个子会话。一个 Shell 同时启动多个子进程且无法区分时，Server 放弃关联。没有共同上下文时只展示各自的会话。HTTP、RPC、MCP 和消息队列的自动适配尚未实现。
+插件使用独立 OTel SDK Provider，元数据 Span 独立采样，保留应用自己的全局 Provider、Exporter 和请求头。Shell 子进程通过 BARD_TRACEPARENT 或 dsh 的 DSH_BARD_TRACEPARENT 继承 W3C traceparent 值。启动脚本需要保留变量并加载目标插件。每次派发最多关联一个子会话。一个 Shell 同时启动多个子进程且无法区分时，Server 放弃关联。没有共同上下文时只展示各自的会话。HTTP、RPC、MCP 和消息队列需要调用方显式接入。
+
+### 调用链中的读取策略
+
+派工时可以使用 `sdk.headers(id, call, { loadUpstream: false })` 生成 HTTP 请求头，或用 `sdk.shell(id, call, { loadUpstream: false })` 生成子进程环境。每次派工使用唯一的 call ID。首次创建派工时确定策略。Shell 使用 `BARD_BAGGAGE`，dsh 使用 `DSH_BARD_BAGGAGE`，与对应的 Trace 和 Invocation 一起传递。插件只转发 `bard.load_upstream` 的布尔值。收到重复值时，任一合法的 `false` 都会关闭读取。无效值及超过 8192 字节的 Baggage 头不生效。
+
+接收端将关闭标记写入本次 `open` 事件，目录按派工标识关联。调用目录中已记录的关闭标记不能通过传入 `true` 解除。调用链中的读取策略不改变因果顺序。参见[配置参考](reference.zh-CN.md#按调用链控制上游读取)。
 
 ## 查看当前调用
 

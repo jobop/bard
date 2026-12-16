@@ -1,0 +1,45 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/jobop/bard/internal/api"
+)
+
+// Only daemon startup accepts these options. A config file supplies its own values.
+func daemonOptions(args []string) (api.Config, bool, error) {
+	var c api.Config
+	var rest []string
+	for i := 0; i < len(args); i++ {
+		key, value, hasValue := strings.Cut(args[i], "=")
+		var target **bool
+		switch key {
+		case "--load-upstream":
+			target = &c.LoadUpstream
+		case "--publish-sessions":
+			target = &c.PublishSessions
+		default:
+			rest = append(rest, args[i])
+			continue
+		}
+		if !hasValue && i+1 < len(args) {
+			i++
+			value = args[i]
+		}
+		if value != "true" && value != "false" {
+			return c, false, fmt.Errorf("%s must be true or false", key)
+		}
+		enabled := value == "true"
+		*target = &enabled
+	}
+	var base api.Config
+	var err error
+	if len(rest) == 0 {
+		base, err = localDefaults()
+	} else {
+		base, err = quick("daemon", rest)
+	}
+	base.LoadUpstream, base.PublishSessions = c.LoadUpstream, c.PublishSessions
+	return base, len(rest) == 0, err
+}

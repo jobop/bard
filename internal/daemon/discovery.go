@@ -30,6 +30,9 @@ func upstream(g api.Graph, q api.Query, node string) (api.Graph, error) {
 	if _, ok := g.Sessions[q.Current]; !ok || !strings.HasPrefix(q.Current, node+"/") {
 		return api.Graph{}, fmt.Errorf("unknown current session")
 	}
+	if c.UpstreamDisabled {
+		return api.Graph{UpstreamStatus: "disabled"}, nil
+	}
 	out := api.Graph{Degraded: g.Degraded, MaxSessionUploadBytes: g.MaxSessionUploadBytes, Version: g.Version, Stale: g.Stale, SyncedAt: g.SyncedAt, Sessions: map[string]api.Meta{}}
 	if q.Invocation == "" {
 		return out, nil

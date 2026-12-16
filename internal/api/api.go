@@ -63,6 +63,8 @@ func (a Auth) Scheme() string {
 const DefaultRetention int64 = 3 * 24 * 60 * 60
 
 type Config struct {
+	LoadUpstream                                          *bool             `json:"loadUpstream,omitempty"`
+	PublishSessions                                       *bool             `json:"publishSessions,omitempty"`
 	RetentionSeconds                                      int64             `json:"retentionSeconds,omitempty"`
 	MaxArchiveEvidence                                    int               `json:"maxArchiveEvidence,omitempty"`
 	MaxArchivedSessions                                   int               `json:"maxArchivedSessions,omitempty"`
@@ -118,6 +120,7 @@ type Registration struct {
 	Sessions     map[string]Meta `json:"sessions"`
 }
 type Graph struct {
+	UpstreamStatus        string                `json:"upstream_status,omitempty"`
 	Degraded              bool                  `json:"degraded,omitempty"`
 	RetentionSeconds      int64                 `json:"retention_seconds,omitempty"`
 	PendingParents        []string              `json:"pending_parents,omitempty"`
@@ -131,14 +134,16 @@ type Graph struct {
 	Unchanged             bool                  `json:"unchanged,omitempty"`
 }
 type Query struct {
-	Calls        []string `json:"calls,omitempty"`
-	SnapshotOnly bool     `json:"snapshot_only,omitempty"`
-	Invocation   string   `json:"invocation,omitempty"`
-	Op           string   `json:"op,omitempty"`
-	Session      string   `json:"session,omitempty"`
-	Version      string   `json:"version,omitempty"`
-	Since        string   `json:"since,omitempty"`
-	Current      string   `json:"current,omitempty"`
+	// Local transport context is carried in the W3C header, never in JSON.
+	UpstreamDisabled bool     `json:"-"`
+	Calls            []string `json:"calls,omitempty"`
+	SnapshotOnly     bool     `json:"snapshot_only,omitempty"`
+	Invocation       string   `json:"invocation,omitempty"`
+	Op               string   `json:"op,omitempty"`
+	Session          string   `json:"session,omitempty"`
+	Version          string   `json:"version,omitempty"`
+	Since            string   `json:"since,omitempty"`
+	Current          string   `json:"current,omitempty"`
 }
 type Record struct {
 	Role   string `json:"role"`
@@ -213,6 +218,9 @@ func Call(client *http.Client, url string, in, out any) error {
 		return err
 	}
 	req.Header.Set("Content-Type", content)
+	if q, ok := in.(Query); ok && q.UpstreamDisabled {
+		req.Header.Set("Baggage", LoadUpstreamKey+"=false")
+	}
 	if paged {
 		req.Header.Set("Accept", PageMedia)
 	}

@@ -256,3 +256,89 @@ test('dsh and OpenCode callbacks preserve business results when the receiver is 
     else process.env.BARD_OTLP_PORT = old
   }
 })
+
+test('baggage follows just one branch and is cleared on native child re-entry', async () => {
+  const out = new InMemorySpanExporter()
+  const a = instrumentation('opencode', out)
+  const b = a.headers('a', 'one', { loadUpstream: false })
+  const c = a.headers('a', 'two')
+  assert.equal(b.traceparent.split('-')[1], c.traceparent.split('-')[1])
+  assert.equal(c.baggage, undefined)
+  assert.equal(b.baggage, 'bard.load_upstream=false')
+  assert.deepEqual(a.headers('a', 'one'), b)
+  const receiver = instrumentation('pi', out, new Headers(b))
+  assert.equal(receiver.headers('b', 'nested', { loadUpstream: true }).baggage, b.baggage)
+  assert.equal(receiver.shell('b', 'tool').BARD_BAGGAGE, b.baggage)
+  a.child('a', 'first', 'reused', { loadUpstream: false })
+  assert.equal(a.shell('reused', 'read').BARD_BAGGAGE, b.baggage)
+  a.receive('a', 'first')
+  a.child('a', 'second', 'reused')
+  assert.equal(a.shell('reused', 'read').BARD_BAGGAGE, '')
+  assert.throws(() => a.headers('a', 'invalid', { loadUpstream: 'false' }), TypeError)
+  await Promise.all([a.flush(), receiver.flush()])
+  const entries = out.getFinishedSpans().filter(s => s.name === 'bard.open' && s.attributes['gen_ai.conversation.id'] === 'reused')
+  assert.deepEqual(entries.map(s => s.attributes['bard.load_upstream']), [false, undefined])
+})
+
+test('only the boolean crosses Pi shell and OTLP boundaries', async () => {
+  const out = new InMemorySpanExporter()
+  const sdk = instrumentation('pi', out, {
+    baggage: 'other=private,bard.load_upstream=false;private,bard.load_upstream=true',
+  })
+  const hooks = {}
+  attachPi({ on(name, fn) { hooks[name] = fn } }, sdk)
+  const e = { toolName: 'bash', toolCallId: 'job', input: { command: 'printenv BARD_BAGGAGE' } }
+  hooks.tool_call(e, { sessionManager: { getSessionId: () => 'worker' } })
+  assert.ok(!e.input.command.includes('private'))
+  assert.equal(execFileSync('/bin/bash', ['-c', e.input.command], { encoding: 'utf8' }).trim(), 'bard.load_upstream=false')
+  await sdk.flush()
+  const [open] = out.getFinishedSpans()
+  assert.equal(open.attributes['bard.load_upstream'], false)
+  assert.ok(!JSON.stringify(open.attributes).includes('private'))
+  for (const baggage of ['bard.load_upstream=0', 'bard.load_upstream=false%3Bother', 'bard.load_upstream=false,' + 'x'.repeat(8192)]) {
+    const bad = instrumentation('pi', out, { baggage })
+    assert.equal(bad.shell('other', 'job').BARD_BAGGAGE, '')
+    await bad.flush()
+  }
+})
+
+test('dsh and OpenCode forward the active carrier without changing process defaults', async (t) => {
+  const { apply } = await import('./dsh.js')
+  const { Bard } = await import('./opencode.js')
+  const server = createServer((req, res) => {
+    req.resume()
+    res.end()
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => server.close())
+  const initial = {
+    BARD_OTLP_PORT: String(server.address().port),
+    DSH_BARD_TRACEPARENT: '00-' + 'a'.repeat(32) + '-' + 'b'.repeat(16) + '-01',
+    DSH_BARD_INVOCATION: '',
+    DSH_BARD_BAGGAGE: 'other=private,bard.load_upstream=false',
+    BARD_BAGGAGE: 'bard.load_upstream=true',
+  }
+  for (const [name, value] of Object.entries(initial)) {
+    const old = process.env[name]
+    t.after(() => {
+      if (old === undefined) delete process.env[name]
+      else process.env[name] = old
+    })
+    process.env[name] = value
+  }
+  let hook
+  apply({ shellEnv: { register(h) { hook = h } }, on() {} })
+  const dsh = hook.resolve({ agent: { session: { id: 'worker' } }, callId: 'tool' })
+  assert.equal(dsh.DSH_BARD_BAGGAGE, 'bard.load_upstream=false')
+  const sdk = await Bard()
+  const out = { env: {} }
+  await sdk['shell.env']({ sessionID: 's', callID: 'job' }, out)
+  assert.equal(out.env.BARD_BAGGAGE, dsh.DSH_BARD_BAGGAGE)
+  assert.equal(out.env.DSH_BARD_BAGGAGE, '')
+  assert.equal(out.env.BARD_INVOCATION, dsh.DSH_BARD_INVOCATION)
+  assert.equal(process.env.BARD_BAGGAGE, initial.BARD_BAGGAGE)
+  const next = setup('pi', initial, {})
+  assert.equal(next.shell('root', 'clean').BARD_BAGGAGE, '')
+  await next.flush()
+})

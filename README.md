@@ -53,6 +53,8 @@ Leave the daemon running. In another terminal, open your project and run `pi`, `
 
 Noninteractive starts skip installation by default. Other dsh profiles can use the [standalone package](plugins/README.md). Bard leaves externally installed files in place.
 
+Set `loadUpstream` and `publishSessions` in the [daemon configuration](docs/reference.md#reading-and-publishing). Both default to `true` and apply to every agent on that daemon.
+
 ### Optional separate server
 
 Use these two commands in separate terminals on the same machine in place of the standalone daemon above. Then launch your harness as usual.

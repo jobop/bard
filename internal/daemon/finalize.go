@@ -25,6 +25,9 @@ type confirmation struct {
 func (d *Daemon) finalize(parent context.Context, q api.Query) (confirmation, error) {
 	var result confirmation
 	cfg := d.lib.cfg
+	if !cfg.Publishes() {
+		return result, api.ErrPublishDisabled
+	}
 	if cfg.Archive == "" || !api.ValidID(q.Session) || !strings.HasPrefix(q.Session, cfg.Node+"/") {
 		return result, fmt.Errorf("expected a local session and configured archive")
 	}

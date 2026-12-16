@@ -16,6 +16,17 @@ for (let i = 0; i < 60; i++) {
   root.receive('review', 'shell' + i)
   if (i % 5 === 0) await root.flush()
 }
-const final = root.shell('review', 'consumer')
-await root.flush()
-console.log(final.BARD_TRACEPARENT)
+if (process.argv[3] === '--baggage') {
+  // Both calls have the same receipt history. Neither has returned yet.
+  const pair = {}
+  for (const loadUpstream of [true, false]) {
+    const env = root.shell('review', 'consumer-' + loadUpstream, { loadUpstream })
+    pair[loadUpstream] = { traceparent: env.BARD_TRACEPARENT, baggage: env.BARD_BAGGAGE }
+  }
+  await root.flush()
+  console.log(JSON.stringify(pair))
+} else {
+  const final = root.shell('review', 'consumer')
+  await root.flush()
+  console.log(final.BARD_TRACEPARENT)
+}

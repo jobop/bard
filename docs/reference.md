@@ -220,6 +220,73 @@ Merge this fragment into the publishing daemon's mTLS configuration. When a plug
 - The top-level Server field `maxSessionUploadBytes` defaults to 1048576 bytes (1 MiB) and accepts 1 to 67108864 bytes. The daemon checks the prepared upload body and rejects oversized uploads without truncating the original. This setting controls neither the model window nor a storage quota.
 - `syncSeconds` controls directory refresh. Local mode uses one second. The `--server` shortcut defaults to two seconds. Omitting the JSON field or setting it to zero selects 15 seconds. Check `stale` and `max_session_upload_bytes` in `bard topology`. Stale policy blocks uploads.
 
+## Reading and publishing
+
+Both switches apply to every agent using this daemon. They accept only `true` or `false` and default to `true`. Restart the daemon after a change. No harness, plugin or skill configuration is required.
+
+| Daemon JSON field | `true` | `false` |
+| --- | --- | --- |
+| `loadUpstream` | Allow on-demand upstream reads | Return no candidates and reject fetches |
+| `publishSessions` | Publish configured sources under existing policies | Report call relationships only |
+
+To read upstream sessions while keeping local sessions private, add these fields to the daemon configuration.
+
+```json
+{
+  "loadUpstream": true,
+  "publishSessions": false
+}
+```
+
+For startup without a JSON file, use `bard daemon --load-upstream=true --publish-sessions=false`.
+
+| `upstream_status` from `bard upstream` | Handling |
+| --- | --- |
+| `available` | Consider entries with `readable: true`. Fetches still depend on access and availability |
+| `disabled` | Empty candidate set. Direct `bard fetch` also fails, even for a cached version |
+| `no_readable_sessions` | The current call resolved but has no readable candidates. Sources may be absent, unpublished or restricted |
+
+With publication off, the daemon skips static and automatic session reports, direct serving and automatic archiving. It rejects `upload` and `finalize`. Call observations still carry session identifiers and harness types for causal discovery. An unsynchronized directory or unknown invocation still produces an error. The skill stays installed and advises proceeding with available context or asking for essential missing details.
+
+The switches do not revoke existing archives, clear older caches, delete native files or prevent access through shared directories. Use filesystem isolation, managed daemons and reader policies for access control. Outside an invocation, administrators can still inspect `bard topology`.
+
+### Controlling upstream reads per call chain
+
+A daemon can serve tasks with different read policies concurrently. A dispatcher can disable reads for a branch through [OpenTelemetry Baggage](https://opentelemetry.io/docs/concepts/signals/baggage/). If A delegates to B and C in parallel, send the following HTTP header only to B.
+
+```http
+baggage: bard.load_upstream=false
+```
+
+B and its delegate D inherit the restriction. C uses its node configuration. Bard identifies each invocation by `TRACE/SPAN`, so B and C can share a trace ID. A later invocation of B's session uses its own incoming context.
+
+| Local `loadUpstream` | Invocation `bard.load_upstream` | Reads |
+| --- | --- | --- |
+| `false` | Any value or absent | Denied |
+| `true` | `false` | Denied |
+| `true` | `true` or absent | Subject to existing read permissions |
+
+**Integration.** Upgrade the servers and archives first, then daemons, CLIs and plugins. The plugins propagate the setting alongside `traceparent` for shell delegation without harness configuration. Custom HTTP dispatchers must integrate the [repository JS SDK](../plugins/sdk.js) at both ends. The snippets below show the sender and receiver respectively.
+
+```js
+const headers = a.headers('review', 'job-b', { loadUpstream: false })
+const response = await fetch(workerURL, { method: 'POST', headers })
+```
+
+```js
+const b = setup('pi', process.env, request.headers)
+b.open(nativeSessionId)
+const childEnv = b.shell(nativeSessionId, 'job-d')
+```
+
+Here `a` is the sender's SDK instance. Create a receiver instance per request and merge `childEnv` into the environment when launching D. Call `a.receive('review', 'job-b')` only when the actual result arrives. Run `bash scripts/discovery-test.sh` to verify the [complete example](../plugins/baggage-fixture.js).
+
+**First lookup.** A worker may call `bard upstream` before its caller confirms a shell delegation. If the daemon saw that invocation open locally in the last 10 seconds and the directory still lacks a match, it retries for up to 2.5 seconds. Concurrent misses share at most one extra sync per second. An unresolved lookup returns an error. The agent can continue and check again later. An incoming opt-out takes effect immediately. Run `bash scripts/memory-test.sh --baggage` to check the first lookup on both branches of a trace.
+
+**Enforcement.** The SDK preserves an inherited `false` on subsequent delegations. The daemon returns `disabled` for `bard upstream` and rejects `bard fetch` even for cached files. Calls and receipts still register. Only the `upstream_disabled` boolean enters the directory. Forwarding just `traceparent` drops the setting, so the next invocation uses its local policy. Use node restrictions and reader permissions across trust boundaries.
+
+The source daemon retains control over `publishSessions`. Publishing a later snapshot of a reused session can also expose earlier records. Bard does not support publication overrides through Baggage.
+
 ## Session disclosure
 
 | mode on a sessions or autoPublish entry | Format | Scope |

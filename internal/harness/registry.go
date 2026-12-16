@@ -26,10 +26,10 @@ func (l Location) Resolve(home string) string {
 }
 
 type Manifest struct {
-	Name, Executable, Flag          string
-	Config, Source                  Location
-	Plugin, Skill, Profile, Package string
-	InvocationEnv, TraceEnv         string
+	Name, Executable, Flag              string
+	Config, Source                      Location
+	Plugin, Skill, Profile, Package     string
+	InvocationEnv, TraceEnv, BaggageEnv string
 }
 
 // Adapter callbacks are compiled with Bard. Neither OTLP nor a session can
@@ -119,6 +119,11 @@ func Names() []string {
 // Read the trace and invocation as one carrier. A root with an empty
 // invocation must not fall back to an inherited ancestor.
 func Carrier() (string, string) {
+	trace, id, _ := CallContext()
+	return trace, id
+}
+
+func CallContext() (string, string, string) {
 	for _, name := range Names() {
 		a, _ := Lookup(name)
 		if a.InvocationEnv == "" {
@@ -126,10 +131,10 @@ func Carrier() (string, string) {
 		}
 		parent, invocation := os.Getenv(a.TraceEnv), os.Getenv(a.InvocationEnv)
 		if parent != "" || invocation != "" {
-			return parent, invocation
+			return parent, invocation, os.Getenv(a.BaggageEnv)
 		}
 	}
-	return os.Getenv("BARD_TRACEPARENT"), os.Getenv("BARD_INVOCATION")
+	return os.Getenv("BARD_TRACEPARENT"), os.Getenv("BARD_INVOCATION"), os.Getenv("BARD_BAGGAGE")
 }
 
 func Invocation() string {

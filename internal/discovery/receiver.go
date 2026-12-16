@@ -23,6 +23,7 @@ import (
 )
 
 type Buffer struct {
+	wake        chan struct{}
 	policy      int64
 	starts      map[string]int64
 	Recovered   bool // Set on startup before the receiver is exposed.
@@ -39,7 +40,7 @@ type Buffer struct {
 	dirty       bool
 }
 
-func New(c api.Config) *Buffer                                        { return &Buffer{cfg: c} }
+func New(c api.Config) *Buffer                                        { return &Buffer{cfg: c, wake: make(chan struct{}, 1)} }
 func (b *Buffer) GetExtensions() map[component.ID]component.Component { return nil }
 
 func (b *Buffer) Start(ctx context.Context) (component.Component, error) {
@@ -129,6 +130,9 @@ func (b *Buffer) observe(s ptrace.Span) {
 	if at := s.StartTimestamp().AsTime().Unix(); at > 0 {
 		e.RecordedAt = min(at, time.Now().Unix())
 	}
+	if load, ok := s.Attributes().Get(api.LoadUpstreamKey); ok && e.Kind == "open" && load.Type() == pcommon.ValueTypeBool {
+		e.UpstreamDisabled = !load.Bool()
+	}
 	if seq, ok := s.Attributes().Get("bard.sequence"); ok {
 		e.Sequence = seq.Int()
 	}
@@ -180,6 +184,9 @@ func (b *Buffer) record(e api.Observation, native string) {
 	b.eventKeys[key] = true
 	if e.Kind == "open" {
 		b.shell.changed = true
+		if e.Parent != "" || len(e.Sources) != 0 {
+			b.notify()
+		}
 	}
 	b.remember(e, native)
 	if e.RecordedAt == 0 {
@@ -188,4 +195,34 @@ func (b *Buffer) record(e api.Observation, native string) {
 	b.unsaved = true
 	b.events = append(b.events, e)
 	b.dirty = true
+}
+
+// Changes coalesces new delegations. Ordinary shell commands never wake the reporter.
+func (b *Buffer) Changes() <-chan struct{} { return b.wake }
+
+func (b *Buffer) notify() {
+	select {
+	case b.wake <- struct{}{}:
+	default:
+	}
+}
+
+// RecentOpen only controls how long a lookup may wait. The registry remains
+// responsible for matching the exact invocation and filtering its sources.
+func (b *Buffer) RecentOpen(key string) bool {
+	trace, span, ok := strings.Cut(key, "/")
+	if !ok || span == "" {
+		return false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	since := time.Now().Unix() - 10
+	for i := len(b.events) - 1; i >= 0; i-- {
+		e := &b.events[i]
+		if e.Kind == "open" && e.RecordedAt >= since && e.Trace == trace &&
+			(e.Parent == span || e.Parent == "" && len(e.Sources) > 0 && e.Span == span) {
+			return true
+		}
+	}
+	return false
 }

@@ -51,6 +51,9 @@ func (d *Daemon) RecoverSources(socket string) error {
 	if err := d.Discovery.Recover(socket + ".state"); err != nil {
 		return err
 	}
+	if !d.lib.cfg.Publishes() {
+		return nil
+	}
 	if err := d.openSources(socket); err != nil {
 		log.Printf("source index unavailable, rebuilding in memory: %v", err)
 	}

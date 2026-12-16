@@ -1,6 +1,7 @@
 {
   "name": "dsh",
   "traceEnv": "DSH_BARD_TRACEPARENT",
+  "baggageEnv": "DSH_BARD_BAGGAGE",
   "invocationEnv": "DSH_BARD_INVOCATION",
   "executable": "dsh",
   "config": {"env":"DSH_HOME","base":".dsh"},

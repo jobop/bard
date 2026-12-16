@@ -12,16 +12,17 @@ import (
 
 // Observation is the complete allowlist for live trace metadata.
 type Observation struct {
-	RecordedAt int64    `json:"recorded_at,omitempty"` // Unix seconds, for retention only.
-	Sources    []string `json:"sources,omitempty"`
-	Sequence   int64    `json:"sequence,omitempty"`
-	Session    string   `json:"session"`
-	Harness    string   `json:"harness"`
-	Kind       string   `json:"kind"`
-	Trace      string   `json:"trace"`
-	Span       string   `json:"span"`
-	Parent     string   `json:"parent,omitempty"`
-	Links      []string `json:"links,omitempty"`
+	UpstreamDisabled bool     `json:"upstream_disabled,omitempty"`
+	RecordedAt       int64    `json:"recorded_at,omitempty"` // Unix seconds, for retention only.
+	Sources          []string `json:"sources,omitempty"`
+	Sequence         int64    `json:"sequence,omitempty"`
+	Session          string   `json:"session"`
+	Harness          string   `json:"harness"`
+	Kind             string   `json:"kind"`
+	Trace            string   `json:"trace"`
+	Span             string   `json:"span"`
+	Parent           string   `json:"parent,omitempty"`
+	Links            []string `json:"links,omitempty"`
 }
 
 // A script can order dispatches and receipts without publishing a session.
@@ -31,6 +32,9 @@ const MaxObservations = 16384
 const MaxLinks = 16
 
 func (e Observation) Valid(node string) bool {
+	if e.UpstreamDisabled && e.Kind != "open" {
+		return false
+	}
 	if e.RecordedAt < 0 || e.RecordedAt > 253402300799 || len(e.Sources) > MaxLinks || len(e.Sources) > 0 && e.Kind != "open" {
 		return false
 	}
@@ -90,11 +94,12 @@ func (e Observation) Valid(node string) bool {
 
 // A linked activation without a dispatch uses its own open span as its key.
 type Invocation struct {
-	ExpiresAt int64    `json:"expires_at,omitempty"`
-	Sources   []string `json:"sources,omitempty"`
-	Caller    string   `json:"caller,omitempty"`
-	Callee    string   `json:"callee"`
-	Prior     []string `json:"prior,omitempty"`
+	UpstreamDisabled bool     `json:"upstream_disabled,omitempty"`
+	ExpiresAt        int64    `json:"expires_at,omitempty"`
+	Sources          []string `json:"sources,omitempty"`
+	Caller           string   `json:"caller,omitempty"`
+	Callee           string   `json:"callee"`
+	Prior            []string `json:"prior,omitempty"`
 }
 
 // Expired applies to Bard-managed data. Native harness files have no Bard lease.

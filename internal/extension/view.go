@@ -98,7 +98,7 @@ func (v View) apply(g api.Graph) (api.Graph, error) {
 	}
 	for k, c := range v.Calls {
 		orig, ok := g.Calls[k]
-		if !ok || orig.ExpiresAt != c.ExpiresAt || orig.Callee != c.Callee || c.Caller != "" && c.Caller != orig.Caller {
+		if !ok || orig.UpstreamDisabled != c.UpstreamDisabled || orig.ExpiresAt != c.ExpiresAt || orig.Callee != c.Callee || c.Caller != "" && c.Caller != orig.Caller {
 			return api.Graph{}, fmt.Errorf("invalid call edit")
 		}
 		if _, ok := out.Sessions[c.Callee]; !ok {

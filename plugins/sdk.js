@@ -1,6 +1,7 @@
 import { readFileSync, statSync, lstatSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import * as baggage from './baggage.js'
 import { candidate, journal } from './shell.js'
 import {
   ROOT_CONTEXT,
@@ -20,7 +21,7 @@ import { ProtobufTraceSerializer } from '@opentelemetry/otlp-transformer'
 // Keep the harness's global provider and exporter untouched.
 export const setup = isolated(configure)
 
-function configure(harness, env = process.env) {
+function configure(harness, env = process.env, headers) {
   let configured = env.BARD_OTLP_PORT
   if (configured === undefined) {
     const socket = env.BARD_SOCKET || join(homedir(), '.bard', 'agent.sock')
@@ -45,12 +46,17 @@ function configure(harness, env = process.env) {
     },
     shutdown: async () => {},
   }
+  // An explicit request carrier replaces inherited context, even when empty.
+  const dsh = env.DSH_BARD_TRACEPARENT || env.DSH_BARD_INVOCATION
+  const incoming = headers ?? (dsh
+    ? { traceparent: env.DSH_BARD_TRACEPARENT, baggage: env.DSH_BARD_BAGGAGE }
+    : { traceparent: env.BARD_TRACEPARENT, baggage: env.BARD_BAGGAGE })
   return instrumentation(
     harness,
     exporter,
-    env.DSH_BARD_TRACEPARENT || env.BARD_TRACEPARENT,
+    incoming,
     journal(post),
-    env.DSH_BARD_TRACEPARENT ? [] : (env.BARD_SOURCE_CONTEXTS || '').split(',').filter(Boolean),
+    headers || dsh ? [] : (env.BARD_SOURCE_CONTEXTS || '').split(',').filter(Boolean),
   )
 }
 
@@ -61,11 +67,13 @@ export function instrumentation(harness, exporter, incoming, local, sources = []
   })
   const tracer = provider.getTracer('bard.discovery')
   const propagator = new W3CTraceContextPropagator()
-  const outer = propagator.extract(
+  const header = (key) => incoming?.get?.(key) ?? incoming?.[key]
+  const parentContext = propagator.extract(
     ROOT_CONTEXT,
-    { traceparent: incoming },
+    { traceparent: typeof incoming === 'string' ? incoming : header('traceparent') },
     defaultTextMapGetter,
   )
+  const outer = baggage.extract(parentContext, header('baggage'))
   const sessions = new Map()
   function emit(id, kind, parent, sequence = 0, links = []) {
     const span = tracer.startSpan(
@@ -76,6 +84,7 @@ export function instrumentation(harness, exporter, incoming, local, sources = []
           'gen_ai.conversation.id': id,
           'bard.harness': harness,
           'bard.sequence': sequence,
+          ...(kind === 'open' && baggage.disabled(parent) ? { 'bard.load_upstream': false } : {}),
         },
       },
       parent,
@@ -109,21 +118,30 @@ export function instrumentation(harness, exporter, incoming, local, sources = []
     }
     return sessions.get(id)
   }
-  function dispatch(id, call, shell = false) {
+  function dispatch(id, call, shell = false, options = {}) {
     const s = open(id)
     if (!s.pending.has(call)) {
       if (s.pending.size >= 256) s.pending.delete(s.pending.keys().next().value)
+      const branch = baggage.restrict(s.root, options.loadUpstream)
       const entry = shell
-        ? candidate(s.root, ++s.sequence)
-        : { context: emit(id, 'dispatch', s.root, ++s.sequence) }
+        ? candidate(branch, ++s.sequence)
+        : { context: emit(id, 'dispatch', branch, ++s.sequence) }
       s.pending.set(call, entry)
       if (entry.spanId) local?.note(entry)
     }
     return s.pending.get(call).context
   }
-  function shell(id, call) {
+  function inject(parent) {
     const carrier = {}
-    propagator.inject(dispatch(id, call, true), carrier, defaultTextMapSetter)
+    propagator.inject(parent, carrier, defaultTextMapSetter)
+    baggage.inject(parent, carrier)
+    return carrier
+  }
+  function headers(id, call, options) {
+    return inject(dispatch(id, call, false, options))
+  }
+  function shell(id, call, options) {
+    const carrier = inject(dispatch(id, call, true, options))
     const s = open(id)
     const parent = trace.getSpanContext(s.parent) || (s.linked && trace.getSpanContext(s.root))
     return {
@@ -132,13 +150,15 @@ export function instrumentation(harness, exporter, incoming, local, sources = []
       BARD_SESSION: '',
       DSH_BARD_TRACEPARENT: '',
       DSH_BARD_INVOCATION: '',
+      DSH_BARD_BAGGAGE: '',
+      BARD_BAGGAGE: carrier.baggage || '',
       BARD_TRACEPARENT: carrier.traceparent,
       BARD_INVOCATION: parent ? parent.traceId + '/' + parent.spanId : '',
     }
   }
-  function child(id, call, childID) {
+  function child(id, call, childID, options) {
     if (!id || !call || !childID || childID === id) return
-    const parent = dispatch(id, call)
+    const parent = dispatch(id, call, false, options)
     const old = sessions.get(childID)
     // Reusing a native session in a new round needs a fresh invocation.
     if (old && old.parent !== parent) sessions.delete(childID)
@@ -177,6 +197,7 @@ export function instrumentation(harness, exporter, incoming, local, sources = []
     publish,
     child,
     dispatch,
+    headers,
     shell,
     shellResult,
     receive,

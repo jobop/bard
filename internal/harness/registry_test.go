@@ -71,3 +71,19 @@ func TestCarrierUsesOneHop(t *testing.T) {
 		t.Fatal(parent, id)
 	}
 }
+
+func TestBaggageFollowsSelectedCarrier(t *testing.T) {
+	t.Setenv("BARD_BAGGAGE", "bard.load_upstream=false")
+	t.Setenv("BARD_TRACEPARENT", "outer")
+	t.Setenv("DSH_BARD_TRACEPARENT", "inner")
+	t.Setenv("DSH_BARD_INVOCATION", "")
+	t.Setenv("DSH_BARD_BAGGAGE", "")
+	if parent, _, bag := CallContext(); parent != "inner" || bag != "" {
+		t.Fatal(parent, bag)
+	}
+	t.Setenv("DSH_BARD_BAGGAGE", "bard.load_upstream=true")
+	t.Setenv("DSH_BARD_TRACEPARENT", "")
+	if parent, _, bag := CallContext(); parent != "outer" || bag != "bard.load_upstream=false" {
+		t.Fatal(parent, bag)
+	}
+}

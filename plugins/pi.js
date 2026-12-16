@@ -14,12 +14,14 @@ export function attachPi(pi, b) {
   on('tool_call', (e, ctx) => {
     if (e.toolName !== 'bash' || typeof e.input?.command !== 'string') return
     const env = b.shell(ctx.sessionManager.getSessionId(), e.toolCallId)
-    // Only SDK-generated hex identifiers are inserted into the shell.
+    // Never interpolate raw baggage or its metadata in a shell command.
+    const baggage = /^bard\.load_upstream=(true|false)$/.test(env.BARD_BAGGAGE) ? env.BARD_BAGGAGE : ''
     e.input.command =
-      'unset BARD_SOURCE_CONTEXTS BARD_SESSION DSH_BARD_TRACEPARENT DSH_BARD_INVOCATION; export BARD_TRACEPARENT=' +
+      'unset BARD_SOURCE_CONTEXTS BARD_SESSION DSH_BARD_TRACEPARENT DSH_BARD_INVOCATION DSH_BARD_BAGGAGE; export BARD_TRACEPARENT=' +
       env.BARD_TRACEPARENT +
       ' BARD_INVOCATION=' +
       env.BARD_INVOCATION +
+      ' BARD_BAGGAGE=' + baggage +
       '; ' +
       e.input.command
   })

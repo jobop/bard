@@ -1,7 +1,6 @@
 package daemon
 
 import (
-	"fmt"
 	"os"
 	"time"
 
@@ -115,30 +114,67 @@ func (l *library) refreshAuto(bindings []discovery.Binding) bool {
 	return changed
 }
 
-// Refresh a missed invocation once per short window, shared by concurrent readers.
-func (d *Daemon) current(q api.Query) (api.Graph, error) {
-	g, err := d.activation(q)
-	if err == nil {
-		out, e := upstream(g, q, d.lib.cfg.Node)
-		if e == nil || q.Invocation == "" {
-			return out, e
-		}
-	}
-	if q.Invocation == "" || d.control == nil {
-		return api.Graph{}, fmt.Errorf("topology not yet synchronized")
-	}
+// One registry refresh per second, shared by all cache misses. Never wait
+// on a slow registry while holding the miss lock.
+func (d *Daemon) refreshMiss() <-chan struct{} {
 	d.missMu.Lock()
-	if time.Since(d.lastMiss) > time.Second {
-		if d.syncMu.TryLock() {
-			d.syncLocked()
-			d.syncMu.Unlock()
+	defer d.missMu.Unlock()
+	if d.missDone != nil || time.Since(d.lastMiss) < time.Second || !d.syncMu.TryLock() {
+		return d.missDone
+	}
+	done := make(chan struct{})
+	d.lastMiss, d.missDone = time.Now(), done
+	go func() {
+		d.syncLocked()
+		d.syncMu.Unlock()
+		d.missMu.Lock()
+		close(done)
+		d.missDone = nil
+		d.missMu.Unlock()
+	}()
+	return done
+}
+
+func (d *Daemon) current(q api.Query) (api.Graph, error) {
+	read := func() (api.Graph, error) {
+		g, err := d.activation(q)
+		if err != nil {
+			return api.Graph{}, err
 		}
-		d.lastMiss = time.Now()
+		return upstream(g, q, d.lib.cfg.Node)
 	}
-	d.missMu.Unlock()
-	g, err = d.activation(q)
-	if err != nil {
-		return api.Graph{}, err
+	out, err := read()
+	if err == nil || q.Invocation == "" || d.control == nil {
+		return out, err
 	}
-	return upstream(g, q, d.lib.cfg.Node)
+
+	// A Pi or other harness can query before its caller has confirmed a
+	// cross-node shell dispatch. Only retry locally observed new activations.
+	recent := d.Discovery != nil && d.Discovery.RecentOpen(q.Invocation)
+	deadline := time.NewTimer(2500 * time.Millisecond)
+	defer deadline.Stop()
+	for {
+		if done := d.refreshMiss(); done != nil {
+			select {
+			case <-done:
+			case <-deadline.C:
+				return read()
+			}
+		}
+		out, err = read()
+		if err == nil || !recent {
+			return out, err
+		}
+		d.mu.Lock()
+		failed := d.failed
+		d.mu.Unlock()
+		if failed {
+			return out, err
+		}
+		select {
+		case <-deadline.C:
+			return read()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
 }

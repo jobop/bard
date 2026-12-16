@@ -82,3 +82,14 @@ func TestIsolatedGraph(t *testing.T) {
 		}
 	}
 }
+
+func TestTopologyFilterCannotChangeReadPolicy(t *testing.T) {
+	g := api.Graph{Sessions: map[string]api.Meta{"b/y": {}}, Calls: map[string]api.Invocation{
+		"call": {Callee: "b/y", UpstreamDisabled: true},
+	}}
+	v := project(g)
+	v.Calls["call"] = api.Invocation{Callee: "b/y"}
+	if _, err := v.apply(g); err == nil {
+		t.Fatal("accepted a policy change")
+	}
+}

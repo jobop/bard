@@ -13,7 +13,7 @@ func joinSources(g *api.Graph, events map[string]api.Observation) {
 		if e.Kind != "open" || len(e.Sources) == 0 {
 			continue
 		}
-		c := api.Invocation{Callee: e.Session}
+		c := api.Invocation{Callee: e.Session, UpstreamDisabled: e.UpstreamDisabled}
 		if e.Parent != "" {
 			key = e.Trace + "/" + e.Parent
 			c = g.Calls[key]
