@@ -2,6 +2,16 @@
 
 下文以原有 mTLS 部署为例。[本机模式和可信网络模式](08-trusted.md)使用不同的接入方式。
 
+Daemon 可以[直连 S3 或配置 HTTP 服务](reference.zh-CN.md#daemon-外部存储)。两种方式都由 Daemon 负责上传、下载和版本校验。Server 只接收元数据与调用证据。
+
+## S3 直连
+
+发布端和消费端使用本地配置的 S3 客户端。目录中的位置指纹为 `s3:` 加 SHA-256，输入依次为小写布尔值 insecure、小写 endpoint 和 bucket，字段之间以一个 NUL 字节分隔。目录不下发 S3 凭证或可跳转的 URL。
+
+对象格式与独立 Archive 的 S3 后端一致。每个对象包含 session、meta 和 Base64 编码的 data。对象键为 `bard/v1/TOPIC/NODE/ALIAS.json`，无认证模式使用 `bard/none/v1/` 前缀。上传时按单个对象覆盖正文和读者列表。缓存命中可用 HEAD 获取 Bard-Policy 用户元数据，缺少可解析策略时执行 GET。读取时核对过期时间、读者和 SHA-256。S3 自身的 ETag 不作为正文版本。
+
+## HTTP 服务
+
 Daemon 与归档服务采用相同的 HTTPS GET。只有归档服务接受 PUT。所有请求使用 TLS 1.3 双向认证，证书名分别为 NODE.TOPIC.bard 和 archive.TOPIC.bard。archive 为保留节点名。消费端只接受本地允许的归档地址。Server 只接收目录元数据。
 
 ## PUT /v2/sessions/NODE/ALIAS
@@ -18,7 +28,7 @@ Daemon 与归档服务采用相同的 HTTPS GET。只有归档服务接受 PUT�
 
 ## GET /v2/sessions/NODE/ALIAS?version=HASH
 
-服务端复核证书、所属 Topic 和 readers。版本不符返回 409。成功返回 200、带双引号的 ETag、Content-Length 和二进制文件。消费端校验已有缓存后可发送 If-None-Match，源端鉴权通过且版本匹配才返回 304。错误包括 400 格式错误、403 拒绝、404 无归档、502 存储失败。旧版分页端点已移除。
+服务端复核证书、所属 Topic 和 readers。版本不符返回 409。成功返回 200、带双引号的 ETag、Content-Length 和二进制文件。消费端校验已有缓存后可发送 If-None-Match，源端鉴权通过且版本匹配才返回 304。错误包括 400 格式错误、403 拒绝、404 无归档、410 已过期、422 对象损坏、502 存储失败。旧版分页端点已移除。
 
 下载写入本机私有目录中的临时文件。大小和摘要验证成功后才原子重命名。普通读取按 Topic、本机节点和 Session ID 确定可覆盖的 .snapshot 路径。显式指定 `--version HASH` 时，消费端按摘要分配独立路径，后续读取其他摘要不会覆盖它。单个 Daemon 串行处理同一会话的读取。拓扑刷新不触发正文下载。校验失败保留已有文件。已登记归档遇到连接错误、404 或 5xx 时，可回退到目录提供的同版本在线副本，源端复核权限。拒绝访问、过期或校验错误不回退。新发布的副本带有绝对截止时间，详见[保留策略](reference.zh-CN.md)。
 
@@ -48,7 +58,7 @@ Server 配置 archives（Topic 到 host:port 的映射），单机模式配置 c
 {"type":"memory"}
 ```
 
-内存仅适合调试。服务重启丢失正文，目录条目可能仍存在，读取返回 404。没有自动淘汰。
+内存仅适合调试。服务重启丢失正文，目录条目可能仍存在，读取返回 404。过期记录会自动回收。
 
 ```json
 {"type":"s3","endpoint":"s3.us-east-1.amazonaws.com","region":"us-east-1","bucket":"my-private-bucket"}

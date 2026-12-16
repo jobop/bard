@@ -4,14 +4,14 @@
 
 ## Choose what survives a restart
 
-The Server tracks session metadata and calls. Archive stores uploaded session snapshots. These are independent choices. Even with MySQL, a temporary sandbox must upload its sessions before it exits if another agent will need them.
+The Server tracks session metadata and calls. Daemons can [store snapshots in S3 or use an HTTP service](#daemon-external-storage). These are independent choices. Even with MySQL, a temporary sandbox must upload its sessions before it exits if another agent will need them.
 
 | Deployment | Directory | Session content |
 | --- | --- | --- |
 | Local development | In-memory directory inside `bard daemon` | Native harness files or database |
 | Long-running hosts | One in-memory Server | Direct reads from the source daemon |
-| Temporary sandboxes | One Server with a local `catalog`, or MySQL | Upload to Archive before teardown. Choose S3 for persistence |
-| Replicated directory | Servers share a writable MySQL endpoint | Source reads and Archive can coexist |
+| Temporary sandboxes | One Server with a local `catalog`, or MySQL | Upload to S3 or a durable HTTP archive before teardown |
+| Replicated directory | Servers share a writable MySQL endpoint | Live and archived reads can coexist |
 
 A single Server needs no database. Online daemons register again after a restart. A local `catalog` preserves archive references and their recorded call evidence, excluding transient live state. OpenCode's SQLite database is a source for the daemon.
 
@@ -226,7 +226,52 @@ Give each Server a private persistent `mysql.stateDir` (default `.bard-registry`
 
 Networked daemons store their subscription in `.topology.db` beside the socket, with `.topology` for legacy responses. Restart with matching identity, certificates, sources, filters and addresses to recover an unexpired stale view. Session bodies remain at their sources.
 
-## Store sessions in S3-compatible storage
+## Daemon external storage
+
+Choose one `storage` backend in each publishing and consuming daemon's JSON configuration. Omitting storage keeps live peer reads available. Use `bard upload` or enable `autoArchive` on selected sources. Agents continue to use `bard upstream` and `bard fetch`.
+
+| Backend | Server topic policy | Session data path |
+| --- | --- | --- |
+| Direct S3 | `"archives":{"demo":"s3"}` | Daemons read and write objects directly. No Archive process is required. |
+| HTTP archive | `"archives":{"demo":"archive.internal:7401"}` | Daemons call `bard archive` or a service implementing the [Bard v2 protocol](02-transfer.md). |
+
+The server keeps directory metadata and call evidence only. Set `"catalog":"/var/lib/bard/catalog.json"` on a single server and make the directory writable. Replicas use MySQL. Select one backend per topic. Upgrade the server before both daemons. Switching policies requires republishing archive references and does not migrate objects.
+
+### Direct S3
+
+Merge these fields into both daemon configurations. Replace the bucket, region and endpoint. Use the same private bucket and endpoint on both sides. Supply a hostname and optional port. HTTPS is the default. Only loopback IPs with a port allow `insecure: true`.
+
+```json
+{
+  "topic": "demo",
+  "storage": {
+    "type": "s3",
+    "endpoint": "s3.us-east-1.amazonaws.com",
+    "region": "us-east-1",
+    "bucket": "my-private-bard-bucket"
+  }
+}
+```
+
+Provide `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and optionally `AWS_SESSION_TOKEN` only to daemons accessing the bucket. The server and agents need no S3 credentials. The directory reports `retrieval` as `s3` and `address` as a location fingerprint. The daemon connects only to its local endpoint and rejects a fingerprint mismatch.
+
+- Grant publishers `s3:PutObject` and `s3:GetObject` on their own prefix, such as `bard/v1/demo/alice/*`. Consumers need `s3:GetObject` only on permitted objects. Unauthenticated deployments use the separate `bard/none/v1/` prefix.
+- **Bucket permissions govern direct access by credential holders.** Bard checks directory visibility, object readers and expiration. Scope IAM grants carefully because raw credentials can bypass Bard. Choose HTTP for centralized reader enforcement. Configure bucket lifecycle rules, including noncurrent versions on versioned buckets.
+- Each session overwrites one object. Cache hits use HEAD to recheck the digest, readers and expiration. Legacy objects and large reader lists require GET. Run `bard finalize` before destroying a sandbox. Direct mode reads the full object back and verifies its contents.
+
+### Compatible HTTP service
+
+```json
+{
+  "topic": "demo",
+  "storage": {"type": "http", "endpoint": "archive.internal:7401"}
+}
+```
+
+The legacy `"archive":"archive.internal:7401"` setting still works. Use only one form. Implement `PUT /v2/sessions/NODE/ALIAS`, versioned GET and conditional GET. Use a host and port without a scheme or path. The default is mTLS with the certificate identity `archive.demo.bard`. Plain HTTP requires `auth.mode=none` on a trusted isolated network.
+
+### S3 behind the standalone Archive service
+
 
 Create a private bucket. Only Archive needs `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and optionally `AWS_SESSION_TOKEN`. For the mTLS topic below grant GetObject and PutObject on `bard/v1/demo/*`. Adapt the bucket, region, endpoint and certificate paths in this complete `archive.json` example.
 
@@ -262,7 +307,7 @@ Merge this fragment into the publishing daemon's mTLS configuration. When a plug
 
 ```json
 {
-  "archive": "archive.internal:7401",
+  "storage": {"type":"http", "endpoint":"archive.internal:7401"},
   "otlpListen": "127.0.0.1:4318",
   "autoPublish": {
     "pi": {
@@ -367,7 +412,7 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 
 Use actual invocation keys from `bard topology`. Repeat `--call` for every required invocation or use `--snapshot-only` for an independent snapshot. The default timeout is 45 seconds. Keep the sandbox on failure and check sync, size policy and archive health.
 
-`finalize` reads and publishes the latest snapshot. The server reconstructs the requested invocations and their known upstreams from archived evidence alone. The daemon verifies the digest via conditional GET and checks the source again. Require exit code 0 and `confirmed: true`. Unobserved events cannot be verified. Finalize each required session separately. In-memory storage still loses data on restart.
+`finalize` reads and publishes the latest snapshot. The server reconstructs the requested invocations and their known upstreams from archived evidence alone. The daemon verifies the digest via HTTP conditional GET or full S3 read-back and checks the source again. Require exit code 0 and `confirmed: true`. Unobserved events cannot be verified. Finalize each required session separately. In-memory storage still loses data on restart.
 
 Check the upload exit code, confirm `retrieval` is `http`, compare the directory's `version` with the upload result and verify the required calls are present. On an authorized consumer, run `bard fetch NODE/ALIAS` and inspect the returned file. Use a fresh cache and confirm `cached` is `false` when testing remote storage. Only the latest successful snapshot is served for an ID. Revocation cannot recall downloaded copies.
 

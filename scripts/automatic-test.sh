@@ -14,6 +14,10 @@ cd "$tmp"
 sh "$root/scripts/demo.sh"
 cd .demo
 for f in server.json alice.json bob.json archive.json; do sed 's/:1740/:2140/g' "$f" >"$f.new"; mv "$f.new" "$f"; done
+method=http
+if [ "${1:-}" = "--direct-s3" ]; then
+  . "$root/scripts/direct-s3-fixture.sh"
+fi
 mkdir -p source/fix target
 echo '{"type":"session","version":4,"id":"fix"}' >source/fix/session.v4.jsonl
 cat dsh.jsonl >>source/fix/session.v4.jsonl
@@ -30,13 +34,16 @@ poll(){
  ../bard topology
  exit 1
 }
-../bard archive archive.json & store=$!;pids="$store"
+store=""
+if [ "$method" = http ]; then
+  ../bard archive archive.json & store=$!;pids="$store"
+fi
 ../bard server server.json & server=$!;pids="$pids $server"
 ../bard --socket alice.sock daemon a.cfg --metadata project=demo & alice=$!;pids="$pids $alice"
 ../bard daemon b.cfg & bob=$!;pids="$pids $bob"
 poll '(.sessions|length)==0'
 node "$root/plugins/fixture.js" 21431 21432
-ready='(.calls|length)==1 and ([.sessions[] |select(.retrieval=="http")]|length)==2'
+ready="(.calls|length)==1 and ([.sessions[] |select(.retrieval==\"$method\")]|length)==2"
 poll "$ready"
 # Check archive-only recovery, not the registry's private catalog format.
 call=$(../bard topology | jq -er '.calls |to_entries[]|select(.value.callee|startswith("bob/"))|.key')

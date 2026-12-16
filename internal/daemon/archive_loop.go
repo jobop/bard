@@ -1,9 +1,9 @@
 package daemon
 
 import (
+	"context"
 	"encoding/json"
 	"log"
-
 	"time"
 
 	"github.com/jobop/bard/internal/api"
@@ -74,7 +74,7 @@ func (d *Daemon) archivePass(states map[string]*archiveState) {
 			continue
 		}
 		d.uploadMu.Lock()
-		pub, err := d.uploadLocked(id, s.confirmed)
+		pub, err := d.uploadLocked(context.Background(), id, s.confirmed)
 		d.uploadMu.Unlock()
 		if err != nil {
 			s.retry = time.Now().Add(15 * time.Second)

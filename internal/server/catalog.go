@@ -64,12 +64,24 @@ func save(path string, rows map[string]archived) error {
 	}
 	return os.Rename(f.Name(), path)
 }
+
+// A topic pins its HTTP service or opts into locally configured S3 clients.
+// The registry never resolves an object endpoint or handles cloud credentials.
+func (s *Registry) acceptsArchive(topic string, m api.Meta) bool {
+	target := s.cfg.Archives[topic]
+	if target == "s3" {
+		digest, ok := strings.CutPrefix(m.Address, "s3:")
+		return m.Retrieval == "s3" && ok && api.Version.MatchString(digest)
+	}
+	return target != "" && (m.Retrieval == "" || m.Retrieval == "http") && m.Address == target
+}
+
 func (s *Registry) publish(w http.ResponseWriter, r *http.Request, n, t string) {
 	var p api.Publication
 	if !api.Decode(w, r, &p) {
 		return
 	}
-	if s.cfg.Archives[t] == "" || p.Meta.Address != s.cfg.Archives[t] || !api.ValidID(p.Session) || !strings.HasPrefix(p.Session, n+"/") || !p.Meta.Valid() {
+	if !s.acceptsArchive(t, p.Meta) || !api.ValidID(p.Session) || !strings.HasPrefix(p.Session, n+"/") || !p.Meta.Valid() {
 		http.Error(w, "invalid publication", 400)
 		return
 	}
@@ -88,7 +100,9 @@ func (s *Registry) publish(w http.ResponseWriter, r *http.Request, n, t string) 
 		return
 	}
 	p.Meta.LiveAddress = ""
-	p.Meta.Retrieval = "http"
+	if p.Meta.Retrieval == "" {
+		p.Meta.Retrieval = "http"
+	}
 	record, valid := s.retain(p, n, t)
 	if !valid {
 		http.Error(w, "invalid archive evidence", 400)
@@ -146,7 +160,7 @@ func (s *Registry) archives(g *api.Graph, n, t string, events *[]api.Observation
 		id, record := row.id, row.record
 		m := record.Meta
 		owner, _, _ := strings.Cut(id, "/")
-		if !s.accepts(owner, t) || m.Address != s.cfg.Archives[t] {
+		if !s.accepts(owner, t) || !s.acceptsArchive(t, m) {
 			continue
 		}
 		if m.Expired(now) {

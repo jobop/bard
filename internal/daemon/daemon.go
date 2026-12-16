@@ -3,10 +3,6 @@ package daemon
 import (
 	"crypto/tls"
 	"fmt"
-	"github.com/jobop/bard/internal/api"
-	"github.com/jobop/bard/internal/discovery"
-	"github.com/jobop/bard/internal/extension"
-	"github.com/jobop/bard/internal/identity"
 	"log"
 	"net/http"
 	"net/url"
@@ -14,9 +10,16 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/archive"
+	"github.com/jobop/bard/internal/discovery"
+	"github.com/jobop/bard/internal/extension"
+	"github.com/jobop/bard/internal/identity"
 )
 
 type Daemon struct {
+	objects                     *archive.Service
 	acknowledged                api.Registration // Owned by the single reporting loop.
 	topologyPath, topologyScope string
 	retention                   atomic.Int64
@@ -56,6 +59,10 @@ func New(c api.Config, t *tls.Config) (*Daemon, error) {
 	if c.CacheMaxBytes < 0 || c.CacheMaxFiles < 0 || c.CacheIdleSeconds < 0 || c.CacheIdleSeconds > 31536000 {
 		return nil, fmt.Errorf("invalid cache limits")
 	}
+	objects, err := configureStorage(&c)
+	if err != nil {
+		return nil, err
+	}
 	reports, err := extension.NewReports(c)
 	if err != nil {
 		return nil, fmt.Errorf("reportPlugins: %w", err)
@@ -68,7 +75,7 @@ func New(c api.Config, t *tls.Config) (*Daemon, error) {
 	if interval <= 0 {
 		interval = 15 * time.Second
 	}
-	return &Daemon{reports: reports, post: post, Discovery: discovery.New(c), interval: interval, lib: library{cfg: c, items: map[string]*snapshot{}}, control: identity.ClientFor(c, t, "registry"), tls: t}, nil
+	return &Daemon{objects: objects, reports: reports, post: post, Discovery: discovery.New(c), interval: interval, lib: library{cfg: c, items: map[string]*snapshot{}}, control: identity.ClientFor(c, t, "registry"), tls: t}, nil
 }
 
 // Prepare a detached report. Re-registration and publication use the same rules.
@@ -454,7 +461,7 @@ func (d *Daemon) prunePeers(g api.Graph) {
 				if !m.Readable {
 					continue
 				}
-				if m.Retrieval == "http" {
+				if m.Retrieval == "http" || m.Retrieval == "s3" {
 					if m.LiveAddress != "" {
 						owner, _, _ := strings.Cut(id, "/")
 						live[owner] = true

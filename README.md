@@ -102,7 +102,7 @@ bard topology
 ![The directory tracks metadata. Session files move directly between daemons or via an optional archive.](book/en/assets/architecture.png)
 
 - **Discover by invocation.** Plugins report OpenTelemetry events. If A receives B’s result before dispatching C, B becomes a candidate for C. Simply starting B first is insufficient.
-- **Fetch on demand.** The daemon caches directory metadata and retrieves a selected snapshot directly from its source or archive. A matching hash allows reuse. Session bodies bypass the directory server.
+- **Fetch on demand.** The daemon caches directory metadata and retrieves a selected snapshot from its source, [S3 or a compatible HTTP service](docs/reference.md#daemon-external-storage). A matching hash allows reuse. Session bodies bypass the directory server.
 - **Keep control separate.** Historical instructions are evidence. The current agent still needs authority to act. The receiving harness determines which excerpts enter the context window.
 
 > [!IMPORTANT]

@@ -2,10 +2,10 @@ package daemon
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
-	"github.com/jobop/bard/internal/api"
-	"github.com/jobop/bard/internal/identity"
 	"io"
 	"net/http"
 	"os"
@@ -14,6 +14,9 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/identity"
 )
 
 type File struct {
@@ -81,8 +84,8 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 		if q.Version != "" && q.Version != m.Version {
 			return out, fmt.Errorf("stale version")
 		}
-		if m.Retrieval == "http" {
-			if m.Address == "" || m.Address != c.Archive {
+		if m.Retrieval == "http" || m.Retrieval == "s3" {
+			if m.Retrieval != d.archiveMethod() || m.Address == "" || m.Address != c.Archive {
 				return out, fmt.Errorf("untrusted archive endpoint")
 			}
 			owner = "archive"
@@ -147,61 +150,23 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 		}
 		body = bytes.NewReader(local.data)
 	} else {
-		tag := strconv.Quote(m.Version)
-		get := func(peer, addr string, timeout time.Duration) (*http.Response, error) {
-			cl, ok := d.peers.Load(peer)
-			if !ok {
-				cl, _ = d.peers.LoadOrStore(peer, identity.ClientFor(c, d.tls, peer+"."+c.Topic))
-			}
-			req, err := http.NewRequest("GET", c.Auth.Scheme()+addr+api.Files+q.Session+"?version="+m.Version, nil)
-			if err != nil {
-				return nil, err
-			}
-			if out.Cached || reuse != nil {
-				req.Header.Set("If-None-Match", tag)
-			}
-			client := *cl.(*http.Client)
-			client.Timeout = timeout
-			return client.Do(req)
-		}
-		fallback := m.Retrieval == "http" && m.LiveAddress != ""
-		wait := 8 * time.Second
-		if fallback {
-			wait = 3 * time.Second
-		}
-		resp, err := get(owner, m.Address, wait)
-		// Never retry a denial, an expired snapshot, a digest mismatch or a conflict.
-		if fallback && (err != nil || resp.StatusCode >= 500 || resp.StatusCode == http.StatusNotFound) {
-			if resp != nil {
-				resp.Body.Close()
-			}
-			peer, _, _ := strings.Cut(q.Session, "/")
-			resp, err = get(peer, m.LiveAddress, 5*time.Second)
-		}
+		reader, err := d.download(owner, q.Session, m, out.Cached || reuse != nil)
 		if err != nil {
 			return File{}, err
 		}
-		defer resp.Body.Close()
-		if resp.StatusCode == 304 && resp.Header.Get("ETag") == tag {
+		if reader == nil {
 			if out.Cached {
 				return touch()
 			}
-			if reuse != nil {
-				out.Size, e = d.saveCache(out.Path, m, reuse)
-				out.Cached = e == nil
-				return out, e
+			if reuse == nil {
+				return File{}, fmt.Errorf("unexpected cache confirmation")
 			}
+			out.Size, e = d.saveCache(out.Path, m, reuse)
+			out.Cached = e == nil
+			return out, e
 		}
-		if resp.StatusCode == http.StatusConflict {
-			return File{}, fmt.Errorf("stale version: wait for topology refresh and retry")
-		}
-		if resp.StatusCode != 200 {
-			return File{}, fmt.Errorf("fetch failed: %s", resp.Status)
-		}
-		if resp.Header.Get("ETag") != tag {
-			return File{}, fmt.Errorf("unexpected snapshot version")
-		}
-		body = resp.Body
+		defer reader.Close()
+		body = reader
 	}
 	out.Cached = false
 	out.Size, e = d.saveCache(out.Path, m, body)
@@ -278,4 +243,73 @@ func (d *Daemon) cacheDeadline(path string, m api.Meta) error {
 		return nil
 	}
 	return os.Chtimes(path, now, at)
+}
+
+// A nil reader confirms a previously verified cache entry. Only transport
+// failures and missing objects allow a retry against the matching live copy.
+func (d *Daemon) download(peer, id string, m api.Meta, cached bool) (io.ReadCloser, error) {
+	fallback := m.LiveAddress != "" && (m.Retrieval == "http" || m.Retrieval == "s3")
+	wait := 8 * time.Second
+	if fallback {
+		wait = 3 * time.Second
+	}
+	if m.Retrieval == "s3" {
+		data, err := d.readObject(context.Background(), id, m.Version, cached, wait)
+		if err == nil {
+			if data == nil {
+				return nil, nil
+			}
+			return io.NopCloser(bytes.NewReader(data)), nil
+		}
+		var status *api.HTTPError
+		if !fallback || !errors.As(err, &status) || status.Status != 404 && status.Status < 500 {
+			return nil, err
+		}
+		peer, _, _ = strings.Cut(id, "/")
+		m.Address = m.LiveAddress
+		wait, fallback = 5*time.Second, false
+	}
+	c := d.lib.cfg
+	tag := strconv.Quote(m.Version)
+	get := func(peer, addr string, timeout time.Duration) (*http.Response, error) {
+		cl, ok := d.peers.Load(peer)
+		if !ok {
+			cl, _ = d.peers.LoadOrStore(peer, identity.ClientFor(c, d.tls, peer+"."+c.Topic))
+		}
+		req, err := http.NewRequest("GET", c.Auth.Scheme()+addr+api.Files+id+"?version="+m.Version, nil)
+		if err != nil {
+			return nil, err
+		}
+		if cached {
+			req.Header.Set("If-None-Match", tag)
+		}
+		client := *cl.(*http.Client)
+		client.Timeout = timeout
+		return client.Do(req)
+	}
+	resp, err := get(peer, m.Address, wait)
+	if fallback && (err != nil || resp.StatusCode >= 500 || resp.StatusCode == http.StatusNotFound) {
+		if resp != nil {
+			resp.Body.Close()
+		}
+		peer, _, _ = strings.Cut(id, "/")
+		resp, err = get(peer, m.LiveAddress, 5*time.Second)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode == 200 && resp.Header.Get("ETag") == tag {
+		return resp.Body, nil
+	}
+	resp.Body.Close()
+	if resp.StatusCode == 304 && cached && resp.Header.Get("ETag") == tag {
+		return nil, nil
+	}
+	if resp.StatusCode == 409 {
+		return nil, fmt.Errorf("stale version: wait for topology refresh and retry")
+	}
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("fetch failed: %s", resp.Status)
+	}
+	return nil, fmt.Errorf("unexpected snapshot version")
 }

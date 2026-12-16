@@ -4,14 +4,14 @@
 
 ## 先决定哪些数据需要保留
 
-Server 管理会话目录和调用关系，Archive 保存上传的 Session 快照。两种存储可以分别选择。给 Server 接上 MySQL 后，沙箱销毁前仍要上传需要保留的正文。
+Server 管理会话目录和调用关系，Daemon 可将 Session 快照[直接写入 S3 或交给 HTTP 服务](#daemon-外部存储)。两种存储可以分别选择。给 Server 接上 MySQL 后，沙箱销毁前仍要上传需要保留的正文。
 
 | 需求 | 目录 | Session 正文 |
 | --- | --- | --- |
 | 同一台机器临时协作 | `bard daemon` 内置内存目录 | Harness 原生文件或数据库 |
 | 多台常驻机器 | 单个 Server 的内存目录 | 消费端直接从源 Daemon 读取 |
-| 沙箱退出后仍能接手 | 单个 Server 配置 `catalog`，或用 MySQL | 退出前上传到 Archive，持久化选 S3 |
-| 多副本目录与故障切换 | 多个 Server 共享同一个 MySQL 可写入口 | 按需组合源节点直读与 Archive |
+| 沙箱退出后仍能接手 | 单个 Server 配置 `catalog`，或用 MySQL | 退出前直传 S3 或上传到持久化 HTTP 归档服务 |
+| 多副本目录与故障切换 | 多个 Server 共享同一个 MySQL 可写入口 | 按需组合源节点直读与归档读取 |
 
 单 Server 默认无需数据库。重启后在线 Daemon 会重新注册。只有归档引用和随归档保存的调用证据写入本地 `catalog`，它不保存全部在线状态。OpenCode 使用的 SQLite 是会话来源，无需给 Bard Server 安装 SQLite。
 
@@ -205,7 +205,7 @@ bard daemon --server 127.0.0.1:8080 --archive 127.0.0.1:8081 \
 ## 多副本 Server 接入 MySQL
 
 1. 准备 MySQL 8 数据库 `bard`。在仓库根目录用管理员账号执行 `mysql bard < deploy/mysql.sql`。默认配置下应用账号只需对 `bard_clusters` 和 `bard_directory` 拥有 SELECT、INSERT、UPDATE 权限。
-2. 复制[完整 Server 配置](../deploy/server.json.example)，调整证书、节点与 Topic。没有归档服务时移除 `archives`。启用 `mysql` 时移除 `catalog`。以下是 Server 配置中的字段。
+2. 复制[完整 Server 配置](../deploy/server.json.example)，调整证书、节点与 Topic。不使用外部存储时移除 `archives`。启用 `mysql` 时移除 `catalog`。以下是 Server 配置中的字段。
 3. 为每个 Server 进程注入 `BARD_MYSQL_PASSWORD`，再执行 `bard server /etc/bard/server.json`。多个副本使用同一个写入口、集群名和策略。修改策略时递增 `generation`，按[集群指南](04-cluster.md)滚动更新。
 
 ```json
@@ -230,7 +230,52 @@ bard daemon --server 127.0.0.1:8080 --archive 127.0.0.1:8081 \
 
 跨机 Daemon 用 `.topology.db` 保存订阅目录，兼容模式使用 `.topology` 文件。身份、证书、来源、过滤配置和服务地址匹配时，重启可使用未过期视图。原始会话仍在来源端。
 
-## 把 Session 存到 S3 兼容对象存储
+## Daemon 外部存储
+
+发布端和消费端各自在 Daemon JSON 中选择一种 `storage`。不配置时仍可从在线源节点读取。配置存储后，手动执行 `bard upload`，或在需要归档的来源上开启 `autoArchive`。Agent 沿用 `bard upstream` 和 `bard fetch`。
+
+| 方式 | Server 的 Topic 策略 | 正文传输路径 |
+| --- | --- | --- |
+| S3 直连 | `"archives":{"demo":"s3"}` | Daemon 直接上传和下载对象，无须启动 Archive |
+| HTTP 归档 | `"archives":{"demo":"archive.internal:7401"}` | Daemon 调用符合 [Bard v2 协议](02-transfer.md) 的自建服务或 `bard archive` |
+
+Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `"catalog":"/var/lib/bard/catalog.json"` 并确保目录可写。集群使用 MySQL。每个 Topic 选择一种方式。先升级 Server 再升级两端 Daemon。切换策略后需重新登记归档，旧对象不会自动迁移。
+
+### 直连 S3
+
+将下面的字段合入两端 Daemon 的配置，替换桶名、区域和地址。两端使用相同的私有桶和端点。端点只填主机名和可选端口，默认 HTTPS。仅回环 IP 加端口可设置 `insecure: true`。
+
+```json
+{
+  "topic": "demo",
+  "storage": {
+    "type": "s3",
+    "endpoint": "s3.us-east-1.amazonaws.com",
+    "region": "us-east-1",
+    "bucket": "my-private-bard-bucket"
+  }
+}
+```
+
+只给需要访问桶的 Daemon 注入 `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` 和可选的 `AWS_SESSION_TOKEN`。Server 和 Agent 不需要桶凭证。目录的 `retrieval` 为 `s3`，`address` 为存储位置的指纹。Daemon 只连接本地配置的端点，指纹不匹配时拒绝读取。
+
+- 发布端对自己的前缀授予 `s3:PutObject` 和 `s3:GetObject`，例如 `bard/v1/demo/alice/*`。消费端只需对获准读取的对象授予 `s3:GetObject`。无认证模式使用独立前缀 `bard/none/v1/`。
+- **桶权限决定持有凭证的人能直接访问哪些数据。** Bard 会复核目录权限、对象读者和过期时间。原始桶凭证可绕过 Bard，请限制 IAM 权限。需要集中执行读者策略时选择 HTTP 归档。按保留策略配置桶生命周期，启用版本控制的桶也要清理非当前版本。
+- 每个 Session 覆盖同一个对象。缓存命中时，Daemon 通过 HEAD 核对摘要、读者和过期时间。旧对象或读者列表过长时回退到 GET。销毁沙箱前执行 `bard finalize`，直连模式会完整回读并校验内容。
+
+### 使用兼容 HTTP 服务
+
+```json
+{
+  "topic": "demo",
+  "storage": {"type": "http", "endpoint": "archive.internal:7401"}
+}
+```
+
+旧写法 `"archive":"archive.internal:7401"` 仍然有效。两种写法任选其一。HTTP 服务须支持 `PUT /v2/sessions/NODE/ALIAS`、带版本的 GET 和条件 GET。默认使用双向 TLS，证书名称为 `archive.demo.bard`。不要在 endpoint 里写协议或路径。只有可信隔离网络的 `auth.mode=none` 使用明文 HTTP。
+
+### 通过独立 Archive 连接 S3
+
 
 先创建私有桶。只给 Archive 进程提供 `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` 和可选的 `AWS_SESSION_TOKEN`。双向 TLS 模式下，对 `bard/v1/demo/*` 授予 GetObject 和 PutObject 即可。以下是完整的 `archive.json` 示例，使用 Topic `demo`。替换桶名、区域、服务地址和证书路径。
 
@@ -266,7 +311,7 @@ JSON 配置默认启用双向 TLS。证书身份分别为 `registry.bard`、`arc
 
 ```json
 {
-  "archive": "archive.internal:7401",
+  "storage": {"type":"http", "endpoint":"archive.internal:7401"},
   "otlpListen": "127.0.0.1:4318",
   "autoPublish": {
     "pi": {
@@ -371,7 +416,7 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 
 从 `bard topology` 的 calls 中选择接续依赖的实际调用键。可以重复传入 `--call`。如只需正文，用 `--snapshot-only` 替代所有 `--call`。默认超时 45 秒。超时或失败时保留沙箱，检查目录同步、上传限制和归档状态。
 
-`finalize` 重新读取本地快照，上传并登记，再由 Server 仅用归档记录重建指定调用及当前已知的上游。最后 Daemon 对归档执行条件 GET 核对摘要，并检查源内容是否变化。只有退出码为 0 且 `confirmed` 为 true 才表示本次核对成功。未观测到的事件无法核对。对每份必需的上游正文分别执行。内存归档重启后仍会丢失数据。
+`finalize` 重新读取本地快照，上传并登记，再由 Server 仅用归档记录重建指定调用及当前已知的上游。最后 Daemon 通过 HTTP 条件 GET 或 S3 完整回读核对摘要，并检查源内容是否变化。只有退出码为 0 且 `confirmed` 为 true 才表示本次核对成功。未观测到的事件无法核对。对每份必需的上游正文分别执行。内存归档重启后仍会丢失数据。
 
 确认上传成功，目录里该会话的 `retrieval` 为 `http`，`version` 与上传结果匹配，接续依赖的调用关系也已登记。在授权消费端执行 `bard fetch NODE/ALIAS`，核对返回路径中的内容。验证外部存储时使用空缓存，检查 `cached` 为 `false`。同一标识只提供最近一次成功上传的快照。归档也无法追回已被下载的材料。
 

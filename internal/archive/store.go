@@ -15,11 +15,13 @@ import (
 	"github.com/jobop/bard/internal/api"
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
+	"github.com/minio/minio-go/v7/pkg/s3utils"
 )
 
 const maxBody = 96 << 20
 
 var quotaExceeded = errors.New("memory archive quota exceeded")
+var oversized = errors.New("object exceeds limit")
 var missing = errors.New("missing snapshot")
 
 type Store interface {
@@ -85,7 +87,7 @@ func (s objectStore) Get(ctx context.Context, key string) ([]byte, error) {
 		return nil, missing
 	}
 	if len(data) > maxBody {
-		return nil, errors.New("object exceeds limit")
+		return nil, oversized
 	}
 	return data, err
 }
@@ -100,6 +102,9 @@ func Open(c api.Storage) (Store, error) {
 		if c.MaxBytes != 0 || c.MaxSessions != 0 {
 			return nil, errors.New("configure S3 quotas on the bucket, not the memory store")
 		}
+		if c.Endpoint == "" || s3utils.CheckValidBucketName(c.Bucket) != nil {
+			return nil, errors.New("invalid or missing S3 bucket or endpoint")
+		}
 		if c.Insecure {
 			host, _, _ := net.SplitHostPort(c.Endpoint)
 			if !net.ParseIP(host).IsLoopback() {
@@ -107,8 +112,8 @@ func Open(c api.Storage) (Store, error) {
 			}
 		}
 		key, secret := os.Getenv("AWS_ACCESS_KEY_ID"), os.Getenv("AWS_SECRET_ACCESS_KEY")
-		if key == "" || secret == "" || c.Bucket == "" {
-			return nil, errors.New("missing S3 credentials or bucket")
+		if key == "" || secret == "" {
+			return nil, errors.New("missing S3 credentials")
 		}
 		cl, err := minio.New(c.Endpoint, &minio.Options{Region: c.Region, Secure: !c.Insecure, Creds: credentials.NewStaticV4(key, secret, os.Getenv("AWS_SESSION_TOKEN"))})
 		if err != nil {

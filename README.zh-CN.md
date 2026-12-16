@@ -102,7 +102,7 @@ bard topology
 ![Server 维护目录，Daemon 直连传输快照或通过独立归档服务恢复](book/zh/assets/architecture.png)
 
 - **按本次调用发现上游。** 插件通过 OpenTelemetry 上报事件。A 收到 B 的结果后派给 C，B 才能沿这条路径成为 C 的候选上游。仅凭 B 启动得早无法推断依赖。
-- **按需取回会话。** Daemon 缓存目录信息，直接从源端或归档服务获取选中的快照，内容哈希一致时复用缓存。正文不经过目录 Server。
+- **按需取回会话。** Daemon 缓存目录信息，从源端、[S3 或兼容 HTTP 服务](docs/reference.zh-CN.md#daemon-外部存储)获取选中的快照，内容哈希一致时复用缓存。正文不经过目录 Server。
 - **区分指令与数据。** 历史指令只作为证据，当前执行权另行判断。消费端 Harness 决定哪些片段进入模型窗口。
 
 > [!IMPORTANT]

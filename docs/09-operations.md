@@ -146,7 +146,7 @@ sh scripts/integration.sh
 ## 三类协议
 
 1. [Session 拓扑注册与发现](01-topology.md)管理在线租约、持久归档引用和目录版本。
-2. [Session 上报与拉取](02-transfer.md)定义整份快照的上传、校验和下载。独立的 `bard archive` 支持内存和 S3 兼容对象存储。可用 `sh scripts/archive-test.sh` 测试归档与恢复。
+2. [Session 上报与拉取](02-transfer.md)定义整份快照的上传、校验和下载。Daemon 可直连 S3 或接入 HTTP，独立的 `bard archive` 支持内存和 S3。用 `sh scripts/archive-test.sh` 测试 HTTP。测试直连时准备回环地址上的 S3 测试服务、独立测试凭证和专用的 `bard-test` 桶，设置 `BARD_TEST_S3=127.0.0.1:9000` 并导出后执行 `sh scripts/archive-test.sh --direct-s3` 和 `sh scripts/automatic-test.sh --direct-s3`。脚本会覆盖测试桶中的示例对象。
 3. [Agent CLI 与 Skill](03-agent.md)定义工具输入输出和上下文消费策略。
 
 一次性沙箱可在销毁前执行 `bard upload NODE/ALIAS`。下游继续调用 `bard fetch`，正文不经过拓扑 Server。归档副本有独立的读者列表，撤权时还要重新上传更新后的权限。

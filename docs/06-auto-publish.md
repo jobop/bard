@@ -2,7 +2,7 @@
 
 下文以原有 mTLS 部署为例。[本机模式和可信网络模式](08-trusted.md)使用不同的接入方式。
 
-管理员一次指定会话来源和读者。插件发出 open 后，Daemon 在本机查找对应会话。Server 只接收目录和调用证据。消费端根据当前调用查上游，需要原文时再向源节点或 Archive 下载。
+管理员一次指定会话来源和读者。插件发出 open 后，Daemon 在本机查找对应会话。Server 只接收目录和调用证据。消费端根据当前调用查上游，需要原文时再向源节点、S3 或 HTTP 归档服务 下载。
 
 ## 在源节点配置
 
@@ -27,7 +27,7 @@
 
 ## 沙箱销毁前确认最后一份快照
 
-`autoArchive` 需要独立的 [Archive 服务](02-transfer.md)，Server 和消费端也需允许该地址。Daemon 连续两轮观察到同一版本后在后台上报。正文已确认且只有调用证据变化时，只更新登记。上传失败后等待约 15 秒再重试。Server 下发的上限默认 1 MiB，过期策略和超限快照均阻止上传。
+`autoArchive` 支持 [S3 直连与 HTTP 归档](reference.zh-CN.md#daemon-外部存储)。直连时将上例的 `archive` 换成 `storage`，消费端配置相同存储，Server 为该 Topic 启用 `s3`。Daemon 连续两轮观察到同一版本后在后台上报。正文已确认且只有调用证据变化时，只更新登记。上传失败后等待约 15 秒再重试。Server 下发的上限默认 1 MiB，过期策略和超限快照均阻止上传。
 
 1. 结束写入，等待插件导出。在源端用 `bard local` 核对别名和摘要。
 2. 执行 `bard finalize NODE/ALIAS --call TRACE/SPAN`，为每个必需调用重复传入 `--call`。不依赖调用关系的独立快照可以改用 `--snapshot-only`。仅当返回码为 0 且 `confirmed` 为 true 时才允许销毁，保留返回的调用键和摘要。对需要保留的每份会话分别执行。详见[归档确认](reference.zh-CN.md#销毁沙箱前验证)。

@@ -92,7 +92,7 @@ func (d *Daemon) confirmOnce(ctx context.Context, check *api.ArchiveCheck) (bool
 		return false, err
 	}
 	// Republish late observations without resending unchanged bytes.
-	pub, err := d.uploadLocked(check.Session, check.Version)
+	pub, err := d.uploadLocked(ctx, check.Session, check.Version)
 	if err != nil {
 		return false, err
 	}
@@ -102,23 +102,12 @@ func (d *Daemon) confirmOnce(ctx context.Context, check *api.ArchiveCheck) (bool
 		return false, err
 	}
 
-	// The archive verifies the stored bytes before replying to a conditional GET.
-	cfg := d.lib.cfg
-	cl := identity.ClientFor(cfg, d.tls, "archive."+cfg.Topic)
-	defer cl.CloseIdleConnections()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cfg.Auth.Scheme()+cfg.Archive+api.Files+check.Session+"?version="+check.Version, nil)
-	if err != nil {
+	if d.objects != nil {
+		if _, err := d.readObject(ctx, check.Session, check.Version, false, 90*time.Second); err != nil {
+			return false, fmt.Errorf("archive read-back failed: %w", err)
+		}
+	} else if err := d.confirmHTTP(ctx, check); err != nil {
 		return false, err
-	}
-	tag := strconv.Quote(check.Version)
-	req.Header.Set("If-None-Match", tag)
-	resp, err := cl.Do(req)
-	if err != nil {
-		return false, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusNotModified || resp.Header.Get("ETag") != tag {
-		return false, fmt.Errorf("archive read-back failed: %s", resp.Status)
 	}
 	_, latest, err := d.prepareUpload(check.Session)
 	if err != nil {
@@ -128,4 +117,26 @@ func (d *Daemon) confirmOnce(ctx context.Context, check *api.ArchiveCheck) (bool
 		return false, fmt.Errorf("session changed during confirmation, stop writers and retry")
 	}
 	return true, nil
+}
+
+func (d *Daemon) confirmHTTP(ctx context.Context, check *api.ArchiveCheck) error {
+	// The archive verifies the stored bytes before replying to a conditional GET.
+	cfg := d.lib.cfg
+	cl := identity.ClientFor(cfg, d.tls, "archive."+cfg.Topic)
+	defer cl.CloseIdleConnections()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cfg.Auth.Scheme()+cfg.Archive+api.Files+check.Session+"?version="+check.Version, nil)
+	if err != nil {
+		return err
+	}
+	tag := strconv.Quote(check.Version)
+	req.Header.Set("If-None-Match", tag)
+	resp, err := cl.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNotModified || resp.Header.Get("ETag") != tag {
+		return fmt.Errorf("archive read-back failed: %s", resp.Status)
+	}
+	return nil
 }

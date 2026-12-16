@@ -57,7 +57,7 @@ func quick(mode string, args []string) (api.Config, error) {
 	switch mode {
 	case "server":
 		f.StringVar(&c.Listen, "listen", "127.0.0.1:8080", "HTTP address")
-		f.StringVar(&c.Archive, "archive", "", "archive address for this topic")
+		f.StringVar(&c.Archive, "archive", "", "HTTP archive host:port or s3 for direct daemon storage")
 		f.StringVar(&c.Catalog, "catalog", "", "archive catalog file")
 	case "archive":
 		f.StringVar(&c.Listen, "listen", "127.0.0.1:8081", "HTTP address")
@@ -68,7 +68,7 @@ func quick(mode string, args []string) (api.Config, error) {
 		f.StringVar(&c.Node, "node", "", "optional stable node ID")
 		f.StringVar(&c.Listen, "listen", "", "local host:port")
 		f.StringVar(&c.Advertise, "advertise", "", "peer-facing host:port")
-		f.StringVar(&c.Archive, "archive", "", "archive address")
+		f.StringVar(&c.Archive, "archive", "", "HTTP archive host:port (use daemon JSON for direct S3)")
 		f.StringVar(&c.OTLPListen, "otlp", "127.0.0.1:4318", "loopback OTLP address")
 		f.IntVar(&c.SyncSeconds, "sync", 2, "directory refresh interval in seconds")
 	}

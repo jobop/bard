@@ -2,21 +2,23 @@ package daemon
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/jobop/bard/internal/api"
-	"github.com/jobop/bard/internal/identity"
-	"github.com/jobop/bard/internal/provider"
 	"io"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/identity"
+	"github.com/jobop/bard/internal/provider"
 )
 
 func (d *Daemon) upload(id string) (api.Publication, error) {
 	d.uploadMu.Lock()
 	defer d.uploadMu.Unlock()
-	return d.uploadLocked(id, "")
+	return d.uploadLocked(context.Background(), id, "")
 }
 func (d *Daemon) prepareUpload(id string) ([]byte, api.Meta, error) {
 	c := d.lib.cfg
@@ -60,7 +62,7 @@ func (d *Daemon) prepareUpload(id string) ([]byte, api.Meta, error) {
 	return data, meta, nil
 }
 
-func (d *Daemon) uploadLocked(id, confirmed string) (api.Publication, error) {
+func (d *Daemon) uploadLocked(ctx context.Context, id, confirmed string) (api.Publication, error) {
 	c := d.lib.cfg
 	var pub api.Publication
 	data, meta, err := d.prepareUpload(id)
@@ -85,31 +87,12 @@ func (d *Daemon) uploadLocked(id, confirmed string) (api.Publication, error) {
 		}
 	}
 	if confirmed != meta.Version {
-		cl := identity.ClientFor(c, d.tls, "archive."+c.Topic)
-		defer cl.CloseIdleConnections()
-		cl.Timeout = 90 * time.Second
-		req, err := http.NewRequest(http.MethodPut, c.Auth.Scheme()+c.Archive+api.Files+id, bytes.NewReader(data))
-		if err != nil {
+		if err := d.storeSnapshot(ctx, id, meta, data); err != nil {
 			return pub, err
-		}
-		header, _ := json.Marshal(meta)
-		req.Header.Set("Bard-Meta", string(header))
-		req.Header.Set("Content-Type", "application/octet-stream")
-		resp, err := cl.Do(req)
-		if err != nil {
-			return pub, err
-		}
-		defer resp.Body.Close()
-		if resp.StatusCode != 200 {
-			return pub, fmt.Errorf("upload failed: %s", resp.Status)
-		}
-		var version string
-		if json.NewDecoder(io.LimitReader(resp.Body, 256)).Decode(&version) != nil || version != meta.Version {
-			return pub, fmt.Errorf("unconfirmed snapshot")
 		}
 	}
 	pub = api.Publication{Session: id, Meta: meta}
-	pub.Meta.Retrieval = "http"
+	pub.Meta.Retrieval = d.archiveMethod()
 	pub.Meta.Address = c.Archive
 	if d.Discovery != nil {
 		pub.Evidence = d.Discovery.Evidence(id)
@@ -120,4 +103,36 @@ func (d *Daemon) uploadLocked(id, confirmed string) (api.Publication, error) {
 	}
 	pub.Evidence = nil
 	return pub, nil
+}
+
+func (d *Daemon) storeSnapshot(parent context.Context, id string, meta api.Meta, data []byte) error {
+	c := d.lib.cfg
+	ctx, cancel := context.WithTimeout(parent, 90*time.Second)
+	defer cancel()
+	if d.objects != nil {
+		return d.objects.Save(ctx, c.Node, id, meta, data)
+	}
+	cl := identity.ClientFor(c, d.tls, "archive."+c.Topic)
+	defer cl.CloseIdleConnections()
+	cl.Timeout = 0 // The request context carries the longer upload deadline.
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, c.Auth.Scheme()+c.Archive+api.Files+id, bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	header, _ := json.Marshal(meta)
+	req.Header.Set("Bard-Meta", string(header))
+	req.Header.Set("Content-Type", "application/octet-stream")
+	resp, err := cl.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("upload failed: %s", resp.Status)
+	}
+	var version string
+	if json.NewDecoder(io.LimitReader(resp.Body, 256)).Decode(&version) != nil || version != meta.Version {
+		return fmt.Errorf("unconfirmed snapshot")
+	}
+	return nil
 }
