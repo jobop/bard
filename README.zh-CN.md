@@ -10,7 +10,7 @@
 [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-43853d)](plugins/package.json)
 [![OpenTelemetry](https://img.shields.io/badge/Tracing-OpenTelemetry-425980)](docs/05-otel.md)
 
-[快速开始](#快速开始) · [配置参考](docs/reference.zh-CN.md) · [协作样例](samples/README.md) · [中文论文](book/zh/README.md) · [PDF](docs/editions/bard-zh-v8.pdf) · [参与贡献](#参与贡献)
+[快速开始](#快速开始) · [配置参考](docs/reference.zh-CN.md) · [协作样例](samples/README.md) · [中文论文](book/zh/README.md) · [PDF](docs/editions/bard-zh-v9.pdf) · [参与贡献](#参与贡献)
 
 </div>
 

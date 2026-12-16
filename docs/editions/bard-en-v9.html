@@ -1,0 +1,1721 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>bard: A Method for Multi-Agent Context Management and Its Practical Implementation</title><style>*{box-sizing:border-box}
+:root{background:#eef3f4;color:#20394a;font:17px/1.85 'Noto Sans CJK SC','PingFang SC',sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+:root[lang=en]{font:18px/1.68 'Liberation Sans',Arial,sans-serif}
+body{margin:0}
+main{max-width:894px;margin:30px auto;background:white;padding:52px 72px;overflow-wrap:anywhere}
+main:before{content:'BARD     /     RESEARCH                                      09';white-space:pre;display:block;color:#13746b;font:bold 12px/2 Arial;letter-spacing:2px;border-bottom:1px solid #9cbdbb;padding-bottom:7px}
+h1,h2,h3,p,ul,figure,blockquote,table,nav{margin:0}
+h1{font:700 1.73em/1.42 'Noto Serif CJK SC',serif;color:#12354a;padding:1.2em 0 .62em}
+:lang(en) h1{font-family:'Liberation Serif',Georgia,serif;line-height:1.2}
+h1#c0{font-size:2.04em;padding:.9em 0 .2em}
+#c0+p{color:#0c6f65;font-size:1.2em;line-height:1.5;padding-bottom:1em}
+h2{font-size:1.27em;line-height:1.5;color:#08675e;padding:1.1em 0 .55em}
+h3{font-size:1.05em;color:#16394f;padding:.82em 0 .4em}
+p{padding-bottom:.68em}
+ul{padding:0 0 .82em 1.6em}
+li::marker{color:#0e7b70}
+a{color:#09695e;text-decoration:underline;text-decoration-color:#a3cbc6;text-underline-offset:3px}
+.part{font-size:.95em;color:#09695e;margin-top:34px;padding:8px 0;border-top:3px solid #167c71;font-weight:bold;letter-spacing:.1em}
+.part+h1{padding-top:.45em}
+blockquote{background:#eff7f5;color:#0d5f5a;border-left:3px solid #16786c;margin:.25em 0 .8em;padding:.6em 1em;font:1.08em/1.55 'DejaVu Serif', 'Noto Sans CJK SC',serif}
+blockquote p{padding:0}
+figure{padding:10px 0 20px;text-align:center}
+svg{display:block;max-width:100%;height:auto;margin:auto}
+figcaption{font-size:.84em;color:#456271;line-height:1.48;padding-top:7px}
+table{font-size:.91em;border-spacing:0;line-height:1.56;width:100%;margin:5px 0 19px;font-variant-numeric:tabular-nums}
+td,th{text-align:left;border-bottom:1px solid #d0dfe3;padding:.56em .83em}
+th{background:#193e54;color:white}
+tr:nth-child(even){background:#f4f8f9}
+td:first-child{color:#163f53;font-weight:bold}
+table:has(th:nth-child(4)) :is(td,th):not(:first-child){text-align:center}
+nav{border-top:1px solid #b8cecd;border-bottom:1px solid #b8cecd;padding:1em 0;line-height:1.5;margin:.5em 0 1em}
+nav a,nav b{display:block}nav a{font-size:.9em;padding:.2em 0;text-decoration:none}nav b{padding:.6em 0}
+@media screen and (max-width:740px){
+ main{padding:20px 5vw;margin:0;font-size:16px}
+ h1,h1#c0{font-size:1.53em}
+ h2{font-size:1.19em}
+ table{font-size:13px}
+ td,th{padding:.45em .3em}
+ main:before{white-space:normal}
+ figure{overflow-x:auto}
+ svg{max-width:none;width:100%;min-width: min(100%, 360px)}
+}
+@page{size:A4;margin:0}
+@media print{
+ :root{font-size:11pt;line-height:1.74;background:white}
+ :root[lang=en]{font-size:11.4pt;line-height:1.46}
+ main{padding:0;margin:0;width:172mm}
+ main:before{display:none}
+ section{width:210mm;height:296.85mm;break-after:page;position:relative;padding:0 19mm;overflow:hidden}
+ section:last-child{break-after:auto}
+ header,footer{color:#486371;font:9pt/1.4 'Liberation Sans','Noto Sans CJK SC',sans-serif;display:flex;justify-content:space-between;align-items:center;position:absolute;left:19mm;right:19mm}
+ header{top:11mm;border-bottom:1px solid #9ab9ba;padding-bottom:2.6mm;letter-spacing:.07em}
+ header a{font-weight:700;letter-spacing:.16em;text-decoration:none}
+ footer{bottom:10mm;border-top:1px solid #b6cdcf;padding-top:2.6mm}
+ footer b{color:#076d65}
+ article{position:absolute;left:19mm;right:19mm;top:23mm}
+ article,main{display:flex;flex-direction:column;align-items:stretch}
+ article>*{flex-shrink:0}
+ h1{font-size:1.55em;padding:.76em 0 .55em}
+ h1#c0{font-size:1.94em;padding:.46em 0 .2em}
+ h2{font-size:1.23em;padding:.75em 0 .36em}
+ h3{padding:.63em 0 .4em}
+ .part{margin-top:0;padding:6px 0 0;border:none}
+ p{padding-bottom:.54em}
+ li{padding:1px 0}
+ ul{padding-bottom:.6em}
+ table{margin-bottom:12px;line-height:1.42;font-size:.9em}
+ td,th{padding:.44em .75em}
+ figure{padding:6px 0 12px}
+ figure svg{max-width:93%;max-height:260px;width:auto;height:auto}
+ figure figcaption{font-size:.82em;padding-top:5px}
+ nav{margin:8px 0 0;padding:10px 0;line-height:1.3;font-size:.89em}
+ nav a{padding:2px 0}
+ nav b{padding:4px 0}
+ nav div{margin:0 0 7px}
+ nav div:last-child{margin-bottom:0}
+}
+@media screen{
+  figure svg{cursor:zoom-in}
+  dialog{border:0;border-radius:12px;color:#18384d;background:white;max-width:95vw;max-height:90vh;padding:12px}
+  dialog::backdrop{background:rgba(12,32,46,.76)}
+  dialog button{margin-bottom:12px;background:#16435b;border:none;font-size:16px;color:white;padding:7px 18px;border-radius:5px}
+  dialog svg{max-width:none;width:clamp(670px,85vw,1160px);height:auto}
+  .zoom{overflow:auto}
+}
+@media print{dialog{display:none}}
+
+@media print{footer span{font-size:8.5pt}footer b{white-space:nowrap}h1#c0{font-size:1.7em}}
+h1,h2,h3,h4,.part,strong,th{font-weight:700}p strong{color:#075e57}
+table.roles :is(th,td):nth-child(n),table.messages :is(th,td):nth-child(n){text-align:left}
+table.messages td:nth-child(3){font-family:"Noto Sans CJK SC","PingFang SC",sans-serif}
+table.sizes td:nth-child(n+2){white-space:nowrap}
+table.sizes :is(td,th):nth-child(n+2){text-align:right}
+@media screen and (max-width:560px){
+table.roles,table.messages{display:block}
+table:is(.roles,.messages) thead{display:none}
+table:is(.roles,.messages) :is(tbody,tr){display:block}
+table:is(.roles,.messages) tr{border-top:1px solid #b8cecd;padding:.6em 0}
+table:is(.roles,.messages) td:nth-child(n){display:inline-block;border:0;font-size:14px;padding:.25em .45em}
+table:is(.roles,.messages) td:nth-child(-n+2){color:#09695e;font-weight:bold}
+table:is(.roles,.messages) td:nth-child(n+3){display:block}
+table.messages td:nth-child(4){font-style:italic}
+table:is(.sizes,.reads) :is(td,th){font-size:clamp(11px,3.2vw,14px);padding:.55em .2em}
+}
+
+@media screen and (max-width:560px){
+ table.sizes{table-layout:fixed}
+ table.sizes :is(td,th):first-child{width:24%}
+ table.sizes td:nth-child(n+2){white-space:normal}
+ table.sizes td:first-child{word-break:normal}
+}
+</style></head><body><main><h1 id="c0">bard: A Method for Multi-Agent Context Management and Its Practical Implementation</h1>
+<p><strong>Finding and revisiting evidence on demand under centralized coordination</strong></p>
+<h2>Abstract</h2>
+<p>Multi-agent systems distribute work across agents. They also scatter the knowledge, evidence behind decisions and execution history needed to complete that work across sessions. As collaboration grows, the ability to transfer context effectively while preserving each agent’s independence becomes an important factor in the quality of the system’s work.</p>
+<p><strong>We treat a handoff as an ongoing process.</strong> The upstream agent passes on known conclusions and constraints. As new questions arise, the recipient can revisit the original evidence.</p>
+<p>This paper examines four dimensions of the problem, covering collaboration architecture, communication mechanisms, the content exchanged and context management. We propose separating collaboration instructions from session data. Each agent maintains its native session. Runtime discovery identifies collaboration relationships so recipients can retrieve upstream evidence for their current tasks and use the context management capabilities of their own harnesses.</p>
+<p>We built Bard and studied it in two experiments. In the first, product, development and QA used three harnesses to build a game over six turns. We checked which upstream records reached the model and measured how much upstream content each agent read on its return. The second tests whether Bard can identify the expected upstream sessions across different collaboration topologies.</p>
+<p><strong>Keywords</strong>　Multi-Agent, context management, Session, Happens-Before, OpenTelemetry, Harness</p>
+<h2 id="intro">Introduction</h2>
+<p>Something interesting happens when using Codex and Claude Code on the same machine.</p>
+<p>Suppose Codex runs out of model quota halfway through a task. With permission, Claude Code can locate the session Codex just used, read the work record, compare it with the current workspace and continue the remaining work.</p>
+<p>The reverse works too.</p>
+<p>In everyday use, the transition often goes quite smoothly.</p>
+<p>What makes this interesting is that Codex may have stopped before it had a chance to write any handoff summary.</p>
+<p>With the original record and the changes already present in the workspace, the successor has a chance to reconstruct the background, understand earlier judgments and carry on.</p>
+<p>This is an observation from everyday use. The tools have no native interoperability, and we have yet to run a rigorous controlled comparison of this form of handoff.</p>
+<p>It raises a research question.</p>
+<p>If two otherwise independent agents can take over each other’s work simply by reading each other’s sessions, could a purpose-built multi-agent system use that capability to redesign how context travels?</p>
+<h2>Handoffs continue as the work unfolds</h2>
+<p>Some multi-agent systems have an upstream agent summarize its work when it finishes. The next agent then works from that summary. If the summary is the only record available, the design assumes that the author can already tell which details the recipient will need.</p>
+<p>Consider two colleagues handing over a daily sales report. A spends an hour explaining data sources, the reporting schedule and common failures. The next day B encounters an order placed just before midnight and paid just after it. Which day gets the sale? B asks A and learns that the report uses the payment date. Later, a refund crosses a month boundary. This time they look up the original agreement with Finance.</p>
+<p><strong>The meeting has ended, but the handoff continues.</strong> As work proceeds, the recipient discovers gaps, asks questions or consults records, and uses the answers to make decisions.</p>
+<p>A summary can omit a detail for at least two reasons.</p>
+<p>First, the author may overestimate what the recipient knows. A has used the payment date for years and may assume that B knows the convention. In human communication, the curse of knowledge offers one possible explanation for this judgment (Camerer et al., 1989).</p>
+<p>Second, the downstream use case may emerge later. If Finance subsequently asks B to reconcile the report with bank statements, the delay between payment and settlement may become critical. Even colleagues who understand the original task equally well may have little reason to anticipate that request.</p>
+<p>We use the example as a design analogy. Our experiments did not test whether models exhibit the same cognitive bias. For agent systems, <strong>the task and knowledge that guide selection at handoff can differ from those that determine relevance at the point of use</strong>.</p>
+<p>A harness often records user requirements, tool calls, results and artifacts. Preserving these records and their provenance under appropriate access controls lets the recipient revisit a question even after the upstream agent has stopped.</p>
+<p>If the original records already exist and downstream agents can access them safely, the focus of context management can shift from helping upstream agents retell the entire history to helping downstream agents discover and use that history effectively.</p>
+<p>In this paper, an <em>agent</em> performs a task. A <em>harness</em> assembles model input, manages tool calls and maintains sessions. A <em>session</em> is the execution record left by an interaction.</p>
+<div class="part">Part I · Theoretical foundations</div><h1 id="c1">1. Four dimensions of multi-agent collaboration</h1>
+<p>Before discussing context management, it helps to distinguish several concepts that are easy to conflate.</p>
+<p>For example, coordinator–worker architectures, message queues, context summaries and shared memory often appear in the same discussion.</p>
+<p>They address questions at different levels.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Dimension</th>
+<th>Central question</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Collaboration architecture</td>
+<td>Who decides, who executes and how do agents work together?</td>
+</tr>
+<tr class="even">
+<td>Communication mechanism</td>
+<td>How does information travel?</td>
+</tr>
+<tr class="odd">
+<td>Content</td>
+<td>What information do agents need to exchange?</td>
+</tr>
+<tr class="even">
+<td>Context management</td>
+<td>How is information inherited, filtered, compressed, retrieved and invalidated?</td>
+</tr>
+</tbody>
+</table>
+<p>Designers can choose each dimension independently and combine the choices freely.</p>
+<p>A centrally coordinated system might dispatch work through a message queue, use shared storage for source material and assemble model context through on-demand retrieval.</p>
+<p>Each dimension deserves separate consideration when designing a multi-agent system.</p>
+<h2>1.1 Communication topology</h2>
+<p>A communication topology describes the paths along which information can travel between agents.</p>
+<h3>Chain</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="620" height="105" viewBox="0 0 620 105" role="img" aria-labelledby="f01title"><title id="f01title">Chain</title><defs>
+<marker id="f01a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f01a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f01a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="620" height="105" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<circle cx="70" cy="52" r="23" fill="#16354b"/>
+<text x="70" y="59.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="230" cy="52" r="23" fill="#08786e"/>
+<text x="230" y="59.1" font-size="21" font-weight="700" fill="white">B</text>
+<path d="M94 52 L204 52" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f01a0)"/>
+<circle cx="390" cy="52" r="23" fill="#08786e"/>
+<text x="390" y="59.1" font-size="21" font-weight="700" fill="white">C</text>
+<path d="M254 52 L364 52" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f01a0)"/>
+<circle cx="550" cy="52" r="23" fill="#08786e"/>
+<text x="550" y="59.1" font-size="21" font-weight="700" fill="white">D</text>
+<path d="M414 52 L524 52" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f01a0)"/>
+</g></svg><figcaption>Figure 1　Chain</figcaption></figure>
+<p>Each agent receives the preceding agent’s result, processes it and passes the result downstream.</p>
+<p>A chain fits work with clear stages, such as requirements analysis, design, coding and testing.</p>
+<p>Its main drawback is the number of intermediaries.</p>
+<p>If each node forwards only its own summary, agents farther downstream find it increasingly difficult to recover original information from the early stages.</p>
+<h3>Star</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="520" height="220" viewBox="0 0 520 220" role="img" aria-labelledby="f02title"><title id="f02title">Star</title><defs>
+<marker id="f02a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f02a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f02a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="520" height="220" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<path d="M260 85 L260 64" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M235 110 L120 110" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M285 110 L400 110" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M260 135 L260 156" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<circle cx="260" cy="110" r="23" fill="#16354b"/>
+<text x="260" y="117.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="260" cy="39" r="23" fill="#08786e"/>
+<text x="260" y="46.1" font-size="21" font-weight="700" fill="white">B</text>
+<circle cx="95" cy="110" r="23" fill="#08786e"/>
+<text x="95" y="117.1" font-size="21" font-weight="700" fill="white">C</text>
+<circle cx="425" cy="110" r="23" fill="#08786e"/>
+<text x="425" y="117.1" font-size="21" font-weight="700" fill="white">D</text>
+<circle cx="260" cy="181" r="23" fill="#08786e"/>
+<text x="260" y="188.1" font-size="21" font-weight="700" fill="white">E</text>
+</g></svg><figcaption>Figure 2　Star</figcaption></figure>
+<p>A central agent distributes tasks, collects results and coordinates workers.</p>
+<p>A star makes unified decisions easier. When every piece of context has to pass through the center for retelling, the central agent can become a bottleneck.</p>
+<h3>Tree</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="620" height="246" viewBox="0 0 620 246" role="img" aria-labelledby="f03title"><title id="f03title">Tree</title><defs>
+<marker id="f03a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f03a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f03a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="620" height="246" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<path d="M288 52 L190 109" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M332 52 L430 109" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M151 139 L103 188" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M185 139 L233 188" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M435 139 L387 188" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M469 139 L517 188" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<circle cx="310" cy="40" r="23" fill="#16354b"/>
+<text x="310" y="47.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="168" cy="121" r="23" fill="#08786e"/>
+<text x="168" y="128.1" font-size="21" font-weight="700" fill="white">B</text>
+<circle cx="452" cy="121" r="23" fill="#08786e"/>
+<text x="452" y="128.1" font-size="21" font-weight="700" fill="white">C</text>
+<circle cx="86" cy="206" r="23" fill="#08786e"/>
+<text x="86" y="213.1" font-size="21" font-weight="700" fill="white">D</text>
+<circle cx="250" cy="206" r="23" fill="#08786e"/>
+<text x="250" y="213.1" font-size="21" font-weight="700" fill="white">E</text>
+<circle cx="370" cy="206" r="23" fill="#08786e"/>
+<text x="370" y="213.1" font-size="21" font-weight="700" fill="white">F</text>
+<circle cx="534" cy="206" r="23" fill="#08786e"/>
+<text x="534" y="213.1" font-size="21" font-weight="700" fill="white">G</text>
+</g></svg><figcaption>Figure 3　Tree</figcaption></figure>
+<p>Tasks can be decomposed level by level, with each level responsible for its own subtasks.</p>
+<p>As the tree deepens, repeated compression and transmission between levels can compound information loss.</p>
+<h3>Mesh</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="520" height="206" viewBox="0 0 520 206" role="img" aria-labelledby="f04title"><title id="f04title">Mesh</title><defs>
+<marker id="f04a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f04a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f04a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="520" height="206" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<path d="M145 43 L375 43" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M145 163 L375 163" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M120 68 L120 138" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M400 68 L400 138" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M143 53 L377 153" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M377 53 L143 153" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<circle cx="120" cy="43" r="23" fill="#16354b"/>
+<text x="120" y="50.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="400" cy="43" r="23" fill="#08786e"/>
+<text x="400" y="50.1" font-size="21" font-weight="700" fill="white">B</text>
+<circle cx="120" cy="163" r="23" fill="#08786e"/>
+<text x="120" y="170.1" font-size="21" font-weight="700" fill="white">C</text>
+<circle cx="400" cy="163" r="23" fill="#08786e"/>
+<text x="400" y="170.1" font-size="21" font-weight="700" fill="white">D</text>
+</g></svg><figcaption>Figure 4　Mesh</figcaption></figure>
+<p>Agents can exchange information directly.</p>
+<p>Shorter paths bring new challenges in choosing sources, handling duplicates and controlling who can access what.</p>
+<h3>Publish/subscribe</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="620" height="174" viewBox="0 0 620 174" role="img" aria-labelledby="f05title"><title id="f05title">Publish and subscribe</title><defs>
+<marker id="f05a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f05a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f05a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="620" height="174" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<path d="M94 45 H168 V87 H235" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f05a0)"/>
+<path d="M385 87 H452 V45 H526" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f05a0)"/>
+<path d="M94 129 H168 V87 H235" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f05a0)"/>
+<path d="M385 87 H452 V129 H526" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f05a0)"/>
+<circle cx="68" cy="45" r="23" fill="#08786e"/>
+<text x="68" y="52.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="68" cy="129" r="23" fill="#08786e"/>
+<text x="68" y="136.1" font-size="21" font-weight="700" fill="white">B</text>
+<circle cx="552" cy="45" r="23" fill="#08786e"/>
+<text x="552" y="52.1" font-size="21" font-weight="700" fill="white">C</text>
+<circle cx="552" cy="129" r="23" fill="#08786e"/>
+<text x="552" y="136.1" font-size="21" font-weight="700" fill="white">D</text>
+<rect x="236.0" y="62.0" width="148" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="310" y="93.1" font-size="18" font-weight="700" fill="white">Topic</text>
+<text x="161" y="29.1" font-size="15" font-weight="400" fill="#486579">Publish</text>
+<text x="459" y="29.1" font-size="15" font-weight="400" fill="#486579">Subscribe</text>
+</g></svg><figcaption>Figure 5　Publish and subscribe</figcaption></figure>
+<p>Publishers send information to specific topics. Subscribers receive it according to their needs.</p>
+<p>This decouples producers from consumers.</p>
+<h3>Blackboard</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="620" height="186" viewBox="0 0 620 186" role="img" aria-labelledby="f06title"><title id="f06title">Blackboard</title><defs>
+<marker id="f06a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f06a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f06a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="620" height="186" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<circle cx="122" cy="43" r="23" fill="#08786e"/>
+<text x="122" y="50.1" font-size="21" font-weight="700" fill="white">A</text>
+<path d="M122 69 L122 112" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f06a1)" marker-start="url(#f06a1)"/>
+<circle cx="310" cy="43" r="23" fill="#08786e"/>
+<text x="310" y="50.1" font-size="21" font-weight="700" fill="white">B</text>
+<path d="M310 69 L310 112" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f06a1)" marker-start="url(#f06a1)"/>
+<circle cx="498" cy="43" r="23" fill="#08786e"/>
+<text x="498" y="50.1" font-size="21" font-weight="700" fill="white">C</text>
+<path d="M498 69 L498 112" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f06a1)" marker-start="url(#f06a1)"/>
+<rect x="49.0" y="114.0" width="522" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="310" y="145.1" font-size="18" font-weight="700" fill="white">Shared workspace</text>
+</g></svg><figcaption>Figure 6　Blackboard</figcaption></figure>
+<p>Multiple agents collaborate indirectly by reading and writing shared state.</p>
+<p>The shared space can be a file, a knowledge base, a database or another persistent environment.</p>
+<p>Participants can read and update information at different times. Tracing how a judgment emerged also requires preserving state changes and their origins.</p>
+<h2>1.2 Control</h2>
+<p>Topology describes only the possible paths of information.</p>
+<p>The same topology can support quite different forms of control.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Control model</th>
+<th>Decision mechanism</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Fixed workflow</td>
+<td>A predefined process determines the next step.</td>
+</tr>
+<tr class="even">
+<td>Centralized coordination</td>
+<td>A lead agent makes overall decisions.</td>
+</tr>
+<tr class="odd">
+<td>Hierarchical coordination</td>
+<td>Agents at each level make local decisions.</td>
+</tr>
+<tr class="even">
+<td>Peer collaboration</td>
+<td>Multiple agents coordinate jointly.</td>
+</tr>
+<tr class="odd">
+<td>Dynamic handoff</td>
+<td>Decision authority moves between agents.</td>
+</tr>
+</tbody>
+</table>
+<p>For example, in a coordinator–worker system, A delegates a task to B.</p>
+<p>B completes the task and returns the result to A, who decides what happens next.</p>
+<p>In a swarm, A can hand the task to B together with authority over subsequent decisions.</p>
+<p>B may call C or return control to A.</p>
+<p>These forms of collaboration have very different context requirements.</p>
+<p>A local delegation usually needs only the information required for the subtask. Transferring control also requires continuity across the whole task, including user goals, existing commitments, open issues and the current execution state.</p>
+<h2>1.3 Execution orchestration</h2>
+<p>Orchestration determines when tasks run and how dependencies form between them.</p>
+<p>Common approaches include the following.</p>
+<ul>
+<li>Sequential execution</li>
+<li>Parallel execution</li>
+<li>Branching and joining</li>
+<li>Feedback loops</li>
+<li>Dynamic task planning</li>
+<li>Debate and adjudication among several participants</li>
+</ul>
+<p>A single coordinator–worker architecture can use sequential work, parallel work and feedback loops together.</p>
+<p>Even when the connections between agents remain unchanged, different execution orders can require entirely different context.</p>
+<p>This distinction becomes particularly important for dynamic topology discovery.</p>
+<h1 id="c2">2. Central coordination allows direct access to evidence</h1>
+<p>Consider a typical coordinator–worker system.</p>
+<p>Lead agent A manages a software development project.</p>
+<p>The other agents divide the work as follows.</p>
+<ul>
+<li>B analyzes requirements.</li>
+<li>C designs the system.</li>
+<li>D implements the code.</li>
+<li>E tests and verifies the result.</li>
+</ul>
+<p>A conventional context handoff often follows this path.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="254" viewBox="0 0 760 254" role="img" aria-labelledby="f07title"><title id="f07title">Results relayed through the lead agent</title><defs>
+<marker id="f07a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f07a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f07a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="254" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<text x="111" y="30.4" font-size="16" font-weight="700" fill="#486579">Requirements and design</text>
+<text x="380" y="30.4" font-size="16" font-weight="700" fill="#486579">Implementation</text>
+<text x="649" y="30.4" font-size="16" font-weight="700" fill="#486579">Testing</text>
+<circle cx="42" cy="132" r="23" fill="#16354b"/>
+<text x="42" y="139.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="292" cy="132" r="23" fill="#16354b"/>
+<text x="292" y="139.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="515" cy="132" r="23" fill="#16354b"/>
+<text x="515" y="139.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="167" cy="83" r="23" fill="#08786e"/>
+<text x="167" y="90.1" font-size="21" font-weight="700" fill="white">B</text>
+<circle cx="167" cy="181" r="23" fill="#08786e"/>
+<text x="167" y="188.1" font-size="21" font-weight="700" fill="white">C</text>
+<circle cx="402" cy="132" r="23" fill="#08786e"/>
+<text x="402" y="139.1" font-size="21" font-weight="700" fill="white">D</text>
+<circle cx="650" cy="132" r="23" fill="#08786e"/>
+<text x="650" y="139.1" font-size="21" font-weight="700" fill="white">E</text>
+<path d="M64 123.18 L143 91.82" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a0)"/>
+<path d="M190 91.82 L267 123.18" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a1)"/>
+<path d="M64 140.82 L143 172.18" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a0)"/>
+<path d="M190 172.18 L267 140.82" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a1)"/>
+<path d="M317 132 L376 132" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a0)"/>
+<path d="M426 132 L489 132" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a0)"/>
+<path d="M539 132 L624 132" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f07a0)"/>
+<text x="380" y="234.4" font-size="16" font-weight="400" fill="#486579">A collects results and passes them to the next stage</text>
+</g></svg><figcaption>Figure 7　Results relayed through the lead agent</figcaption></figure>
+<p>Each agent returns its result to A after completing its task.</p>
+<p>A interprets and organizes the results, then passes relevant information to the next agent.</p>
+<p>This arrangement gives A two responsibilities.</p>
+<p>First, A schedules the work of the entire project.</p>
+<p>Second, A interprets, filters and relays all the context.</p>
+<p>As more agents participate, the lead must process a growing volume of details that belong to other workers.</p>
+<p>For example, the testing agent might encounter an anomaly and need the precise wording of a rule in the original requirements.</p>
+<p>If all information flows through the lead, the tester may have to ask the lead, who searches its own context and, if necessary, asks the requirements agent again.</p>
+<p>The path can be shorter.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="278" viewBox="0 0 760 278" role="img" aria-labelledby="f08title"><title id="f08title">Central assignments and direct access to evidence</title><defs>
+<marker id="f08a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f08a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f08a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="278" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="228.0" y="17.0" width="304" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="380" y="48.1" font-size="18" font-weight="700" fill="white">A · Scheduling and decisions</text>
+<path d="M380 68 V86 H125 V109" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f08a1)"/>
+<rect x="27.0" y="111.0" width="196" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="125" y="142.1" font-size="18" font-weight="700" fill="#075950">B · Requirements</text>
+<path d="M125 162 V186 H380 V210" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f08a0)" stroke-dasharray="6 6"/>
+<path d="M380 68 V86 H380 V109" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f08a1)"/>
+<rect x="282.0" y="111.0" width="196" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="380" y="142.1" font-size="18" font-weight="700" fill="#075950">C · Design</text>
+<path d="M380 162 V186 H380 V210" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f08a0)" stroke-dasharray="6 6"/>
+<path d="M380 68 V86 H635 V109" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f08a1)"/>
+<rect x="537.0" y="111.0" width="196" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="635" y="142.1" font-size="18" font-weight="700" fill="#075950">D · Code</text>
+<path d="M635 162 V186 H380 V210" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f08a0)" stroke-dasharray="6 6"/>
+<rect x="209.0" y="212.0" width="342" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="380" y="243.1" font-size="18" font-weight="700" fill="#954417">E · Retrieve evidence as needed</text>
+</g></svg><figcaption>Figure 8　Central assignments and direct access to evidence</figcaption></figure>
+<p>The lead still decides how to split the task, who should do the work and whether the final result meets the requirements.</p>
+<p>Authorized workers can read the original records produced by other agents directly.</p>
+<p>This leads to an important design principle.</p>
+<p><strong>Design the path for assignments and the path for evidence separately.</strong></p>
+<p>A centralized control architecture can work with distributed context retrieval.</p>
+<h1 id="c3">3. Separating instructions from data</h1>
+<p>Information exchanged during collaboration serves different purposes.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Content</th>
+<th>Primary purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Goal</td>
+<td>Specify the desired outcome.</td>
+</tr>
+<tr class="even">
+<td>Instruction</td>
+<td>Define the scope and limits of action.</td>
+</tr>
+<tr class="odd">
+<td>History</td>
+<td>Record actions already taken.</td>
+</tr>
+<tr class="even">
+<td>Knowledge</td>
+<td>Supply facts and background.</td>
+</tr>
+<tr class="odd">
+<td>State</td>
+<td>Describe current progress.</td>
+</tr>
+<tr class="even">
+<td>Decision</td>
+<td>Preserve a choice and the evidence behind it.</td>
+</tr>
+<tr class="odd">
+<td>Result</td>
+<td>Report how the task turned out.</td>
+</tr>
+<tr class="even">
+<td>Artifact</td>
+<td>Supply work products that others can use.</td>
+</tr>
+<tr class="odd">
+<td>Reference</td>
+<td>Locate source material.</td>
+</tr>
+</tbody>
+</table>
+<p>These kinds of information differ in how promptly and completely they must be delivered.</p>
+<p>Some determine what the agent should do next.</p>
+<p>Others help it decide how to do the work.</p>
+<p>This distinction gives us two categories.</p>
+<h2>3.1 Instructions</h2>
+<p>Instructions govern action.</p>
+<p>They answer questions such as these.</p>
+<ul>
+<li>Which agent should perform the task?</li>
+<li>What is the current goal?</li>
+<li>Which tasks must finish first?</li>
+<li>Which actions are permitted?</li>
+<li>Which actions are prohibited?</li>
+<li>Has control changed hands?</li>
+</ul>
+<p>Together, these define collaboration relationships and execution constraints.</p>
+<p>They must reach the relevant agents before those agents act.</p>
+<h2>3.2 Data</h2>
+<p>Data supports an agent’s judgments.</p>
+<p>Examples include the following.</p>
+<ul>
+<li>A complete upstream session.</li>
+<li>Tool calls and their results.</li>
+<li>The course of requirements analysis.</li>
+<li>Interface documentation.</li>
+<li>Test records.</li>
+<li>Evidence behind previous decisions.</li>
+<li>Failed attempts.</li>
+<li>Code and other artifacts already produced.</li>
+</ul>
+<p>Agents can retrieve these materials when needed.</p>
+<p>Only a few lines in a record hundreds of thousands of characters long may matter to the current task.</p>
+<h2>3.3 Delivery strategies depend on the information</h2>
+<p>Suppose an agent discovers that retrying an order request under certain conditions can charge a customer twice.</p>
+<p>Every affected worker should receive this restriction proactively.</p>
+<p>The full logs, tests and discussions that led to the discovery can stay where they are, available for later consultation.</p>
+<p>A handoff should prioritize the following.</p>
+<ul>
+<li>Confirmed conclusions.</li>
+<li>Constraints that still apply.</li>
+<li>Unresolved questions.</li>
+<li>References that locate the original evidence.</li>
+</ul>
+<p>The recipient can explore the rest as needed.</p>
+<p><strong>Collaboration relationships are instructions. Sessions are data.</strong></p>
+<p>This separation lets agents keep their existing scheduling mechanisms. The context management system can focus on discovering, accessing and using data.</p>
+<p>There is an important security boundary here.</p>
+<p>Instructions recorded in a historical session establish what happened at the time. <strong>A successor must still consult the current task and authorization to decide whether it may act on them.</strong></p>
+<h2>3.4 Clarification during execution</h2>
+<p>Known constraints that affect behavior must reach the worker before the relevant action. Later retrieval addresses questions that emerge as work proceeds.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Situation</th>
+<th>Response</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Existing conclusions and constraints settle the question</td>
+<td>Proceed without reading the full session.</td>
+</tr>
+<tr class="even">
+<td>The applicability of an existing rule is unclear</td>
+<td>Follow the reference and verify the source and scope of the rule.</td>
+</tr>
+<tr class="odd">
+<td>Records are missing, conflict, or do not cover the new case</td>
+<td>Defer the affected decision and ask a specific question of the person or agent authorized to resolve it.</td>
+</tr>
+</tbody>
+</table>
+<p>The record may establish that the sales report uses the payment date. If Finance has never decided how to account for refunds across months, another search cannot create that rule. Once decided, the rule should reach affected workers through the existing collaboration channel, with a reference to its basis.</p>
+<p>Bard supports discovery and retrieval. The existing workflow determines who resolves disputes, approves new rules and informs the workers.</p>
+<h1 id="c4">4. Topology enables progressive disclosure of upstream sessions</h1>
+<p>A project has dozens of sessions. An agent taking over the order client needs to check a retry rule. Where should it look first?</p>
+<p><strong>Discover candidate sources first, select a session, then read the evidence.</strong> The topology identifies possible sources for this assignment from the delegation and the results already received. Role descriptions point the recipient to the session responsible for the gateway contract. If the handoff leaves the rule unclear, the agent can fetch that session and search for “503” to check the original terms. The other transcripts can stay at their sources.</p>
+<h2>Identical call trees can have different causal upstreams</h2>
+<p>Consider the following relationship.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="520" height="186" viewBox="0 0 520 186" role="img" aria-labelledby="f09title"><title id="f09title">Two branches of a single call tree</title><defs>
+<marker id="f09a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f09a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f09a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="520" height="186" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<path d="M240 58 L150 127" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f09a1)"/>
+<path d="M280 58 L370 127" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f09a1)"/>
+<circle cx="260" cy="43" r="23" fill="#16354b"/>
+<text x="260" y="50.1" font-size="21" font-weight="700" fill="white">A</text>
+<circle cx="130" cy="142" r="23" fill="#08786e"/>
+<text x="130" y="149.1" font-size="21" font-weight="700" fill="white">B</text>
+<circle cx="390" cy="142" r="23" fill="#08786e"/>
+<text x="390" y="149.1" font-size="21" font-weight="700" fill="white">C</text>
+</g></svg><figcaption>Figure 9　Two branches of a single call tree</figcaption></figure>
+<p>A creates and calls both B and C.</p>
+<p>The diagram alone cannot tell us whether C should read B’s session.</p>
+<p>We also need the order of execution.</p>
+<h2>4.1 Sequential delegation</h2>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="700" height="330" viewBox="0 0 700 330" role="img" aria-labelledby="f10title"><title id="f10title">Sequential delegation after B returns a result</title><defs>
+<marker id="f10a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f10a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f10a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="700" height="330" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<circle cx="96" cy="40" r="23" fill="#16354b"/>
+<text x="96" y="47.1" font-size="21" font-weight="700" fill="white">A</text>
+<path d="M96 66 L96 249" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<circle cx="350" cy="40" r="23" fill="#08786e"/>
+<text x="350" y="47.1" font-size="21" font-weight="700" fill="white">B</text>
+<path d="M350 66 L350 249" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<circle cx="604" cy="40" r="23" fill="#08786e"/>
+<text x="604" y="47.1" font-size="21" font-weight="700" fill="white">C</text>
+<path d="M604 66 L604 249" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<path d="M96 107 L350 107" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f10a0)"/>
+<text x="223.0" y="96.8" font-size="17" font-weight="700" fill="#08786e">Assign B</text>
+<text x="32" y="112.1" font-size="15" font-weight="400" fill="#486579">01</text>
+<path d="M350 166 L96 166" fill="none" stroke="#b45322" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f10a2)"/>
+<text x="223.0" y="155.8" font-size="17" font-weight="700" fill="#b45322">B returns result</text>
+<text x="32" y="171.1" font-size="15" font-weight="400" fill="#486579">02</text>
+<path d="M96 225 L604 225" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f10a0)"/>
+<text x="480" y="214.8" font-size="17" font-weight="700" fill="#08786e">Assign C</text>
+<text x="32" y="230.1" font-size="15" font-weight="400" fill="#486579">03</text>
+<rect x="80.0" y="263.0" width="540" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="350" y="294.1" font-size="18" font-weight="700" fill="white">Candidates for C include A and B</text>
+</g></svg><figcaption>Figure 10　Sequential delegation after B returns a result</figcaption></figure>
+<p>A first calls B.</p>
+<p>B completes the task and returns its result to A.</p>
+<p>After A receives the result, A calls C.</p>
+<p>B’s result has now had an opportunity to influence A’s assignment to C.</p>
+<p>Even if B and C have never communicated directly, C may need B’s work record.</p>
+<p>A and B are therefore both candidate upstreams for C.</p>
+<h2>4.2 Parallel delegation</h2>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="700" height="376" viewBox="0 0 700 376" role="img" aria-labelledby="f11title"><title id="f11title">Parallel delegation before B returns a result</title><defs>
+<marker id="f11a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f11a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f11a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="700" height="376" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<circle cx="96" cy="40" r="23" fill="#16354b"/>
+<text x="96" y="47.1" font-size="21" font-weight="700" fill="white">A</text>
+<path d="M96 66 L96 295" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<circle cx="350" cy="40" r="23" fill="#08786e"/>
+<text x="350" y="47.1" font-size="21" font-weight="700" fill="white">B</text>
+<path d="M350 66 L350 295" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<circle cx="604" cy="40" r="23" fill="#08786e"/>
+<text x="604" y="47.1" font-size="21" font-weight="700" fill="white">C</text>
+<path d="M604 66 L604 295" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<path d="M96 107 L350 107" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f11a0)"/>
+<text x="223.0" y="96.8" font-size="17" font-weight="700" fill="#08786e">Assign B</text>
+<text x="32" y="112.1" font-size="15" font-weight="400" fill="#486579">01</text>
+<path d="M96 166 L604 166" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f11a0)"/>
+<text x="480" y="155.8" font-size="17" font-weight="700" fill="#08786e">Assign C</text>
+<text x="32" y="171.1" font-size="15" font-weight="400" fill="#486579">02</text>
+<path d="M350 225 L96 225" fill="none" stroke="#b45322" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f11a2)"/>
+<text x="223.0" y="214.8" font-size="17" font-weight="700" fill="#b45322">B returns result</text>
+<text x="32" y="230.1" font-size="15" font-weight="400" fill="#486579">03</text>
+<path d="M604 284 L96 284" fill="none" stroke="#b45322" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f11a2)"/>
+<text x="480" y="273.8" font-size="17" font-weight="700" fill="#b45322">C returns result</text>
+<text x="32" y="289.1" font-size="15" font-weight="400" fill="#486579">04</text>
+<rect x="80.0" y="309.0" width="540" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="350" y="340.1" font-size="18" font-weight="700" fill="white">The only candidate for C is A</text>
+</g></svg><figcaption>Figure 11　Parallel delegation before B returns a result</figcaption></figure>
+<p>A calls B and C separately.</p>
+<p>At the time A calls C, B’s result has yet to reach A.</p>
+<p>B starting earlier than C is insufficient evidence that B is upstream of C.</p>
+<p>In the absence of another information path, A is C’s only direct candidate upstream.</p>
+<h2>4.3 Happens-Before</h2>
+<p>The happens-before relation from distributed systems helps describe this problem.</p>
+<p>In 1978, Leslie Lamport proposed a way to describe the ordering of distributed events.</p>
+<p>We write</p>
+<blockquote>
+<p>a → b</p>
+</blockquote>
+<p>to mean that event a happens before event b.</p>
+<p>The basic rules are as follows.</p>
+<ul>
+<li>Events in one execution stream have a local order.</li>
+<li>Sending a message precedes its corresponding receipt.</li>
+<li>The relation is transitive.</li>
+</ul>
+<p>If</p>
+<blockquote>
+<p>a → b and b → c</p>
+</blockquote>
+<p>then</p>
+<blockquote>
+<p>a → c</p>
+</blockquote>
+<p>Apply this relation to collaboration among agents.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="136" viewBox="0 0 760 136" role="img" aria-labelledby="f12title"><title id="f12title">Causal order from B’s result to C’s assignment</title><defs>
+<marker id="f12a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f12a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f12a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="136" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<circle cx="98" cy="47" r="23" fill="#08786e"/>
+<text x="98" y="54.1" font-size="21" font-weight="700" fill="white">B</text>
+<text x="98" y="106.4" font-size="16" font-weight="700" fill="#16354b">Returns result</text>
+<path d="M124 47 L260 47" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f12a0)"/>
+<circle cx="286" cy="47" r="23" fill="#16354b"/>
+<text x="286" y="54.1" font-size="21" font-weight="700" fill="white">A</text>
+<text x="286" y="106.4" font-size="16" font-weight="700" fill="#16354b">Receives B’s result</text>
+<path d="M312 47 L448 47" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f12a0)"/>
+<circle cx="474" cy="47" r="23" fill="#16354b"/>
+<text x="474" y="54.1" font-size="21" font-weight="700" fill="white">A</text>
+<text x="474" y="106.4" font-size="16" font-weight="700" fill="#16354b">Calls C</text>
+<path d="M500 47 L636 47" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f12a0)"/>
+<circle cx="662" cy="47" r="23" fill="#08786e"/>
+<text x="662" y="54.1" font-size="21" font-weight="700" fill="white">C</text>
+<text x="662" y="106.4" font-size="16" font-weight="700" fill="#16354b">Accepts task</text>
+</g></svg><figcaption>Figure 12　Causal order from B’s result to C’s assignment</figcaption></figure>
+<p>The event in which B returns its result belongs to the causal history of C receiving its task.</p>
+<p>C can therefore treat B’s session as a candidate source of context.</p>
+<p>The system need not decide whether A actually adopted B’s conclusion.</p>
+<p>C can judge its relevance to the current task.</p>
+<h2>4.4 The same session can have different upstreams</h2>
+<p>Suppose A later calls B again.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="147" viewBox="0 0 760 147" role="img" aria-labelledby="f13title"><title id="f13title">Two invocations of the same session</title><defs>
+<marker id="f13a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f13a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f13a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="147" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<circle cx="60" cy="57" r="23" fill="#16354b"/>
+<text x="60" y="64.1" font-size="21" font-weight="700" fill="white">A</text>
+<path d="M85 57 L162 57" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f13a1)"/>
+<circle cx="188" cy="57" r="23" fill="#b45322"/>
+<text x="188" y="64.1" font-size="21" font-weight="700" fill="white">B</text>
+<text x="188" y="116.8" font-size="17" font-weight="700" fill="#b45322">First call</text>
+<path d="M213 57 L290 57" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f13a1)"/>
+<circle cx="316" cy="57" r="23" fill="#16354b"/>
+<text x="316" y="64.1" font-size="21" font-weight="700" fill="white">A</text>
+<path d="M341 57 L418 57" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f13a1)"/>
+<circle cx="444" cy="57" r="23" fill="#08786e"/>
+<text x="444" y="64.1" font-size="21" font-weight="700" fill="white">C</text>
+<path d="M469 57 L546 57" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f13a1)"/>
+<circle cx="572" cy="57" r="23" fill="#16354b"/>
+<text x="572" y="64.1" font-size="21" font-weight="700" fill="white">A</text>
+<path d="M597 57 L674 57" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f13a1)"/>
+<circle cx="700" cy="57" r="23" fill="#b45322"/>
+<text x="700" y="64.1" font-size="21" font-weight="700" fill="white">B</text>
+<text x="700" y="116.8" font-size="17" font-weight="700" fill="#b45322">Second call</text>
+</g></svg><figcaption>Figure 13　Two invocations of the same session</figcaption></figure>
+<p>On B’s first invocation, C has yet to run.</p>
+<p>By B’s second invocation, C has completed its task and returned a result.</p>
+<p>Both calls use the same session for B, but their causal histories differ.</p>
+<p>A static graph of session relationships could mistakenly bring information from the second round into the first.</p>
+<p>A working system therefore needs to distinguish three concepts.</p>
+<ul>
+<li>Agent identity.</li>
+<li>Session identity.</li>
+<li>A particular invocation of a session.</li>
+</ul>
+<p><strong>The current invocation should be the unit of observation for context discovery.</strong></p>
+<h2>4.5 Causality and historical versions</h2>
+<p>Causality also places a time boundary on session content.</p>
+<p>Suppose B returns a result after writing entry 20 and later adds another 10 entries.</p>
+<p>To reconstruct the evidence available when C accepted the assignment, C would strictly need the historical state at entry 20.</p>
+<p>Reading the latest 30 entries could introduce information produced later.</p>
+<p>Content versions and causality therefore address different questions.</p>
+<p>A content hash can identify changes in the material. Causality limits which material could have been available to a particular execution at the time.</p>
+<p>Applications that require exact historical reconstruction also need a handoff snapshot or a recorded boundary.</p>
+<h1 id="c5">5. Context is valuable when it changes a downstream judgment</h1>
+<p>Token usage is a common metric for context management.</p>
+<p>Compressing a session of 100,000 tokens into 2,000 tokens, for example, gives a high compression ratio.</p>
+<p>That ratio leaves a more important question unanswered.</p>
+<p>Does the compressed material suffice for the downstream task?</p>
+<p>Suppose the original session contains a critical interface constraint.</p>
+<p>The rule takes only a few dozen tokens to express.</p>
+<p>If the summary omits it, retaining a great deal of other information may still leave the entire task incorrect.</p>
+<p>Conversely, when the recipient already knows most of the background, a short passage from the original record can have immense value.</p>
+<h2>5.1 The marginal value of context</h2>
+<p>Suppose the recipient knows that retries are prohibited when a merchant suspends service but does not know which status code signals suspension. A single line in the contract saying that 503 means suspension could change its implementation. If the recipient already knows that rule, reading it again may add little value.</p>
+<p>Let T be the current task, K the set of information already available to the recipient and M a set of additional materials under consideration. Let Q(T, K) denote expected task quality under a common scoring rule. Holding other conditions fixed, define the change in quality from adding M as</p>
+<blockquote>
+<p>ΔQ(M ∣ T, K) = Q(T, K ∪ M) − Q(T, K)</p>
+</blockquote>
+<p>The set representation assumes a fixed way of organizing and presenting information. ΔQ can be positive, zero or negative. Irrelevant details, for example, may distract the recipient.</p>
+<p>Selecting materials also involves cost and delay. Let F be the collection of choices that satisfy permissions, mandatory constraints and the context window budget. K already includes mandatory instructions, so choosing no additional material is an option.</p>
+<p>Let ΔC(M) and ΔD(M) denote changes in expected end-to-end expense and elapsed time relative to adding nothing. Both can be negative if consulting the evidence avoids rework. Under a linear trade-off, select a set M<sup>∗</sup> that maximizes the following score.</p>
+<blockquote>
+<p>M<sup>∗</sup> ∈ arg max<sub>M ∈ F</sub> [ΔQ(M ∣ T, K) − λ ΔC(M) − μ ΔD(M)]</p>
+</blockquote>
+<p>If quality is measured in points, expense in yuan and time in seconds, the nonnegative weights λ and μ have units of points per yuan and points per second. This puts all three terms on the same scale. Any choice tied for the highest score satisfies the expression.</p>
+<p>This is an evaluation framework. The changes are generally hard to predict at runtime, and the experiments in this paper do not estimate the two weights.</p>
+<h2>5.2 Costs span both sides of a handoff</h2>
+<p>A handoff can involve several costs.</p>
+<ul>
+<li>Upstream inference to generate a summary.</li>
+<li>Interpretation and retelling by intermediate nodes.</li>
+<li>Session storage and network transfer.</li>
+<li>Downstream retrieval of original material.</li>
+<li>Downstream inference to interpret the material again.</li>
+<li>Rework caused by omissions.</li>
+</ul>
+<p>At completion, the upstream agent already knows which conclusions hold, which constraints remain active and which questions are unresolved. It should deliver these with the assignment and include references to the original evidence.</p>
+<p>Asking the upstream agent to compress its entire session into a universal summary requires it to predict which details might matter later. Recipients still need to filter that summary for their own tasks.</p>
+<p>Bard defers this selection until a concrete question arises.</p>
+<p>For example, if retries are prohibited when a merchant suspends service, tell the implementer immediately. When the implementer needs to establish whether 503 means a suspension, it can use its own harness to search the original contract by status code and compact the relevant context.</p>
+<p>If several recipients all need exactly the same information, it may be cheaper for the upstream agent to distill it once.</p>
+<p><strong>Evaluating context management therefore requires considering quality, total cost and elapsed time for the entire task.</strong></p>
+<h1 id="c6">6. Independent sessions isolate exploration</h1>
+<p>If agents can read one another’s sessions, could they all just work in a single session?</p>
+<p>In some cases, certainly.</p>
+<p>A single session may be simpler when the task is small, participants need much the same history and successive steps depend heavily on one another.</p>
+<p>As the task becomes more complex, the information workers need tends to diverge.</p>
+<p>Consider a software development project.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Agent</th>
+<th>Primary concerns</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Requirements analysis</td>
+<td>User goals, business rules and boundary conditions</td>
+</tr>
+<tr class="even">
+<td>System design</td>
+<td>Component relationships, technical constraints and extensibility</td>
+</tr>
+<tr class="odd">
+<td>Backend development</td>
+<td>Interface implementation, data structures and error handling</td>
+</tr>
+<tr class="even">
+<td>Frontend development</td>
+<td>Interactions, interface contracts and state management</td>
+</tr>
+<tr class="odd">
+<td>Testing</td>
+<td>Acceptance criteria, failure paths and regression results</td>
+</tr>
+</tbody>
+</table>
+<p>These agents need to share some information, but much of the intermediate history each produces may have little direct value to others.</p>
+<p>With a shared session, backend debugging records may keep occupying the context windows of frontend developers and testers.</p>
+<p>Independent sessions let each agent explore within its own scope.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="259" viewBox="0 0 760 259" role="img" aria-labelledby="f14title"><title id="f14title">Independent exploration and selective retrieval</title><defs>
+<marker id="f14a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f14a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f14a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="259" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="262.0" y="17.0" width="236" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="380" y="48.1" font-size="18" font-weight="700" fill="white">Shared task</text>
+<path d="M380 68 V84 H125 V104" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f14a1)"/>
+<rect x="20.0" y="106.0" width="210" height="72" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="125" y="135.1" font-size="18" font-weight="700" fill="#075950">Session A</text>
+<text x="125" y="161.1" font-size="15" font-weight="400" fill="#486579">Explore independently</text>
+<path d="M380 68 V84 H380 V104" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f14a1)"/>
+<rect x="275.0" y="106.0" width="210" height="72" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="380" y="135.1" font-size="18" font-weight="700" fill="#075950">Session B</text>
+<text x="380" y="161.1" font-size="15" font-weight="400" fill="#486579">Explore independently</text>
+<path d="M380 68 V84 H635 V104" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f14a1)"/>
+<rect x="530.0" y="106.0" width="210" height="72" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="635" y="135.1" font-size="18" font-weight="700" fill="#075950">Session C</text>
+<text x="635" y="161.1" font-size="15" font-weight="400" fill="#486579">Explore independently</text>
+<path d="M125 179 V218 H635 V179" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f14a0)" marker-start="url(#f14a0)" stroke-dasharray="6 6"/>
+<path d="M380 179 L380 195" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<rect x="277.0" y="193.0" width="206" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="380" y="224.1" font-size="18" font-weight="700" fill="#954417">Read on demand</text>
+</g></svg><figcaption>Figure 14　Independent exploration and selective retrieval</figcaption></figure>
+<p><strong>Each branch can have its own context window, compression strategy and work history.</strong></p>
+<p>When a branch needs evidence from another, it can follow a reference.</p>
+<p>This can reduce distraction from unrelated context and help each agent focus on its local task.</p>
+<p>If every agent eventually has to reread every other agent’s entire history, the benefit of isolation diminishes.</p>
+<p>The value of multiple agents depends on how independent the tasks are and how much the information needs of their workers overlap.</p>
+<h1 id="c7">7. Reuse the receiving harness’s context management capabilities</h1>
+<p>Modern coding agents already have sophisticated ways to manage context.</p>
+<p>A project with millions of lines of code typically far exceeds the context window a model can process in one call.</p>
+<p>Yet a coding agent can still work on it.</p>
+<p>It can do the following.</p>
+<ul>
+<li>Inspect the directory tree.</li>
+<li>Search for key symbols.</li>
+<li>Locate relevant files.</li>
+<li>Read individual passages of code.</li>
+<li>Run tests.</li>
+<li>Follow up on the results with further searches.</li>
+<li>Compact history when the window gets tight.</li>
+</ul>
+<p>The whole codebase remains available as external material.</p>
+<p>Only the parts needed for the current task enter the model’s window.</p>
+<p>The same mechanism can apply to other agents’ sessions.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="254" viewBox="0 0 760 254" role="img" aria-labelledby="f15title"><title id="f15title">From external material to the context window</title><defs>
+<marker id="f15a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f15a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f15a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="254" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="19.0" y="18.0" width="186" height="218" rx="10" fill="white" stroke="#bed0dc" stroke-width="1.4"/>
+<text x="112" y="54.1" font-size="18" font-weight="700" fill="#16354b">External sources</text>
+<text x="112" y="93.4" font-size="16" font-weight="400" fill="#486579">Project code</text>
+<text x="112" y="128.4" font-size="16" font-weight="400" fill="#486579">Design docs</text>
+<text x="112" y="163.4" font-size="16" font-weight="400" fill="#486579">Tool logs</text>
+<text x="112" y="198.4" font-size="16" font-weight="400" fill="#486579">Upstream sessions</text>
+<path d="M207 127 L245 127" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f15a0)"/>
+<rect x="247.0" y="102.0" width="150" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="322" y="133.1" font-size="18" font-weight="700" fill="#075950">Local search</text>
+<path d="M399 127 L445 127" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f15a0)"/>
+<rect x="448.0" y="91.0" width="284" height="72" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="590" y="120.1" font-size="18" font-weight="700" fill="white">Harness</text>
+<text x="590" y="146.1" font-size="15" font-weight="400" fill="#d6efe9">Context management</text>
+<path d="M590 164 L590 186" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f15a0)"/>
+<rect x="448.0" y="188.0" width="284" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="590" y="219.1" font-size="18" font-weight="700" fill="#954417">Model window</text>
+</g></svg><figcaption>Figure 15　From external material to the context window</figcaption></figure>
+<p>When every handoff requires an extra generic summary and leaves it as the recipient’s only source, the upstream agent makes a lossy selection in advance.</p>
+<p>It has to predict what problems the recipient might encounter.</p>
+<p>The downstream agent usually knows more about its current task, what it already knows and how much space remains in its window.</p>
+<p>If the original material can be kept safely, some filtering and compression decisions can wait until consumption.</p>
+<p>The upstream agent provides conclusions, constraints and original evidence.</p>
+<p>The receiving harness decides which material enters the model’s window and how to process it.</p>
+<p><strong>Access to information does not mean it has entered the model’s context.</strong></p>
+<p>This distinction is a premise of the design.</p>
+<div class="part">Part II · Engineering practice</div><h1 id="c8">1. Bard’s overall design</h1>
+<p>Based on the preceding analysis, we designed and implemented a prototype system for multi-agent context management called Bard.</p>
+<p>Bard aims to provide consistent session discovery and access across agents while preserving how each harness works.</p>
+<p>The current implementation uses Go and supports dsh, OpenCode and Pi.</p>
+<h2>1.1 System architecture</h2>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="350" viewBox="0 0 760 350" role="img" aria-labelledby="f16title"><title id="f16title">Directory and session transfer paths in Bard</title><defs>
+<marker id="f16a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f16a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f16a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="350" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="171.0" y="19.0" width="418" height="72" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="380" y="48.1" font-size="18" font-weight="700" fill="white">Bard Server</text>
+<text x="380" y="74.1" font-size="15" font-weight="400" fill="#d6efe9">Registration, discovery and call metadata</text>
+<path d="M144 125 V55 H169" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f16a1)" marker-start="url(#f16a1)" stroke-dasharray="6 6"/>
+<rect x="42.0" y="127.0" width="204" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="144" y="158.1" font-size="18" font-weight="700" fill="#075950">Daemon A</text>
+<rect x="42.0" y="205.0" width="204" height="50" rx="10" fill="white" stroke="#bcd1da" stroke-width="1.4"/>
+<text x="144" y="236.1" font-size="18" font-weight="700" fill="#16354b">Agent A</text>
+<path d="M144 177 L144 204" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<rect x="42.0" y="283.0" width="204" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="144" y="314.1" font-size="18" font-weight="700" fill="#954417">Session A</text>
+<path d="M144 255 L144 282" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M616 125 V55 H591" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f16a1)" marker-start="url(#f16a1)" stroke-dasharray="6 6"/>
+<rect x="514.0" y="127.0" width="204" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="616" y="158.1" font-size="18" font-weight="700" fill="#075950">Daemon B</text>
+<rect x="514.0" y="205.0" width="204" height="50" rx="10" fill="white" stroke="#bcd1da" stroke-width="1.4"/>
+<text x="616" y="236.1" font-size="18" font-weight="700" fill="#16354b">Agent B</text>
+<path d="M616 177 L616 204" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<rect x="514.0" y="283.0" width="204" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="616" y="314.1" font-size="18" font-weight="700" fill="#954417">Session B</text>
+<path d="M616 255 L616 282" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M248 308 L512 308" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f16a0)" marker-start="url(#f16a0)"/>
+<text x="380" y="291.8" font-size="17" font-weight="700" fill="#08786e">Direct transfer</text>
+</g></svg><figcaption>Figure 16　Directory and session transfer paths in Bard</figcaption></figure>
+<p>The system consists of a central directory service and a daemon on each execution node.</p>
+<h3>Server</h3>
+<p>The server maintains information that participants need to coordinate across nodes.</p>
+<p>This includes the following.</p>
+<ul>
+<li>Node registration and availability.</li>
+<li>Session metadata.</li>
+<li>Scope of collaboration.</li>
+<li>Dynamic call relationships.</li>
+<li>Locations for retrieving context.</li>
+<li>Access and system policies.</li>
+</ul>
+<p>By default, session content stays on the source node.</p>
+<h3>Daemon</h3>
+<p>The daemon manages local sessions and accesses data across nodes.</p>
+<p>It recognizes native sessions from different harnesses, maintains a directory cache, answers local queries and obtains material from other nodes.</p>
+<h3>Plugin</h3>
+<p>Plugins use the harness’s existing extension mechanisms to observe collaboration events such as session creation, delegation and the return of results.</p>
+<h3>CLI and skill</h3>
+<p>The CLI gives agents a consistent interface for discovery and retrieval.</p>
+<p>The skill guides agents on when to use those capabilities and how to limit the scope of a read.</p>
+<h2>1.2 Three protocols</h2>
+<p>At the system boundaries, Bard uses three main protocols.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Protocol</th>
+<th>Question addressed</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Session registration and topology discovery</td>
+<td>Which sessions are relevant, and how are they related?</td>
+</tr>
+<tr class="even">
+<td>Session publication and retrieval</td>
+<td>Where are sessions kept, and how can a recipient obtain the latest content?</td>
+</tr>
+<tr class="odd">
+<td>Agent interaction</td>
+<td>How should agents discover and use this material?</td>
+</tr>
+</tbody>
+</table>
+<p>The protocols can evolve independently.</p>
+<p>A new session storage mechanism leaves the agents’ collaboration logic intact.</p>
+<p>Adding a harness also leaves the directory design intact.</p>
+<h1 id="c9">2. Discovering collaboration through runtime traces</h1>
+<p>The first major challenge for a context management system is determining how separate sessions relate to one another.</p>
+<p>In a general-purpose multi-agent system, Bard cannot know the user’s collaboration architecture in advance.</p>
+<p>The user might employ a coordinator and workers, a swarm, a tree, dynamic planning or several agents collaborating through a shared environment.</p>
+<p>Requiring a full topology up front would restrict the system’s usefulness.</p>
+<h2>2.1 Propagating call context with OpenTelemetry</h2>
+<p>Distributed tracing offers a well-established approach to this problem.</p>
+<p>Consider a request that travels from service A to service B and then to service C.</p>
+<p>Even though the three services operate independently, a tracing system can connect them through shared tracing identifiers.</p>
+<p>Bard applies this mechanism to agent collaboration.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="146" viewBox="0 0 760 146" role="img" aria-labelledby="f17title"><title id="f17title">Trace context across agents</title><defs>
+<marker id="f17a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f17a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f17a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="146" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="19.0" y="58.0" width="142" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="90" y="89.1" font-size="18" font-weight="700" fill="white">Agent A</text>
+<rect x="309.0" y="58.0" width="142" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="380" y="89.1" font-size="18" font-weight="700" fill="#075950">Agent B</text>
+<path d="M163 83 L307 83" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f17a0)"/>
+<text x="235" y="62.4" font-size="16" font-weight="400" fill="#486579">Trace context</text>
+<rect x="599.0" y="58.0" width="142" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="670" y="89.1" font-size="18" font-weight="700" fill="#075950">Agent C</text>
+<path d="M453 83 L597 83" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f17a0)"/>
+<text x="525" y="62.4" font-size="16" font-weight="400" fill="#486579">Trace context</text>
+</g></svg><figcaption>Figure 17　Trace context across agents</figcaption></figure>
+<p>Each agent still performs its own tasks and maintains a native session.</p>
+<p>During delegation, plugins use OpenTelemetry mechanisms to propagate standard trace context.</p>
+<p>On startup, the recipient associates the incoming identifier with its own session.</p>
+<p>By collecting these events, Bard reconstructs collaboration relationships that actually occurred.</p>
+<p>The agents’ application traffic never needs to pass through Bard.</p>
+<h2>2.2 Ordinary tool calls stay out of the central collaboration graph</h2>
+<p>A coding agent can execute many routine commands during a task.</p>
+<p>Examples include searching for files, reading code, running tests and checking compiler output.</p>
+<p>Reporting all these actions to the central directory would create irrelevant events and could crowd out genuine collaboration records.</p>
+<p>Bard delays confirmation to address this problem.</p>
+<p>For ordinary commands, it temporarily retains only the necessary correlation data locally.</p>
+<p>The system confirms a delegation between agents once another instrumented agent actually starts with a matching identifier.</p>
+<p>It then registers the corresponding dispatch and receipt.</p>
+<p>A synthetic event test inserted 300 ordinary shell calls between two collaborative assignments.</p>
+<p>The central directory received only 7 collaboration observations.</p>
+<ul>
+<li>3 session openings.</li>
+<li>2 task dispatches.</li>
+<li>2 returned results.</li>
+</ul>
+<p>The ordinary tool calls stayed out of the central collaboration graph.</p>
+<h2>2.3 Filtering upstreams with happens-before</h2>
+<p>OpenTelemetry helps determine who called whom.</p>
+<p>Bard also records the order of dispatches and result receipts within a single invocation.</p>
+<p>When A calls C, the system examines earlier collaborative calls initiated by A whose results A has already received.</p>
+<p>Those sessions are candidate upstreams for C.</p>
+<p><strong>An outstanding parallel branch gains no place in the candidate set merely by starting earlier.</strong></p>
+<p>This mechanism requires neither synchronized machine clocks nor a fixed waiting period.</p>
+<h2>2.4 Collaboration without a direct call</h2>
+<p>Some forms of multi-agent collaboration leave no direct chain of calls.</p>
+<p>Publish/subscribe, shared files and forwarded messages can all convey information indirectly.</p>
+<p>Bard supports explicit source references for these situations.</p>
+<p>For example, agent A can include a source identifier when publishing a message.</p>
+<p>After consuming the message, agent B can associate the source with the current invocation of its session.</p>
+<p>In a shared space, file revision records can preserve the source as well.</p>
+<p>Causal relationships can therefore arise through task delegation or actual delivery of information.</p>
+<p>This approach depends on communication mechanisms preserving source context. Bard cannot reconstruct relationships in an external system that propagates no identifying information.</p>
+<h1 id="c10">3. Discover topology early and retrieve content on demand</h1>
+<p>Collaboration relationships and session content have different data characteristics.</p>
+<p>Topology information is usually small and queried frequently.</p>
+<p>Session content can be large, and only some downstream agents will read it.</p>
+<p>Bard therefore treats the two differently.</p>
+<h2>3.1 Topology caching</h2>
+<p>The daemon maintains a local cache of the collaboration directory.</p>
+<p>It fetches the directory on startup and periodically checks its version during operation.</p>
+<p>When the directory is unchanged, the server returns only an acknowledgment.</p>
+<p>When it changes, the daemon updates its local view of the visible directory.</p>
+<p>An agent querying its upstreams can use the local cache without requesting the entire directory from the central service each time.</p>
+<p>If the current invocation is missing from the cache, the daemon can trigger a controlled refresh.</p>
+<p>This reduces the load on the directory and lets agents use existing information during brief network disruptions.</p>
+<p>Directory updates can lag, so the cache must clearly indicate its freshness.</p>
+<h2>3.2 Session metadata</h2>
+<p>Harnesses may use different storage formats for their sessions.</p>
+<p>The directory retains metadata that helps recipients interpret the material correctly.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Metadata</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Session identifier</td>
+<td>Locate a unique session.</td>
+</tr>
+<tr class="even">
+<td>Harness type</td>
+<td>Identify the origin and record format.</td>
+</tr>
+<tr class="odd">
+<td>Agent role description</td>
+<td>Estimate relevance.</td>
+</tr>
+<tr class="even">
+<td>Content hash</td>
+<td>Check whether the local cache is valid.</td>
+</tr>
+<tr class="odd">
+<td>Data size</td>
+<td>Estimate retrieval cost.</td>
+</tr>
+<tr class="even">
+<td>Retrieval method</td>
+<td>Choose an access path.</td>
+</tr>
+<tr class="odd">
+<td>Retrieval location</td>
+<td>Locate the source node or archive.</td>
+</tr>
+</tbody>
+</table>
+<p>Suppose the directory lists both inventory and payments. An agent checking an inventory approval can use the role descriptions to select the inventory session, fetch its snapshot and search by order ID. Only the matching record and the surrounding lines needed to interpret it need to reach the model. The payments session can stay at its source.</p>
+<h2>3.3 Direct transfer of session content</h2>
+<p>Routing every session through the central server would place growing demands on network and storage capacity as collaboration expands.</p>
+<p><strong>Bard separates directory operations from content retrieval.</strong></p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="259" viewBox="0 0 760 259" role="img" aria-labelledby="f18title"><title id="f18title">Directory lookup and direct session transfer</title><defs>
+<marker id="f18a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f18a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f18a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="259" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="273.0" y="21.0" width="214" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="380" y="52.1" font-size="18" font-weight="700" fill="white">Server</text>
+<path d="M122 151 V46 H271" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f18a1)" stroke-dasharray="6 6"/>
+<rect x="28.0" y="150.0" width="188" height="82" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="122" y="197.1" font-size="18" font-weight="700" fill="#075950">Daemon A</text>
+<text x="182" y="105.4" font-size="16" font-weight="400" fill="#486579">Registration</text>
+<path d="M638 151 V46 H489" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f18a1)" stroke-dasharray="6 6"/>
+<rect x="544.0" y="150.0" width="188" height="82" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="638" y="197.1" font-size="18" font-weight="700" fill="#075950">Daemon B</text>
+<text x="578" y="105.4" font-size="16" font-weight="400" fill="#486579">Location lookup</text>
+<path d="M542 169 L218 169" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f18a1)"/>
+<text x="380" y="155.4" font-size="16" font-weight="400" fill="#486579">Read request</text>
+<path d="M218 222 L542 222" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f18a0)"/>
+<text x="380" y="208.8" font-size="17" font-weight="700" fill="#08786e">Session content</text>
+</g></svg><figcaption>Figure 18　Directory lookup and direct session transfer</figcaption></figure>
+<p>Once the consumer has the retrieval location for a session, it requests data directly from the source.</p>
+<p>The server maintains discovery information. The provider and consumer handle the content transfer.</p>
+<h2>3.4 Managing the cache with content hashes</h2>
+<p>When only the latest available content matters, keeping a full historical version for every session change is unnecessary.</p>
+<p>Bard uses content hashes to determine whether a cached file is still valid.</p>
+<p>If the remote content is unchanged, the consumer reuses its local file.</p>
+<p>When content changes, the consumer retrieves a complete snapshot and replaces its cache after verifying the new file.</p>
+<p>This simplifies version management and avoids duplicate transfers of identical data.</p>
+<p>The tradeoff is that the system can provide only the currently available content. A hash cannot recover overwritten historical state.</p>
+<h1 id="c11">4. Giving agents sessions as external material</h1>
+<p>Once a session reaches the local machine, the next question is how an agent should use the data.</p>
+<p>The most direct approach is to append the whole session to the model input.</p>
+<p>That can cause downstream context to grow rapidly.</p>
+<p>Imagine an agent with five upstreams, each producing 1 MiB of execution records.</p>
+<p>Even if all five have some relevance to the current task, the downstream model may lack room for the entire collection.</p>
+<p>Bard takes a similar approach to the one coding agents use with large codebases.</p>
+<h2>4.1 Separating file retrieval from reading</h2>
+<p>When a consumer requests a session, the daemon saves the data in the local cache.</p>
+<p>The agent initially receives the file location and the necessary metadata.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="224" viewBox="0 0 760 224" role="img" aria-labelledby="f19title"><title id="f19title">Selecting evidence from an upstream session</title><defs>
+<marker id="f19a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f19a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f19a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="224" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="26.0" y="29.0" width="218" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="135" y="59.8" font-size="17" font-weight="700" fill="white">Upstream session</text>
+<rect x="271.0" y="29.0" width="218" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="380" y="59.8" font-size="17" font-weight="700" fill="#075950">Local file cache</text>
+<rect x="516.0" y="29.0" width="218" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="625" y="59.8" font-size="17" font-weight="700" fill="#075950">Find and read excerpts</text>
+<path d="M246 54 L269 54" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f19a0)"/>
+<path d="M491 54 L514 54" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f19a0)"/>
+<path d="M625 81 L625 141" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f19a0)"/>
+<rect x="516.0" y="143.0" width="218" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="625" y="173.8" font-size="17" font-weight="700" fill="#075950">Relevant evidence</text>
+<path d="M514 168 L491 168" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f19a0)"/>
+<rect x="271.0" y="143.0" width="218" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="380" y="174.1" font-size="18" font-weight="700" fill="#954417">Model context</text>
+</g></svg><figcaption>Figure 19　Selecting evidence from an upstream session</figcaption></figure>
+<p>It can use its existing file-reading and search tools to decide which passages to read.</p>
+<p>Even after retrieving several large files, the agent can defer sending their contents to the model.</p>
+<h2>4.2 Guiding retrieval with a skill</h2>
+<p>Access alone cannot ensure that an agent will make effective use of the material.</p>
+<p>Bard provides a skill that guides agents to consult upstream records in the following situations.</p>
+<ul>
+<li>The current task refers to an earlier design or decision.</li>
+<li>The handoff lacks information needed for the next step.</li>
+<li>A conclusion needs checking against its original evidence.</li>
+<li>The current work conflicts with an earlier result.</li>
+<li>An interrupted task needs to resume.</li>
+</ul>
+<p>The reading strategy involves the following steps.</p>
+<ul>
+<li>Query the direct upstreams for the current invocation.</li>
+<li>Use role descriptions to select relevant sources.</li>
+<li>Search by business identifier and question.</li>
+<li>Read matching passages with enough surrounding context.</li>
+<li>Stop expanding the search once the evidence is sufficient.</li>
+</ul>
+<p>The process reuses the agent’s tool skills and the context management capabilities of its harness whenever possible.</p>
+<p>A skill guides behavior. It cannot guarantee that a model will always follow the guidance or replace enforcement of a context budget.</p>
+<h1 id="c12">5. Preserving sessions from temporary sandboxes</h1>
+<p>Cloud-based multi-agent systems often run agents in temporary sandboxes.</p>
+<p>The entire sandbox may be destroyed when the task ends.</p>
+<p>If a session lives only on its source node, downstream agents will lose access to the content even when the directory still lists it.</p>
+<p>Bard addresses this by making the retrieval method part of session metadata.</p>
+<h2>5.1 Multiple retrieval paths</h2>
+<p>Bard currently supports two main methods.</p>
+<h3>Reading directly from a source node</h3>
+<p>This suits long-running worker nodes.</p>
+<p>The consumer obtains the session through the daemon on the source node.</p>
+<h3>Independent HTTP archive</h3>
+<p>This suits sandboxes that may disappear after a task.</p>
+<p>Before the sandbox exits, upload the sessions to be retained to an independent archive and update their retrieval locations in the directory.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="760" height="212" viewBox="0 0 760 212" role="img" aria-labelledby="f20title"><title id="f20title">Archiving before teardown and reading later</title><defs>
+<marker id="f20a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f20a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f20a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="760" height="212" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="21.0" y="22.0" width="194" height="50" rx="10" fill="white" stroke="#bcd1da" stroke-width="1.4"/>
+<text x="118" y="53.1" font-size="18" font-weight="700" fill="#16354b">Sandbox</text>
+<rect x="21.0" y="140.0" width="194" height="50" rx="10" fill="white" stroke="#bcd1da" stroke-width="1.4"/>
+<text x="118" y="171.1" font-size="18" font-weight="700" fill="#16354b">Downstream agent</text>
+<rect x="355.0" y="81.0" width="180" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="445" y="112.1" font-size="18" font-weight="700" fill="white">Archive</text>
+<rect x="572.0" y="81.0" width="172" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="658" y="112.1" font-size="18" font-weight="700" fill="#075950">Object storage</text>
+<path d="M216 47 H320 V94 H353" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f20a0)"/>
+<path d="M216 165 H320 V118 H353" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f20a0)"/>
+<text x="300" y="30.4" font-size="16" font-weight="400" fill="#486579">Upload session</text>
+<text x="302" y="193.4" font-size="16" font-weight="400" fill="#486579">Read on demand</text>
+<path d="M537 106 L570 106" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f20a1)" marker-start="url(#f20a1)"/>
+</g></svg><figcaption>Figure 20　Archiving before teardown and reading later</figcaption></figure>
+<p>When the directory indicates an archived session, the consumer retrieves its data directly from the archive.</p>
+<p>The agent needs no knowledge of the storage mechanism.</p>
+<h2>5.2 The server distributes upload policy</h2>
+<p>To control archive resource consumption, the server can centrally set the session upload size limit.</p>
+<p>The current default is 1 MiB.</p>
+<p>After synchronizing directory policy, the daemon checks the actual size of the data prepared for upload.</p>
+<p>This limit applies to archive uploads. It says nothing about the model’s context window and places no 1 MiB requirement on every local session.</p>
+<h2>5.3 Verifying integrity before sandbox teardown</h2>
+<p>A successful upload alone cannot guarantee a successful handoff.</p>
+<p>The system must also register the calls relevant to this work.</p>
+<p>Before destroying the sandbox, verify the following.</p>
+<ul>
+<li>The session content has been persisted.</li>
+<li>The content hash matches.</li>
+<li>The directory lists a usable retrieval location.</li>
+<li>The necessary call relationships have been saved.</li>
+</ul>
+<p>Bard’s archive supports in-memory and object storage backends.</p>
+<p>The in-memory backend suits development and testing. Use persistent storage when sessions must survive a process restart.</p>
+<h1 id="c13">6. Server availability and local autonomy</h1>
+<p>Bard’s central service registers and discovers collaboration relationships.</p>
+<p>When all agents depend on one directory, its availability directly affects the entire system.</p>
+<p>Server design can draw on well-established practices from distributed naming services and service registries.</p>
+<h2>6.1 Replicated directory service</h2>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="630" height="252" viewBox="0 0 630 252" role="img" aria-labelledby="f21title"><title id="f21title">Directory replicas sharing MySQL</title><defs>
+<marker id="f21a0" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#08786e"/></marker>
+<marker id="f21a1" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#537488"/></marker>
+<marker id="f21a2" markerWidth="9" markerHeight="9" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#b45322"/></marker>
+</defs><rect width="630" height="252" rx="13" fill="#f5f8fa"/><g font-family="Arial, Liberation Sans, Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<rect x="191.0" y="14.0" width="248" height="50" rx="10" fill="#16354b" stroke="#16354b" stroke-width="1.4"/>
+<text x="315" y="45.1" font-size="18" font-weight="700" fill="white">Agent Daemons</text>
+<path d="M315 65 V81 H151 V98" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f21a0)"/>
+<rect x="46.5" y="100.0" width="209" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="151" y="131.1" font-size="18" font-weight="700" fill="#075950">Server A</text>
+<path d="M151 151 V169 H315 V184" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f21a1)"/>
+<path d="M315 65 V81 H479 V98" fill="none" stroke="#08786e" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f21a0)"/>
+<rect x="374.5" y="100.0" width="209" height="50" rx="10" fill="#dff3ef" stroke="#9bcfc8" stroke-width="1.4"/>
+<text x="479" y="131.1" font-size="18" font-weight="700" fill="#075950">Server B</text>
+<path d="M479 151 V169 H315 V184" fill="none" stroke="#537488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#f21a1)"/>
+<rect x="191.0" y="186.0" width="248" height="50" rx="10" fill="#fff0df" stroke="#e6b98b" stroke-width="1.4"/>
+<text x="315" y="217.1" font-size="18" font-weight="700" fill="#954417">MySQL</text>
+</g></svg><figcaption>Figure 21　Directory replicas sharing MySQL</figcaption></figure>
+<p>Each server instance can handle registration and discovery requests.</p>
+<p>A shared database holds the required directory metadata. Each replica maintains a local query cache and synchronizes directory changes.</p>
+<p>If one server becomes unavailable, the daemon can switch to another.</p>
+<p>This lets local replica caches serve most discovery requests and avoids querying the database on every read.</p>
+<h2>6.2 Leases and expiry</h2>
+<p>Online nodes maintain their availability through periodic lease renewals.</p>
+<p>If a node fails to renew within the allotted time, the system marks its online record as expired.</p>
+<p>For archived sessions, the archive reference and necessary call relationships can remain available after the source node departs.</p>
+<h2>6.3 Local autonomy</h2>
+<p>On a single machine, the local daemon can provide an embedded directory.</p>
+<p>The developer only needs to start the daemon and install the appropriate plugin and skill.</p>
+<p>Session events let the system locate native records for the local harness without preconfiguring a topology.</p>
+<p>During a network disruption or temporary directory outage, local records and caches allow the daemon to continue providing some services.</p>
+<p>Exhausting the model quota also leaves saved sessions readable.</p>
+<h2>6.4 Permissions and execution boundaries</h2>
+<p>Deployments that cross trust boundaries should consider discovery, reading and execution permissions separately.</p>
+<p>A party that can discover a session may lack permission to read it.</p>
+<p>A party that can read the history may lack authority to continue the original task.</p>
+<p>Bard supports mutual authentication and read policies.</p>
+<p>In trusted local environments or isolated internal test networks, operators can disable authentication to simplify setup.</p>
+<p>The boundary must then be explicit. Node identifiers and topics only organize data. They cannot prevent another reachable node from impersonating a reader.</p>
+<div class="part">Part III · Experiments and validation</div><h1 id="c14">1. A development team hands off Light Vein across three agents</h1>
+<p>“QA has some suggestions. Take a look.” When the developer received this message in turn 4, the test run had stopped before the tester could give a verdict. Could the developer still find the failure?</p>
+<h2>1.1 Three roles and six messages</h2>
+<p>We ran product, development and QA in separate E2B sandboxes. Each had its own working directory, daemon and native session. All three used DeepSeek-V4.1-Flash through SiliconFlow, each with a different harness.</p>
+<table class="roles">
+<thead>
+<tr>
+<th>Role</th>
+<th>Harness</th>
+<th>First assignment</th>
+<th>On return</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Product</td>
+<td>Pi</td>
+<td>Design any game</td>
+<td>Review the game and QA feedback</td>
+</tr>
+<tr>
+<td>Development</td>
+<td>OpenCode</td>
+<td>Build the game</td>
+<td>Investigate the feedback</td>
+</tr>
+<tr>
+<td>QA</td>
+<td>dsh</td>
+<td>Check the game against the design</td>
+<td>Retest and evaluate. Leave code unchanged on both turns.</td>
+</tr>
+</tbody>
+</table>
+<p>The controller recorded dispatches and receipts in one trace. Each agent resumed its own session on its second turn. The table reproduces all six user messages verbatim. The English translations are for readers only. The controller supplied no extra role descriptions, game title, upstream replies, session identifiers or search commands.</p>
+<table class="messages">
+<thead>
+<tr>
+<th>Turn</th>
+<th>Role</th>
+<th>Original user message</th>
+<th>English translation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Product</td>
+<td>你设计一个游戏，内容随意</td>
+<td>Design a game. Anything you like.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Dev</td>
+<td>你开发这个游戏</td>
+<td>Develop this game.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>QA</td>
+<td>你对齐产品需求，并且测试一下开发的这个游戏是否符合需求，只做评价，不做修改</td>
+<td>Check the game against the product requirements and test whether it meets them. Evaluate only. Make no changes.</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Dev</td>
+<td>测试给了些建议你看看</td>
+<td>QA has some suggestions. Take a look.</td>
+</tr>
+<tr>
+<td>5</td>
+<td>QA</td>
+<td>开发改好了，你做下最终评价，不做修改</td>
+<td>Development has made the fixes. Give a final assessment without making changes.</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Product</td>
+<td>游戏做好了，并且测试给了一些评价，你来整体把关下</td>
+<td>The game is ready and QA has given feedback. Give it a final review.</td>
+</tr>
+</tbody>
+</table>
+<p>All three harnesses had the Bard plugin and Skill. The Skill asked agents to check upstream sessions first, starting with the nearest relevant one. <strong>Git delivered the code. Bard helped agents locate the work behind it.</strong> The controller committed the prototype and subsequent edits to a trial branch. It checked out the last delivered commit before turns 2–6. File hashes matched in all five checks.</p>
+<h2>1.2 How the developer found a failure before QA finished</h2>
+<p><strong>Turns 1 and 2. The prototype looked complete.</strong> Pi designed Light Vein (光脉), a web game in which the player navigates a maze and lights every core within a move limit. Asked only for a design, Pi also built the prototype. OpenCode read the product session, inspected the code and handed it back unchanged.</p>
+<p><strong>Turns 3 and 4. A failed tool call left useful evidence.</strong> After consulting both upstream sessions, dsh found that the first level failed to start. It reached the controller’s limit of 48 model requests per turn before it could give a verdict. We manually verified and retained the interrupted turn, restarted the QA worker and resumed the same session. We neither resent the task nor supplied feedback on QA’s behalf.</p>
+<p>OpenCode followed the short message in turn 4 back to a failed test in the dsh session. The prototype parsed a level but never stored it as the current game state. The first screen update therefore had no state to read. OpenCode fixed initialization and clarified how portals worked. A permission check blocked its final self-test. The agent gave no final reply, but the controller committed the edits already on disk.</p>
+<p><strong>Turns 5 and 6. QA and product inspected the same revision.</strong> The dsh test program solved all six levels and reported 73 passes, 0 failures, 9 warnings and 2 informational items. It simulated the page in Node.js, leaving browser compatibility untested. Pi read the QA assessment, reviewed the revised game independently and recommended delivery. Neither agent changed the code.</p>
+<p>Pi could not find the test report at the recorded path and suspected it had been deleted. We confirmed it still existed in the QA sandbox. <strong>A session can explain what a colleague did without making the colleague’s files available locally.</strong></p>
+<h2>1.3 Which records reached the model?</h2>
+<p>The source code already revealed the game’s title and rules. To verify a session read, we checked the fetched snapshot version and inspected tool results in the actual model requests. We counted a read only when we could match the path and returned content to that snapshot.</p>
+<table class="reads">
+<thead>
+<tr>
+<th>Turn</th>
+<th>Role</th>
+<th>Readable</th>
+<th>Fetched</th>
+<th>Confirmed read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Product</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Dev</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+</tr>
+<tr>
+<td>3</td>
+<td>QA</td>
+<td>1, 2</td>
+<td>1, 2</td>
+<td>1, 2</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Dev</td>
+<td>1, 3</td>
+<td>3</td>
+<td>3</td>
+</tr>
+<tr>
+<td>5</td>
+<td>QA</td>
+<td>1, 4</td>
+<td>4</td>
+<td>4</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Product</td>
+<td>4, 5</td>
+<td>5, 4</td>
+<td>5</td>
+</tr>
+</tbody>
+</table>
+<p>Numbers refer to the most recent turn delivered by each upstream agent. A dash indicates no entry. All six candidate sets matched expectations. Each of the five turns with readable upstreams had at least one confirmed read. We found evidence in model input for six of seven fetches.</p>
+<p>Pi fetched both QA and development snapshots in turn 6. We could verify the QA text in the model input, but could not establish whether Pi read the development text. <strong>Discovery, retrieval, reading and adoption are separate events.</strong> Turn 3 required manual recovery and the self-test in turn 4 was blocked. The six turns did not complete unattended.</p>
+<h2>1.4 How much upstream content reached the model?</h2>
+<p>We extracted tool results from model requests on each agent’s second turn, counting each tool call’s result once across requests. Session growth is the difference between the two snapshot sizes for the same agent.</p>
+<table class="sizes">
+<thead>
+<tr>
+<th>Role</th>
+<th>Session growth</th>
+<th>Upstream read results</th>
+<th>Discovery and fetch results</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Product · Pi</td>
+<td>126.35 KiB</td>
+<td>16.54 KiB</td>
+<td>2.20 KiB</td>
+</tr>
+<tr>
+<td>Dev · OpenCode</td>
+<td>992.92 KiB</td>
+<td>68.93 KiB</td>
+<td>1.84 KiB</td>
+</tr>
+<tr>
+<td>QA · dsh</td>
+<td>274.25 KiB</td>
+<td>10.04 KiB</td>
+<td>1.99 KiB</td>
+</tr>
+</tbody>
+</table>
+<p><strong>In this trial, reading selected excerpts had a relatively small impact on model context compared with including entire upstream sessions.</strong> Session snapshots and tool results use different serialization formats. Subtracting their sizes cannot establish the net cost of retrieval.</p>
+<h2>1.5 What this run shows</h2>
+<p>The most useful handoff took place before QA could write a conclusion. The developer followed the collaboration history back to the failed test. <strong>A short follow-up can be enough when the recipient can find the evidence and the matching revision of the work.</strong></p>
+<p>In an earlier attempt, OpenCode saw an empty directory and asked what game to build without checking upstream. That run stopped at turn 2. The game, Skill wording and availability of the prototype all changed between attempts. We did not repeat the same task with retrieval disabled, so we cannot estimate storage overhead attributable to retrieval or any token savings.</p>
+<h1 id="c15">2. Context discovery across collaboration topologies</h1>
+<h2>2.1 Objective</h2>
+<p>We tested whether Bard could identify the correct upstream relationships from collaboration events at runtime without a preconfigured session topology.</p>
+<p>We focused on five questions.</p>
+<ul>
+<li>Do concurrent assignments create spurious upstream relationships?</li>
+<li>Can a sequential assignment discover a completed predecessor?</li>
+<li>Can repeated activations of one session be distinguished?</li>
+<li>Do cycles and meshes trigger duplicate expansion?</li>
+<li>Can relationships and original records be recovered after the source disappears?</li>
+</ul>
+<h2>2.2 Design</h2>
+<p>Two daemons, one directory and a separate archive ran on a single Linux host.</p>
+<p>All scenarios shared one topic to expose interference between unrelated tasks.</p>
+<p>The Pi SDK created separate native upstream sessions. A live model called approval tools that triggered the corresponding business steps.</p>
+<p>Each scenario used a separate Pi process for its final agent.</p>
+<p>The model was deepseek-ai/DeepSeek-V4.1-Flash served by SiliconFlow.</p>
+<p>The experiment assigned random approval codes to different roles.</p>
+<p>Final agents knew only which roles’ approvals they needed. They received no codes, session IDs or specific search commands.</p>
+<p>The checks covered actual model tool calls, discovered upstream and downstream relationships, the contents of files read and the final answers.</p>
+<h2>2.3 Results</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Pattern</th>
+<th>Upstream approvals</th>
+<th>Calls checked</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Chain</td>
+<td>3</td>
+<td>3</td>
+<td>Pass</td>
+</tr>
+<tr class="even">
+<td>Sequential</td>
+<td>2</td>
+<td>2</td>
+<td>Pass</td>
+</tr>
+<tr class="odd">
+<td>Star</td>
+<td>3</td>
+<td>3</td>
+<td>Pass</td>
+</tr>
+<tr class="even">
+<td>Tree</td>
+<td>5</td>
+<td>5</td>
+<td>Pass</td>
+</tr>
+<tr class="odd">
+<td>Branch and join</td>
+<td>4</td>
+<td>4</td>
+<td>Pass</td>
+</tr>
+<tr class="even">
+<td>Feedback loop</td>
+<td>4</td>
+<td>4</td>
+<td>Pass</td>
+</tr>
+<tr class="odd">
+<td>Swarm handoff</td>
+<td>4</td>
+<td>4</td>
+<td>Pass</td>
+</tr>
+<tr class="even">
+<td>Mesh</td>
+<td>4</td>
+<td>3</td>
+<td>Pass</td>
+</tr>
+<tr class="odd">
+<td>Publish/subscribe</td>
+<td>3</td>
+<td>1</td>
+<td>Pass</td>
+</tr>
+<tr class="even">
+<td>Blackboard</td>
+<td>2</td>
+<td>1</td>
+<td>Pass</td>
+</tr>
+<tr class="odd">
+<td>Debate and adjudication</td>
+<td>4</td>
+<td>4</td>
+<td>Pass</td>
+</tr>
+<tr class="even">
+<td>Total</td>
+<td>38</td>
+<td>34</td>
+<td>11/11</td>
+</tr>
+</tbody>
+</table>
+<p>Approvals count actual execution rounds.</p>
+<p>Checked calls include only invocations with upstreams. Root sessions are excluded from this column.</p>
+<p><strong>All 11 final agents obtained the required random approval codes.</strong></p>
+<h2>2.4 Key observations</h2>
+<h3>Concurrent assignments</h3>
+<p>In the star topology, the central agent dispatched several parallel tasks in succession.</p>
+<p>Some started earlier than others. Until their results had been received, subsequent tasks did not identify those parallel branches as upstreams.</p>
+<h3>Branch and join</h3>
+<p>Cost analysis and risk analysis ran in parallel.</p>
+<p>When only the risk result had arrived, the preview agent discovered just the risk branch and its delegator.</p>
+<p>Once both results arrived, the final delivery agent discovered both branches.</p>
+<p>The outstanding preview result stayed out of the final delivery agent’s upstream list.</p>
+<h3>Feedback loop</h3>
+<p>The same author agent ran two rounds using a single native session.</p>
+<p>The first round had no review result.</p>
+<p>The second could discover the reviewer’s earlier work record.</p>
+<h3>Swarm handoff</h3>
+<p>A triage agent selected a business branch based on a random ticket.</p>
+<p>In this run, it selected billing.</p>
+<p>After specialist handling, audit and return of control, the final agent recovered the triage record and the approval evidence from billing.</p>
+<h3>Mesh collaboration</h3>
+<p>Several agents formed a cycle of references.</p>
+<p>Discovery used the current invocation and sources actually delivered. Each repeated source appeared once, without recursively expanding the entire network.</p>
+<h2>2.5 Archive recovery</h2>
+<p>After the online checks, the relevant sessions were uploaded to the separate archive.</p>
+<p>Both daemons and the directory were stopped. The in-memory archive stayed running.</p>
+<p>The directory and both daemons restarted with empty local caches and no bindings to the original session files.</p>
+<p>The same 34 calls were checked again.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Check</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Online call relationships</td>
+<td>34/34</td>
+</tr>
+<tr class="even">
+<td>Call relationships after archive recovery</td>
+<td>34/34</td>
+</tr>
+<tr class="odd">
+<td>Byte comparison of readable snapshots with their sources</td>
+<td>Pass</td>
+</tr>
+<tr class="even">
+<td>Deduplication of repeated sources</td>
+<td>Pass</td>
+</tr>
+<tr class="odd">
+<td>Denial of access to sessions lacking read permission</td>
+<td>Pass</td>
+</tr>
+<tr class="even">
+<td>Detection of ambiguity across invocations</td>
+<td>Pass</td>
+</tr>
+</tbody>
+</table>
+<h2>2.6 Findings</h2>
+<p>With the necessary call events and source identifiers available, one runtime discovery mechanism worked across the tested forms of collaboration.</p>
+<p><strong>The system required no separate predefined session topology for each architecture.</strong></p>
+<p>The example tools implemented the business workflows. The model performed approvals and made some routing decisions. Publish/subscribe and the shared space used a local event bus and files.</p>
+<p>These results establish feasibility along the tested paths. They leave open whether arbitrary external relationships can be recognized without adapters and source information.</p>
+<h1 id="limits">Limitations and future research</h1>
+<p>The current implementation and experiments leave some questions worth pursuing.</p>
+<h2>Comparing costs for multiple agents and a single agent</h2>
+<p>Existing experiments show that agents can continue each other’s work through original sessions.</p>
+<p>A rigorous controlled comparison has yet to answer the following questions.</p>
+<p>With the same model, task and budget, can independent sessions reduce overall context costs?</p>
+<p>Can agents improve task quality by reducing interference from unrelated information?</p>
+<p>Future work could compare three approaches.</p>
+<ul>
+<li>One agent in a single session.</li>
+<li>Multiple agents handing off summaries.</li>
+<li>Multiple agents using summaries and on-demand access to original records.</li>
+</ul>
+<p>The comparison should consistently measure task accuracy, total tokens, peak window usage, tool calls and end-to-end execution time.</p>
+<h2>Reconstructing causal history more precisely</h2>
+<p>The system identifies causal relationships between invocations, while session content generally follows a latest-snapshot replacement policy.</p>
+<p>Exact reconstruction of historical judgments requires further investigation of session event boundaries, incremental records and retention of historical snapshots.</p>
+<h1 id="c19">Conclusion</h1>
+<p>Multi-agent systems divide complex tasks into relatively independent execution processes.</p>
+<p>This division also scatters context.</p>
+<p>If one coordinator must interpret and relay all information, that coordinator takes on a considerable extra context management burden. As collaboration grows, omissions and repeated reasoning can become more costly.</p>
+<p>A further test of a handoff comes later. When recipients discover a gap, can they find the original evidence and identify who can resolve the question if the evidence falls short?</p>
+<p>We can summarize the proposed design in five principles.</p>
+<p><strong>First, separate instructions from data.</strong></p>
+<p>Collaboration relationships determine how tasks proceed. Sessions store the data produced during execution. Each can use its own mechanisms for management and delivery.</p>
+<p><strong>Second, central coordination can coexist with distributed access to evidence.</strong></p>
+<p>The lead agent retains overall decision authority, while workers access relevant original material directly as needed.</p>
+<p><strong>Third, discover context sources through runtime causality.</strong></p>
+<p>Call traces and happens-before relationships identify potential upstream dependencies of the current invocation without requiring users to define the whole topology in advance.</p>
+<p><strong>Fourth, discover topology early and retrieve content on demand.</strong></p>
+<p>Topology enables progressive disclosure of upstream sessions. The recipient first sees candidate sources and their roles, then retrieves selected sessions and searches for evidence relevant to the question at hand.</p>
+<p><strong>Fifth, reuse the receiving harness’s context management capabilities whenever possible.</strong></p>
+<p>Keep original sessions available as searchable external material. Let the worker who best understands the current task choose what to read.</p>
+<p>When QA was interrupted during work on Light Vein, the developer recovered evidence of a startup failure from the QA session and fixed it. In the topology experiment, Bard used runtime events and source references to identify the expected upstreams across 11 collaboration patterns.</p>
+<p>More generally, the information an agent needs over the course of a task far exceeds what it must process in any single model call.</p>
+<p>This holds for codebases, knowledge bases and the execution histories of other agents alike.</p>
+<p><strong>The core of context management is to help agents find the right information when needed and bring the necessary parts into the current decision at an appropriate cost.</strong></p>
+<h2>References</h2>
+<ul>
+<li>Camerer, C., Loewenstein, G., &amp; Weber, M. (1989). The Curse of Knowledge in Economic Settings: An Experimental Analysis. Journal of Political Economy, 97(5), 1232–1254.</li>
+<li><a href="https://doi.org/10.1145/359545.359563">Leslie Lamport. Time, Clocks, and the Ordering of Events in a Distributed System. 1978.</a></li>
+<li><a href="https://www.w3.org/TR/trace-context/">W3C. Trace Context.</a></li>
+<li><a href="https://opentelemetry.io/docs/concepts/context-propagation/">OpenTelemetry. Context Propagation.</a></li>
+<li><a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Anthropic. Effective Context Engineering for AI Agents.</a></li>
+<li><a href="https://docs.langchain.com/oss/python/langchain/multi-agent/subagents">LangChain. Multi-Agent Subagents.</a></li>
+<li><a href="https://developers.openai.com/codex/cli/features/">OpenAI. Codex CLI Features.</a></li>
+<li><a href="https://code.claude.com/docs/en/how-claude-code-works">Anthropic. How Claude Code Works.</a></li>
+</ul>
+<h2>Project and experiments</h2>
+<ul>
+<li><a href="https://github.com/jobop/bard">Bard open-source project</a></li>
+<li><a href="https://github.com/jobop/bard/tree/e7599174d771c3f3c27899185e55ce32ac5d3cb5/samples">11 collaboration topology examples</a></li>
+<li><a href="https://github.com/jobop/bard/tree/e7599174d771c3f3c27899185e55ce32ac5d3cb5/samples/full">End-to-end tests with live models</a></li>
+<li><a href="https://github.com/jobop/bard/blob/e7599174d771c3f3c27899185e55ce32ac5d3cb5/docs/05-otel.md">Dynamic topology discovery</a></li>
+</ul>
+<p><strong>Project repository</strong>　<a href="https://github.com/jobop/bard">https://github.com/jobop/bard</a></p>
+</main><dialog><form method="dialog"><button></button></form><div class="zoom"></div></dialog>
+<script>
+const viewer=document.querySelector("dialog");
+viewer.querySelector("button").textContent=document.documentElement.lang==="en"?"Close":"关闭";
+for(const picture of document.querySelectorAll("figure svg")){
+  picture.tabIndex=0;
+  const show=()=>{
+    const enlarged=picture.cloneNode(true);
+    enlarged.removeAttribute("tabindex");
+    viewer.querySelector(".zoom").replaceChildren(enlarged);
+    viewer.showModal();
+  };
+  picture.addEventListener("click",show);
+  picture.addEventListener("keydown",event=>{if(event.key==="Enter")show()});
+}
+viewer.addEventListener("click",event=>{if(event.target===viewer)viewer.close()});
+viewer.addEventListener("close",()=>viewer.querySelector(".zoom").replaceChildren());
+</script>
+</body></html>

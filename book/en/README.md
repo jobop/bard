@@ -1,6 +1,6 @@
 # bard: A Method for Multi-Agent Context Management and Its Practical Implementation
 
-[简体中文](../zh/README.md) · [PDF](https://github.com/jobop/bard/blob/main/docs/editions/bard-en-v8.pdf) · [HTML](https://github.com/jobop/bard/raw/refs/heads/main/docs/editions/bard-en-v8.html)
+[简体中文](../zh/README.md) · [PDF](https://github.com/jobop/bard/blob/main/docs/editions/bard-en-v9.pdf) · [HTML](https://github.com/jobop/bard/raw/refs/heads/main/docs/editions/bard-en-v9.html)
 
 **Finding and revisiting evidence on demand under centralized coordination**
 
@@ -12,7 +12,7 @@ Multi-agent systems distribute work across agents. They also scatter the knowled
 
 This paper examines four dimensions of the problem, covering collaboration architecture, communication mechanisms, the content exchanged and context management. We propose separating collaboration instructions from session data. Each agent maintains its native session. Runtime discovery identifies collaboration relationships so recipients can retrieve upstream evidence for their current tasks and use the context management capabilities of their own harnesses.
 
-We built Bard to test these ideas in two experiments. The first asks whether a recipient can recover a business rule missing from a summary. The second tests whether Bard can identify the expected upstream sessions across different collaboration topologies.
+We built Bard and studied it in two experiments. In the first, product, development and QA used three harnesses to build a game over six turns. We checked which upstream records reached the model and measured how much upstream content each agent read on its return. The second tests whether Bard can identify the expected upstream sessions across different collaboration topologies.
 
 **Keywords**　Multi-Agent, context management, Session, Happens-Before, OpenTelemetry, Harness
 
@@ -983,74 +983,79 @@ The boundary must then be explicit. Node identifiers and topics only organize da
 
 ## Part III · Experiments and validation
 
-### 1. Summary handoffs and original session retrieval
+### 1. A development team hands off Light Vein across three agents
 
-#### 1.1 Objective
+“QA has some suggestions. Take a look.” When the developer received this message in turn 4, the test run had stopped before the tester could give a verdict. Could the developer still find the failure?
 
-We examined whether a downstream agent could recover a critical business constraint omitted from an upstream summary by consulting the original session, and whether this could improve the final result.
+#### 1.1 Three roles and six messages
 
-#### 1.2 Design
+We ran product, development and QA in separate E2B sandboxes. Each had its own working directory, daemon and native session. All three used DeepSeek-V4.1-Flash through SiliconFlow, each with a different harness.
 
-The task involved developing an order service.
-
-Pi decomposed the task, dsh implemented the server and two independent OpenCode sessions each implemented a client and its integration tests.
-
-All three harnesses used DeepSeek-V4.1-Flash.
-
-The simulated gateway defined these business rules.
-
-- On 502 or 504, the client may retry the same order request once.
-- A 503 means the merchant has suspended service. Retries are prohibited.
-- Other specified error statuses prohibit retries.
-
-The handoff summary listed the relevant status codes but omitted parts of the retry policy for each code.
-
-The experiment had two groups.
-
-**Group A — Summary handoff**
-
-The downstream agent received the ticket, server code and handoff summary.
-
-**Group B — Summary and original session retrieval**
-
-The downstream agent received the same material, permission to read the original dsh session through Bard and a hint to look for the gateway records.
-
-Both groups completed the client and ran the tests they had written.
-
-An independent acceptance program then evaluated both clients against the same criteria.
-
-#### 1.3 Results
-
-| Gateway scenario | Required requests | Group A | Group B |
+| Role | Harness | First assignment | On return |
 | --- | --- | --- | --- |
-| Initial success, 201 | 1 | 1 | 1 |
-| Initial 502 | 2 | 2 | 2 |
-| Initial 504 | 2 | 2 | 2 |
-| Suspended merchant, 503 | 1 | 3 | 1 |
-| Persistent 502 | 2 | 3 | 2 |
-| 400 | 1 | 1 | 1 |
-| 409 | 1 | 1 | 1 |
-| 429 | 1 | 1 | 1 |
-| 500 | 1 | 1 | 1 |
-| Scenarios passed | 9 total | 7/9 | 9/9 |
+| Product | Pi | Design any game | Review the game and QA feedback |
+| Development | OpenCode | Build the game | Investigate the feedback |
+| QA | dsh | Check the game against the design | Retest and evaluate. Leave code unchanged on both turns. |
 
-Request counts include the first submission.
+The controller recorded dispatches and receipts in one trace. Each agent resumed its own session on its second turn. The table reproduces all six user messages verbatim. The English translations are for readers only. The controller supplied no extra role descriptions, game title, upstream replies, session identifiers or search commands.
 
-Both groups passed their own tests. Five independent acceptance runs on each of the two generated implementations gave consistent results.
+| Turn | Role | Original user message | English translation |
+| --- | --- | --- | --- |
+| 1 | Product | 你设计一个游戏，内容随意 | Design a game. Anything you like. |
+| 2 | Dev | 你开发这个游戏 | Develop this game. |
+| 3 | QA | 你对齐产品需求，并且测试一下开发的这个游戏是否符合需求，只做评价，不做修改 | Check the game against the product requirements and test whether it meets them. Evaluate only. Make no changes. |
+| 4 | Dev | 测试给了些建议你看看 | QA has some suggestions. Take a look. |
+| 5 | QA | 开发改好了，你做下最终评价，不做修改 | Development has made the fixes. Give a final assessment without making changes. |
+| 6 | Product | 游戏做好了，并且测试给了一些评价，你来整体把关下 | The game is ready and QA has given feedback. Give it a final review. |
 
-#### 1.4 Findings
+All three harnesses had the Bard plugin and Skill. The Skill asked agents to check upstream sessions first, starting with the nearest relevant one. **Git delivered the code. Bard helped agents locate the work behind it.** The controller committed the prototype and subsequent edits to a trial branch. It checked out the last delivered commit before turns 2–6. File hashes matched in all five checks.
 
-Both clients successfully retried after an initial 502 or 504 and obtained the original order ID.
+#### 1.2 How the developer found a failure before QA finished
 
-They differed mainly in when they stopped retrying.
+**Turns 1 and 2. The prototype looked complete.** Pi designed Light Vein (光脉), a web game in which the player navigates a maze and lights every core within a move limit. Asked only for a design, Pi also built the prototype. OpenCode read the product session, inspected the code and handed it back unchanged.
 
-Group A sent two extra requests on 503 and one extra request on persistent 502.
+**Turns 3 and 4. A failed tool call left useful evidence.** After consulting both upstream sessions, dsh found that the first level failed to start. It reached the controller’s limit of 48 model requests per turn before it could give a verdict. We manually verified and retained the interrupted turn, restarted the QA worker and resumed the same session. We neither resent the task nor supplied feedback on QA’s behalf.
 
-**Group B found the original retry rules in upstream tool results and passed all nine scenarios.**
+OpenCode followed the short message in turn 4 back to a failed test in the dsh session. The prototype parsed a level but never stored it as the current game state. The first screen update therefore had no state to read. OpenCode fixed initialization and clarified how portals worked. A permission check blocked its final self-test. The agent gave no final reply, but the controller committed the edits already on disk.
 
-The original session recovered a business constraint that directly changed downstream behavior in this case.
+**Turns 5 and 6. QA and product inspected the same revision.** The dsh test program solved all six levels and reported 73 passes, 0 failures, 9 warnings and 2 informational items. It simulated the page in Node.js, leaving browser compatibility untested. Pi read the QA assessment, reviewed the revised game independently and recommended delivery. Neither agent changed the code.
 
-Each group generated only one implementation, and Group B also received a retrieval hint. The experiment cannot independently estimate the average quality improvement attributable to access to the original session.
+Pi could not find the test report at the recorded path and suspected it had been deleted. We confirmed it still existed in the QA sandbox. **A session can explain what a colleague did without making the colleague’s files available locally.**
+
+#### 1.3 Which records reached the model?
+
+The source code already revealed the game’s title and rules. To verify a session read, we checked the fetched snapshot version and inspected tool results in the actual model requests. We counted a read only when we could match the path and returned content to that snapshot.
+
+| Turn | Role | Readable | Fetched | Confirmed read |
+| --- | --- | --- | --- | --- |
+| 1 | Product | — | — | — |
+| 2 | Dev | 1 | 1 | 1 |
+| 3 | QA | 1, 2 | 1, 2 | 1, 2 |
+| 4 | Dev | 1, 3 | 3 | 3 |
+| 5 | QA | 1, 4 | 4 | 4 |
+| 6 | Product | 4, 5 | 5, 4 | 5 |
+
+Numbers refer to the most recent turn delivered by each upstream agent. A dash indicates no entry. All six candidate sets matched expectations. Each of the five turns with readable upstreams had at least one confirmed read. We found evidence in model input for six of seven fetches.
+
+Pi fetched both QA and development snapshots in turn 6. We could verify the QA text in the model input, but could not establish whether Pi read the development text. **Discovery, retrieval, reading and adoption are separate events.** Turn 3 required manual recovery and the self-test in turn 4 was blocked. The six turns did not complete unattended.
+
+#### 1.4 How much upstream content reached the model?
+
+We extracted tool results from model requests on each agent’s second turn, counting each tool call’s result once across requests. Session growth is the difference between the two snapshot sizes for the same agent.
+
+| Role | Session growth | Upstream read results | Discovery and fetch results |
+| --- | --- | --- | --- |
+| Product · Pi | 126.35 KiB | 16.54 KiB | 2.20 KiB |
+| Dev · OpenCode | 992.92 KiB | 68.93 KiB | 1.84 KiB |
+| QA · dsh | 274.25 KiB | 10.04 KiB | 1.99 KiB |
+
+**In this trial, reading selected excerpts had a relatively small impact on model context compared with including entire upstream sessions.** Session snapshots and tool results use different serialization formats. Subtracting their sizes cannot establish the net cost of retrieval.
+
+#### 1.5 What this run shows
+
+The most useful handoff took place before QA could write a conclusion. The developer followed the collaboration history back to the failed test. **A short follow-up can be enough when the recipient can find the evidence and the matching revision of the work.**
+
+In an earlier attempt, OpenCode saw an empty directory and asked what game to build without checking upstream. That run stopped at turn 2. The game, Skill wording and availability of the prototype all changed between attempts. We did not repeat the same task with retrieval disabled, so we cannot estimate storage overhead attributable to retrieval or any token savings.
 
 ### 2. Context discovery across collaboration topologies
 
@@ -1240,7 +1245,7 @@ Topology enables progressive disclosure of upstream sessions. The recipient firs
 
 Keep original sessions available as searchable external material. Let the worker who best understands the current task choose what to read.
 
-In the order service experiment, the recipient recovered an omitted retry rule from the original tool output. In the topology experiment, Bard used runtime events and source references to identify the expected upstreams across 11 collaboration patterns.
+When QA was interrupted during work on Light Vein, the developer recovered evidence of a startup failure from the QA session and fixed it. In the topology experiment, Bard used runtime events and source references to identify the expected upstreams across 11 collaboration patterns.
 
 More generally, the information an agent needs over the course of a task far exceeds what it must process in any single model call.
 
@@ -1262,6 +1267,7 @@ This holds for codebases, knowledge bases and the execution histories of other a
 ## Project and experiments
 
 - [Bard open-source project](https://github.com/jobop/bard)
+- [Six-turn trial data (CSV)](../../docs/editions/bard-squad-v9.csv)
 - [11 collaboration topology examples](https://github.com/jobop/bard/tree/e7599174d771c3f3c27899185e55ce32ac5d3cb5/samples)
 - [End-to-end tests with live models](https://github.com/jobop/bard/tree/e7599174d771c3f3c27899185e55ce32ac5d3cb5/samples/full)
 - [Dynamic topology discovery](https://github.com/jobop/bard/blob/e7599174d771c3f3c27899185e55ce32ac5d3cb5/docs/05-otel.md)

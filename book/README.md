@@ -10,7 +10,7 @@ Finding and revisiting evidence on demand under centralized coordination
 
 | 格式 · Format | 简体中文 | English |
 | --- | --- | --- |
-| PDF | [中文 PDF](https://github.com/jobop/bard/blob/main/docs/editions/bard-zh-v8.pdf) | [English PDF](https://github.com/jobop/bard/blob/main/docs/editions/bard-en-v8.pdf) |
-| HTML | [下载中文 HTML](https://github.com/jobop/bard/raw/refs/heads/main/docs/editions/bard-zh-v8.html) | [Download English HTML](https://github.com/jobop/bard/raw/refs/heads/main/docs/editions/bard-en-v8.html) |
+| PDF | [中文 PDF](https://github.com/jobop/bard/blob/main/docs/editions/bard-zh-v9.pdf) | [English PDF](https://github.com/jobop/bard/blob/main/docs/editions/bard-en-v9.pdf) |
+| HTML | [下载中文 HTML](https://github.com/jobop/bard/raw/refs/heads/main/docs/editions/bard-zh-v9.html) | [Download English HTML](https://github.com/jobop/bard/raw/refs/heads/main/docs/editions/bard-en-v9.html) |
 
 **项目仓库 · Repository**　[https://github.com/jobop/bard](https://github.com/jobop/bard)
