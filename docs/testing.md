@@ -1,6 +1,6 @@
 # Bard 测试与复现
 
-在一次性 Linux 环境中从仓库根目录执行。准备 Go 1.23+、Node.js 22+、npm、Bash、Python 3、OpenSSL 3、jq、ripgrep 和 zstd。先运行 `(cd plugins && npm ci)`。套件使用临时目录、测试证书和固定的本机端口，同一套件应串行运行。
+在一次性 Linux 环境中从仓库根目录执行。准备 Go 1.23+、Node.js 22+、npm、Bash、Python 3、OpenSSL 3 和 jq。先运行 `(cd plugins && npm ci)`。套件使用临时目录、测试证书和固定的本机端口，同一套件应串行运行。
 
 ## 每次 push 自动验证
 
@@ -52,7 +52,7 @@ python -B -m unittest discover -s samples/dev-squad -v
 | [并发注册期间随机强杀](04-cluster.md#并发注册期间随机强杀) | `bash scripts/server-load.sh --chaos` | 每轮随机选择副本和强杀时机，核对故障期间存活副本继续接收注册、重启后两端拓扑与全部回执一致、SQLite 与 MySQL 逐行一致 |
 | 服务端压测 | `WORKERS=8 NODES=128 DURATION=6s bash scripts/server-load.sh` | 每阶段输出请求数、错误数、吞吐、P95、P99、响应大小和收敛时间，结束后核对两个 SQLite 与 MySQL |
 
-真实模型套件使用[本机网关](../samples/full/README.md)，需要设置 `BARD_TEST_MODEL_URL` 和 `BARD_TEST_MODEL`。网关负责凭据、并发限速和 429 退避。仅在隔离的环境中运行可调用 Shell 的模型。常规回归不产生模型费用。数据库套件启动独立的临时 MySQL，依赖与配置见[集群说明](04-cluster.md)。
+跨 Harness 真实模型用例另需 zstd，开发小队可选用 ripgrep。真实模型套件使用[本机网关](../samples/full/README.md)，需要设置 `BARD_TEST_MODEL_URL` 和 `BARD_TEST_MODEL`。网关负责凭据、并发限速和 429 退避。仅在隔离的环境中运行可调用 Shell 的模型。常规回归不产生模型费用。数据库套件启动独立的临时 MySQL，依赖与配置见[集群说明](04-cluster.md)。
 
 **真实模型测试的文件权限**。Shell 可读取进程有权访问的文件，包括测试用 TLS 私钥。请将网关密钥留在沙箱之外。运行 `--live` 时，使用仅包含合成材料和一次性证书的独立测试环境，并限制 Agent 对 Daemon 配置、私钥和其他任务目录的访问。即使网关拒绝包含密钥的请求，工具结果也可能已经保存在本机原生 Session 中。不要公开原始日志。
 

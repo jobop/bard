@@ -41,12 +41,7 @@ jobs:
 
       - name: Race detection, plugins, recovery, memory and topology
         if: matrix.suite == 'regression'
-        run: |
-          if ! command -v rg || ! command -v zstd; then
-            sudo apt-get update
-            sudo apt-get install -y ripgrep zstd
-          fi
-          bash scripts/regression-test.sh
+        run: bash scripts/regression-test.sh
 
       - name: Failover, full lease without MySQL, offline replay and read-only recovery
         if: matrix.suite == 'mysql-outage'
