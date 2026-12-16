@@ -13,13 +13,13 @@ func TestLinkedDeliveries(t *testing.T) {
 		{Session: "a/owner", Harness: "pi", Kind: "publish", Trace: "a", Span: "first", Parent: "root"},
 		{Session: "a/owner", Harness: "pi", Kind: "publish", Trace: "a", Span: "second", Parent: "root"},
 		{Session: "x/other", Harness: "pi", Kind: "publish", Trace: "a", Span: "bad", Parent: "root"},
-		{Session: "b/worker", Harness: "dsh", Kind: "open", Trace: "b", Span: "read", Sources: []string{"a/first", "a/second", "a/bad", "a/root", "absent/id"}},
-		{Session: "b/worker", Harness: "dsh", Kind: "open", Trace: "c", Span: "next", Sources: []string{"a/bad"}},
+		{Session: "b/worker", Harness: "dsh", Kind: "open", Trace: "a", Span: "read", Sources: []string{"a/first", "a/second", "a/bad", "a/root", "absent/id"}},
+		{Session: "b/worker", Harness: "dsh", Kind: "open", Trace: "c", Span: "next", Sources: []string{"a/first", "a/bad"}},
 	}
 	slices.Reverse(rows)
 	g := api.Graph{Sessions: map[string]api.Meta{}}
 	discover(&g, rows)
-	call := g.Calls["b/read"]
+	call := g.Calls["a/read"]
 	if len(g.Calls) != 1 || call.Caller != "" || !slices.Equal(call.Sources, []string{"a/owner"}) || g.Sessions["a/owner"].Readable {
 		t.Fatal(g)
 	}

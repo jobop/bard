@@ -419,7 +419,20 @@ func run() error {
 	}
 	// A shell inside a delegated task should not accidentally enumerate
 	// another task on its daemon. This is a scope default, not authentication.
-	_, active, bag := harness.CallContext()
+	parent, active, bag := harness.CallContext()
+	// A shell's propagation span is not its parent invocation. They must
+	// share a trace. Never fall back to node inventory on a partial carrier.
+	if parent != "" {
+		switch q.Op {
+		case "local", "topology", "upstream", "fetch":
+			if active == "" {
+				return errors.New("no active invocation for this trace")
+			}
+			if !validCarrier(parent) || !api.ValidCall(active) || strings.Split(parent, "-")[1] != strings.Split(active, "/")[0] {
+				return errors.New("invocation trace mismatch")
+			}
+		}
+	}
 	if active != "" {
 		switch q.Op {
 		case "local":

@@ -74,11 +74,12 @@ test('reused native child gets one entry per dispatch, duplicate hooks are idemp
   assert.notEqual(entries[0].parentSpanContext.spanId, entries[1].parentSpanContext.spanId)
 })
 
-test('a delivered publication links exactly one activation without a parent', async () => {
+test('a publication continues its trace and links exactly one activation', async () => {
   const out = new InMemorySpanExporter()
   const source = instrumentation('dsh', out)
   const ref = source.publish('a')
-  const b = instrumentation('pi', out, undefined, undefined, [ref, ref])
+  const other = instrumentation('dsh', out).publish('foreign')
+  const b = instrumentation('pi', out, ref, undefined, [ref, ref, other])
   b.open('b')
   b.open('other')
   const env = b.shell('b', 'query')
@@ -88,7 +89,7 @@ test('a delivered publication links exactly one activation without a parent', as
   assert.equal(linked.length, 1)
   assert.equal(linked[0].links.length, 1)
   assert.equal(linked[0].links[0].context.spanId, ref.split('-')[2])
-  assert.equal(linked[0].parentSpanContext, undefined)
+  assert.equal(linked[0].parentSpanContext.spanId, ref.split('-')[2])
   const { traceId, spanId } = linked[0].spanContext()
   assert.equal(env.BARD_INVOCATION, traceId + '/' + spanId)
   assert.throws(() => instrumentation('pi', out, undefined, undefined, ['invalid']))
@@ -341,4 +342,35 @@ test('dsh and OpenCode forward the active carrier without changing process defau
   const next = setup('pi', initial, {})
   assert.equal(next.shell('root', 'clean').BARD_BAGGAGE, '')
   await next.flush()
+})
+
+test('OpenCode resumes in a new process without session.created or a shell call', async (t) => {
+  const { Bard } = await import('./opencode.js')
+  const old = process.env.BARD_OTLP_PORT
+  const received = []
+  const server = createServer((req, res) => {
+    const chunks = []
+    req.on('data', chunk => chunks.push(chunk))
+    req.on('end', () => {
+      received.push(Buffer.concat(chunks))
+      res.end()
+    })
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => {
+    if (old === undefined) delete process.env.BARD_OTLP_PORT
+    else process.env.BARD_OTLP_PORT = old
+    server.close()
+  })
+  process.env.BARD_OTLP_PORT = String(server.address().port)
+  const hooks = await Bard()
+  const waiting = once(server, 'request', { signal: AbortSignal.timeout(3000) })
+  await hooks['chat.message']({ sessionID: 'resumed-conversation' })
+  await hooks['chat.message']({ sessionID: 'resumed-conversation' })
+  const [request] = await waiting
+  if (!request.readableEnded) await once(request, 'end')
+  assert.equal(received.length, 1)
+  assert.ok(received[0].includes('resumed-conversation'))
+  assert.ok(received[0].includes('bard.open'))
 })

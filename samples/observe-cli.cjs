@@ -11,10 +11,21 @@ if (child.status === 0 && ['fetch', 'upstream', 'topology', 'local'].includes(re
   const result = JSON.parse(child.stdout)
   if (record.op === 'fetch') {
     const bytes = readFileSync(result.path)
+    if (process.env.SAMPLE_OBSERVE_HTTP) record.path = result.path
     Object.assign(record, { session: result.session, version: result.version, size: bytes.length,
       digest: createHash('sha256').update(bytes).digest('hex'), cached: result.cached })
+  } else if (record.op === 'upstream' && process.env.SAMPLE_OBSERVE_HTTP) {
+    record.recall = result.recall || []
   } else record.sessions = Object.keys(record.op === 'local' ? result : result.sessions || {})
 }
-appendFileSync(process.env.SAMPLE_LOG, JSON.stringify(record) + '\n')
+// The headless harness can make all files outside the work tree read-only.
+// A failed sample observer must never hide the CLI's answer.
+if (process.env.SAMPLE_OBSERVE_HTTP) {
+  const req = require('node:http').request({
+    host: '127.0.0.1', port: 18801, path: '/observe', method: 'POST', timeout: 1200,
+  }, res => res.resume())
+  req.on('error', () => {}).on('timeout', () => req.destroy())
+  req.end(JSON.stringify(record))
+} else appendFileSync(process.env.SAMPLE_LOG, JSON.stringify(record) + '\n')
 if (child.stdout) process.stdout.write(child.stdout)
 process.exitCode = child.status ?? 1

@@ -23,7 +23,11 @@ Open [http://127.0.0.1:8080/web/](http://127.0.0.1:8080/web/) for the loopback e
 
 With mTLS, use a node client certificate in the browser. The UI honors the certificate topic, visibility filters and reader flags. It omits bodies, addresses, custom metadata and reader lists. With `--auth none`, anyone with network access can see the configured Server topic (default `default`). Use only on a trusted isolated network. The default viewer is `web`. The query parameter `?node=alice` selects a viewer only in unauthenticated mode.
 
-An OTLP-enabled daemon atomically checkpoints its bounded events, native ID mappings and pending shells to a private `.state` file (0600) next to the socket before acknowledging batches. Keep the directory private and out of machine images. Restart with the same socket, identity, topic, server and source settings. Corrupt checkpoints stop startup. Preserve a copy for diagnosis. A scope change skips recovery. An exclusive lock prevents overlapping socket owners. During a disconnect the cache is marked stale. On recovery the daemon requests changes since its last committed view. Events never received, evicted from the 16,384-event window or lost with ephemeral storage cannot be recovered this way. Archive and run `bard finalize` before teardown.
+An OTLP-enabled daemon atomically checkpoints its bounded events, native ID mappings and pending shells to a private `.state` file (0600) next to the socket before acknowledging batches. Keep the directory private and out of machine images. Reuse the same socket. Changes to the node, topic, authentication configuration or registry list skip recovery. Corrupt checkpoints stop startup. Preserve a copy for diagnosis. An exclusive lock prevents overlapping socket owners. During a disconnect the cache is marked stale. On recovery the daemon requests changes since its last committed view. Events never received, evicted from the 16,384-event window or lost with ephemeral storage cannot be recovered this way. Archive and run `bard finalize` before teardown.
+
+**Changing sources on restart.** Adding static sessions preserves existing calls and their original deadlines. The daemon applies the current readers, descriptions and metadata. Removing a source or changing its native ID, harness or path drops its local discovery records. Other sources in the same trace can still recover. When static sessions need more slots, the oldest automatic bindings are evicted first.
+
+**Upgrading older checkpoints.** Prefer starting once with the original configuration before editing sources. Older checkpoints store a single configuration digest. If the upgrade only adds static sessions, Bard attempts to reconstruct and verify the previous configuration. Unverifiable state is skipped. Overwritten history cannot be recovered from that file.
 
 ### Large directories and failed updates
 
@@ -31,7 +35,7 @@ A publisher caches file paths, signatures, hashes, sizes and deadlines in a rebu
 
 After a full registration, the daemon sends changes against the last acknowledged stamp via `/register/delta`. The Server verifies the merged digest and base before commit. Small reports, missing bases and patches over 1 MiB can use full registration. Upgrade the Server before the daemons. Registrations above 1 MiB travel in verified blocks with a 6 MiB total limit. A rejected replacement leaves the last accepted registration on an independent 15-second renewal schedule. The limits of 8,192 sessions and 16,384 observations per node still apply.
 
-**Automatic node subscriptions** include local sessions, calls involving the node and the descriptors referenced by those calls. The registry retains receipt history, explicit sources and pending parent hints. A change elsewhere in the topic leaves the local version unchanged. Periodic probes continue. The Web UI keeps its authorized topic view.
+**Automatic node subscriptions** include local sessions, calls involving the node, the causal ancestors of local consumers and the descriptors referenced by those calls. The registry retains receipt history, explicit sources and pending parent hints. A change elsewhere in the topic leaves the local version unchanged. Periodic probes continue. The Web UI keeps its authorized topic view.
 
 | Goal | Command or setting |
 | --- | --- |
@@ -42,11 +46,21 @@ After a full registration, the daemon sends changes against the last acknowledge
 
 With an active invocation key, the CLI scopes `bard topology` to the same candidates as `bard upstream` and rejects fetches outside this set. Run node inventory and directory diagnostics from an operator shell without the invocation context. This guard reduces accidental reads. It cannot isolate processes sharing OS credentials or replace reader policies.
 
+**Read the nearest relevant evidence first.** In A → B → D, one `bard upstream` on D lists B at depth 1 and A at depth 2 via B. The `recall` array orders candidates by shortest distance. The Skill recommends checking B first and stopping when the evidence is sufficient. D can fetch either readable session without switching invocations. Discovery transfers metadata only.
+
+**Trace scope.** The incoming traceparent and the active invocation must agree on the trace. The registry ignores links from other traces. Within a trace, delegation, received results and delivered references determine the upstream set. The registry excludes cyclic activations and keeps legitimate re-entry. A reused native session can still contain earlier tasks. Use separate sessions when history must stay isolated.
+
+Upgrade all servers first, then daemons and plugins. The first sync replaces older topology checkpoints. Native sessions are unaffected. For message-only deliveries, propagate the workflow context in `BARD_TRACEPARENT` alongside the delivered source references.
+
+Calls share a flat cache on each daemon. Run `bard upstream` and use native file tools on the exact paths returned by `bard fetch` in this invocation. Cache hits still require authorization. Avoid paths from earlier calls.
+
+**Cache access boundary**. Bard leaves existing directory permissions untouched and does not intercept native file tools. The Skill guides agents to use only paths returned for the current call. Processes running as the same OS user can still list the cache and read files directly. Disabling upstream loading or revoking access blocks new unauthorized Bard requests. Previously delivered files may remain accessible. Use separate caches and execution environments across trust boundaries.
+
 The default is `related`. Changing scope invalidates the checkpoint. Upgrade all registries first. An old registry requires explicit `topic` mode. In related mode, a cache miss for `fetch` can resolve a known ID directly. Point lookups require row-local daemon processors. Use `topic` for processors that depend on the whole topic. Read permissions still apply.
 
 Remote daemons store the authorized directory and its hashes in a private SQLite `.topology.db` beside the socket. Each update transfers only changed buckets and writes only changed rows in a WAL transaction. Interrupted transfers leave the previous view readable. Restart with the same scope to resume. A different identity, topic or postprocessor configuration requires a fresh view.
 
-`upstream` looks up one activation and its sources. Explicit `topology` exports stream JSON. The indexed protocol limits each line to less than 16 MiB without a total directory byte cap. Reserve disk for the database, indexes and WAL. Older servers and custom whole-graph processors use the legacy 128 MiB path. Built-in `set` and `filter` support indexed sync. Empty topics release cached state during cleanup.
+`upstream` follows exact predecessor keys from the active invocation in the local index. Explicit `topology` exports stream JSON. The indexed protocol limits each line to less than 16 MiB without a total directory byte cap. Reserve disk for the database, indexes and WAL. Older servers and custom whole-graph processors use the legacy 128 MiB path. Built-in `set` and `filter` support indexed sync. Empty topics release cached state during cleanup.
 
 
 ### One retention policy for calls and sessions

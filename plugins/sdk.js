@@ -93,12 +93,13 @@ export function instrumentation(harness, exporter, incoming, local, sources = []
     return trace.setSpan(parent, span)
   }
   // Source carriers belong to a single activation, never to all descendants.
+  const incomingSpan = trace.getSpanContext(outer)
   const links = [...new Set(sources)].map((traceparent) => {
     const ctx = propagator.extract(ROOT_CONTEXT, { traceparent }, defaultTextMapGetter)
     const context = trace.getSpanContext(ctx)
     if (!context) throw new Error('Invalid source traceparent')
     return { context }
-  })
+  }).filter(({ context }) => context.traceId === incomingSpan?.traceId)
   if (links.length > 16) throw new Error('At most 16 source contexts per activation')
   function publish(id) {
     const carrier = {}
@@ -108,8 +109,11 @@ export function instrumentation(harness, exporter, incoming, local, sources = []
   function open(id, parent = outer) {
     if (!sessions.has(id)) {
       if (sessions.size >= 256) sessions.delete(sessions.keys().next().value)
+      // A publication can continue a trace without a dispatch. Use this
+      // activation's own open span as its key, including for fan-out.
+      const linked = links.some(({ context }) => context.spanId === incomingSpan?.spanId)
       sessions.set(id, {
-        linked: links.length > 0,
+        linked,
         root: emit(id, 'open', parent, 0, links.splice(0)),
         pending: new Map(),
         sequence: 0,
@@ -143,7 +147,7 @@ export function instrumentation(harness, exporter, incoming, local, sources = []
   function shell(id, call, options) {
     const carrier = inject(dispatch(id, call, true, options))
     const s = open(id)
-    const parent = trace.getSpanContext(s.parent) || (s.linked && trace.getSpanContext(s.root))
+    const parent = trace.getSpanContext(s.linked ? s.root : s.parent)
     return {
       // A downstream process must receive its own delivery contexts.
       BARD_SOURCE_CONTEXTS: '',

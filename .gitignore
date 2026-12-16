@@ -23,3 +23,8 @@
 
 *.sources.db
 *.sources.db-*
+.bard-squad/
+
+__pycache__/
+!/samples/dev-squad/image/package.json
+!/samples/dev-squad/image/package-lock.json

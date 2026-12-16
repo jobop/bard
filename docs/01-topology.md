@@ -17,9 +17,9 @@ Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发
 
 ### 按节点订阅，按调用选取上游
 
-Server 在内存中按 Topic 合并在线事件与有效归档证据，再按节点建立索引。同一轮目录变更的并发请求共用一次关联计算。Daemon 无需填写订阅列表。默认的 `related` 模式同步本机 Session、涉及本机的调用及其引用的会话描述。调用参与者包括派工方、接收方、已回执的前序来源和显式交付来源，便于确认回执和归档。子端先上报时，Server 只向同一追踪中有本地入口的节点提供待匹配的父调用标识。
+Server 在内存中按 Topic 合并在线事件与有效归档证据，再按节点建立索引。同一轮目录变更的并发请求共用一次关联计算。Daemon 无需填写订阅列表。默认的 `related` 模式同步本机 Session、涉及本机的调用及其引用的会话描述。对于本机消费的调用，Server 还附带沿因果关系向前追溯所需的调用和描述符。同一条前序调用只同步一次，其他分支不随之展开。调用参与者包括派工方、接收方、已回执的前序来源和显式交付来源，便于确认回执和归档。子端先上报时，Server 只向同一追踪中有本地入口的节点提供待匹配的父调用标识。
 
-例如 A 先后派给 B 和 C。若 A 在派给 C 前已收到 B 的回执，C 可以看到 A → C 及其前序来源 B。C 无需下载 A → B 的整条调用记录。若回执晚于派工，B 不会因此补入 C 的该次调用。即使多个调用共用一个 Daemon，`bard upstream` 也只按当前调用选取上游。
+例如 A 先后派给 B 和 C。若 A 在派给 C 前已收到 B 的回执，C 可以看到 A → C 及其前序来源 B。若 B 的入口只依赖同一次 A，回执已足以说明这条关系。若 B 还有独立的前序来源，订阅会包含继续追溯所需的调用记录。若回执晚于派工，B 不会因此补入 C 的该次调用。即使多个调用共用一个 Daemon，`bard upstream` 也只按当前调用选取上游。
 
 `bard topology --session NODE/ALIAS` 在 Server 查询一个已知 Session 的各次入站调用，按调用键区分重入。它不递归展开，也不写入周期缓存。查阅某次交付时应核对调用键。该查询展示当前可用的描述符，不能还原历史正文。订阅范围只影响同步开销。查询仍受 Topic、身份、过滤插件和正文读权限约束。
 
@@ -79,9 +79,15 @@ BARD_LARGE_DIRECTORY=1 go test ./internal/daemon -run '^TestLargeDirectorySync$'
 
 租约 45 秒。中心失去注册记录时返回 409 register again，Daemon 重新注册。Server 从同 Topic 的实时 observations 和归档证据 构建[动态 calls](05-otel.md)。仅注册会话不会创建协作关系。升级时删除旧 Server 配置中的 `edges` 字段，保留该字段会导致启动失败。
 
-### 跨 Trace 来源
+### 召回只沿当前 Trace 的因果关系展开
 
-`publish` 观测的 parent 为发布者的 open。消费方 open 的可选 sources 数组保存发布事件的 TRACE/SPAN。只解析当前 Topic 内匹配的事件。目录 calls 中的 sources 则是去重后的 NODE/ALIAS。没有直接委派者时 caller 可省略，使用消费方的 open 作为调用键。详见[来源传播](05-otel.md)。
+Trace ID 划定一次协作的范围。派工、已接收的回执和实际交付的同 Trace 来源决定当前调用的候选上游。两个并行分支即使共享 Trace ID，也不会仅凭启动顺序互相成为上游。跨 Trace 的 Span Link 不生成边。
+
+Server 以每次会话入口的 Trace ID 和 open Span ID 区分调用轮次，检查派工、回执依赖和显式来源构成的有向图。自引用不产生边。对于能回到同一入口的依赖环，Server 排除环内调用，保留其他分支。A₁ → B₁ → A₂ 可以成立，A₂ 和 A₁ 是两次调用。只按 Session ID 合并节点会丢失这个区别。
+
+每条调用的 `parent_calls` 保存继续向前追溯所需的前序调用键。Server 从已验证的入口、回执与交付引用生成这些键。Daemon 按调用键逐层访问，遇到失效或被过滤的前序关系就停止沿此路径展开。即使同一 Trace 中的 B 被调用两次，D 也只能经过与本次派工相连的那次 B 继续追溯。相同 Session 在召回列表中只占一项，距离取最短路径。
+
+`publish` 的 parent 为发布者的 open。消费方 open 的 sources 保存实际收到的发布事件 TRACE/SPAN。目录 calls 中的 sources 是去重后的 NODE/ALIAS。只有来源时，消费方使用自身 open 作为调用键。详见[来源传播](05-otel.md)。
 
 ## 登记归档
 

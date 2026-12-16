@@ -103,10 +103,10 @@ func TestScriptReceiptGatesReview(t *testing.T) {
 
 func TestLinkedRootKeepsItsOwnReadPolicy(t *testing.T) {
 	events := []api.Observation{
-		{Trace: "a", Span: "1", Kind: "open", Session: "a/source"},
-		{Trace: "a", Span: "2", Kind: "publish", Session: "a/source", Parent: "1"},
-		{Trace: "b", Span: "1", Kind: "open", Session: "b/shared", Sources: []string{"a/2"}, UpstreamDisabled: true},
-		{Trace: "b", Span: "2", Kind: "open", Session: "b/shared", Sources: []string{"a/2"}},
+		{Trace: "b", Span: "root", Kind: "open", Session: "a/source"},
+		{Trace: "b", Span: "send", Kind: "publish", Session: "a/source", Parent: "root"},
+		{Trace: "b", Span: "1", Kind: "open", Session: "b/shared", Sources: []string{"b/send"}, UpstreamDisabled: true},
+		{Trace: "b", Span: "2", Kind: "open", Session: "b/shared", Sources: []string{"b/send"}},
 	}
 	g := api.Graph{Sessions: map[string]api.Meta{}}
 	discover(&g, events)

@@ -137,11 +137,7 @@ func (d *Daemon) refreshMiss() <-chan struct{} {
 
 func (d *Daemon) current(q api.Query) (api.Graph, error) {
 	read := func() (api.Graph, error) {
-		g, err := d.activation(q)
-		if err != nil {
-			return api.Graph{}, err
-		}
-		return upstream(g, q, d.lib.cfg.Node)
+		return d.activation(q)
 	}
 	out, err := read()
 	if err == nil || q.Invocation == "" || d.control == nil {

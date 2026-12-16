@@ -58,6 +58,7 @@ func joinCalls(g *api.Graph, observations []api.Observation, ttl int64) {
 			}
 		}
 	}
+	deps := dependencies{}
 	for k, openKey := range children {
 		child := events[openKey]
 		d := events[k]
@@ -68,6 +69,7 @@ func joinCalls(g *api.Graph, observations []api.Observation, ttl int64) {
 		if g.Calls == nil {
 			g.Calls = map[string]api.Invocation{}
 		}
+		deps[openKey] = append(deps[openKey], d.Trace+"/"+d.Parent)
 		g.Calls[k] = api.Invocation{Caller: d.Session, Callee: child.Session, UpstreamDisabled: child.UpstreamDisabled}
 	}
 	// Live leases and archives can replay the same receipt many times.
@@ -97,13 +99,16 @@ func joinCalls(g *api.Graph, observations []api.Observation, ttl int64) {
 			if ttl > 0 && (events[previous].RecordedAt == 0 || d.RecordedAt >= events[previous].RecordedAt+ttl) {
 				continue
 			}
+			deps[children[k]] = append(deps[children[k]], children[previous])
 			if !slices.Contains(c.Prior, p.Callee) {
 				c.Prior = append(c.Prior, p.Callee)
 			}
 		}
 		g.Calls[k] = c
 	}
-	joinSources(g, events)
+	joinSources(g, events, deps)
+	deps.discardCycles(g, events)
+	deps.linkCalls(g, events, children)
 	if ttl > 0 {
 		// The key names the original dispatch, or the open of a linked root.
 		// Neither a late result nor another activation can extend this lease.

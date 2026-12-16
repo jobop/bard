@@ -8,7 +8,8 @@ for (let i = 0; i < Number(process.argv[2]); i++) {
   process.env.BARD_TRACEPARENT = root.shell('review', id).BARD_TRACEPARENT
   const child = setup('dsh')
   child.open(id)
-  root.receive('review', id)
+  // An already started sibling is not necessarily an upstream.
+  if (process.argv[4] !== 'parallel' || i !== 4) root.receive('review', id)
   await child.flush()
 }
 for (let i = 0; i < 60; i++) {
@@ -19,9 +20,10 @@ for (let i = 0; i < 60; i++) {
 if (process.argv[3] === '--baggage') {
   // Both calls have the same receipt history. Neither has returned yet.
   const pair = {}
-  for (const loadUpstream of [true, false]) {
-    const env = root.shell('review', 'consumer-' + loadUpstream, { loadUpstream })
-    pair[loadUpstream] = { traceparent: env.BARD_TRACEPARENT, baggage: env.BARD_BAGGAGE }
+  const variants = ['moved', 'shared'].includes(process.argv[4]) ? ['baseline', 'current'] : ['true', 'false']
+  for (const label of variants) {
+    const env = root.shell('review', 'consumer-' + label, { loadUpstream: label !== 'false' })
+    pair[label] = { traceparent: env.BARD_TRACEPARENT, baggage: env.BARD_BAGGAGE }
   }
   await root.flush()
   console.log(JSON.stringify(pair))

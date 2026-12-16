@@ -120,6 +120,7 @@ type Registration struct {
 	Sessions     map[string]Meta `json:"sessions"`
 }
 type Graph struct {
+	Recall                []RecallStep          `json:"recall,omitempty"`
 	UpstreamStatus        string                `json:"upstream_status,omitempty"`
 	Degraded              bool                  `json:"degraded,omitempty"`
 	RetentionSeconds      int64                 `json:"retention_seconds,omitempty"`

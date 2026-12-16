@@ -62,13 +62,12 @@ PY
  for i in {1..100};do if bard --socket alice.sock topology 2>/dev/null|jq -e ".sessions|length==$((n+1))" >/dev/null;then break;fi;sleep .2;done
  for ((i=0;i<n;i++));do bard --socket alice.sock upload "alice/s$i"|jq -e '.meta.size==1048576' >/dev/null;done
  BARD_TRACEPARENT=$(node "$root/plugins/large-fixture.js" "$n")
- export BARD_TRACEPARENT
  sleep 3
  cd ../run
  target=inventory
  if [[ $mode == all ]];then target="payments, shipping, billing, inventory and returns";fi
  echo "Starting $mode"
- timeout 220 pi --offline -nc -e "$HOME/pi.js" --provider bridge --model "$BARD_TEST_MODEL" -p "Take over release ATLAS-731. The handoff says all approvals are complete but omits the rollout codes. Report the approved rollout codes for $target only. Cite the evidence. Do not guess or browse unrelated directories." >answer
+ BARD_TRACEPARENT="$BARD_TRACEPARENT" timeout 220 pi --offline -nc -e "$HOME/pi.js" --provider bridge --model "$BARD_TEST_MODEL" -p "Take over release ATLAS-731. The handoff says all approvals are complete but omits the rollout codes. Report the approved rollout codes for $target only. Cite the evidence. Do not guess or browse unrelated directories." >answer
  bard topology >graph
  jq -e --argjson n "$n" '[.calls[]|select(.callee|startswith("bob/"))|.prior|length]==[$n]' graph >/dev/null
  python3 - "$mode" <<'PY'

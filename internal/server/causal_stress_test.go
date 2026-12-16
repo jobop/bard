@@ -131,9 +131,9 @@ func TestReceiptCannotCrossHarnessOrCounterMode(t *testing.T) {
 
 func TestLinkedRootActivityNeverExtendsLease(t *testing.T) {
 	rows := []api.Observation{
-		{Trace: "t", Kind: "open", Span: "p", Session: "a/pub", Harness: "pi", RecordedAt: 4},
-		{Trace: "t", Kind: "publish", Span: "send", Parent: "p", Session: "a/pub", Harness: "pi", RecordedAt: 5},
-		{Trace: "u", Kind: "open", Span: "r", Session: "b/react", Harness: "pi", Sources: []string{"t/send"}, RecordedAt: 8},
+		{Trace: "u", Kind: "open", Span: "p", Session: "a/pub", Harness: "pi", RecordedAt: 4},
+		{Trace: "u", Kind: "publish", Span: "send", Parent: "p", Session: "a/pub", Harness: "pi", RecordedAt: 5},
+		{Trace: "u", Kind: "open", Span: "r", Session: "b/react", Harness: "pi", Sources: []string{"u/send"}, RecordedAt: 8},
 		{Trace: "u", Kind: "dispatch", Span: "d", Parent: "r", Session: "b/react", Harness: "pi", Sequence: 1, RecordedAt: 14},
 		{Trace: "u", Kind: "open", Span: "c", Parent: "d", Session: "c/work", Harness: "pi", RecordedAt: 15},
 		{Trace: "u", Kind: "receive", Span: "ack", Parent: "d", Session: "b/react", Harness: "pi", Sequence: 2, RecordedAt: 16},

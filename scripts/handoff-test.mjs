@@ -86,9 +86,19 @@ assert.equal(graph.calls[first].callee, call.caller)
 assert.equal(graph.sessions[call.caller].harness, 'pi')
 assert.equal(graph.sessions[call.callee].harness, 'opencode')
 const upstream = query(output.env, 'upstream')
-const id = Object.keys(upstream.sessions).find((k) => upstream.sessions[k].harness === 'dsh')
+// Both the completed worker and the indirect coordinator use dsh.
+// Match their actual invocations instead of relying on metadata map order.
+const id = graph.calls[sync.BARD_TRACEPARENT.split('-').slice(1, 3).join('/')].callee
+const coordinator = graph.calls[first].caller
 assert.deepEqual(call.prior, [id])
-assert.equal(Object.keys(upstream.sessions).length, 2)
+assert.deepEqual(upstream.recall, [
+  { session: call.caller, depth: 1 },
+  { session: id, depth: 1 },
+  { session: coordinator, depth: 2, via: call.caller },
+])
+assert.deepEqual(Object.keys(upstream.sessions).sort(), [call.caller, id, coordinator].sort())
+assert.equal(upstream.sessions[id].harness, 'dsh')
+assert.equal(upstream.sessions[coordinator].harness, 'dsh')
 const result = query(output.env, 'fetch', id)
 assert.equal(result.format, 'evidence-json')
 const rows = JSON.parse(readFileSync(result.path, 'utf8'))

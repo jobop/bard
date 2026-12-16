@@ -132,3 +132,50 @@ func TestRelatedConcurrentExpiry(t *testing.T) {
 		t.Fatal(g)
 	}
 }
+
+func TestRelatedKeepsExactAncestorInvocation(t *testing.T) {
+	s := testDirectory(t, "mtls")
+	now := time.Now().Unix()
+	emit := func(session, kind, span, parent string) {
+		n := "test/" + sessionOwner(session)
+		l := s.nodes[n]
+		l.Observations = append(l.Observations, api.Observation{
+			Harness: "pi", Trace: "t", Session: session, Kind: kind,
+			Span: span, Parent: parent, RecordedAt: now,
+		})
+		s.nodes[n] = l
+	}
+	emit("a/root", "open", "root", "")
+	emit("a/root", "dispatch", "ab", "root")
+	emit("b/shared", "open", "b1", "ab")
+	emit("b/shared", "dispatch", "bd", "b1")
+	emit("c/d", "open", "d", "bd")
+	// An independent activation of the same session in the same trace.
+	emit("a/other", "open", "other", "")
+	emit("a/other", "dispatch", "xb", "other")
+	emit("b/shared", "open", "b2", "xb")
+	emit("b/shared", "dispatch", "be", "b2")
+	emit("c/e", "open", "e", "be")
+	emit("a/root", "dispatch", "side", "root")
+	emit("b/parallel", "open", "parallel", "side")
+	l := s.nodes["test/a"]
+	l.Address = "origin:1234"
+	l.Sessions = map[string]api.Meta{"a/root": {Harness: "pi", Description: "original", Readers: []string{"c"}}}
+	s.nodes["test/a"] = l
+	g := subscribe(t, s, "c", "", api.Query{})
+	if !slices.Equal(g.Calls["t/bd"].ParentCalls, []string{"t/ab"}) ||
+		!slices.Equal(g.Calls["t/be"].ParentCalls, []string{"t/xb"}) ||
+		len(g.Calls) != 4 || !g.Sessions["a/root"].Readable {
+		t.Fatal(g)
+	}
+	if _, found := g.Sessions["b/parallel"]; found {
+		t.Fatal("unrelated branch in descendant subscription")
+	}
+	l.Sessions = map[string]api.Meta{"a/root": {Harness: "pi", Description: "original"}}
+	s.nodes["test/a"] = l
+	s.bump("test")
+	revoked := subscribe(t, s, "c", g.Version, api.Query{})
+	if m, ok := revoked.Sessions["a/root"]; !ok || m.Readable || m.Description != "" || m.Address != "" {
+		t.Fatal("ancestor revocation not reflected in subscription", revoked)
+	}
+}

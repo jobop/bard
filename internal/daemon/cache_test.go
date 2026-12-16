@@ -187,3 +187,61 @@ func TestLargeCacheVersionsRevalidateAccess(t *testing.T) {
 		}
 	}
 }
+
+func TestCacheLeavesDirectoryPermissionsUnchanged(t *testing.T) {
+	d := testCache(t, api.Config{CacheMaxFiles: 1, CacheIdleSeconds: 10})
+	dir := d.lib.cfg.CacheDir
+	before, err := os.Stat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkDir := func() {
+		t.Helper()
+		info, err := os.Stat(dir)
+		if err != nil || !os.SameFile(info, before) || info.Mode() != before.Mode() {
+			t.Fatal("cache directory or permissions changed", info, err)
+		}
+		if _, err := os.ReadDir(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	q := api.Query{Session: "node/a"}
+	d.lib.items[q.Session] = cacheSample("first")
+	f, err := d.fetch(q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkDir()
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	checkDir()
+	restarted, err := New(d.lib.cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.Close()
+	checkDir()
+	restarted.lib.items[q.Session] = cacheSample("first")
+	got, err := restarted.fetch(q)
+	if err != nil || !got.Cached || got.Path != f.Path {
+		t.Fatal(got, err)
+	}
+	if data, err := os.ReadFile(got.Path); err != nil || string(data) != "first" {
+		t.Fatal(err)
+	}
+	restarted.lib.items["node/b"] = cacheSample("second")
+	if _, err := restarted.fetch(api.Query{Session: "node/b"}); err == nil || !strings.Contains(err.Error(), "quota") {
+		t.Fatal("quota lost", err)
+	}
+	if err := restarted.expireCache(time.Now().Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(f.Path); !os.IsNotExist(err) {
+		t.Fatal("stale snapshot", err)
+	}
+	if _, err := restarted.fetch(api.Query{Session: "node/b"}); err != nil {
+		t.Fatal(err)
+	}
+	checkDir()
+}

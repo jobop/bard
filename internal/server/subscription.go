@@ -167,6 +167,7 @@ func (x *routingIndex) selectView(n string, q api.Query, source api.Graph, meta 
 		}
 		g.PendingParents = x.hints(n)
 	}
+	var roots []string
 	for _, key := range keys {
 		c, ok := source.Calls[key]
 		if !ok {
@@ -183,6 +184,19 @@ func (x *routingIndex) selectView(n string, q api.Query, source api.Graph, meta 
 		}
 		g.Calls[key] = c
 		participants(c, add)
+		if q.Session == "" && sessionOwner(c.Callee) == n && !c.UpstreamDisabled && len(c.ParentCalls) > 0 {
+			roots = append(roots, key)
+		}
+	}
+	// Expand only local consumers. An ancestor's other activations, children
+	// and unrelated sessions on the same node do not enter this subscription.
+	if len(roots) > 0 {
+		source.WalkUpstream(roots, nil, func(key string, c api.Invocation, _ int) {
+			if _, present := g.Calls[key]; !present {
+				g.Calls[key] = c
+				participants(c, add)
+			}
+		})
 	}
 	return g
 }

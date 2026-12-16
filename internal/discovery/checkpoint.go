@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"time"
@@ -18,6 +19,7 @@ type checkpoint struct {
 	RetentionSeconds int64            `json:",omitempty"`
 	Starts           map[string]int64 `json:",omitempty"`
 	Scope            string
+	Sources          map[string]string
 	Events           []api.Observation
 	Bindings         []Binding
 	Pending          []pendingShell
@@ -31,11 +33,12 @@ type pendingShell struct {
 
 func (b *Buffer) Recover(path string) error {
 	c := b.cfg
-	scope, err := json.Marshal([]any{1, c.Node, c.Topic, c.Auth, c.Server, c.Servers, c.CA, c.Cert, c.AutoPublish, c.Sessions})
+	scope, err := json.Marshal([]any{2, c.Node, c.Topic, c.Auth, c.Server, c.Servers, c.CA, c.Cert})
 	if err != nil {
 		return err
 	}
 	b.path, b.scope = path, api.Digest(scope)
+	b.sources = sourceIDs(c)
 	st, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -54,12 +57,27 @@ func (b *Buffer) Recover(path string) error {
 	if json.Unmarshal(raw, &state) != nil || !api.Version.MatchString(state.Scope) || len(state.Events) > api.MaxObservations || len(state.Pending) > maxShell || len(state.Bindings) > api.MaxNodeSessions {
 		return fmt.Errorf("invalid discovery state in %s", path)
 	}
-	if state.Scope != b.scope {
+	if state.Scope != b.scope && (state.Sources != nil || !state.upgrade(c)) {
 		log.Print("discovery configuration changed; ignoring previous state")
 		return nil
 	}
-	if len(state.Starts) > api.MaxNodeSessions || len(state.Bindings)+len(c.Sessions) > api.MaxNodeSessions {
+	if len(state.Starts) > api.MaxNodeSessions || len(c.Sessions) > api.MaxNodeSessions {
 		return fmt.Errorf("too many discovery bindings in %s", path)
+	}
+	if state.Sources == nil {
+		return fmt.Errorf("missing discovery sources in %s", path)
+	}
+	staticCount := 0
+	for key, digest := range state.Sources {
+		if api.ValidID(key) {
+			staticCount++
+		}
+		if (!api.ValidID(key) && !api.Name.MatchString(key)) || !api.Version.MatchString(digest) {
+			return fmt.Errorf("invalid discovery source in %s", path)
+		}
+	}
+	if staticCount+len(state.Bindings) > api.MaxNodeSessions {
+		return fmt.Errorf("too many saved discovery bindings in %s", path)
 	}
 	seen := make(map[string]bool)
 	for _, e := range state.Events {
@@ -71,7 +89,7 @@ func (b *Buffer) Recover(path string) error {
 	}
 	clear(seen)
 	for _, v := range state.Bindings {
-		if _, ok := c.AutoPublish[v.Harness]; !ok || seen[v.Session] || v.NativeID == "" || len(v.NativeID) > 256 || v.Session != c.Node+"/otel-"+api.Digest([]byte(v.Harness + "\x00" + v.NativeID))[:32] {
+		if state.Sources[v.Harness] == "" || seen[v.Session] || v.NativeID == "" || len(v.NativeID) > 256 || v.Session != c.Node+"/otel-"+api.Digest([]byte(v.Harness + "\x00" + v.NativeID))[:32] {
 			return fmt.Errorf("invalid discovery binding in %s", path)
 		}
 		seen[v.Session] = true
@@ -80,6 +98,11 @@ func (b *Buffer) Recover(path string) error {
 		if !api.ValidID(id) || at <= 0 || at > 253402300799 {
 			return fmt.Errorf("invalid session start in %s", path)
 		}
+	}
+	rewrite := state.Scope != b.scope
+	if !maps.Equal(state.Sources, b.sources) {
+		state.reconcile(c, b.sources)
+		rewrite = true
 	}
 	w := shellWindow{items: map[string]candidate{}}
 	now := time.Now()
@@ -108,6 +131,12 @@ func (b *Buffer) Recover(path string) error {
 	b.events, b.bindings, b.shell = state.Events, state.Bindings, w
 	b.dirty, b.shell.changed = true, true
 	b.Recovered = len(b.events)+len(b.shell.order) > 0
+	if rewrite {
+		b.unsaved = true
+		if err := b.Flush(); err != nil {
+			return err
+		}
+	}
 	log.Printf("recovered %d discovery observations and %d pending shells", len(b.events), len(b.shell.order))
 	return nil
 }
@@ -120,7 +149,7 @@ func (b *Buffer) Flush() error {
 	if b.path == "" || !b.unsaved {
 		return nil
 	}
-	state := checkpoint{RetentionSeconds: b.policy, Starts: b.starts, Scope: b.scope, Events: b.events, Bindings: b.bindings}
+	state := checkpoint{RetentionSeconds: b.policy, Starts: b.starts, Scope: b.scope, Sources: b.sources, Events: b.events, Bindings: b.bindings}
 	for _, k := range b.shell.order {
 		c := b.shell.items[k]
 		state.Pending = append(state.Pending, pendingShell{c.trace, c.span, c.root, c.start, c.end, c.expires, c.dispatched})

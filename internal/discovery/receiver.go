@@ -28,6 +28,7 @@ type Buffer struct {
 	starts      map[string]int64
 	Recovered   bool // Set on startup before the receiver is exposed.
 	path, scope string
+	sources     map[string]string
 	unsaved     bool
 	shell       shellWindow
 	remote      map[string]bool
@@ -144,9 +145,17 @@ func (b *Buffer) observe(s ptrace.Span) {
 	}
 	for i := 0; i < s.Links().Len(); i++ {
 		l := s.Links().At(i)
+		if l.TraceID() != s.TraceID() {
+			continue
+		}
 		if e.Kind == "open" {
 			e.Sources = append(e.Sources, l.TraceID().String()+"/"+l.SpanID().String())
-		} else if l.TraceID() == s.TraceID() {
+			// A publication carried as both parent and link continues the
+			// trace without turning the publisher into a dispatch.
+			if l.SpanID() == s.ParentSpanID() {
+				e.Parent = ""
+			}
+		} else {
 			e.Links = append(e.Links, l.SpanID().String())
 		}
 	}

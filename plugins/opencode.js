@@ -18,6 +18,11 @@ export const Bard = async () => {
       )
         b.child(t.sessionID, t.callID, t.state.metadata.sessionId)
     }),
+    // A resumed CLI process gets a new carrier but no session.created event.
+    // open is idempotent within this process, including the first message.
+    'chat.message': isolated(async (i) => {
+      if (i.sessionID) b.open(i.sessionID)
+    }),
     'tool.execute.before': isolated(async (i) => {
       if (i.tool === 'task') b.dispatch(i.sessionID, i.callID)
     }),

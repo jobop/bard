@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { setup } from '../plugins/sdk.js'
 import { tasks, verifyTask } from './tasks.mjs'
-import { cases } from './cases.mjs'
+import { cases, workflowContext } from './cases.mjs'
 import { consume } from './consumer.mjs'
 
 // Identities and reader policy only. No topology is registered here.
@@ -101,6 +101,7 @@ async function exercise({ names, actors }) {
   let serial = 0
   for (const name of names) {
     const instances = []
+    const workflow = workflowContext()
     const actor = (role) => actors[name + '-' + role]
     const ids = (rs) => rs.map((role) => actor(role).id)
     function enter(role, parent, prior = [], refs = []) {
@@ -114,10 +115,9 @@ async function exercise({ names, actors }) {
         name, key: carrier ? t + '/' + d : null, target: a.id, caller: parent?.id,
         prior: ids(prior), sources,
       })
-      const env = { BARD_TRACEPARENT: carrier, BARD_SOURCE_CONTEXTS: from, BARD_OTLP_PORT: ports[a.node] }
+      const env = { BARD_TRACEPARENT: carrier || refs[0]?.context || workflow(), BARD_SOURCE_CONTEXTS: from, BARD_OTLP_PORT: ports[a.node] }
       if (live && role === 'consumer') return env
-      Object.assign(process.env, env)
-      const sdk = setup(a.harness)
+      const sdk = setup(a.harness, env)
       sdk.open(a.native)
       instances.push(sdk)
       return { ...a, parent, sdk, call }
@@ -147,13 +147,53 @@ async function exercise({ names, actors }) {
   return expected
 }
 
+// Independent assertions for the scripted workflows. These fixtures always
+// use the latest preceding activation of a named role within that one run.
+// No expected link, distance or read order is sent to Bard.
+function oracle(expected) {
+  const previous = new Map()
+  const links = new Map()
+  for (const e of expected) {
+    const direct = [...new Set([e.caller, ...e.prior, ...e.sources].filter(Boolean))]
+    const parents = direct.map(id => previous.get(e.name + '/' + id)).filter(p =>
+      p && (!p.caller || p.caller !== e.caller || p.prior.length || p.sources.length))
+    links.set(e, { direct, parents })
+    previous.set(e.name + '/' + e.target, e)
+  }
+  function history(root) {
+    const calls = new Set([root])
+    const steps = new Map()
+    const depth = new Map([[root, 0]])
+    for (const e of calls) {
+      const level = depth.get(e) + 1
+      const { direct, parents } = links.get(e)
+      for (const id of direct) {
+        if (id !== root.target && !steps.has(id)) steps.set(id, level)
+      }
+      for (const parent of parents) {
+        if (calls.has(parent)) continue
+        calls.add(parent)
+        depth.set(parent, level)
+      }
+    }
+    return { calls, steps }
+  }
+  return history
+}
+
 async function check(expected, actors, phase) {
+  const history = oracle(expected)
   for (const node of Object.keys(ports)) {
     await eventually(() => {
       const g = cli(node, 'topology')
       assert.equal(g.stale, false)
       const calls = Object.entries(g.calls || {})
-      const related = expected.filter(e => [e.target, e.caller, ...e.prior, ...e.sources].some(id => id?.startsWith(node + '/')))
+      const local = id => id?.startsWith(node + '/')
+      const included = new Set(expected.filter(e => [e.target, e.caller, ...e.prior, ...e.sources].some(local)))
+      for (const root of expected.filter(e => local(e.target))) {
+        for (const e of history(root).calls) included.add(e)
+      }
+      const related = [...included]
       assert.equal(calls.length, related.length, node + ': unexpected call count')
       for (const e of related) {
         const matches = calls.filter(([k, c]) => e.key ? k === e.key : c.callee === e.target)
@@ -178,12 +218,28 @@ async function check(expected, actors, phase) {
     owners.set(trace, name)
   }
   console.log(phase, 'distinct call traces', owners.size, Object.fromEntries(owners))
+  for (const name of new Set(expected.map(e => e.name))) {
+    const traces = new Set(expected.filter(e => e.name === name).map(e => e.key.split('/')[0]))
+    assert.equal(traces.size, 1, name + ': workflow split across traces')
+  }
   const seen = new Set()
-  for (const { key, name, target, caller, prior, sources } of expected) {
+  for (const e of expected) {
+    const { key, name, target, caller, sources } = e
     const node = target.split('/')[0]
-    const result = cli(node, 'upstream', target, key)
-    const want = [...new Set([caller, ...prior, ...sources].filter(Boolean))].sort()
-    assert.deepEqual(Object.keys(result.sessions).sort(), want)
+    const result = invoked(key, node, 'upstream')
+    const { steps } = history(e)
+    const want = [...steps.keys()].sort()
+    assert.deepEqual(Object.keys(result.sessions).sort(), want, name + ': causal history of ' + target)
+    assert.equal(result.recall.length, want.length)
+    assert.deepEqual(result.recall.map(r => r.session).sort(), want)
+    let last = 0
+    for (const { session, depth, via } of result.recall) {
+      assert.equal(depth, steps.get(session), session)
+      assert.ok(depth >= last, name + ': nearer evidence must be listed first')
+      if (depth === 1) assert.equal(via, undefined)
+      else assert.equal(steps.get(via), depth - 1, session + ': wrong path')
+      last = depth
+    }
     assert.equal(result.edges.length, want.length)
     if (isolated) {
       const other = expected.find(e => e.caller !== caller)
@@ -194,30 +250,37 @@ async function check(expected, actors, phase) {
       assert.throws(() => scoped('upstream', other.target, other.key), e => e.stderr.includes('invocation mismatch'))
       assert.throws(() => scoped('fetch', other.caller), e => e.stderr.includes('outside current upstream'))
     }
-    console.log(phase, name, target, '<-', want.join(', '))
+    console.log(phase, name, target, '<-', result.recall.map(r => r.session).join(', '))
     const task = !isolated && !live && !full && target.endsWith('-consumer')
     const inputs = {}
-    for (const id of want) {
+    const reads = []
+    for (const { session: id } of result.recall) {
+      if (task && tasks[name].complete?.(inputs)) break
       const a = actors[id.split('/')[1]]
       const m = result.sessions[id]
       if (a.role === 'private' && node !== a.node) {
         assert.equal(m.readable, false)
         assert.equal(m.description, undefined)
-        assert.throws(() => cli(node, 'fetch', id), (e) => e.stderr.includes('access denied'))
+        assert.throws(() => invoked(key, node, 'fetch', id), (e) => e.stderr.includes('access denied'))
         continue
       }
       assert.equal(m.readable, true)
       assert.equal(m.retrieval, phase === 'cold' ? 'http' : 'daemon')
-      const file = invoked(isolated ? key : '', node, 'fetch', id, '--version', m.version)
+      const file = invoked(key, node, 'fetch', id, '--version', m.version)
       const data = readFileSync(file.path)
       assert.equal(digest(data), m.version)
       if (task) {
+        reads.push(a.role)
         const row = data.toString().trim().split('\n').map(line => JSON.parse(line)).find(row => row.data?.taskInput)
         if (row) inputs[a.role] = row.data.taskInput
       }
       assert.deepEqual(data, readFileSync(a.path))
       if (phase === 'cold' && !seen.has(node + id)) assert.equal(file.cached, false)
       seen.add(node + id)
+    }
+    if (task && name === 'chain') {
+      assert.deepEqual(reads, ['tax', 'pricing'])
+      console.log(phase, 'chain reads', reads.join(' -> '), 'then stopped')
     }
     if (task) verifyTask(name, inputs, sources)
     if (expected.filter((e) => e.target === target).length > 1) {

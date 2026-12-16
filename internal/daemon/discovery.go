@@ -2,7 +2,6 @@ package daemon
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/jobop/bard/internal/api"
@@ -10,6 +9,10 @@ import (
 
 // Never union the causal histories of independent invocations of one session.
 func upstream(g api.Graph, q api.Query, node string) (api.Graph, error) {
+	return selectUpstream(g, q, node, nil)
+}
+
+func selectUpstream(g api.Graph, q api.Query, node string, load func(string) error) (api.Graph, error) {
 	if q.Invocation == "" {
 		for k, c := range g.Calls {
 			if c.Callee == q.Current {
@@ -37,16 +40,31 @@ func upstream(g api.Graph, q api.Query, node string) (api.Graph, error) {
 	if q.Invocation == "" {
 		return out, nil
 	}
-	if c.Caller != "" {
-		out.Sessions[c.Caller] = g.Sessions[c.Caller]
-		out.Edges = append(out.Edges, [3]string{c.Caller, "delegates", c.Callee})
-	}
-	for _, prior := range slices.Concat(c.Prior, c.Sources) {
-		if _, ok := out.Sessions[prior]; ok || prior == q.Current {
-			continue
+	// Visit calls independently, even when they share a native session.
+	// Present each session once at its nearest distance, with one witness
+	// edge. Re-entry cannot turn the presentation into a session cycle.
+	err := g.WalkUpstream([]string{q.Invocation}, load, func(_ string, call api.Invocation, depth int) {
+		add := func(id string, edge [3]string) {
+			if _, seen := out.Sessions[id]; seen || id == "" || id == q.Current {
+				return
+			}
+			step := api.RecallStep{Session: id, Depth: depth + 1}
+			if depth > 0 {
+				step.Via = call.Callee
+			}
+			out.Recall = append(out.Recall, step)
+			out.Sessions[id] = g.Sessions[id]
+			out.Edges = append(out.Edges, edge)
 		}
-		out.Sessions[prior] = g.Sessions[prior]
-		out.Edges = append(out.Edges, [3]string{c.Callee, "depends_on", prior})
+		add(call.Caller, [3]string{call.Caller, "delegates", call.Callee})
+		for _, group := range [][]string{call.Prior, call.Sources} {
+			for _, id := range group {
+				add(id, [3]string{call.Callee, "depends_on", id})
+			}
+		}
+	})
+	if err != nil {
+		return api.Graph{}, err
 	}
 	return out, nil
 }

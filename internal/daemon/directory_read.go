@@ -150,7 +150,11 @@ func (d *Daemon) activation(q api.Query) (api.Graph, error) {
 		return api.Graph{}, err
 	}
 	if v == nil {
-		return d.topology()
+		g, err := d.topology()
+		if err != nil {
+			return api.Graph{}, err
+		}
+		return upstream(g, q, d.lib.cfg.Node)
 	}
 	defer v.tx.Rollback()
 	v.g.Sessions = map[string]api.Meta{}
@@ -166,8 +170,13 @@ func (d *Daemon) activation(q api.Query) (api.Graph, error) {
 			v.g.Sessions[key] = m
 		}
 	}
-	err = v.calls(where, []any{key}, true, func(id string, c api.Invocation) error { v.g.Calls[id] = c; return nil })
-	return v.g, err
+	store := func(id string, c api.Invocation) error { v.g.Calls[id] = c; return nil }
+	if err := v.calls(where, []any{key}, true, store); err != nil {
+		return api.Graph{}, err
+	}
+	return selectUpstream(v.g, q, d.lib.cfg.Node, func(parent string) error {
+		return v.calls("id=?", []any{parent}, true, store)
+	})
 }
 
 func (d *Daemon) localCalls() (api.Graph, error) {

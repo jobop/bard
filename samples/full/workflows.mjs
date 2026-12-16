@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomInt, randomUUID, createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
-import { cases } from '../cases.mjs'
+import { cases, workflowContext } from '../cases.mjs'
 import { consume } from '../consumer.mjs'
 import { messages, participate } from './pi.mjs'
 
@@ -33,6 +33,7 @@ function oracle(name, role, dispatches, choice) {
 async function scenario(name, actors, ports) {
   const role = r => actors[name + '-' + r]
   const dispatches = new Map()
+  const workflow = workflowContext()
   const active = new Set()
   let route
   function spawn(parent, target, options = {}) {
@@ -44,6 +45,8 @@ async function scenario(name, actors, ports) {
       const [, trace, span] = env.BARD_TRACEPARENT.split('-')
       if (!dispatches.has(a.id)) dispatches.set(a.id, [])
       dispatches.get(a.id).push(trace + '/' + span)
+    } else {
+      env.BARD_TRACEPARENT = options.refs?.[0] || workflow()
     }
     async function start() {
       assert.ok(!active.has(a.id), 'concurrent writers for ' + a.id)

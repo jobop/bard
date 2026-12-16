@@ -1,9 +1,16 @@
 // Each scenario creates real SDK events. Expected parents are assertions only.
 // A call starts work; finish records receipt. A link carries delivered evidence.
 import { EventEmitter } from 'node:events'
-import { randomInt, createHash } from 'node:crypto'
+import { randomInt, randomBytes, createHash } from 'node:crypto'
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
+
+// Independent producers receive the same workflow trace from the driver.
+// Each operation has a distinct parent span. These spans are not delegations.
+export function workflowContext() {
+  const trace = randomBytes(16).toString('hex')
+  return () => '00-' + trace + '-' + randomBytes(8).toString('hex') + '-01'
+}
 
 export const cases = {
   chain(s) {

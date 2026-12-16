@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 
 export const tasks = {
   chain: {
-    input: { tax: { subtotal: 24000, taxBps: 750 } },
-    run: ({ tax }) => tax.subtotal + Math.round(tax.subtotal * tax.taxBps / 10000),
+    input: { order: { quotedSubtotal: 25500 }, pricing: { subtotal: 24000 }, tax: { taxBps: 750 } },
+    complete: ({ tax, pricing }) => tax?.taxBps != null && pricing?.subtotal != null,
+    run: ({ tax, pricing }) => pricing.subtotal + Math.round(pricing.subtotal * tax.taxBps / 10000),
     want: 25800,
   },
   serial: {

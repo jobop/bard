@@ -22,7 +22,7 @@ type topologyCache struct {
 
 func (d *Daemon) RecoverTopology(path string) error {
 	c := d.lib.cfg
-	scope := []any{"directory-v1", c.TopologyScope, c.Node, c.Topic, c.Auth, addresses(c), c.Archive, c.TopologyPostprocessors, c.AutoPublish, c.Sessions}
+	scope := []any{"directory-v3-hb-parents", c.TopologyScope, c.Node, c.Topic, c.Auth, addresses(c), c.Archive, c.TopologyPostprocessors, c.AutoPublish, c.Sessions}
 	for _, name := range []string{c.CA, c.Cert} {
 		if name != "" {
 			raw, err := os.ReadFile(name)

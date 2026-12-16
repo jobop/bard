@@ -57,6 +57,8 @@ func project(g api.Graph) View {
 		v.Sessions[id] = Session{m.Harness, m.Readable, m.Description, fields}
 	}
 	for key, c := range g.Calls {
+		// Invocation links are derived from observed spans, never plugin input.
+		c.ParentCalls = nil
 		c.Prior = slices.Clone(c.Prior)
 		c.Sources = slices.Clone(c.Sources)
 		v.Calls[key] = c
@@ -115,6 +117,7 @@ func (v View) apply(g api.Graph) (api.Graph, error) {
 			return api.Graph{}, err
 		}
 		// Keep a visible invocation with zero remaining upstreams unambiguous.
+		c.ParentCalls = orig.ParentCalls
 		out.Calls[k] = c
 	}
 	return out, nil

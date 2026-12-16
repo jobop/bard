@@ -59,7 +59,7 @@ bard upstream
 bard upstream bob/check
 ```
 
-动态 calls 以 TRACE/SPAN 为键，值含 callee、可选 caller、prior 和 sources。upstream 根据当前调用生成结果中的 edges。caller 对应 delegates，prior 和 sources 对应 depends_on。并行分支互不列为上游。只注册会话且没有调用证据时，按会话查询得到空列表。
+动态 calls 以 TRACE/SPAN 为键，值含 callee、可选 caller、prior、sources 和用于追溯前序调用的 parent_calls。upstream 根据当前调用生成结果中的 edges。caller 对应 delegates，prior 和 sources 对应 depends_on。并行分支互不列为上游。只注册会话且没有调用证据时，按会话查询得到空列表。
 
 插件为工具 Shell 指定当前调用的 BARD_INVOCATION 或 DSH_BARD_INVOCATION。多次调用同一会话时，用 `bard upstream bob/check TRACE/SPAN` 指定实际的调用键。缓存尚未同步或证据缺失时可能查不到调用，先核对 topology 的 synced_at 和 stale。不要合并多次调用的历史。
 
@@ -75,9 +75,19 @@ await producer.flush()
 await channel.send({ artifactVersion, source })
 ```
 
-消费端插件只将来源作为首次 open 的 OTel Span Links，支持跨 Trace。一次最多接收 16 个不同的有效 W3C 上下文。这里的限制只针对一次显式交付，与 Shell 回执无关。收到新一轮消息时，样例启动新的消费进程和入口。没有自动监听公共频道、解析任意文件或对接外部消息系统。
+消费端应传播业务请求的 Trace。已有委派时保留原派工的 `BARD_TRACEPARENT`。只有消息或文件交付时，可用该工作流实际收到的一条发布上下文延续 Trace，同时把它放入来源列表。多方发布应沿用同一工作流入口分发的 W3C 上下文。不要把独立任务的 Trace ID 改写成同一个值。
 
-Server 在同一 Topic 内匹配来源发布事件，要求发布者的会话入口、Harness 与会话标识一致。找不到对应事件时不补边。只有来源、没有派工的入口使用自身 open 的 TRACE/SPAN 作为调用键，省略 caller。同时有派工与来源时使用原派工键。相同来源会话只展开一次，不递归遍历网状环路。来源只代表可核查的线索，无法证明模型已读过原文，也不会改变 readers。需要恢复跨 Trace 关联时请归档发布方和消费方，待双方的证据登记完成再销毁节点。
+```js
+// Continue the workflow carried by this delivery.
+const env = {
+  BARD_TRACEPARENT: delivery.source,
+  BARD_SOURCE_CONTEXTS: [delivery.source, ...otherDeliveredSources].join(','),
+}
+```
+
+插件只为首次 open 附加同 Trace 的 Span Links，最多 16 条。没有传入 Trace 时，单独提供来源列表不会把新任务接到其他 Trace。Daemon 和 Server 也分别校验来源 Trace。Server 核对发布事件、所属会话入口和 Harness。只有来源时以消费方 open 为调用键，避免多个订阅者共用一个调用。普通派工仍以派工 Span 为键。
+
+例如 A 委派 B，B 再委派 C。C 执行 `bard upstream` 就能看到第一层的 B 和经 B 到达的第二层 A。若 C 同时直接收到了 A 的发布引用，A 按最短路径列入第一层。正文读取仍受 readers 限制。
 
 完整示例见 [mesh、pubsub 与 blackboard](../samples/cases.mjs)。升级前请更新所有 Server 和 Daemon，旧版无法解码新的来源字段。
 

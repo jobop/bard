@@ -22,7 +22,7 @@ jq '.edges=[]' server.json >legacy.json
 if ../bard server legacy.json >legacy.log 2>&1; then exit 1; fi
 jq -e '.error | contains("unknown field") and contains("edges")' legacy.log
 ../bard server server.json & pids="$!"
-../bard --socket alice.sock daemon a.cfg & pids="$pids $!"
+../bard --socket alice.sock daemon a.cfg & source_pid=$!; pids="$pids $source_pid"
 ../bard daemon b.cfg & pids="$pids $!"
 poll(){
  filter=$1; shift
@@ -46,6 +46,12 @@ cmp "$file" dsh.jsonl
 call=$(node "$root/plugins/fixture.js" 19431 19432 parallel)
 poll '(.calls|length)==2'
 ../bard upstream bob/check "$call" | jq -e '(.sessions|keys)==["alice/review"] and (.edges|length)==1'
+# The file exists locally but is outside this parallel invocation's upstream.
+test -f "$file"
+BARD_INVOCATION="$call" ../bard topology | jq -e '(.sessions|keys)==["alice/review"]'
+if BARD_INVOCATION="$call" ../bard fetch alice/fix 2>err; then exit 1; fi
+grep -q 'outside current upstream' err
+grep -q 'type' "$file"
 echo "OTLP discovery, scoped upstream, ACL and direct fetch passed"
 
 # No CLI baggage here. The invocation must retain its own decision in the directory.
@@ -60,12 +66,48 @@ BARD_INVOCATION="$b" ../bard topology | jq -e '.upstream_status=="disabled"'
 BARD_INVOCATION="$d" ../bard --socket alice.sock upstream | jq -e '.upstream_status=="disabled"'
 if BARD_INVOCATION="$b" ../bard fetch alice/fix 2>err; then exit 1; fi
 grep -q 'upstream loading disabled' err
+# The propagated shell span differs from the invocation but shares its trace.
+foreign="00-${call%/*}-1111111111111111-01"
+current="00-${c%/*}-1111111111111111-01"
+test "${call%/*}" != "${c%/*}"
+BARD_TRACEPARENT="$current" BARD_INVOCATION="$c" ../bard upstream | jq -e '.sessions["alice/fix"].readable'
+if BARD_TRACEPARENT="$foreign" BARD_INVOCATION="$c" ../bard fetch alice/fix 2>err; then exit 1; fi
+grep -q 'invocation trace mismatch' err
+if BARD_TRACEPARENT="$current" BARD_INVOCATION= ../bard fetch alice/fix 2>err; then exit 1; fi
+grep -q 'no active invocation' err
+shared_path="$file"
 for id in "$c" "$again"; do
   BARD_INVOCATION="$id" ../bard upstream | jq -e '.sessions["alice/fix"].readable'
   file=$(BARD_INVOCATION="$id" ../bard fetch alice/fix | jq -er .path)
   cmp "$file" dsh.jsonl
+  # Re-entry reuses the same regular file after checking the new invocation.
+  test "$file" = "$shared_path"
+  test -f "$file" && test ! -L "$file" || exit 1
 done
 BARD_INVOCATION="$c" BARD_BAGGAGE="other=redacted,bard.load_upstream=false" ../bard upstream | jq -e '.upstream_status=="disabled"'
 if DSH_BARD_INVOCATION="$c" DSH_BARD_BAGGAGE=bard.load_upstream=false ../bard fetch alice/fix 2>err; then exit 1; fi
 grep -q 'upstream loading disabled' err
 echo "W3C baggage across HTTP and shell, branch isolation, cached fetch and re-entry passed"
+
+# Wait for an updated registration so a stale consumer cache cannot pass.
+restart_source(){
+  kill "$source_pid"
+  wait "$source_pid"
+  ../bard --socket alice.sock daemon "$1" & source_pid=$!
+  pids="$pids $source_pid"
+}
+before=$(../bard topology | jq -Sc .calls)
+jq '.sessions.new={harness:"pi",nativeId:"added",native:true,path:"pi.jsonl",readers:["bob"]} |
+    .sessions.fix.description="after expansion"' a.cfg >expanded.cfg
+restart_source expanded.cfg
+poll '.sessions["alice/fix"].description=="after expansion"'
+[ "$(../bard topology | jq -Sc .calls)" = "$before" ]
+BARD_INVOCATION="$c" ../bard upstream | jq -e '.sessions["alice/fix"].readable'
+BARD_INVOCATION="$b" ../bard upstream | jq -e '.upstream_status=="disabled"'
+jq '.sessions.fix.readers=[] | del(.sessions.new)' expanded.cfg >revoked.cfg
+restart_source revoked.cfg
+poll '.sessions["alice/fix"].readable==false'
+[ "$(../bard topology | jq -Sc .calls)" = "$before" ]
+if BARD_INVOCATION="$c" ../bard fetch alice/fix 2>err; then exit 1; fi
+grep -q 'access denied' err
+echo "Source expansion preserved invocations and revocation denied cached reads"

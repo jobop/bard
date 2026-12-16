@@ -94,6 +94,7 @@ func (e Observation) Valid(node string) bool {
 
 // A linked activation without a dispatch uses its own open span as its key.
 type Invocation struct {
+	ParentCalls      []string `json:"parent_calls,omitempty"`
 	UpstreamDisabled bool     `json:"upstream_disabled,omitempty"`
 	ExpiresAt        int64    `json:"expires_at,omitempty"`
 	Sources          []string `json:"sources,omitempty"`

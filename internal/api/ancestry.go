@@ -1,0 +1,70 @@
+package api
+
+import "strings"
+
+// RecallStep describes the shortest known path to a session. Only the
+// metadata is returned. The consumer chooses when to fetch the body.
+type RecallStep struct {
+	Session string `json:"session"`
+	Depth   int    `json:"depth"`
+	Via     string `json:"via,omitempty"`
+}
+
+// WalkUpstream visits exact invocation keys in breadth-first order. A
+// materialized directory can pass nil for load. An indexed reader populates
+// g.Calls from one pinned snapshot, one reachable key at a time.
+func (g Graph) WalkUpstream(roots []string, load func(string) error, visit func(string, Invocation, int)) error {
+	type entry struct {
+		key   string
+		depth int
+	}
+	queue := make([]entry, 0, len(roots))
+	seen := make(map[string]bool, len(roots))
+	for _, key := range roots {
+		if !seen[key] {
+			seen[key] = true
+			queue = append(queue, entry{key, 0})
+		}
+	}
+	for i := 0; i < len(queue); i++ {
+		item := queue[i]
+		c, ok := g.Calls[item.key]
+		if !ok {
+			continue
+		}
+		visit(item.key, c, item.depth)
+		if len(c.ParentCalls) == 0 {
+			continue
+		}
+		trace, _, valid := strings.Cut(item.key, "/")
+		if !valid || trace == "" {
+			continue
+		}
+		// A filter or expiry may have removed the dependency since join.
+		allowed := make(map[string]bool, 1+len(c.Prior)+len(c.Sources))
+		allowed[c.Caller] = true
+		for _, id := range c.Prior {
+			allowed[id] = true
+		}
+		for _, id := range c.Sources {
+			allowed[id] = true
+		}
+		for _, key := range c.ParentCalls {
+			if seen[key] || !strings.HasPrefix(key, trace+"/") {
+				continue
+			}
+			if load != nil {
+				if err := load(key); err != nil {
+					return err
+				}
+			}
+			parent, ok := g.Calls[key]
+			if !ok || parent.Callee == "" || !allowed[parent.Callee] {
+				continue
+			}
+			seen[key] = true
+			queue = append(queue, entry{key, item.depth + 1})
+		}
+	}
+	return nil
+}

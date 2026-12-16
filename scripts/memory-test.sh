@@ -3,8 +3,14 @@
 # Each trial gets a new registry, topology, consumer cache, and native Pi session.
 set -euo pipefail
 umask 077
+export PYTHONDONTWRITEBYTECODE=1
 cd "$(dirname "$0")/.."
 root=$PWD
+effects=0
+if [[ ${1:-} == --effects ]]; then
+  effects=1
+  shift
+fi
 paired=0
 if [[ ${1:-} == --baggage ]]; then
   paired=1
@@ -19,7 +25,7 @@ if [[ ${1:-} == --live ]]; then
   command -v pi >/dev/null
   shift
 fi
-[[ $# == 0 ]]
+[[ $# == 0 && $((effects+paired)) -le 1 ]]
 rounds=${ROUNDS:-1}
 [[ $rounds =~ ^[1-9][0-9]?$ ]]
 lab=$(mktemp -d)
@@ -41,17 +47,19 @@ start() {
   pids+=("$!")
 }
 run_trial() {
-  local mode=$1 round=$2
+  local mode=$1 round=$2 effect=${3:-}
   local trial
   trial=$(mktemp -d "$lab/XXXXXXXX")
+  local sample=$seed
+  if [[ $effect == moved || $effect == shared ]]; then sample="$seed-$round"; fi
   HOME="$trial/consumer"
   export HOME
-  printf '%s\n' "$seed" | python3 "$root/scripts/memory-trial.py" generate
+  printf '%s\n' "$sample" | python3 "$root/scripts/memory-trial.py" generate "$effect"
   mkdir -p "$HOME/work"
   cd "$trial"
   sh "$root/scripts/demo.sh" 2>cert.log
   cd .demo
-  python3 "$root/scripts/memory-trial.py" configure "$mode"
+  printf '%s\n' "$sample" | python3 "$root/scripts/memory-trial.py" configure "$mode" "$effect"
   start server server.cfg
   start archive archive.cfg
   start --socket alice.sock daemon alice.cfg
@@ -62,11 +70,11 @@ run_trial() {
   done
   for pid in "${pids[@]}"; do kill -0 "$pid" || { tail services.log; exit 1; }; done
   if [[ $mode == paired ]]; then
-    carrier=$(node "$root/plugins/large-fixture.js" 5 --baggage)
+    carrier=$(node "$root/plugins/large-fixture.js" 5 --baggage "$effect")
   else
     carrier=$(node "$root/plugins/large-fixture.js" 5)
   fi
-  python3 "$root/scripts/memory-trial.py" run "$mode" "$round" "$carrier" "$live"
+  printf '%s\n' "$sample" | python3 "$root/scripts/memory-trial.py" run "$mode" "$round" "$carrier" "$live" "$effect"
   stop
   if [[ $mode == on ]]; then
     # Reuse the same socket, cached topology and snapshots with reads disabled.
@@ -85,6 +93,18 @@ run_trial() {
   cd "$lab"
   rm -rf "$trial"
 }
+if ((effects)); then
+  read -ra cases <<< "${EFFECTS:-select combine amend review parallel restricted complete unpublished}"
+  ((${#cases[@]} > 0))
+  for ((n=1;n<=rounds;n++));do
+    for i in "${!cases[@]}";do
+      mode=paired
+      if [[ ${cases[i]} == unpublished ]]; then mode=unpublished; fi
+      run_trial "$mode" "$n" "${cases[i]}"
+    done
+  done
+  exit 0
+fi
 for ((n=1;n<=rounds;n++));do
   if ((paired)); then run_trial paired "$n"
   elif ((n%2)); then run_trial on "$n"; run_trial off "$n"

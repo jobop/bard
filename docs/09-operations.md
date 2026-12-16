@@ -46,7 +46,7 @@ bash samples/run.sh serial swarm
 
 普通 Shell 命令只在本机暂存关联标识。出现匹配的子会话后，Daemon 才向 Server 登记这次派工和回执。原生子 Agent 委派直接登记。升级时依次更新 Server、Daemon 和插件。
 
-无参数本机模式已开启发现。使用 JSON 配置时，在 Daemon 配置中加入 `"otlpListen":"127.0.0.1:4318"`，按[插件安装说明](05-otel.md)加载对应插件，插件默认从本机 socket 旁读取端口。使用 `bard topology` 查看动态 `calls`。用 `bard upstream` 查询当前调用可参考的直接上游。标记为 `observed` 的会话仅供发现，发布正文仍需源端授权。
+无参数本机模式已开启发现。使用 JSON 配置时，在 Daemon 配置中加入 `"otlpListen":"127.0.0.1:4318"`，按[插件安装说明](05-otel.md)加载对应插件，插件默认从本机 socket 旁读取端口。使用 `bard topology` 查看动态 `calls`。用 `bard upstream` 按距离查询当前调用可参考的因果上游。标记为 `observed` 的会话仅供发现，发布正文仍需源端授权。
 
 可以按 Harness 配置一次 [自动发布与沙箱归档](06-auto-publish.md)。插件发现新会话后，Daemon 从指定目录或 SQLite 生成快照，无需预填每个 Session ID。文档包含真实模型的三 Agent 接续实验和复现步骤。
 
@@ -101,7 +101,7 @@ Agent 用 `bard upstream` 选择会话，随后执行 `bard fetch alice/fix`。D
 
 - 启动注册后首次同步，之后 Daemon 在后台按 `syncSeconds` 检查 Topic 版本。JSON 省略该参数时为 15 秒，本机快速启动为 1 秒，跨机快速启动为 2 秒。版本相同时只返回确认，变化时替换完整可见视图。跨机 Daemon 把已过滤视图存入 socket 旁的 .topology 文件。正文另有本地文件缓存。
 - `topology` 只读内存。`upstream` 带具体调用标识且本地无法解析时可触发一次限频刷新。同步失败或超过两个周期未成功，结果标记 `stale: true` 并保留 `synced_at`。重启后已有匹配的磁盘视图时可离线查询，结果标记 stale，首次重连执行完整同步。没有可用视图时返回尚未同步。Server 仅数据库同步中断时使用 degraded 标记，仍可注册和查询。节点约每 15 秒续租，租约 45 秒。租约过期后移除实时记录，保留已登记的归档及关联调用证据。
-- `upstream` 返回直接上游。delegates 指向本次委派的接收者，depends_on 关联派发前已收到结果的上游。多分支分别按需取证，也可以通过 topology 直接定位有权读取的更早来源。
+- `upstream` 返回因果上游。`recall` 按最短距离排列，`delegates` 指向委派的接收者，`depends_on` 标明已收到的前序结果或显式来源。先查最近的相关记录，缺少依据时再逐层读取。
 - `fetch` 不查询 Server，直连失败也不经中心中继。在 mTLS 部署中，源端按客户端证书的 Topic、节点和源端 readers 复核权限。中心删除成员只影响目录，不能撤销已有直连凭证。撤权须在源端移除 readers 对应成员并重启源 Daemon。已交付副本无法收回。
 - Daemon 周期检查显式配置的文件，修改后重新解析。源端只保留当前快照。若目录同步落后于源端，等待下次同步再取。文件和解压后的内容各限 64 MiB。
 

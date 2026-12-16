@@ -110,10 +110,10 @@ func TestRejectDamagedCheckpointAtomically(t *testing.T) {
 	item := pendingShell{Trace: trace, Root: event.Span, Span: "2222222222222222", Start: 1, Expires: time.Now().Add(time.Minute)}
 	for name, data := range map[string]any{
 		"null": nil, "missing scope": checkpoint{},
-		"duplicate event":   checkpoint{Scope: src.scope, Events: []api.Observation{event, event}},
-		"duplicate binding": checkpoint{Scope: src.scope, Bindings: []Binding{bind, bind}},
-		"duplicate shell":   checkpoint{Scope: src.scope, Pending: []pendingShell{item, item}},
-		"partial state":     checkpoint{Scope: src.scope, Events: []api.Observation{event}, Bindings: []Binding{bind}, Pending: []pendingShell{item, {Expires: item.Expires}}},
+		"duplicate event":   checkpoint{Scope: src.scope, Sources: src.sources, Events: []api.Observation{event, event}},
+		"duplicate binding": checkpoint{Scope: src.scope, Sources: src.sources, Bindings: []Binding{bind, bind}},
+		"duplicate shell":   checkpoint{Scope: src.scope, Sources: src.sources, Pending: []pendingShell{item, item}},
+		"partial state":     checkpoint{Scope: src.scope, Sources: src.sources, Events: []api.Observation{event}, Bindings: []Binding{bind}, Pending: []pendingShell{item, {Expires: item.Expires}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			raw, err := json.Marshal(data)
