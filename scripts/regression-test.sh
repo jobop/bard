@@ -11,6 +11,7 @@ unset BARD_TEST_S3 BARD_WEB_ENABLED BARD_SOCKET BARD_INVOCATION BARD_TRACEPARENT
 go vet ./...
 go test -race -shuffle=on -count=2 ./...
 (cd plugins && npm test && npm run test:package)
+node --test samples/*.test.mjs
 for suite in adapter-test integration archive-test discovery-test automatic-test recovery-test retention-test memory-test; do
   echo "Running $suite"
   bash "scripts/$suite.sh"

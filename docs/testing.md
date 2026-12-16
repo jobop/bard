@@ -8,7 +8,7 @@
 
 | 作业 | 主要验收条件 | 本地入口 |
 | --- | --- | --- |
-| `regression` | 两轮乱序竞态测试、插件安装、离线缓存、过期清理、断线补同步、11 种拓扑、跨 Trace 隔离、HITL 消息交接和 300 份会话恢复 | `bash scripts/regression-test.sh` |
+| `regression` | 两轮乱序竞态测试、插件安装、盲审环境隔离、离线缓存、过期清理、断线补同步、11 种拓扑、跨 Trace 隔离、HITL 消息交接和 300 份会话恢复 | `bash scripts/regression-test.sh` |
 | `mysql-outage` | MySQL 中断超过 45 秒租约后仍可发现上游，离线写入、崩溃重启、只读恢复和积压补写后两副本收敛 | `BARD_CLUSTER_AUTH=none BARD_TEST_LONG_OUTAGE=1 bash scripts/cluster-test.sh` |
 | `mysql-compact` | 双向 TLS、删除标记回收、失联副本全量补同步、归档容量和策略代次校验 | `BARD_TEST_COMPACT=1 bash scripts/cluster-test.sh` |
 | `registration-chaos` | 32 路并发注册期间随机强杀并重启 Server 共 8 轮，逐条核对已确认的注册、两份 SQLite 和 MySQL。另跑 8 类请求，检查错误数和落盘一致性 | `bash scripts/server-load.sh --chaos`，然后 `WORKERS=8 NODES=64 DURATION=2s bash scripts/server-load.sh` |
