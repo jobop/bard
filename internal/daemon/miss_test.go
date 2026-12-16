@@ -43,13 +43,20 @@ func TestCoalesceInvocationMiss(t *testing.T) {
 // The downstream open can reach the directory before the source confirms
 // its pending shell. A first miss must not turn into a permanent empty view.
 func TestFreshInvocationJoinsAfterFirstPull(t *testing.T) {
+	t.Run("next refresh", func(t *testing.T) { checkFreshInvocation(t, 0, 2) })
+	// The caller polls every two seconds, then batches its confirmation.
+	t.Run("late confirmation", func(t *testing.T) { checkFreshInvocation(t, 2150*time.Millisecond, 3) })
+}
+
+func checkFreshInvocation(t *testing.T, delay time.Duration, wantRequests int32) {
 	const tr = "11111111111111111111111111111111"
 	const parent = "aaaaaaaaaaaaaaaa"
 	const key = tr + "/" + parent
+	start := time.Now()
 	var requests atomic.Int32
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		g := api.Graph{Version: "pending", Sessions: map[string]api.Meta{"a/x": {Harness: "pi", Readable: true}, "b/y": {Harness: "dsh"}}}
-		if requests.Add(1) > 1 {
+		if requests.Add(1) > 1 && time.Since(start) >= delay {
 			g.Version = "joined"
 			g.Calls = map[string]api.Invocation{key: {Caller: "a/x", Callee: "b/y"}}
 		}
@@ -79,7 +86,7 @@ func TestFreshInvocationJoinsAfterFirstPull(t *testing.T) {
 	}
 	q.UpstreamDisabled = false
 	v, err = d.dispatch(q)
-	if err != nil || v.(api.Graph).UpstreamStatus != "available" || requests.Load() != 2 {
+	if err != nil || v.(api.Graph).UpstreamStatus != "available" || requests.Load() != wantRequests {
 		t.Fatal(v, err, requests.Load())
 	}
 }

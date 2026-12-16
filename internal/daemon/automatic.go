@@ -114,12 +114,14 @@ func (l *library) refreshAuto(bindings []discovery.Binding) bool {
 	return changed
 }
 
+const missInterval = time.Second
+
 // One registry refresh per second, shared by all cache misses. Never wait
 // on a slow registry while holding the miss lock.
 func (d *Daemon) refreshMiss() <-chan struct{} {
 	d.missMu.Lock()
 	defer d.missMu.Unlock()
-	if d.missDone != nil || time.Since(d.lastMiss) < time.Second || !d.syncMu.TryLock() {
+	if d.missDone != nil || time.Since(d.lastMiss) < missInterval || !d.syncMu.TryLock() {
 		return d.missDone
 	}
 	done := make(chan struct{})
@@ -147,14 +149,22 @@ func (d *Daemon) current(q api.Query) (api.Graph, error) {
 	// A Pi or other harness can query before its caller has confirmed a
 	// cross-node shell dispatch. Only retry locally observed new activations.
 	recent := d.Discovery != nil && d.Discovery.RecentOpen(q.Invocation)
-	deadline := time.NewTimer(2500 * time.Millisecond)
+	const budget = 2500 * time.Millisecond
+	const lastProbe = budget - 150*time.Millisecond
+	start := time.Now()
+	deadline := time.NewTimer(budget)
 	defer deadline.Stop()
 	for {
-		if done := d.refreshMiss(); done != nil {
-			select {
-			case <-done:
-			case <-deadline.C:
-				return read()
+		// Reserve the last rate-limited pull for a dispatch confirmed just
+		// after the caller's two-second poll. Keep checking the local cache.
+		elapsed := time.Since(start)
+		if !recent || elapsed < lastProbe-missInterval || elapsed >= lastProbe {
+			if done := d.refreshMiss(); done != nil {
+				select {
+				case <-done:
+				case <-deadline.C:
+					return read()
+				}
 			}
 		}
 		out, err = read()
@@ -167,10 +177,14 @@ func (d *Daemon) current(q api.Query) (api.Graph, error) {
 		if failed {
 			return out, err
 		}
+		pause := 100 * time.Millisecond
+		if remaining := lastProbe - time.Since(start); remaining > 0 {
+			pause = min(pause, remaining)
+		}
 		select {
 		case <-deadline.C:
 			return read()
-		case <-time.After(100 * time.Millisecond):
+		case <-time.After(pause):
 		}
 	}
 }
