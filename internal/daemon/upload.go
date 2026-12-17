@@ -145,7 +145,7 @@ func (d *Daemon) publish(ctx context.Context, input Session, confirmed string) (
 	meta.Readable = false
 	meta.Retrieval = ""
 	meta.Address = ""
-	if len(data) == 0 || !meta.Valid() || meta.Revision < 0 || c.Auth.None() && len(meta.Readers) > 0 {
+	if len(data) == 0 || !meta.Valid() || meta.Revision < 0 || c.StoreAuth().None() && len(meta.Readers) > 0 {
 		return pub, fmt.Errorf("invalid session metadata or empty body")
 	}
 	meta, err := d.reports.Apply(id, meta)
@@ -220,7 +220,7 @@ func (d *Daemon) storeSnapshot(parent context.Context, id string, meta api.Meta,
 	}
 	cl := *d.storeClient
 	cl.Timeout = 0 // The request context carries the longer upload deadline.
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, c.Auth.Scheme()+c.StoreAddress+api.Files+id, bytes.NewReader(data))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, c.StoreAuth().Scheme()+c.StoreAddress+api.Files+id, bytes.NewReader(data))
 	if err != nil {
 		return receipt, err
 	}

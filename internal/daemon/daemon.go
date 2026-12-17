@@ -43,7 +43,6 @@ type Daemon struct {
 	cacheMu                     sync.Mutex
 	lib                         library
 	control                     *http.Client
-	tls                         *tls.Config
 	mu                          sync.Mutex
 	graph                       api.Graph
 	fetched                     time.Time
@@ -79,7 +78,11 @@ func New(c api.Config, t *tls.Config) (*Daemon, error) {
 	if interval <= 0 {
 		interval = 15 * time.Second
 	}
-	return &Daemon{objects: objects, storeClient: identity.ClientFor(c, t, "archive."+c.Namespace), reports: reports, post: post, Discovery: discovery.New(c), interval: interval, lib: library{cfg: c, items: map[string]*snapshot{}}, control: identity.ClientFor(c, t, "registry"), tls: t}, nil
+	storeClient, err := identity.StoreClient(c, t)
+	if err != nil {
+		return nil, err
+	}
+	return &Daemon{objects: objects, storeClient: storeClient, reports: reports, post: post, Discovery: discovery.New(c), interval: interval, lib: library{cfg: c, items: map[string]*snapshot{}}, control: identity.ClientFor(c, t, "registry")}, nil
 }
 
 // Prepare a detached report. Re-registration and publication use the same rules.

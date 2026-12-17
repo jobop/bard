@@ -12,7 +12,7 @@ Daemon 可以[直连 S3 或配置 HTTP 服务](reference.zh-CN.md#daemon-外部�
 
 ## HTTP 服务
 
-Daemon 作为客户端发起 PUT 和 GET，只有 Session Store 提供正文服务。mTLS 证书名分别为 NODE.NAMESPACE.bard 和 archive.NAMESPACE.bard。NODE 表示发布身份。消费方仅连接本地配置的地址。可用 [Go 扩展接口](../sdk/store/store.go) 实现自定义后端。
+Daemon 作为客户端发起 PUT 和 GET，只有 Session Store 提供正文服务。支持[五种 HTTP Store 认证方式](reference.zh-CN.md#http-store-认证)，可以独立于目录服务配置。mTLS 证书名分别为 NODE.NAMESPACE.bard 和 archive.NAMESPACE.bard。NODE 表示发布身份。消费方仅连接本地配置的地址。可用 [Go 扩展接口](../sdk/store/store.go) 实现自定义后端。
 
 ## PUT /v2/sessions/NODE/ALIAS
 
@@ -46,7 +46,7 @@ Daemon 核对摘要、修订号和时间后才登记[目录引用](01-topology.m
 
 ## GET /v2/sessions/NODE/ALIAS?version=HASH
 
-服务端复核证书、所属 Namespace 和 readers。版本不符返回 409。成功返回 200、带双引号的 ETag、Content-Length 和二进制文件。消费端校验已有缓存后可发送 If-None-Match，源端鉴权通过且版本匹配才返回 304。错误包括 400 格式错误、403 拒绝、404 无归档、410 已过期、422 对象损坏、502 存储失败。旧版分页端点已移除。
+服务端复核调用方身份、所属 Namespace 和 readers。版本不符返回 409。成功返回 200、带双引号的 ETag、Content-Length 和二进制文件。消费端校验已有缓存后可发送 If-None-Match，源端鉴权通过且版本匹配才返回 304。错误包括 400 格式错误、403 拒绝、404 无归档、410 已过期、422 对象损坏、502 存储失败。旧版分页端点已移除。
 
 下载写入本机私有目录中的临时文件。大小和摘要验证成功后才原子重命名。普通读取按 Namespace、本机节点和 Session ID 确定可覆盖的 .snapshot 路径。显式指定 `--version HASH` 时，消费端按摘要分配独立路径，后续读取其他摘要不会覆盖它。单个 Daemon 串行处理同一会话的读取。拓扑刷新不触发正文下载。校验失败保留已有文件。Store 拒绝、不可用或版本冲突时，本次读取失败。新发布的副本带有绝对截止时间，详见[保留策略](reference.zh-CN.md)。
 

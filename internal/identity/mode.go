@@ -28,22 +28,30 @@ func PeerFor(auth api.Auth, r *http.Request) (string, string) {
 }
 
 func Validate(c api.Config) error {
+	if c.Auth.Header != "" || c.Auth.Clients != nil {
+		return fmt.Errorf("header and clients require HTTP Store credentials")
+	}
+	if c.StoreAuth().None() {
+		if len(c.SDKReaders) > 0 {
+			return fmt.Errorf("anonymous Store cannot enforce sdkReaders")
+		}
+		for _, s := range c.Sessions {
+			if len(s.Readers) > 0 {
+				return fmt.Errorf("anonymous Store cannot enforce session readers")
+			}
+		}
+		for _, s := range c.AutoPublish {
+			if len(s.Readers) > 0 {
+				return fmt.Errorf("anonymous Store cannot enforce autoPublish readers")
+			}
+		}
+	}
 	switch c.Auth.Mode {
 	case "", "mtls":
 		return nil
 	case "none":
 		if c.Cert != "" || c.Key != "" || c.CA != "" || len(c.Nodes) > 0 {
 			return fmt.Errorf("auth.mode none cannot enforce TLS credentials or a node allowlist")
-		}
-		for _, s := range c.Sessions {
-			if len(s.Readers) > 0 {
-				return fmt.Errorf("auth.mode none cannot enforce session readers")
-			}
-		}
-		for _, s := range c.AutoPublish {
-			if len(s.Readers) > 0 {
-				return fmt.Errorf("auth.mode none cannot enforce autoPublish readers")
-			}
 		}
 		return nil
 	default:

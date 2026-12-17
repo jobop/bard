@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -20,6 +21,9 @@ func configureStorage(c *api.Config) (*archive.Service, error) {
 	if s == (api.Storage{}) {
 		return nil, nil
 	}
+	if s.Auth != nil && s.Type != "http" {
+		return nil, errors.New("storage.auth requires HTTP storage")
+	}
 	switch s.Type {
 	case "embedded":
 		store, err := archive.Open(api.Storage{Type: "file", Path: s.Path})
@@ -29,12 +33,34 @@ func configureStorage(c *api.Config) (*archive.Service, error) {
 		c.StoreAddress = "embedded"
 		return &archive.Service{Auth: c.Auth, Namespace: c.Namespace, Store: store}, nil
 	case "http":
-		host, port, err := net.SplitHostPort(s.Endpoint)
-		number, portErr := strconv.ParseUint(port, 10, 16)
-		if err != nil || host == "" || portErr != nil || number == 0 || strings.ContainsAny(s.Endpoint, "/@?#") || s != (api.Storage{Type: "http", Endpoint: s.Endpoint}) {
-			return nil, errors.New("HTTP storage requires only type and endpoint (host:port)")
+		if s != (api.Storage{Type: "http", Endpoint: s.Endpoint, Auth: s.Auth}) {
+			return nil, errors.New("unexpected HTTP Store fields")
 		}
-		c.StoreAddress = s.Endpoint
+		endpoint := s.Endpoint
+		if strings.Contains(endpoint, "://") {
+			if s.Auth == nil || !strings.HasPrefix(endpoint, c.StoreAuth().Scheme()) {
+				return nil, errors.New("HTTP Store URL requires matching storage.auth and scheme")
+			}
+			endpoint = strings.TrimSuffix(strings.TrimPrefix(endpoint, c.StoreAuth().Scheme()), "/")
+		}
+		u, err := url.Parse(c.StoreAuth().Scheme() + endpoint)
+		if err != nil || u.Host != endpoint || u.Hostname() == "" || strings.ContainsAny(endpoint, "/@?#%") || strings.HasSuffix(endpoint, ":") {
+			return nil, errors.New("HTTP Store requires a host and optional port without credentials or path")
+		}
+		port := u.Port()
+		if port == "" {
+			if s.Auth == nil {
+				return nil, errors.New("HTTP Store requires a port")
+			}
+			port = "443"
+			if c.StoreAuth().None() {
+				port = "80"
+			}
+		}
+		if number, err := strconv.ParseUint(port, 10, 16); err != nil || number == 0 {
+			return nil, errors.New("invalid HTTP Store port")
+		}
+		c.StoreAddress = net.JoinHostPort(u.Hostname(), port)
 		return nil, nil
 	case "s3":
 		store, err := archive.Open(s)

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -112,18 +113,25 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 			log.Print("WARNING: auth.mode=none uses cleartext HTTP with no access controls; use an isolated network")
 		}
 	}
-	t, e := identity.Load(c)
+	if c.Storage.Auth != nil && (mode != "daemon" || c.Storage.Type != "http") {
+		return errors.New("storage.auth belongs on a daemon HTTP Store client")
+	}
+	var t *tls.Config
+	var e error
+	var verify identity.StoreVerifier
+	if mode == "store" {
+		t, verify, e = identity.StoreServer(c)
+	} else {
+		t, e = identity.Load(c)
+		if e == nil && t != nil && mode == "daemon" {
+			e = identity.CheckNamespace(t, c.Node, c.Namespace)
+		}
+	}
 	if e != nil {
 		return e
 	}
-	if t != nil && mode != "server" {
-		node := c.Node
-		if mode == "store" {
-			node = "archive"
-		}
-		if err := identity.CheckNamespace(t, node, c.Namespace); err != nil {
-			return err
-		}
+	if mode == "daemon" && !c.Auth.None() && c.StoreAuth().None() {
+		log.Print("WARNING: storage.auth.mode=none uses an unauthenticated cleartext Store")
 	}
 	network, addr := "tcp", c.Listen
 	if mode == "daemon" {
@@ -171,7 +179,7 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		if closer, ok := store.(io.Closer); ok {
 			defer closer.Close()
 		}
-		service := archive.Service{Auth: c.Auth, Namespace: c.Namespace, Store: store}
+		service := archive.Service{Verify: verify, Auth: c.Auth, Namespace: c.Namespace, Store: store}
 		if c.ReadPolicyURL != "" {
 			service.Authorize, err = archive.HTTPPolicy(c.ReadPolicyURL)
 			if err != nil {

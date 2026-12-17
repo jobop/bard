@@ -290,9 +290,71 @@ Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `
 - **桶权限决定持有凭证的人能直接访问哪些数据。** Bard 会复核目录权限、对象读者和过期时间。原始桶凭证可绕过 Bard，请限制 IAM 权限。需要集中执行读者策略时选择 HTTP 归档。按保留策略配置桶生命周期，启用版本控制的桶也要清理非当前版本。
 - 每个 Session 覆盖同一个对象。缓存命中时，Daemon 通过 HEAD 核对摘要、读者和过期时间。旧对象或读者列表过长时回退到 GET。销毁沙箱前执行 `bard finalize`，直连模式会完整回读并校验内容。
 
+### HTTP Store 认证
+
+**Daemon 顶层 `auth` 控制连接 Server 的认证方式。`storage.auth` 单独控制访问 HTTP Store 的方式。** 省略 `storage.auth` 时沿用顶层认证及证书。`bard store` 使用自己的顶层 `auth`，其 `storage` 用于指定正文后端。每个 Store 监听地址选择一种模式。
+
+| 模式 | Daemon 的 `storage.auth` | 自带 Store 的 `auth` |
+| --- | --- | --- |
+| `none` | `{"mode":"none"}` | `{"mode":"none"}` |
+| `mtls` | `{"mode":"mtls","cert":"alice.pem","key":"alice.key","ca":"ca.pem"}` | `{"mode":"mtls"}` |
+| `bearer` | `{"mode":"bearer","tokenEnv":"ALICE_TOKEN"}` | `{"mode":"bearer","clients":[{"publisher":"alice","tokenEnv":"ALICE_TOKEN"}]}` |
+| `apiKey` | `{"mode":"apiKey","header":"X-Company-Key","valueEnv":"ALICE_KEY"}` | `{"mode":"apiKey","header":"X-Company-Key","clients":[{"publisher":"alice","valueEnv":"ALICE_KEY"}]}` |
+| `basic` | `{"mode":"basic","username":"service-alice","passwordEnv":"ALICE_PASS"}` | `{"mode":"basic","clients":[{"publisher":"alice","username":"service-alice","passwordEnv":"ALICE_PASS"}]}` |
+
+#### Server 用 mTLS，Store 用 Bearer
+
+Server 的 `archives` 填 `{"demo":"store.internal:7401"}`，在 `nodes` 中把 `alice` 和 `bob` 绑定到 `demo`。用 `bard daemon alice.json` 启动发布端。下面的 `sdkReaders` 允许 Bob 读取 Alice 通过 SDK 发布的会话。原生来源各自配置 `readers`。
+
+```json
+{
+  "publisher": "alice",
+  "namespace": "demo",
+  "server": "registry.internal:7400",
+  "auth": {"mode": "mtls"},
+  "cert": "alice.demo.pem",
+  "key": "alice.demo.key",
+  "ca": "registry-ca.pem",
+  "sdkReaders": ["bob"],
+  "storage": {
+    "type": "http",
+    "endpoint": "https://store.internal:7401",
+    "auth": {"mode": "bearer", "tokenEnv": "ALICE_TOKEN", "ca": "store-ca.pem"}
+  }
+}
+```
+
+用 `bard store store.json` 启动 Store。它的服务端证书须覆盖 `store.internal`。Store 进程能读取两份令牌，Alice 的 Daemon 只需要 `ALICE_TOKEN`。Bob 的 Daemon 将发布身份、注册证书、私钥和令牌环境变量换成自己的，并按需调整 `sdkReaders`。
+
+```json
+{
+  "namespace": "demo",
+  "listen": "0.0.0.0:7401",
+  "cert": "store.pem",
+  "key": "store.key",
+  "auth": {
+    "mode": "bearer",
+    "clients": [
+      {"publisher": "alice", "tokenEnv": "ALICE_TOKEN"},
+      {"publisher": "bob", "tokenEnv": "BOB_TOKEN"}
+    ]
+  },
+  "storage": {"type": "file", "path": "./sessions"}
+}
+```
+
+#### 自建服务需要实现什么
+
+- **Bearer、API Key 和 Basic 均走 HTTPS**。Daemon 默认校验系统信任链和 endpoint 主机名。私有 CA 放在 `storage.auth.ca`。自带 Store 顶层提供 `cert` 和 `key`。Daemon 不发送注册用的客户端证书。三种方式分别发送 `Authorization: Bearer <token>`、自定义请求头（默认 `X-API-Key`）、`Authorization: Basic <base64(username:password)>`。API Key 不能占用 Bard 身份、元数据或 HTTP 控制头。
+- 进程启动时从环境变量读取凭证。两端变量名可不同，值须匹配。每份凭证只能绑定一个发布身份。轮换时可先为同一身份增加新凭证，重启 Store，再更新 Daemon 并重启，最后删除旧凭证并重启 Store。不要把密钥放入 URL、会话或元数据。
+- 自建服务从已验证的凭证确定发布身份和命名空间。凭证缺失、错误或重复返回 401。只能向自己名下的 Session 写入，读取受所有者和 `readers` 限制，越权返回 403。伪造 `Bard-Node` 不能更改身份。可叠加下文的 `readPolicyURL`。Server 使用 `none` 时目录身份仍不可信，Store 会独立复核正文权限。
+- mTLS 方式沿用 `archive.NAMESPACE.bard` 和 `PUBLISHER.NAMESPACE.bard`。Store 顶层需要 `cert`、`key`、`ca`。Daemon 可以在 `storage.auth` 单独提供整套证书，也可省略三项复用已有 mTLS 证书。`none` 使用明文 HTTP，只适用于隔离测试，不能设置 Store 读者名单。
+- Server 的 `archives` 始终填写 `host:port`。显式配置 `storage.auth` 时，Daemon 的 `endpoint` 也可以使用与认证匹配的 URL，HTTPS 默认 443，HTTP 默认 80。不支持路径前缀、查询参数、用户信息和重定向。
+- 上传、追加时读取已有事件、下载、缓存复核和 `finalize` 确认都使用相同凭证。自建服务还需实现下文的[读写协议](02-transfer.md#http-服务)。[端到端用例](../scripts/store-auth-test.py)覆盖全部五种方式。
+
 ### 按业务策略授权读取
 
-在 `bard store` 的配置中加入 `"readPolicyURL": "https://policy.example.org/bard/read"`。生产环境应启用 mTLS 以验证读者身份。只允许 HTTPS 或回环 IP 的 HTTP 地址，URL 不可含凭据、查询参数或片段。
+在 `bard store` 的配置中加入 `"readPolicyURL": "https://policy.example.org/bard/read"`。生产环境应启用 mTLS 或上述 HTTPS 凭证以验证读者身份。只允许 HTTPS 或回环 IP 的 HTTP 地址，URL 不可含凭据、查询参数或片段。
 
 通过命名空间、读者列表和到期检查后，Store 每次 GET 都向策略端 POST JSON，包括可能返回 304 的请求。字段为 `namespace`、`reader`、`session`、`version`、`revision` 和可选的 `metadata`。读者是 Daemon 发布身份，用户级鉴权需要业务侧提供可信映射。发布方提供的元数据不应单独作为身份凭证。策略服务还需允许发布方回读自己的事件前缀，才能继续追加。
 
@@ -307,7 +369,7 @@ Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `
 }
 ```
 
-HTTP 服务须支持 `PUT /v2/sessions/NODE/ALIAS`、带版本的 GET 和条件 GET。默认使用双向 TLS，证书名称为 `archive.demo.bard`。不要在 endpoint 里写协议或路径。只有可信隔离网络的 `auth.mode=none` 使用明文 HTTP。
+HTTP 服务须支持 `PUT /v2/sessions/NODE/ALIAS`、带版本的 GET 和条件 GET。默认使用双向 TLS，证书名称为 `archive.demo.bard`。使用 `host:port`，或按上面的 HTTP Store 认证规则填写 URL。只有可信隔离网络的 `auth.mode=none` 使用明文 HTTP。
 
 **PUT 成功时须返回 JSON 回执。** 回执包含已存正文的 SHA-256、修订号和 Unix 秒级时间戳。仅返回摘要字符串会被拒绝。在 SDK 快照有效期内，即使目录登记失败且另一台 Daemon 接手，相同请求也须返回首次写入的时间。相同修订更改正文、读者名单或其他元数据会返回 409，修改时请提高修订号。自建 Go 后端在原子写入时检查 `incoming.StoreConflict(current)`，命中后保留原记录并返回 `store.ErrConflict`，由 Handler 核对重试。
 
@@ -344,7 +406,7 @@ HTTP 服务须支持 `PUT /v2/sessions/NODE/ALIAS`、带版本的 GET 和条件 
 | 发布端与消费端 Daemon | `"namespace": "demo"` 和 `"storage":{"type":"http","endpoint":"archive.internal:7401"}`。双方都要能访问该地址 |
 | Archive | 使用相同 Namespace，证书包含 `archive.demo.bard`。只有 Archive 直接访问桶 |
 
-JSON 配置默认启用双向 TLS。证书身份分别为 `registry.bard`、`archive.NAMESPACE.bard` 和 `NODE.NAMESPACE.bard`。三种进程的认证模式必须一致。上面的回环演示使用无认证模式，切换到双向 TLS 时必须一起更换配置和存储空间。[证书示例](../scripts/demo.sh)仅供隔离测试。
+JSON 配置默认启用双向 TLS。证书身份分别为 `registry.bard`、`archive.NAMESPACE.bard` 和 `NODE.NAMESPACE.bard`。Daemon 连接 Server 和连接 Store 时分别匹配对端认证。无认证数据和认证数据使用独立的存储空间。[证书示例](../scripts/demo.sh)仅供隔离测试。
 
 ## 自动上传与大小限制
 

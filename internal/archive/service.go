@@ -12,6 +12,7 @@ import (
 )
 
 type Service struct {
+	Verify    identity.StoreVerifier
 	Authorize Authorizer
 	Auth      api.Auth
 	Namespace string
@@ -26,7 +27,26 @@ type stored struct {
 }
 
 func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	n, t := identity.PeerFor(s.Auth, r)
+	var n, t string
+	switch s.Auth.Mode {
+	case "", "mtls", "none":
+		n, t = identity.PeerFor(s.Auth, r)
+	default:
+		if s.Verify != nil {
+			n = s.Verify(r)
+		}
+		if n == "" {
+			switch s.Auth.Mode {
+			case "basic":
+				w.Header().Set("WWW-Authenticate", `Basic realm="Bard Store"`)
+			case "bearer":
+				w.Header().Set("WWW-Authenticate", `Bearer realm="Bard Store"`)
+			}
+			http.Error(w, "invalid Store credentials", http.StatusUnauthorized)
+			return
+		}
+		t = s.Namespace
+	}
 	if n == "" || t != s.Namespace {
 		http.Error(w, "access denied", 403)
 		return

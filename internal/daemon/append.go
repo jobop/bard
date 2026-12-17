@@ -77,7 +77,7 @@ func (d *Daemon) eventPrefix(parent context.Context, id string, limit int) ([]by
 		}
 		return data, rev, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.Auth.Scheme()+c.StoreAddress+api.Files+id, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.StoreAuth().Scheme()+c.StoreAddress+api.Files+id, nil)
 	if err != nil {
 		return nil, 0, err
 	}

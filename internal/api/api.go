@@ -28,9 +28,10 @@ type Spec struct {
 	Readers        []string
 }
 type Storage struct {
-	Path                           string `json:"path,omitempty"`
-	MaxBytes                       int64  `json:"maxBytes,omitempty"`
-	MaxSessions                    int    `json:"maxSessions,omitempty"`
+	Auth                           *StoreAuth `json:"auth,omitempty"`
+	Path                           string     `json:"path,omitempty"`
+	MaxBytes                       int64      `json:"maxBytes,omitempty"`
+	MaxSessions                    int        `json:"maxSessions,omitempty"`
 	Type, Endpoint, Bucket, Region string
 	Insecure                       bool
 }
@@ -52,7 +53,38 @@ type Source struct {
 	Native      bool
 }
 type Auth struct {
-	Mode string `json:"mode"`
+	Mode    string           `json:"mode"`
+	Header  string           `json:"header,omitempty"`
+	Clients []StorePrincipal `json:"clients,omitempty"`
+}
+
+// Configurations contain environment references, never resolved secrets.
+type StoreCredential struct {
+	TokenEnv    string `json:"tokenEnv,omitempty"`
+	ValueEnv    string `json:"valueEnv,omitempty"`
+	Username    string `json:"username,omitempty"`
+	PasswordEnv string `json:"passwordEnv,omitempty"`
+}
+
+type StorePrincipal struct {
+	Publisher string `json:"publisher"`
+	StoreCredential
+}
+
+type StoreAuth struct {
+	Mode   string `json:"mode"`
+	Header string `json:"header,omitempty"`
+	CA     string `json:"ca,omitempty"`
+	Cert   string `json:"cert,omitempty"`
+	Key    string `json:"key,omitempty"`
+	StoreCredential
+}
+
+func (c Config) StoreAuth() Auth {
+	if c.Storage.Type == "http" && c.Storage.Auth != nil {
+		return Auth{Mode: c.Storage.Auth.Mode}
+	}
+	return c.Auth
 }
 
 func (a Auth) None() bool { return a.Mode == "none" }

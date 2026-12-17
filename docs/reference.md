@@ -285,9 +285,71 @@ Provide `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and optionally `AWS_SESSION
 - **Bucket permissions govern direct access by credential holders.** Bard checks directory visibility, object readers and expiration. Limit IAM grants carefully because raw credentials can bypass Bard. Choose HTTP for centralized reader enforcement. Configure bucket lifecycle rules, including noncurrent versions on versioned buckets.
 - Each session overwrites one object. Cache hits use HEAD to recheck the digest, readers and expiration. Legacy objects and large reader lists require GET. Run `bard finalize` before destroying a sandbox. Direct mode reads the full object back and verifies its contents.
 
+### HTTP Store authentication
+
+**The daemon uses top-level `auth` for the Server and `storage.auth` for the HTTP Store.** Omit `storage.auth` to inherit registry authentication and certificates. Set top-level `auth` on `bard store`. Its `storage` selects the backend. Choose one authentication mode per Store listener.
+
+| Mode | Daemon `storage.auth` | Built-in Store `auth` |
+| --- | --- | --- |
+| `none` | `{"mode":"none"}` | `{"mode":"none"}` |
+| `mtls` | `{"mode":"mtls","cert":"alice.pem","key":"alice.key","ca":"ca.pem"}` | `{"mode":"mtls"}` |
+| `bearer` | `{"mode":"bearer","tokenEnv":"ALICE_TOKEN"}` | `{"mode":"bearer","clients":[{"publisher":"alice","tokenEnv":"ALICE_TOKEN"}]}` |
+| `apiKey` | `{"mode":"apiKey","header":"X-Company-Key","valueEnv":"ALICE_KEY"}` | `{"mode":"apiKey","header":"X-Company-Key","clients":[{"publisher":"alice","valueEnv":"ALICE_KEY"}]}` |
+| `basic` | `{"mode":"basic","username":"service-alice","passwordEnv":"ALICE_PASS"}` | `{"mode":"basic","clients":[{"publisher":"alice","username":"service-alice","passwordEnv":"ALICE_PASS"}]}` |
+
+#### Registry mTLS with a Bearer Store
+
+On the Server set `archives` to `{"demo":"store.internal:7401"}` and map both `alice` and `bob` to `demo` under `nodes`. Run `bard daemon alice.json`. Here `sdkReaders` grants Bob access to SDK publications. Native sources use their own `readers` lists.
+
+```json
+{
+  "publisher": "alice",
+  "namespace": "demo",
+  "server": "registry.internal:7400",
+  "auth": {"mode": "mtls"},
+  "cert": "alice.demo.pem",
+  "key": "alice.demo.key",
+  "ca": "registry-ca.pem",
+  "sdkReaders": ["bob"],
+  "storage": {
+    "type": "http",
+    "endpoint": "https://store.internal:7401",
+    "auth": {"mode": "bearer", "tokenEnv": "ALICE_TOKEN", "ca": "store-ca.pem"}
+  }
+}
+```
+
+Run `bard store store.json` with a server certificate valid for `store.internal`. The Store receives both tokens. Give Alice's daemon only `ALICE_TOKEN`. For Bob, replace the publisher, registry certificate, key and token variable and set his own reader policy.
+
+```json
+{
+  "namespace": "demo",
+  "listen": "0.0.0.0:7401",
+  "cert": "store.pem",
+  "key": "store.key",
+  "auth": {
+    "mode": "bearer",
+    "clients": [
+      {"publisher": "alice", "tokenEnv": "ALICE_TOKEN"},
+      {"publisher": "bob", "tokenEnv": "BOB_TOKEN"}
+    ]
+  },
+  "storage": {"type": "file", "path": "./sessions"}
+}
+```
+
+#### Implementing an HTTP Store
+
+- **Bearer, API key and Basic require HTTPS.** The daemon verifies the endpoint hostname and uses system roots or a private `storage.auth.ca`. Give the Store top-level `cert` and `key`. Registry client certificates stay on the control connection. Expect `Authorization: Bearer <token>`, a custom header (default `X-API-Key`) or `Authorization: Basic <base64(username:password)>`. Reserve Bard metadata, identity and HTTP control headers.
+- Both processes load credentials from their environments at startup. Variable names may differ. Bind each credential to one publisher. To rotate, add a second credential for that publisher, restart the Store, update and restart the daemon, then remove the old credential and restart the Store. Keep secrets out of URLs, session files and metadata.
+- Derive publisher and namespace from authenticated credentials. Return 401 for missing, incorrect or duplicate credentials. Enforce owner-only writes and owner or reader access on GET. Return 403 for insufficient permissions. Ignore caller-supplied `Bard-Node` for authenticated identity. The optional `readPolicyURL` further restricts reads. With an anonymous registry, directory identities remain untrusted even when the Store enforces its own ACL.
+- For mTLS use `archive.NAMESPACE.bard` and `PUBLISHER.NAMESPACE.bard` identities. Set top-level `cert`, `key` and `ca` on the Store. The daemon can provide all three separately under `storage.auth` or reuse existing registry mTLS certificates. `none` uses cleartext HTTP for isolated tests only and cannot enforce reader lists.
+- Server `archives` always uses `host:port`. With explicit `storage.auth`, daemon `endpoint` also accepts a matching URL, defaulting to 443 for HTTPS or 80 for HTTP. Paths, query strings, embedded credentials and redirects are unsupported.
+- Uploads, append prefix reads, downloads, cache checks and `finalize` confirmations use the same credentials. See the [HTTP protocol](02-transfer.md#http-服务) and [end-to-end matrix](../scripts/store-auth-test.py).
+
 ### Business read policy
 
-Set `"readPolicyURL": "https://policy.example.org/bard/read"` on `bard store`. Use mTLS to authenticate readers. The endpoint requires HTTPS or loopback IP HTTP without credentials, query or fragment.
+Set `"readPolicyURL": "https://policy.example.org/bard/read"` on `bard store`. Authenticate readers with mTLS or HTTPS credentials. The endpoint requires HTTPS or loopback IP HTTP without credentials, query or fragment.
 
 After namespace, ACL and expiry checks, the Store POSTs JSON on every GET, including conditional reads. Fields are `namespace`, `reader`, `session`, `version`, `revision` and optional `metadata`. The reader identifies a daemon principal. Use a trusted mapping for user-level rules. Publisher metadata alone cannot establish identity. An app using append also needs permission to read its own prefix.
 
@@ -302,7 +364,7 @@ Only 204 allows a read. 401 and 403 deny access. Other responses, redirects and 
 }
 ```
 
-Implement `PUT /v2/sessions/NODE/ALIAS`, versioned GET and conditional GET. Use a host and port without a scheme or path. The default is mTLS with the certificate identity `archive.demo.bard`. Plain HTTP requires `auth.mode=none` on a trusted isolated network.
+Implement `PUT /v2/sessions/NODE/ALIAS`, versioned GET and conditional GET. Use a host and port, or a URL as described under HTTP Store authentication. The default is mTLS with the certificate identity `archive.demo.bard`. Plain HTTP requires `auth.mode=none` on a trusted isolated network.
 
 **A successful PUT returns a JSON receipt.** Include the stored SHA-256 digest, revision and Unix timestamps. A bare digest is rejected. For a live SDK snapshot, an identical retry returns the original timestamps even when another daemon retries after directory failure. Changing the body, reader list or other metadata at the same SDK revision returns HTTP 409. Use a higher revision for changes. A custom Go backend must use `incoming.StoreConflict(current)` under the write lock and return `store.ErrConflict` without overwriting the row. The handler verifies retries.
 
@@ -339,7 +401,7 @@ Run `bard store /etc/bard/archive.json`. Supply the S3 hostname and optional por
 | Source and consumer daemons | `"namespace": "demo"` and `"storage":{"type":"http","endpoint":"archive.internal:7401"}`. Both must be able to reach Archive |
 | Archive | Use the same namespace and a certificate covering `archive.demo.bard`. Only Archive accesses the bucket |
 
-JSON configurations default to mTLS. Certificate names are `registry.bard`, `archive.NAMESPACE.bard` and `NODE.NAMESPACE.bard`. Use the same authentication mode across the deployment. When moving from the unauthenticated loopback example to mTLS, switch all processes together and use separate storage. The [certificate fixture](../scripts/demo.sh) is for isolated tests.
+JSON configurations default to mTLS. Certificate names are `registry.bard`, `archive.NAMESPACE.bard` and `NODE.NAMESPACE.bard`. Match each daemon connection to its respective listener. Keep anonymous and authenticated data in separate storage. The [certificate fixture](../scripts/demo.sh) is for isolated tests.
 
 ## Automatic uploads and size limits
 

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/jobop/bard/internal/api"
-	"github.com/jobop/bard/internal/identity"
 )
 
 type confirmation struct {
@@ -123,15 +122,13 @@ func (d *Daemon) confirmOnce(ctx context.Context, check *api.ArchiveCheck) (bool
 func (d *Daemon) confirmHTTP(ctx context.Context, check *api.ArchiveCheck) error {
 	// The archive verifies the stored bytes before replying to a conditional GET.
 	cfg := d.lib.cfg
-	cl := identity.ClientFor(cfg, d.tls, "archive."+cfg.Namespace)
-	defer cl.CloseIdleConnections()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cfg.Auth.Scheme()+cfg.StoreAddress+api.Files+check.Session+"?version="+check.Version, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cfg.StoreAuth().Scheme()+cfg.StoreAddress+api.Files+check.Session+"?version="+check.Version, nil)
 	if err != nil {
 		return err
 	}
 	tag := strconv.Quote(check.Version)
 	req.Header.Set("If-None-Match", tag)
-	resp, err := cl.Do(req)
+	resp, err := d.storeClient.Do(req)
 	if err != nil {
 		return err
 	}

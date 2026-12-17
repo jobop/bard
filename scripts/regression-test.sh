@@ -17,6 +17,7 @@ node --test samples/*.test.mjs
   trap 'rm -rf "$sdk_lab"' EXIT
   go build -o "$sdk_lab/bard" ./cmd/bard
   python3 -B scripts/sdk-test.py "$sdk_lab/bard"
+  python3 -B scripts/store-auth-test.py "$sdk_lab/bard"
 )
 for suite in adapter-test integration archive-test discovery-test automatic-test recovery-test retention-test memory-test; do
   echo "Running $suite"

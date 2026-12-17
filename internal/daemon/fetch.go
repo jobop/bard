@@ -236,7 +236,7 @@ func (d *Daemon) download(id string, m api.Meta, cached bool) (io.ReadCloser, er
 	}
 	c := d.lib.cfg
 	tag := strconv.Quote(m.Version)
-	req, err := http.NewRequest("GET", c.Auth.Scheme()+c.StoreAddress+api.Files+id+"?version="+m.Version, nil)
+	req, err := http.NewRequest("GET", c.StoreAuth().Scheme()+c.StoreAddress+api.Files+id+"?version="+m.Version, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -13,6 +13,20 @@ import (
 	"github.com/jobop/bard/internal/api"
 )
 
+func TestStorageAuthEndpoint(t *testing.T) {
+	a := &api.StoreAuth{Mode: "bearer", StoreCredential: api.StoreCredential{TokenEnv: "STORE_TOKEN"}}
+	for _, endpoint := range []string{"http://example.org", "https://token@example.org", "example.org:0", "example.org:99999", "example.org:123?a=b", "example.org#frag", "example.org/bucket", "https://host//", "https://[::1]:invalid"} {
+		c := api.Config{Storage: api.Storage{Type: "http", Auth: a, Endpoint: endpoint}}
+		if _, err := configureStorage(&c); err == nil {
+			t.Errorf("accepted %s", endpoint)
+		}
+	}
+	c := api.Config{Auth: api.Auth{Mode: "none"}, Storage: api.Storage{Type: "http", Auth: a, Endpoint: "https://example.org"}}
+	if _, err := configureStorage(&c); err != nil || c.StoreAddress != "example.org:443" || c.StoreAuth().Scheme() != "https://" || c.Auth.Scheme() != "http://" {
+		t.Fatalf("unexpected endpoint %s: %v", c.StoreAddress, err)
+	}
+}
+
 func TestStorageConfig(t *testing.T) {
 	t.Setenv("AWS_ACCESS_KEY_ID", "test")
 	t.Setenv("AWS_SECRET_ACCESS_KEY", "test")

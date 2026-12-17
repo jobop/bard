@@ -166,6 +166,17 @@ python3 -B scripts/sdk-test.py ./bard
 
 用 Python 控制端和 TypeScript 运行时模块启动跨进程协作，验证 W3C 上下文、并发隔离、实际回执和跨 Trace 续接。发布方退出后从独立文件型 Session Store 回读。第二个同身份实例重复发布，检查旧修订和同修订不同正文被拒绝。调用关系和 Session 分别保留 10 秒和 20 秒。前者到期后测试按调用召回被拒绝，再验证有独立权限的宿主仍能按 ID 读取。Session 到期后再次拉取必须失败且清理本机缓存。此用例已加入常规回归。
 
+### HTTP Store 认证端到端验证
+
+从仓库根目录运行，依赖 Go、Python 3、Bash 和 OpenSSL 3。
+
+```sh
+go build -o bard ./cmd/bard
+python3 -B scripts/store-auth-test.py ./bard
+```
+
+脚本在回环地址启动独立的 Server、Store 和两个 Daemon，使用临时证书及随机凭证，覆盖 [HTTP Store 的五种认证配置](reference.zh-CN.md#http-store-认证)。逐项验证原生会话上传、`finalize` 确认、SDK 事件追加、发布端退出后回读和缓存复核。三种请求头认证还会检查凭证缺失、错误、重复、冒充写入、越权读取和轮换后旧凭证访问缓存。此脚本已纳入常规回归，不需要模型或云存储。
+
 ### SDK 传输和打包
 
 普通 `python3 -B scripts/sdk-test.py ./bard` 覆盖 Python 到 TypeScript 的 HTTP 派工、重复投递、异地接续追加、策略撤权和进程退出后回读。若需验证真实消息传输，准备一个仅用于测试的本机 Kafka Broker，再在独立 Python 环境执行以下命令。
