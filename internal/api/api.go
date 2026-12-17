@@ -36,6 +36,7 @@ type Storage struct {
 	Insecure                       bool
 }
 type MySQL struct {
+	TLS                                                       *bool  `json:"tls,omitempty"`
 	AuditSeconds                                              int    `json:"auditSeconds,omitempty"`
 	StateDir                                                  string `json:"stateDir,omitempty"`
 	MaxPending                                                int    `json:"maxPending,omitempty"`

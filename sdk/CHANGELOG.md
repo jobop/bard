@@ -2,6 +2,12 @@
 
 [接入指南 · Guide](README.md) · [发布历史 · Releases](https://github.com/jobop/bard/releases) · [发布记录 · Registry jobs](https://github.com/jobop/bard/actions/workflows/sdk.yml)
 
+## [v0.1.3](https://github.com/jobop/bard/releases/tag/v0.1.3)
+
+新增 [MySQL TCP 连接配置](../docs/reference.zh-CN.md#多副本-server-接入-mysql)。默认继续校验证书，只有显式设置 `mysql.tls=false` 才会使用明文 TCP。自建 Go Store 可复用 [mysqlconn](mysqlconn/config.go)。Python 与 TypeScript SDK 接口保持不变。
+
+[MySQL TCP settings](../docs/reference.md#connect-server-replicas-to-mysql) retain certificate verification by default. Plaintext TCP requires an explicit `mysql.tls=false`. Custom Go stores can reuse [mysqlconn](mysqlconn/config.go). Python and TypeScript SDK APIs are unchanged.
+
 ## [v0.1.2](https://github.com/jobop/bard/releases/tag/v0.1.2)
 
 HTTP Store 按 Session 原子校验旧修订号和摘要。请一起升级 SDK、Daemon、Server 和 Store。旧客户端没有写入条件，无法修改已有正文。收到 409 时先确认上一笔发布是否完成，再处理冲突。

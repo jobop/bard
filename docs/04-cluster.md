@@ -15,7 +15,9 @@ Daemon B ──┴── Server 2 ──┘
 ## 最小部署
 
 1. 准备 MySQL 8 的可写入口，生产环境使用跨故障域、能自动切换主库的高可用实例。不要把查询分发到延迟只读副本。Bard 不负责 MySQL 选主、复制或备份。创建独立数据库 bard，使用管理员账号执行 `mysql bard < deploy/mysql.sql`。默认只需两张表的 SELECT、INSERT 和 UPDATE 权限。开启节点删除标记清理时还需要对 bard_directory 授予 DELETE 权限。
-2. 使用 Go 1.23+ 在仓库根目录运行 `go build -o bard ./cmd/bard`。在两个以上故障域安装二进制。参考 [server.json.example](../deploy/server.json.example)，填写共同的 mysql.address、database、cluster 和 generation。TCP 连接要求 TLS 且校验证书，ca 可选，省略时使用系统根证书。本机可以用绝对路径 socket 替代 address。passwordEnv 填写提供密码的环境变量名。systemd 模板从 /etc/bard/server.env 加载 BARD_MYSQL_PASSWORD，请用 0600 权限保护。每台 Server 用各自的私钥和由 Bard CA 签发、SAN 为 registry.bard 的证书。集群模式删除 catalog 配置。
+2. 使用 Go 1.23+ 在仓库根目录运行 `go build -o bard ./cmd/bard`。在两个以上故障域安装二进制。参考 [server.json.example](../deploy/server.json.example)，填写共同的 mysql.address、database、cluster 和 generation。TCP 默认使用 TLS 1.2 或更高版本，校验证书和主机名。省略 `mysql.ca` 时使用系统根证书。本机可以用绝对路径 socket 替代 address。passwordEnv 填写提供密码的环境变量名。systemd 模板从 /etc/bard/server.env 加载 BARD_MYSQL_PASSWORD，请用 0600 权限保护。每台 Server 用各自的私钥和由 Bard CA 签发、SAN 为 registry.bard 的证书。集群模式删除 catalog 配置。
+   仅当可信内网中的 MySQL 只支持明文时，才在 `mysql` 对象内设置 `"tls": false` 并移除 `ca`。这会让数据库流量以明文传输，Server 启动时会记录警告。启用 TLS 时连接失败不会自动降级。该开关只影响 Server 到 MySQL 的 TCP 连接，详见[配置参考](reference.zh-CN.md#多副本-server-接入-mysql)。
+
 3. 运行 `bard server /etc/bard/server.json`。Linux 可用 [systemd 模板](../deploy/bard-server.service)，预先创建 bard 系统用户和组，安装二进制到 /usr/local/bin/bard，确保该账号可读配置和证书。将模板放到 /etc/systemd/system/ 后执行 `systemctl daemon-reload` 和 `systemctl enable --now bard-server`。逐机检查就绪状态。
 4. 将 Daemon 的单值 server 替换为以下 servers。每个地址都是 host:port，不能同时填写两个字段。可以在不同节点轮换首选地址以分摊流量。也可保留 server，指向能透传客户端 TLS 的四层负载均衡器。
 
@@ -82,7 +84,7 @@ Server 高可用不覆盖独立 Archive 进程、S3。需要归档高可用时�
 
 设置 `BARD_TEST_LONG_OUTAGE=1` 后，测试额外等待 48 秒，检查持续断库后两个副本仍然能够发现在线 Daemon。测试还覆盖断库注册、离线重启、旧报告冲突、恢复后查询 MySQL 和两个副本、策略代次隔离。
 
-在隔离测试机上运行 `bash scripts/regression-test.sh --mysql` 会依次覆盖普通回归、可信网络长时间断库、mTLS 集群和并发注册期间随机强杀。可信网络用例还会把 MySQL 设为只读，向单副本注册 130 个不同节点，恢复写入后检查数据库中共有 130 条记录、3 个批次修订号，并从另一副本查询最后一个节点。该数量用于跨越两个批次边界，不代表吞吐上限。
+在隔离测试机上运行 `bash scripts/regression-test.sh --mysql` 会依次覆盖普通回归、MySQL TCP 传输校验、SDK 直连、可信网络长时间断库、mTLS 集群和并发注册期间随机强杀。可信网络用例还会把 MySQL 设为只读，向单副本注册 130 个不同节点，恢复写入后检查数据库中共有 130 条记录、3 个批次修订号，并从另一副本查询最后一个节点。该数量用于跨越两个批次边界，不代表吞吐上限。
 
 ### 并发注册期间随机强杀
 

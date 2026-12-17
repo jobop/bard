@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Exercise the registry's actual driver and inspect the negotiated MySQL cipher.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+umask 077
+tmp=$(mktemp -d)
+cleanup() {
+  rc=$?
+  if [[ -n ${pid:-} ]]; then
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" || true
+  fi
+  if ((rc)); then tail -n 12 "$tmp/mysql.log" >&2 || true; fi
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+base=${MYSQL_BASE:-$(dirname "$(dirname "$(command -v mysqld)")")}
+db=(mysqld --no-defaults --basedir="$base" --datadir="$tmp/data" --socket="$tmp/mysql.sock"
+    --pid-file="$tmp/mysql.pid" --secure-file-priv=NULL --mysqlx=OFF --skip-log-bin
+    --innodb-buffer-pool-size=64M --skip-name-resolve)
+sql() { mysql --defaults-file="$tmp/client.cnf" --protocol=SOCKET --socket="$tmp/mysql.sock" -uroot "$@"; }
+start() {
+  "${db[@]}" "$@" >>"$tmp/mysql.log" 2>&1 &
+  pid=$!
+  for _ in {1..150}; do
+    if sql -e 'SELECT 1' >/dev/null 2>&1; then return; fi
+    kill -0 "$pid" || return 1
+    sleep .2
+  done
+  return 1
+}
+
+# Provision users over a private socket before opening the loopback listener.
+"${db[@]}" --initialize-insecure >"$tmp/mysql.log" 2>&1
+printf '[client]\n' > "$tmp/client.cnf"
+start --skip-networking
+BARD_TEST_DB_PASSWORD=$(openssl rand -hex 24)
+sql <<SQL
+CREATE DATABASE bard;
+CREATE USER 'bard'@'127.0.0.1' IDENTIFIED BY '$BARD_TEST_DB_PASSWORD';
+GRANT SELECT,INSERT,UPDATE ON bard.* TO 'bard'@'127.0.0.1';
+SQL
+sql bard < deploy/mysql.sql
+root_password=$(openssl rand -hex 24)
+sql <<<"ALTER USER 'root'@'localhost' IDENTIFIED BY '$root_password';"
+printf 'password=%s\n' "$root_password" >> "$tmp/client.cnf"
+kill "$pid"
+wait "$pid"
+pid=
+
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=bard-test-ca \
+  -keyout "$tmp/ca.key" -out "$tmp/ca.pem" 2>/dev/null
+openssl req -new -newkey rsa:2048 -nodes -subj /CN=localhost \
+  -keyout "$tmp/server.key" -out "$tmp/server.csr" 2>/dev/null
+openssl x509 -req -in "$tmp/server.csr" -CA "$tmp/ca.pem" -CAkey "$tmp/ca.key" \
+  -CAcreateserial -days 1 -extfile <(echo 'subjectAltName=IP:127.0.0.1') -out "$tmp/server.pem"
+port=$(python3 -c 'import socket
+with socket.socket() as s:
+    s.bind(("127.0.0.1", 0))
+    print(s.getsockname()[1])')
+start --bind-address=127.0.0.1 --port="$port" --ssl-ca="$tmp/ca.pem" \
+  --ssl-cert="$tmp/server.pem" --ssl-key="$tmp/server.key"
+BARD_TEST_MYSQL_ADDR="127.0.0.1:$port" BARD_TEST_MYSQL_CA="$tmp/ca.pem" \
+  BARD_TEST_DB_PASSWORD="$BARD_TEST_DB_PASSWORD" \
+  go test -race -count=1 -v -run '^TestMySQL(TransportPolicy|TCP)$' ./internal/server

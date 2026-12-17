@@ -33,7 +33,7 @@ jobs:
       - name: Install plugin dependencies
         if: matrix.suite != 'registration-chaos' && matrix.suite != 'scale' && matrix.suite != 'mysql-sdk-direct'
         run: npm ci --prefix plugins --no-audit --no-fund
-      - name: Check MySQL tools for private socket-only instances
+      - name: Check MySQL tools for disposable instances
         if: startsWith(matrix.suite, 'mysql-') || matrix.suite == 'registration-chaos'
         run: |
           mysqld --version
@@ -49,6 +49,9 @@ jobs:
           BARD_CLUSTER_AUTH: none
           BARD_TEST_LONG_OUTAGE: '1'
         run: bash scripts/cluster-test.sh
+      - name: Check MySQL TLS defaults, plaintext opt-in and certificate rejection
+        if: matrix.suite == 'mysql-sdk-direct'
+        run: bash scripts/mysql-tcp-test.sh
       - name: Direct SDK takeover, disconnected writes and cold recovery
         if: matrix.suite == 'mysql-sdk-direct'
         run: bash scripts/cluster-test.sh --sdk-direct

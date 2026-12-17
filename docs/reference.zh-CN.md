@@ -248,12 +248,23 @@ bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 \
     "database": "bard",
     "user": "bard",
     "passwordEnv": "BARD_MYSQL_PASSWORD",
+    "tls": true,
     "ca": "/etc/bard/mysql-ca.pem"
   }
 }
 ```
 
-`passwordEnv` 填环境变量名。TCP 使用 TLS 并校验主机名，省略 `mysql.ca` 时使用系统信任根。本机可用绝对路径 `socket` 替代 `address`。在 Daemon 配置里用 `"servers": ["registry-a.internal:7400", "registry-b.internal:7400"]` 替换 `server`。负载均衡使用 `GET /readyz`。监控使用 `GET /syncz`，数据库同步异常时返回 503，同时报告 `pending` 和 `last_success`。MySQL 自身的主备切换和备份由部署方负责。
+`passwordEnv` 填环境变量名。**v0.1.3 起，`mysql.tls` 控制 Server 到 MySQL 的 TCP 连接。** 它不改变 Daemon 与 Server 之间的认证，也不改变 HTTP Store 的 TLS 配置。
+
+| MySQL 配置 | 连接行为 |
+| --- | --- |
+| 省略 `tls` 或设置 `"tls": true` | 要求 TLS 1.2 或更高版本，验证证书链和主机名。省略 `ca` 时使用系统信任根。验证失败不会降级到明文 |
+| `"tls": false` | 仅供可信内网的明文 MySQL 使用。将上例的 `tls` 改为 `false` 并移除 `ca`。同时配置非空 `ca` 会报错。启动时记录警告，数据库流量可能被窃听或篡改 |
+| `socket` | 本机使用绝对路径替代 `address`，不走 TCP |
+
+自建 Go Store 可复用 [mysqlconn.Config.DriverConfig](../sdk/mysqlconn/config.go)，将结果直接传给 `mysql.NewConnector`。自定义 Store 需要单独接入该模块。
+
+在 Daemon 配置里用 `"servers": ["registry-a.internal:7400", "registry-b.internal:7400"]` 替换 `server`。负载均衡使用 `GET /readyz`。监控使用 `GET /syncz`，数据库同步异常时返回 503，同时报告 `pending` 和 `last_success`。MySQL 自身的主备切换和备份由部署方负责。
 
 每个 Server 使用专属的 `mysql.stateDir` 持久卷，默认 `.bard-registry`。SQLite 本地提交后注册立即可查，后台每批最多 64 个键。待写状态按键合并，`mysql.maxPending` 默认 10000，达到门槛后新键返回 507，已有键可更新。保留本地文件的已验证副本可断库重启。首次启动和策略变更需连接 MySQL。保持节点时钟同步，升级时增加策略代次。断库期间多地址 Daemon 向其他副本异步补报。丢失未同步的本地磁盘可能丢失写入。归档确认仍需共享存储可用，详见[恢复流程](04-cluster.md)。
 

@@ -6,11 +6,11 @@
 
 Python 和 TypeScript 的 `namespace` 都默认为 `default`。Server 和 Store 按空间区分同名 Session。切换空间后，发布方在新空间独立维护修订号，已有正文不会随之复制。
 
-**使用 v0.1.2 时，请同步升级 Server、SDK 及参与协作的 Daemon 和 HTTP Store。** 旧客户端缺少更新已有会话所需的写入条件。按语言选择一条安装命令。
+**从 v0.1.1 升级时，请同步升级 Server、SDK 及参与协作的 Daemon 和 HTTP Store。** 旧客户端缺少更新已有会话所需的写入条件。按语言选择一条安装命令。
 
 ```sh
-python3 -m pip install bard-session-sdk==0.1.2
-npm install --save-exact @jobop/bard-sdk@0.1.2
+python3 -m pip install bard-session-sdk==0.1.3
+npm install --save-exact @jobop/bard-sdk@0.1.3
 ```
 
 如需从源码联调，请从同一提交构建 Server 和 SDK。使用 HTTP Store 时一并构建 Store。在仓库根目录执行以下命令。使用空输出目录、Python 虚拟环境、setuptools、wheel 和 Node.js 22.13+。
@@ -176,13 +176,13 @@ try {
 
 Both SDKs default to `namespace="default"`. Each namespace maintains its own revision sequence for a given session ID. Changing namespaces does not copy session data.
 
-**Upgrade the Server, SDK, HTTP Store and participating daemons together for v0.1.2.** Older clients lack the preconditions required to update existing sessions. Install the matching SDK from npm or PyPI using the commands above. Only the platform needs the Go binary for the Server and HTTP Session Store. Launch the two loopback services for a trusted local test. Run either example with Python 3.9+ or Node.js 22.13+ (save as `.mjs`). Both print `{"retry_503":false}`.
+**Upgrade the Server, SDK, HTTP Store and participating daemons together when upgrading from v0.1.1.** Older clients lack the preconditions required to update existing sessions. Install the matching SDK from npm or PyPI using the commands above. Only the platform needs the Go binary for the Server and HTTP Session Store. Launch the two loopback services for a trusted local test. Run either example with Python 3.9+ or Node.js 22.13+ (save as `.mjs`). Both print `{"retry_503":false}`.
 
 Forward the dispatch headers in your application transport. Record a receipt only after the result arrives. The Server manages causal order and discovery. The application sends bytes directly to the configured Store. Each fetch checks the active invocation again and verifies size, ETag and SHA-256 before writing a private temporary file. Keep the client alive until the file has been consumed. Call `close()` at the end of the task to remove downloads. See [direct SDK settings](../docs/reference.md#direct-sdk) for credentials, retry semantics and operational limits.
 
 ### Direct S3
 
-Direct S3 requires the v0.1.2 Server and a matching SDK. Configure `archives.default` as `s3`. The [Python and TypeScript examples](#sdk-直连-s3) show the optional dependencies and the `store` object. Run only Bard Server alongside your existing bucket. The application reads and writes S3 directly through the AWS SDK credential chain. Use a path-style S3 endpoint with a host and optional port, no URL scheme. Only loopback IPs accept plaintext. Use mTLS for the Server in production.
+Direct S3 requires Server v0.1.2 or later and a matching SDK. Configure `archives.default` as `s3`. The [Python and TypeScript examples](#sdk-直连-s3) show the optional dependencies and the `store` object. Run only Bard Server alongside your existing bucket. The application reads and writes S3 directly through the AWS SDK credential chain. Use a path-style S3 endpoint with a host and optional port, no URL scheme. Only loopback IPs accept plaintext. Use mTLS for the Server in production.
 
 Grant publishers GetObject and PutObject on their own `bard/v2/NAMESPACE/PUBLISHER/` prefix and consumers GetObject only on permitted sources. Daemon records use `bard/v1/`. Unauthenticated tests insert `none/` after `bard/`. Upgrade participating daemons together. Bucket permissions are independent of Bard's reader checks. Use an HTTP Store if applications cannot hold bucket credentials.
 

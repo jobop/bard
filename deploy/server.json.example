@@ -20,6 +20,7 @@
     "database": "bard",
     "user": "bard",
     "passwordEnv": "BARD_MYSQL_PASSWORD",
+    "tls": true,
     "ca": "/etc/bard/mysql-ca.pem"
   }
 }
