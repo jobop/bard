@@ -10,6 +10,9 @@ cp sdk/typescript/{package.json,index.ts} "$lab/ts/"
 cp sdk/python/{pyproject.toml,bard_sdk.py} "$lab/py/"
 cp sdk/typescript/README.md "$lab/ts/README.md"
 cp sdk/python/README.md "$lab/py/README.md"
+if [[ -n ${2:-} ]]; then
+  python3 -B scripts/sdk_release.py "$2" --stage "$lab"
+fi
 (cd "$lab/ts" && npm pack --pack-destination "$out")
 python3 -m pip wheel --no-deps --no-build-isolation --wheel-dir "$out" "$lab/py"
 cd "$lab/consumer"

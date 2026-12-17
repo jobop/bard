@@ -157,4 +157,6 @@ Keep the single-page [English](book/en/README.md) and [Chinese](book/zh/README.m
 
 Push a new tag such as `v1.2.3` on the commit to ship. The [release workflow](.github/workflows/release.yml) tests Go and the plugins, then publishes four archives with the bundled plugins and Skill, SHA-256 checksums and generated release notes. Tags such as `v1.2.3-rc.1` create a prerelease and leave the latest stable release unchanged.
 
+The same tag triggers [SDK publishing](sdk/README.md). For example, `v1.2.3` publishes `@jobop/bard-sdk@1.2.3` and `bard-session-sdk==1.2.3`. Each registry skips versions already published.
+
 To build locally without publishing, run `bash scripts/release.sh v1.2.3 dist` on Linux with an empty output directory.

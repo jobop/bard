@@ -1,11 +1,13 @@
 name: SDK
 on:
   push:
+    branches: ['**']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-*']
     paths: ['sdk/**', 'samples/sdk/**', 'scripts/sdk*', 'internal/**', 'cmd/**', '.github/workflows/sdk.yml']
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish the tested SDK packages using configured trusted publishers
+        description: Retry a release from its version tag (main only verifies packages)
         type: choice
         default: none
         options: [none, npm, pypi, both]
@@ -14,6 +16,12 @@ permissions:
 jobs:
   verify:
     name: SDK transports and packages
+    if: github.event_name != 'push' || github.ref_type != 'tag' || (github.event.created && !github.event.deleted)
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      channel: ${{ steps.plan.outputs.channel }}
+      npm: ${{ steps.plan.outputs.npm }}
+      pypi: ${{ steps.plan.outputs.pypi }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -41,7 +49,20 @@ jobs:
           "$RUNNER_TEMP/check/node_modules/.bin/tsc" --strict --noEmit --module nodenext --target es2022 --typeRoots "$RUNNER_TEMP/check/node_modules/@types" --types node sdk/typescript/index.ts
           go build -o bard ./cmd/bard
           BARD_TEST_KAFKA=127.0.0.1:9092 python3 -B scripts/sdk-test.py ./bard
-          bash scripts/sdk-pack.sh dist
+          python3 -B scripts/sdk-release-test.py
+      - name: Build and test packages with the release version
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: bash scripts/sdk-pack.sh dist "$TAG"
+      - id: plan
+        if: github.ref_type == 'tag'
+        env:
+          TARGET: ${{ github.event_name == 'push' && 'both' || inputs.publish }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$TARGET" == none ]]; then exit 0; fi
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$GITHUB_REF_NAME" --jq .sha)" = "$(git rev-parse HEAD)"
+          python3 -B scripts/sdk_release.py "$GITHUB_REF_NAME" --publish "$TARGET"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: sdk-packages
@@ -50,7 +71,7 @@ jobs:
 
   npm:
     needs: verify
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.publish == 'npm' || inputs.publish == 'both')
+    if: needs.verify.outputs.npm == 'true'
     runs-on: ubuntu-24.04
     permissions:
       id-token: write
@@ -62,11 +83,29 @@ jobs:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
           name: sdk-packages
-      - run: npm publish --access public --provenance ./jobop-bard-sdk-*.tgz
+      - name: Publish with npm trusted publishing
+        if: needs.verify.outputs.version != '0.1.0'
+        env:
+          CHANNEL: ${{ needs.verify.outputs.channel }}
+        run: npm publish --access public --provenance --ignore-scripts --tag "$CHANNEL" ./jobop-bard-sdk-*.tgz
+      - name: Bootstrap the first public npm release
+        if: needs.verify.outputs.version == '0.1.0'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${NODE_AUTH_TOKEN:?Set the NPM_TOKEN repository secret for first publication}"
+          archive=./jobop-bard-sdk-0.1.0.tgz
+          tar -xOf "$archive" package/package.json | jq -e '.name == "@jobop/bard-sdk" and .version == "0.1.0"' >/dev/null
+          config=$(mktemp)
+          trap 'rm -f "$config"' EXIT
+          echo '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$config"
+          npm publish --userconfig="$config" --registry=https://registry.npmjs.org/ \
+            --ignore-scripts --access public --provenance "$archive"
 
   pypi:
     needs: verify
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.publish == 'pypi' || inputs.publish == 'both')
+    if: needs.verify.outputs.pypi == 'true'
     runs-on: ubuntu-24.04
     permissions:
       id-token: write

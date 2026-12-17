@@ -155,4 +155,6 @@ bash samples/run.sh serial swarm
 
 在要发布的提交上创建并推送新标签，例如 `v1.2.3`。[发布流水线](.github/workflows/release.yml) 通过 Go 和插件测试后，会自动发布四个内置插件和 Skill 的压缩包、SHA-256 校验文件及更新说明。`v1.2.3-rc.1` 这类标签会创建预发布版本，保留当前稳定版的 Latest 标记。
 
+同一标签还会触发 [SDK 发布](sdk/README.md)。例如，`v1.2.3` 会发布 `@jobop/bard-sdk@1.2.3` 和 `bard-session-sdk==1.2.3`。两个平台分别跳过已发布的版本。
+
 在 Linux 上运行 `bash scripts/release.sh v1.2.3 dist` 可以只做本地打包。输出目录应为空。

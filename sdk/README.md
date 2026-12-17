@@ -125,7 +125,16 @@ SDK 每次只传一条 JSON 事件。Daemon 从 Store 读取已有事件，生�
 
 ## SDK 安装包
 
-运行 `bash scripts/sdk-pack.sh dist` 生成并试装 npm 包和 Python wheel。需要 npm、pip、setuptools 和 wheel。[SDK 流水线](../.github/workflows/sdk.yml)在接入相关改动推送时上传 `sdk-packages`。公开发布需在目标平台为 `jobop/bard` 的 `sdk.yml` 配置可信发布，确认包名和版本可用，再从 `main` 手动选择 `npm`、`pypi` 或 `both`。默认 `none` 只验证和打包。
+推送新的 `vX.Y.Z` 标签时，[SDK 流水线](../.github/workflows/sdk.yml)会测试、打包、试装两个 SDK，分别检查 npm 和 PyPI，仅发布缺少的版本。普通分支推送只验证和打包。版本号写入临时构建目录，源文件中的开发版本不随发布修改。
+
+| Git tag | npm | PyPI |
+| --- | --- | --- |
+| `v1.2.3` | `1.2.3`（latest） | `1.2.3` |
+| `v1.2.4-rc.1` | `1.2.4-rc.1`（next） | `1.2.4rc1` |
+
+预发布支持 `alpha.N`、`beta.N`、`rc.N`、`dev.N`。其他后缀无法保证两个平台的版本对应，SDK 打包会报错。运行 `bash scripts/sdk-pack.sh dist v1.2.3` 可在本地试装，需 npm、pip、setuptools 和 wheel，输出目录应为空。补发时在 Actions 的 SDK 工作流选择原标签，指定 `npm`、`pypi` 或 `both`。默认 `none` 仅验证。
+
+仅 `@jobop/bard-sdk@0.1.0` 首发步骤使用仓库密钥 `NPM_TOKEN`。首发后撤销临时令牌并删除密钥。后续 npm 和 PyPI 均使用 GitHub Actions 可信发布，设置仓库 `jobop/bard`、工作流 `sdk.yml`，环境名留空。npm 需允许直接执行 `npm publish`。
 
 ## 扩展点
 
@@ -164,4 +173,8 @@ Keep the dispatch object and correlate the result using the full dispatch tracep
 
 Use `append(alias, sequence, event)` with consecutive numbers starting at one, shared across replicas. Only an identical retry of the latest event is idempotent. Keep snapshot and append aliases separate. The daemon reads the Store prefix and republishes the complete `bard.events.v1` JSON snapshot, subject to the full upload limit (default 1 MiB). Keep long logs in your business store. Recover missing prefixes from your source.
 
-Run `bash scripts/sdk-pack.sh dist` with npm, pip, setuptools and wheel installed. The [SDK workflow](../.github/workflows/sdk.yml) uploads tested packages as `sdk-packages`. Configure trusted publishing for `jobop/bard` and `sdk.yml`, check package names and versions, then dispatch manually from `main` with `npm`, `pypi` or `both`. The default `none` leaves both registries untouched.
+The [SDK workflow](../.github/workflows/sdk.yml) builds, tests and installs both packages on a new version tag. It publishes only versions missing from each registry. Branch pushes never publish. The build updates temporary copies of the manifests. For a local check, run `bash scripts/sdk-pack.sh dist v1.2.3` with npm, pip, setuptools, wheel and an empty output directory.
+
+Tag `v1.2.3` publishes both SDKs as `1.2.3`. Tag `v1.2.4-rc.1` publishes npm `1.2.4-rc.1` under `next` and PyPI `1.2.4rc1`. Supported prerelease suffixes are `alpha.N`, `beta.N`, `rc.N` and `dev.N`. Other suffixes fail SDK packaging. For a retry, dispatch the SDK workflow on the original tag with `npm`, `pypi` or `both`. The default `none` verifies only.
+
+Only the first release of `@jobop/bard-sdk@0.1.0` uses the repository secret `NPM_TOKEN`. Revoke the temporary token and delete the secret after publication. Configure GitHub Actions trusted publishing for both registries using `jobop/bard`, workflow `sdk.yml`, no environment and direct `npm publish` permission on npm.
