@@ -17,6 +17,7 @@ node --test samples/*.test.mjs
   trap 'rm -rf "$sdk_lab"' EXIT
   go build -o "$sdk_lab/bard" ./cmd/bard
   python3 -B scripts/sdk-test.py "$sdk_lab/bard"
+  python3 -B scripts/sdk-direct-test.py "$sdk_lab/bard"
   python3 -B scripts/store-auth-test.py "$sdk_lab/bard"
   go build -o "$sdk_lab/custom-store" ./samples/sdk/custom-store
   python3 -B scripts/store-auth-test.py "$sdk_lab/bard" "$sdk_lab/custom-store"

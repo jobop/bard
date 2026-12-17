@@ -144,6 +144,34 @@ def exercise(directory, mode):
             if name == "alice":
                 publisher = proc
 
+        # Direct SDKs use the same identity and ACLs, without a local socket.
+        def direct(who):
+            def files(name):
+                return {k: str(work / v) for k, v in mtls(name + ".demo").items()}
+            options = dict(server=("https://" if tls_registry else "http://") + registry,
+                           store=url, namespace="demo", publisher=who, readers=readers if who == "alice" else [])
+            if tls_registry:
+                options.update(tls=files(who))
+            if mode == "mtls":
+                options.update(store_tls=files(who))
+            if mode in HEADERS:
+                raw = values[variables[who]]
+                if mode == "basic":
+                    raw = "Basic " + base64.b64encode(("service-" + who + ":" + raw).encode()).decode()
+                elif mode == "bearer":
+                    raw = "Bearer " + raw
+                options.update(store_tls=dict(ca=str(work / "ca.pem")), store_auth=(header, raw))
+            client = Bard("x-orders", **options)
+            stack.callback(client.close)
+            return client
+
+        sender, reader = direct("alice"), direct("bob")
+        root = sender.open("direct")
+        sender.append("direct", 1, "first")
+        sender.append("direct", 2, "second")
+        job = reader.open("check", sender.dispatch("direct", root)["headers"])
+        body = reader.fetch(job, "alice/direct")
+        assert json.loads(Path(body["path"]).read_bytes())["events"] == ["first", "second"]
         result = cli("alice", "finalize", "alice/fix", "--snapshot-only")
         assert not result.returncode and json.loads(result.stdout)["confirmed"], result.stderr
         sdk = Bard("x-orders", binary=BINARY, socket=work / "alice")

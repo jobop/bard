@@ -13,11 +13,7 @@ import (
 	"github.com/jobop/bard/internal/api"
 )
 
-type eventLog struct {
-	Schema  string            `json:"schema"`
-	Harness string            `json:"harness"`
-	Events  []json.RawMessage `json:"events"`
-}
+type eventLog = api.EventLog
 
 // The SDK transfers a single event. The shared Store owns the durable prefix.
 // A one-based, gap-free sequence is also the Store revision, so concurrent
@@ -41,27 +37,19 @@ func (d *Daemon) appendEvent(ctx context.Context, input Session) (api.Publicatio
 	if err != nil || g.Stale || g.MaxSessionUploadBytes < 1 || g.MaxSessionUploadBytes > api.MaxFile {
 		return empty, fmt.Errorf("upload policy unavailable")
 	}
-	const schema = "bard.events.v1"
-	seq := input.Meta.Revision
-	var log eventLog
-	if seq > 1 {
-		body, revision, err := d.eventPrefix(ctx, input.ID, g.MaxSessionUploadBytes)
+	var body []byte
+	var revision int64
+	if input.Meta.Revision > 1 {
+		body, revision, err = d.eventPrefix(ctx, input.ID, g.MaxSessionUploadBytes)
 		if err != nil {
 			return empty, err
 		}
-		if json.Unmarshal(body, &log) != nil || log.Schema != schema || log.Harness != input.Meta.Harness || int64(len(log.Events)) != revision || (revision != seq && revision != seq-1) {
-			return empty, fmt.Errorf("409: event sequence or source mismatch")
-		}
-		// Rebuild an exact replay and let the Store compare the digest and ACL.
-		log.Events = log.Events[:seq-1]
 	}
-	log.Schema, log.Harness = schema, input.Meta.Harness
-	log.Events = append(log.Events, json.RawMessage(input.Data))
-	input.Data, err = json.Marshal(log)
+	input.Data, err = api.AppendEvent(input.Meta, input.Data, body, revision)
 	if err != nil {
 		return empty, err
 	}
-	input.Meta.Count = len(log.Events)
+	input.Meta.Count = int(input.Meta.Revision)
 	return d.publish(ctx, input, "")
 }
 

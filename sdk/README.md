@@ -2,7 +2,9 @@
 
 [English](#application-integration) · [版本与升级 · SDK versions](CHANGELOG.md) · [配置参考](../docs/reference.zh-CN.md) · [跨语言用例](../samples/sdk/team.py)
 
-应用向本机 Daemon 提交生命周期事件和 JSON 快照。Daemon 统一校验发布开关、身份、元数据、大小和到期策略，向 Session Store 写入正文，核对摘要后向 Server 登记引用。读取也经过 Daemon。SDK 无需 Server 地址、对象存储密钥或单独的写入实现。
+**不能部署本机 Daemon 时，可以用 [Python 或 TypeScript 直连](direct.md)。** 业务服务向 Server 登记调用和快照引用，直接访问 HTTP Session Store。平台提供 Server 和 Store，应用侧无需安装 Bard 可执行文件。直连需要使用主干版本。
+
+已有 Daemon 的应用继续用默认接入方式。Daemon 管理发布身份、存储凭证、本机来源和目录缓存。两种模式可以在同一次协作中混用。
 
 ## v0.1.0
 
@@ -130,7 +132,7 @@ worker.append("orders", 1, {"type": "created"})
 worker.append("orders", 2, {"type": "checked"})
 ```
 
-SDK 每次只传一条 JSON 事件。Daemon 从 Store 读取已有事件，生成含 `schema`、`harness`、`events` 的 `bard.events.v1` 快照，再走统一发布路径。最新序号原样重试保留原到期时间。跳号、旧序号、同序号内容冲突都会失败。一个别名固定使用快照或追加其中一种写法。已有序列过期后需从业务源恢复，不能跳过丢失的前缀。
+SDK 每次只传一条 JSON 事件。直连模式由 Store 处理追加，默认模式由 Daemon 从 Store 读取已有事件。两者共用同一套追加逻辑，生成含 `schema`、`harness`、`events` 的 `bard.events.v1` 快照，再走统一发布路径。最新序号原样重试保留原到期时间。跳号、旧序号、同序号内容冲突都会失败。一个别名固定使用快照或追加其中一种写法。已有序列过期后需从业务源恢复，不能跳过丢失的前缀。
 
 **容量按完整快照计算**，默认 1 MiB。每次追加都会重写快照。高频长日志宜由业务存储保留，向 Bard 发布筛选后的快照或分段记录。
 
@@ -138,7 +140,7 @@ SDK 每次只传一条 JSON 事件。Daemon 从 Store 读取已有事件，生�
 
 | 数据源接口 | Python | TypeScript | 行为 |
 | --- | --- | --- | --- |
-| `get(alias)` | `publish_from` | `publishFrom` | 取得业务修订号和快照后交给 Daemon |
+| `get(alias)` | `publish_from` | `publishFrom` | 取得业务修订号和快照后按当前模式发布 |
 | `list(cursor)` | `publish_page` | `publishPage` | 返回 `aliases` 和 `next`。整页发布成功后再保存下一页游标。`null` 表示结束 |
 | `watch(callback)` | `watch` | `watch` | 变更时通知具体别名，返回取消订阅函数。TypeScript 数据源应等待回调返回的 Promise |
 
@@ -165,7 +167,7 @@ SDK 每次只传一条 JSON 事件。Daemon 从 Store 读取已有事件，生�
 
 | 目标 | 做法 |
 | --- | --- |
-| 从业务数据库取得快照 | Python 的 `publish_from` 或 TS 的 `publishFrom` 接受 `SessionSource.get(alias)`。业务决定何时读取或监听变更。数据仍提交给 Daemon |
+| 从业务数据库取得快照 | Python 的 `publish_from` 或 TS 的 `publishFrom` 接受 `SessionSource.get(alias)`。业务决定何时读取或监听变更。由当前 SDK 客户端发布 |
 | 接入新的运行环境 | 使用 `x-` 前缀，例如 `x-worker`。在应用中调用 `client.install(module, host)`。Python 通过模块名加载，TS 用可信模块 URL。模块导出 `install(host, client)`，见[示例](../samples/sdk/worker.mjs)。不要根据入站消息动态加载代码 |
 | 自建存储服务 | 实现 [HTTP 协议](../docs/02-transfer.md)，或使用 [store.NewServer](store/store.go) 包装自己的 Get/Put 后端，复用五种认证和同一份 HTTP 协议。参见[独立 Store](../samples/sdk/custom-store/main.go)。原子比较修订号、保存元数据和正文、清理过期对象由后端负责 |
 | 使用现成存储 | 运行 `bard store`，或为 Daemon 配置 S3。通过 `sdkReaders` 指定 mTLS 读者，发布开关沿用 `publishSessions` |
@@ -174,7 +176,7 @@ SDK 每次只传一条 JSON 事件。Daemon 从 Store 读取已有事件，生�
 
 ## Application integration
 
-The Python and TypeScript bindings call the local daemon through `bard sdk` over a private socket. See [installation](#v010), [Python](python/README.md), [TypeScript](typescript/README.md) and [version history](CHANGELOG.md). Configure the daemon with a stable publisher, namespace, readers and storage. The application supplies a session alias and a monotonically increasing revision. A publication succeeds after the Store confirms the digest and the directory acknowledges the reference. Preserve the source on failure. A lower revision or any change to the bytes, readers or metadata at the same SDK revision is rejected. If registration fails after storage succeeds, another daemon sharing the publisher can retry the exact input and receive the original deadline while the stored snapshot remains valid. Use a shared source sequence across replicas.
+For services without a local daemon use [direct HTTP integration](direct.md#direct-integration) on main. In the default mode the Python and TypeScript bindings call the local daemon through `bard sdk` over a private socket. See [installation](#v010), [Python](python/README.md), [TypeScript](typescript/README.md) and [version history](CHANGELOG.md). Configure the daemon with a stable publisher, namespace, readers and storage. The application supplies a session alias and a monotonically increasing revision. A publication succeeds after the Store confirms the digest and the directory acknowledges the reference. Preserve the source on failure. A lower revision or any change to the bytes, readers or metadata at the same SDK revision is rejected. If registration fails after storage succeeds, another daemon sharing the publisher can retry the exact input and receive the original deadline while the stored snapshot remains valid. Use a shared source sequence across replicas.
 
 When a new invocation relies on an older session, publish a higher revision before dispatch and wait for confirmation, even if the bytes are unchanged. Retrying the same revision, reading and reconnecting preserve the existing deadline. A new publication cannot reactivate an expired invocation.
 
@@ -196,7 +198,7 @@ Use `httpHeaders(job)`, `grpcMetadata(job)` or `kafkaHeaders(job)` in TypeScript
 
 Keep the dispatch object and correlate the result using the full dispatch traceparent or a business key. A trace can have multiple outstanding jobs. The caller daemon must retain or restore the dispatch history. See [gRPC with a Kafka reply](../samples/sdk/transports.py). Redelivery with the same carrier, publisher, harness and alias reuses the activation ID. Use a new dispatch for each branch or intentional retry. Applications handle business idempotency and broker acknowledgements.
 
-Use `append(alias, sequence, event)` with consecutive numbers starting at one, shared across replicas. Only an identical retry of the latest event is idempotent. Keep snapshot and append aliases separate. The daemon reads the Store prefix and republishes the complete `bard.events.v1` JSON snapshot, subject to the full upload limit (default 1 MiB). Keep long logs in your business store. Recover missing prefixes from your source.
+Use `append(alias, sequence, event)` with consecutive numbers starting at one, shared across replicas. Only an identical retry of the latest event is idempotent. Keep snapshot and append aliases separate. The daemon or, in direct mode, the HTTP Store reads the existing prefix and commits the complete `bard.events.v1` JSON snapshot, subject to the full upload limit (default 1 MiB). Keep long logs in your business store. Recover missing prefixes from your source.
 
 ### Publishing and upgrades
 

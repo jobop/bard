@@ -4,7 +4,7 @@
 
 ## Choose what survives a restart
 
-**Application SDKs, plugins and native sources share one publishing path in the daemon.** It writes to a Session Store or S3 and registers the reference and call evidence after digest confirmation. Applications need no storage credentials. See [SDKs, runtime integrations and custom storage](../sdk/README.md).
+**Applications can use the [direct SDK](#direct-sdk) or a local daemon.** Plugins and native sources use the daemon. Both paths keep session content separate from directory metadata and call evidence. See [SDKs, runtime integrations and custom storage](../sdk/README.md).
 
 | Deployment | Directory | Session content |
 | --- | --- | --- |
@@ -572,10 +572,31 @@ On Bob's node, run `bard topology --session alice/ALIAS` with the actual session
 
 Built-ins ship in the binary. Custom Go extensions require registration and a rebuild. See the [developer guide](../internal/extension/README.md).
 
+## Direct SDK
+
+Use [Python or TypeScript without a local daemon](../sdk/direct.md#direct-integration). Build both services and the SDK from the same revision on main. Without direct settings, the SDK keeps its local daemon transport. v0.1.0 only supports daemon mode.
+
+| Python / TypeScript | Setting |
+| --- | --- |
+| `server`, `store` | HTTP(S) origins. Store host and port must match the namespace entry in the Server's `archives`. Redirects are never followed. Omit local socket options |
+| `publisher`, `namespace`, `harness` | Stable publishing identity, namespace (default `default`) and harness name such as `x-worker`. Session IDs are `publisher/alias` |
+| `tls` | Paths to Server `ca`, `cert`, `key`. With mTLS the expected name defaults to `registry.bard`. Override via `server_name` / `serverName` |
+| `store_tls` / `storeTLS` | Inherits `tls`. mTLS expects `archive.NAMESPACE.bard`. Supply a separate CA-only configuration for an independent HTTPS service to avoid forwarding the registry client certificate |
+| `store_auth` / `storeAuth` | HTTPS only. Pair of header name and complete value, for example `['Authorization', 'Bearer ' + token]`. Use a Basic authorization value or the configured X-* header for API keys |
+| `readers` | Array of reader publishers. Requires trusted identities and an authenticated Store. Unauthenticated deployments cannot enforce identity isolation |
+| `publish_sessions` / `publishSessions`, `load_upstream` / `loadUpstream` | Both default to true. Disable publishing or reading independently. The incoming `bard.load_upstream=false` opt-out still applies |
+| `timeout` | Per HTTP request. Defaults to 15 seconds in Python and 15000 milliseconds in TypeScript |
+
+The Server processes events via `/sdk/lifecycle` and accepts metadata only at `/sdk/prepare`. The client writes directly to the Store and registers the confirmed reference at `/publish`. Direct append requires the [Store POST extension](02-transfer.md#post-v2sessionsnodealias). For S3, configure an HTTP Store backed by S3 or use the daemon's native S3 client.
+
+`/sdk/upstream` scopes discovery to the invocation and publisher, with the same Happens-Before logic and directory filters. Each fetch queries the Server and downloads a verified copy. Call `close()` to remove temporary downloads. Direct mode has no daemon offline cache, replay queue or local plugins. Handle errors and retries in the application. If registration fails after upload, retry identical bytes and metadata with the same revision.
+
+Keep lifecycle traffic for one namespace, publisher, session, harness and trace on one Server replica. Wait for replication to converge before switching. Fence old writers, preserve the dispatch handle and use `recover` when needed. A standalone Server restart can lose live events that have not been archived with a publication. Before a planned shutdown publish a higher revision after the last state change and await confirmation.
+
 ## SDK failover and external Stores
 
 - [Caller takeover](../sdk/README.md#caller-failover-runtime-sources-and-custom-stores) uses `recover(alias, job)` with the original delivery after stopping the old writer. Record actual results separately with `receive`.
-- Runtime sources can provide `get`, cursor-based `list` and change subscription `watch`. Publications still go through the local daemon.
+- Runtime sources can provide `get`, cursor-based `list` and change subscription `watch`. Publications use the configured SDK transport.
 - Implement `Get` and `Put` on `store.SessionStore` and use [store.NewServer](../sdk/store/store.go) for all five authentication modes. The [standalone example](../samples/sdk/custom-store/main.go) uses volatile storage.
 
 ## Add a harness

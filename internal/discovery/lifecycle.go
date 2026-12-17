@@ -13,7 +13,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// Lifecycle is the local SDK contract. Only the daemon allocates sequence
+// Lifecycle is shared by daemon and direct SDK entry points. Allocate sequence
 // numbers, so concurrent language bindings use one ordering domain per open.
 type Lifecycle struct {
 	Op      string                 `json:"op"`
@@ -206,4 +206,22 @@ func (b *Buffer) ImportActivation(q api.Recovery, rows []api.Observation) error 
 		b.notify()
 	}
 	return nil
+}
+
+// RestoreStream loads an immutable registration into a request-local buffer.
+// It must never mutate the directory's backing slice or drop old receipts to
+// admit a new event at the observation limit.
+func RestoreStream(cfg api.Config, session, harness, traceID string, events []api.Observation, cutoff int64) (*Buffer, error) {
+	b := New(cfg)
+	for _, e := range events {
+		if e.Session != session || e.Harness != harness || e.Trace != traceID || !e.Valid(cfg.Node) {
+			return nil, fmt.Errorf("unexpected SDK stream")
+		}
+		b.events = append(b.events, e)
+	}
+	b.events = api.TrimObservations(b.events, cutoff)
+	if len(b.events) >= api.MaxObservations {
+		return nil, fmt.Errorf("SDK event capacity reached")
+	}
+	return b, nil
 }

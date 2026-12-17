@@ -1,4 +1,4 @@
-"""Thin host bindings. Only the local daemon can publish or read snapshots."""
+"""Bard SDK with local daemon and direct HTTP transports."""
 import base64
 import importlib
 import json
@@ -66,12 +66,29 @@ def kafka_headers(dispatch, base=()):
 
 
 class Bard:
-    def __init__(self, harness, *, socket=None, binary="bard", timeout=15):
+    def __init__(self, harness, *, socket=None, binary="bard", timeout=15,
+                 server=None, store=None, publisher=None, namespace="default", readers=(),
+                 tls=None, store_tls=None, store_auth=None, publish_sessions=True, load_upstream=True):
+        self.direct = None
+        if server is not None or store is not None:
+            if not server or not store or socket is not None:
+                raise ValueError("direct mode requires server and store without socket")
+            from bard_direct import Direct
+            self.direct = Direct(server, store, publisher, namespace, timeout, readers, tls,
+                                 store_tls, store_auth, publish_sessions, load_upstream)
+        elif publisher or tls or store_tls or store_auth or readers or namespace != "default" or not publish_sessions or not load_upstream:
+            raise ValueError("configure daemon settings on the daemon or specify server and store")
         self.harness = harness
         self.command = [binary] + (["--socket", str(socket)] if socket else []) + ["sdk"]
         self.timeout = timeout
 
+    def close(self):
+        if self.direct:
+            self.direct.close()
+
     def _request(self, op, **params):
+        if self.direct:
+            return self.direct.lifecycle(op, self.harness, params)
         body = json.dumps(dict(params, op=op, harness=self.harness)).encode()
         result = subprocess.run(self.command, input=body, capture_output=True, timeout=self.timeout)
         if result.returncode:
@@ -104,6 +121,8 @@ class Bard:
 
     def _write(self, op, alias, revision, snapshot, description, metadata):
         data = json.dumps(snapshot, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+        if self.direct:
+            return self.direct.write(op, self.harness, alias, revision, data, description, metadata or {})
         return self._request(op, alias=alias, revision=revision, description=description,
                              metadata=metadata or {}, data=base64.b64encode(data).decode())
 
@@ -127,9 +146,13 @@ class Bard:
         return source.watch(lambda alias: self.publish_from(alias, source, **options))
 
     def upstream(self, activation):
+        if self.direct:
+            return self.direct.upstream(self.harness, activation)
         return self._request("upstream", invocation=activation["invocation"], headers=activation["headers"])
 
     def fetch(self, activation, session):
+        if self.direct:
+            return self.direct.fetch(self.harness, activation, session)
         return self._request("fetch", invocation=activation["invocation"],
                              headers=activation["headers"], session=session)
 

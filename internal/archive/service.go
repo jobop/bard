@@ -82,7 +82,7 @@ func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	owner := strings.HasPrefix(id, n+"/")
 	switch r.Method {
-	case "PUT":
+	case "PUT", "POST":
 		if !owner {
 			http.Error(w, "access denied", 403)
 			return
@@ -95,6 +95,10 @@ func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		b, e := io.ReadAll(http.MaxBytesReader(w, r.Body, int64(m.Size)))
 		if e != nil {
 			http.Error(w, "invalid snapshot", 400)
+			return
+		}
+		if r.Method == "POST" {
+			s.appendSDK(w, r, n, id, m, b)
 			return
 		}
 		receipt, err := s.Save(r.Context(), n, id, m, b)

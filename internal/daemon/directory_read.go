@@ -174,7 +174,7 @@ func (d *Daemon) activation(q api.Query) (api.Graph, error) {
 	if err := v.calls(where, []any{key}, true, store); err != nil {
 		return api.Graph{}, err
 	}
-	return selectUpstream(v.g, q, d.lib.cfg.Node, func(parent string) error {
+	return api.SelectUpstream(v.g, q, d.lib.cfg.Node, func(parent string) error {
 		return v.calls("id=?", []any{parent}, true, store)
 	})
 }

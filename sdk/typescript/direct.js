@@ -1,0 +1,142 @@
+import http from 'node:http'
+import https from 'node:https'
+import { createHash, randomUUID } from 'node:crypto'
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const validName = value => typeof value === 'string' && /^[a-z0-9][a-z0-9_-]{0,47}$/.test(value)
+const digest = data => createHash('sha256').update(data).digest('hex')
+const maxBytes = 64 << 20
+
+// Only configured origins receive requests. Never follow redirects or use a
+// registry-provided host to route a request carrying Store credentials.
+class Endpoint {
+  constructor(url, publisher, namespace, timeout, tls, identity, auth) {
+    const u = new URL(url)
+    if (!['http:', 'https:'].includes(u.protocol) || u.pathname !== '/' ||
+        u.username || u.password || u.search || u.hash) throw Error('expected an HTTP(S) origin')
+    this.address = u.host + (u.port ? '' : (u.protocol === 'https:' ? ':443' : ':80'))
+    this.transport = u.protocol === 'https:' ? https : http
+    this.headers = { 'Bard-Node': publisher, 'Bard-Namespace': namespace }
+    this.timeout = timeout
+    this.options = { hostname: u.hostname.replace(/^\[|\]$/g, ''), port: u.port || undefined }
+    if (tls || auth) {
+      if (this.transport !== https) throw Error('TLS is required for credentials')
+      if (tls?.ca) this.options.ca = readFileSync(tls.ca)
+      if (tls?.cert || tls?.key) {
+        this.options.cert = readFileSync(tls.cert)
+        this.options.key = readFileSync(tls.key)
+        this.options.servername = identity
+      }
+      if (tls?.serverName) this.options.servername = tls.serverName
+      if (auth) {
+        const [name, value] = auth
+        if (!/^(authorization|x-[a-z0-9-]+)$/i.test(name)) throw Error('invalid Store auth header')
+        this.headers[name] = value
+      }
+    }
+  }
+
+  async request(path, method, data, headers, size) {
+    const res = await new Promise((resolve, reject) => {
+      const req = this.transport.request({ ...this.options, method, path,
+        headers: { ...this.headers, ...headers }, signal: AbortSignal.timeout(this.timeout)
+      }, resolve)
+      req.on('error', reject)
+      req.end(data)
+    })
+    const chunks = []
+    let length = 0
+    const limit = res.statusCode === 200 ? size ?? maxBytes : 4096
+    for await (const part of res) {
+      length += part.length
+      if (length > limit) throw Error('oversized Bard response')
+      chunks.push(part)
+    }
+    const body = Buffer.concat(chunks)
+    if (res.statusCode !== 200) throw Error(path + ': HTTP ' + res.statusCode + ': ' + body.toString().slice(0, 512))
+    if (size === undefined) return JSON.parse(body.toString())
+    if (body.length !== size || res.headers.etag !== '"' + digest(body) + '"') throw Error('invalid snapshot size or ETag')
+    return body
+  }
+
+  post(path, obj) {
+    return this.request(path, 'POST', JSON.stringify(obj), { 'Content-Type': 'application/json' })
+  }
+}
+
+export class Direct {
+  constructor(config) {
+    const { publisher, namespace = 'default', server, store, timeout = 15000, tls, storeTLS = tls, storeAuth } = config
+    if (!validName(publisher) || !validName(namespace)) throw Error('invalid publisher or namespace')
+    if (config.readers?.length && new URL(store).protocol !== 'https:') {
+      throw Error('reader restrictions require an authenticated Store over HTTPS')
+    }
+    this.config = { ...config }
+    this.server = new Endpoint(server, publisher, namespace, timeout, tls, 'registry.bard')
+    this.store = new Endpoint(store, publisher, namespace, timeout, storeTLS, 'archive.' + namespace + '.bard', storeAuth)
+  }
+
+  lifecycle(op, params) {
+    return this.server.post('/sdk/lifecycle', { ...params, op, harness: this.config.harness })
+  }
+
+  async write(op, alias, revision, body, { description, metadata }) {
+    if (this.config.publishSessions === false) throw Error('session publication disabled')
+    const version = digest(body)
+    const { harness, publisher, readers } = this.config
+    const ticket = await this.server.post('/sdk/prepare', {
+      alias, harness, revision, size: body.length, version, description, metadata, readers
+    })
+    const { session, meta } = ticket
+    if (ticket.store !== this.store.address || session !== publisher + '/' + alias ||
+        !validName(alias) || meta.version !== version || meta.revision !== revision) {
+      throw Error('untrusted Store or invalid upload descriptor')
+    }
+    const append = op === 'append'
+    const receipt = await this.store.request('/v2/sessions/' + session, append ? 'POST' : 'PUT', body, {
+      'Content-Type': 'application/octet-stream', 'Bard-Max-Bytes': ticket.max_bytes,
+      'Bard-Meta': JSON.stringify(meta).replace(/[^\x00-\x7f]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
+    })
+    if (append) Object.assign(meta, { version: receipt.version, count: revision, size: receipt.size })
+    if (!/^[0-9a-f]{64}$/.test(receipt.version) || !Number.isSafeInteger(meta.size) ||
+        meta.size < 1 || meta.size > ticket.max_bytes || receipt.version !== meta.version || receipt.revision !== revision ||
+        !(receipt.started_at > 0 && receipt.started_at <= meta.started_at && receipt.expires_at > receipt.started_at)) {
+      throw Error('invalid Store receipt')
+    }
+    Object.assign(meta, { started_at: receipt.started_at, expires_at: Math.min(receipt.started_at + meta.expires_at - meta.started_at, receipt.expires_at),
+      retrieval: 'http', address: this.store.address })
+    const pub = { session, meta }
+    if (await this.server.post('/publish', pub) !== true) throw Error('publication not acknowledged')
+    return pub
+  }
+
+  async upstream(active) {
+    if (this.config.loadUpstream === false) return { upstream_status: 'disabled' }
+    if (!active.invocation) throw Error('expected a dispatched activation')
+    return this.server.post('/sdk/upstream', { harness: this.config.harness, session: active.session,
+      invocation: active.invocation, baggage: active.headers.baggage })
+  }
+
+  async fetch(active, session) {
+    const meta = (await this.upstream(active)).sessions?.[session]
+    if (!meta?.readable) throw Error('session outside readable upstream')
+    const { version, size } = meta
+    if (meta.retrieval !== 'http' || meta.address !== this.store.address ||
+        !/^[0-9a-f]{64}$/.test(version) || !Number.isSafeInteger(size) || size < 1 || size > maxBytes ||
+        session.split('/').length !== 2 || !session.split('/').every(validName)) throw Error('untrusted Store or invalid descriptor')
+    const body = await this.store.request('/v2/sessions/' + session + '?version=' + version, 'GET', null, {}, size)
+    if (digest(body) !== version) throw Error('snapshot digest mismatch')
+    this.cache ??= mkdtempSync(join(tmpdir(), 'bard-sdk-'))
+    const path = join(this.cache, randomUUID() + '.json')
+    await writeFile(path, body, { flag: 'wx', mode: 0o600 })
+    return { path, session, version, size, cached: false, harness: meta.harness, format: meta.format }
+  }
+
+  close() {
+    if (this.cache) rmSync(this.cache, { recursive: true, force: true })
+    this.cache = undefined
+  }
+}

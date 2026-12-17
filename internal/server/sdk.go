@@ -1,12 +1,23 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/jobop/bard/internal/api"
 )
+
+var errTooManyCandidates = errors.New("too many recovery candidates")
+
+func recoveryError(w http.ResponseWriter, err error) {
+	status := http.StatusConflict
+	if errors.Is(err, errTooManyCandidates) {
+		status = http.StatusRequestEntityTooLarge
+	}
+	http.Error(w, err.Error(), status)
+}
 
 // Takeover is explicit and rare. Only the original publisher may rehydrate its
 // own stream. The request cannot select arbitrary readers, clocks, or events.
@@ -23,6 +34,15 @@ func (s *Registry) recoverSDK(w http.ResponseWriter, r *http.Request, n, t strin
 		http.Error(w, "registry not synchronized", 503)
 		return
 	}
+	selected, err := s.activationRows(n, t, q)
+	if err != nil {
+		recoveryError(w, err)
+		return
+	}
+	api.Reply(w, selected)
+}
+
+func (s *Registry) activationRows(n, t string, q api.Recovery) ([]api.Observation, error) {
 	now := time.Now()
 	prefix := t + "/" + n
 	var streams [][]api.Observation
@@ -42,17 +62,11 @@ func (s *Registry) recoverSDK(w http.ResponseWriter, r *http.Request, n, t strin
 		for _, e := range events {
 			if e.Trace == trace && e.Session == q.Session && e.Harness == q.Harness {
 				if len(rows) >= 4*api.MaxObservations {
-					http.Error(w, "too many recovery candidates", 413)
-					return
+					return nil, errTooManyCandidates
 				}
 				rows = append(rows, e)
 			}
 		}
 	}
-	selected, err := q.Select(rows, now.Unix()-s.cfg.CallTTLSeconds)
-	if err != nil {
-		http.Error(w, err.Error(), 409)
-		return
-	}
-	api.Reply(w, selected)
+	return q.Select(rows, now.Unix()-s.cfg.CallTTLSeconds)
 }

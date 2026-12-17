@@ -1,3 +1,5 @@
+import { Direct, type DirectConfig } from './direct.js'
+export type { DirectConfig, DirectTLS } from './direct.js'
 import { execFile } from 'node:child_process'
 
 export type Headers = Record<string, string>
@@ -19,7 +21,7 @@ type HeaderPair = readonly [string, string | Uint8Array | null]
 export type Carrier = Headers | Iterable<HeaderPair>
 const contextNames = new Set(['traceparent', 'tracestate', 'baggage'])
 
-// Only W3C headers reach the daemon. Never forward cookies or broker credentials.
+// Only W3C headers reach Bard. Never forward cookies or broker credentials.
 export function extractHeaders(carrier: Carrier): Headers {
   const entries: Iterable<HeaderPair> = Symbol.iterator in carrier
     ? carrier as Iterable<HeaderPair> : Object.entries(carrier)
@@ -54,14 +56,32 @@ export function kafkaHeaders(dispatch: Delivery, base: Iterable<HeaderPair> = []
   return fields
 }
 
-export class Bard {
-  private readonly config: { harness: string, socket?: string, binary?: string, timeout?: number }
+export type BardConfig = DirectConfig | {
+  harness: string, socket?: string, binary?: string, timeout?: number, server?: never, store?: never
+}
 
-  constructor(config: { harness: string, socket?: string, binary?: string, timeout?: number }) {
-    this.config = config
+export class Bard {
+  private readonly config: BardConfig
+  private readonly direct?: Direct
+
+  static async create(config: BardConfig) {
+    return new Bard(config)
   }
 
+  constructor(config: BardConfig) {
+    this.config = config
+    if ('server' in config || 'store' in config || 'publisher' in config) {
+      if (!config.server || !config.store || config.socket !== undefined || config.binary !== undefined) {
+        throw new Error('direct mode requires server and store without socket or binary')
+      }
+      this.direct = new Direct(config)
+    }
+  }
+
+  close() { this.direct?.close() }
+
   private request<T>(op: string, params: object): Promise<T> {
+    if (this.direct) return this.direct.lifecycle<T>(op, params)
     const {binary = 'bard', socket, timeout = 15000, harness} = this.config
     return new Promise((resolve, reject) => {
       const body = JSON.stringify({...params, op, harness})
@@ -105,7 +125,9 @@ export class Bard {
 
   private write(op: string, alias: string, revision: number, snapshot: unknown, options: Options) {
     if (!Number.isSafeInteger(revision) || revision < 1) throw new Error('expected a positive safe revision')
-    const data = Buffer.from(JSON.stringify(snapshot)).toString('base64')
+    const bytes = Buffer.from(JSON.stringify(snapshot))
+    if (this.direct) return this.direct.write(op, alias, revision, bytes, options)
+    const data = bytes.toString('base64')
     return this.request<Publication>(op, {...options, alias, revision, data})
   }
 
@@ -131,10 +153,12 @@ export class Bard {
   }
 
   upstream(activation: Delivery) {
+    if (this.direct) return this.direct.upstream(activation)
     return this.request<View>('upstream', {invocation: activation.invocation, headers: activation.headers})
   }
 
   fetch(activation: Delivery, session: string) {
+    if (this.direct) return this.direct.fetch(activation, session)
     return this.request<Snapshot>('fetch', {invocation: activation.invocation, headers: activation.headers, session})
   }
 

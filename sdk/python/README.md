@@ -1,8 +1,10 @@
 # Bard Python SDK
 
-Use Python 3.9+ and the [Bard executable](https://github.com/jobop/bard/releases) for the same version. Put `bard` on PATH. The SDK calls the local daemon, which manages storage credentials and session discovery.
+Use Python 3.9+ and the [Bard executable](https://github.com/jobop/bard/releases) for the same version. Put `bard` on PATH. By default the SDK calls the local daemon, which manages storage credentials and session discovery.
 
-## Run a handoff
+If you cannot run a local daemon, use [direct SDK integration](https://github.com/jobop/bard/blob/main/sdk/direct.md#direct-integration) with a matching Server and HTTP Session Store. This option is available on main after v0.1.0 and requires no executable on the application host.
+
+## Run a handoff with the local daemon
 
 Install the [PyPI package](https://pypi.org/project/bard-session-sdk/) in a virtual environment. To reproduce a release, pin the version shown in its release notes.
 

@@ -358,17 +358,7 @@ func (d *Daemon) dispatch(q api.Query) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		if g.UpstreamStatus == "disabled" {
-			return g, nil
-		}
-		g.UpstreamStatus = "no_readable_sessions"
-		for _, m := range g.Sessions {
-			if m.Readable {
-				g.UpstreamStatus = "available"
-				break
-			}
-		}
-		return g, nil
+		return g.WithStatus(), nil
 	case "topology":
 		if q.Session != "" {
 			return d.lookupRemote(q.Session, true)

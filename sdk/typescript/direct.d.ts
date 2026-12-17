@@ -1,0 +1,17 @@
+import type { Delivery, Options, Publication, Snapshot, View } from './index.js'
+
+export type DirectTLS = { ca?: string, cert?: string, key?: string, serverName?: string }
+export type DirectConfig = {
+  server: string, store: string, publisher: string, namespace?: string, harness: string,
+  readers?: string[], timeout?: number, tls?: DirectTLS, storeTLS?: DirectTLS,
+  storeAuth?: [string, string], publishSessions?: boolean, loadUpstream?: boolean,
+  socket?: never, binary?: never
+}
+export class Direct {
+  constructor(config: DirectConfig)
+  lifecycle<T>(op: string, params: object): Promise<T>
+  write(op: string, alias: string, revision: number, data: Buffer, options: Options): Promise<Publication>
+  upstream(active: Delivery): Promise<View>
+  fetch(active: Delivery, session: string): Promise<Snapshot>
+  close(): void
+}

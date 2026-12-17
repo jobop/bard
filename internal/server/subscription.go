@@ -162,7 +162,9 @@ func (x *routingIndex) selectView(n string, q api.Query, source api.Graph, meta 
 		}
 	}
 	keys := x.calls[n]
-	if q.Session != "" {
+	if q.Invocation != "" {
+		keys = []string{q.Invocation}
+	} else if q.Session != "" {
 		add(q.Session)
 		keys = nil
 		if q.Op == "topology" {
@@ -283,16 +285,39 @@ func projectionVersion(n, t string, g api.Graph) (string, error) {
 
 func (s *Registry) subscription(w http.ResponseWriter, r *http.Request, n, t string) {
 	var q api.Query
+	var sdkHarness string
 	var manifest *api.Manifest
 	var inventory api.Inventory
 	indexed := r.Header.Get("Accept") == api.DirectoryMedia
 	since := r.URL.Query().Get("since")
 	switch {
+	case r.URL.Path == "/sdk/upstream":
+		var in struct {
+			Invocation string
+			Session    string
+			Harness    string
+			Baggage    string
+		}
+		if !api.Decode(w, r, &in) {
+			return
+		}
+		if !api.ValidCall(in.Invocation) || !api.ValidID(in.Session) || sessionOwner(in.Session) != n || in.Harness == "" {
+			http.Error(w, "invalid activation", 400)
+			return
+		}
+		if api.BaggageDisablesReads(in.Baggage) || !s.cfg.LoadsUpstream() {
+			api.Reply(w, api.Graph{UpstreamStatus: "disabled"})
+			return
+		}
+		q.Invocation = in.Invocation
+		q.Current = in.Session
+		sdkHarness = in.Harness
+		since = ""
 	case r.URL.Path == "/topology/lookup":
 		if !api.Decode(w, r, &q) {
 			return
 		}
-		if !api.ValidID(q.Session) || (q.Op != "topology" && q.Op != "fetch") {
+		if q.Invocation != "" || !api.ValidID(q.Session) || (q.Op != "topology" && q.Op != "fetch") {
 			http.Error(w, "invalid lookup", 400)
 			return
 		}
@@ -360,6 +385,21 @@ acquire:
 	g.Version, err = projectionVersion(n, t, g)
 	if err != nil {
 		http.Error(w, "invalid directory", 500)
+		return
+	}
+	if sdkHarness != "" {
+		if g.Sessions[q.Current].Harness != sdkHarness {
+			http.Error(w, "unknown activation", 404)
+			return
+		}
+		view, err := api.SelectUpstream(g, q, n, nil)
+		if err != nil {
+			http.Error(w, err.Error(), 404)
+			return
+		}
+		view.Degraded = degraded
+		view.MaxSessionUploadBytes = s.uploadLimit
+		api.Reply(w, view.WithStatus())
 		return
 	}
 	if q.Session == "" {

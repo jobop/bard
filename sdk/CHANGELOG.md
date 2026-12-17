@@ -2,6 +2,12 @@
 
 [接入指南 · Guide](README.md) · [发布历史 · Releases](https://github.com/jobop/bard/releases) · [发布记录 · Registry jobs](https://github.com/jobop/bard/actions/workflows/sdk.yml)
 
+## 主干 · Unreleased
+
+[无 Daemon 直连](direct.md)支持 Python 和 TypeScript。先升级 Server 和 HTTP Store，再用同一提交构建的 SDK。原有 Daemon 接入方式保持可用。v0.1.0 的安装包不含直连功能。
+
+[Direct SDK mode](direct.md#direct-integration) adds Python and TypeScript clients for applications without a local daemon. Upgrade the Server and HTTP Store first. Use SDK builds from the same checkout. Existing daemon clients continue to work.
+
 ## 选择版本 · Choosing a version
 
 1. 运行 `bard version`，在 GitHub Releases 找到对应标签。优先让 CLI、Daemon 和 SDK 使用同一版本。跨版本组合需要单独验证。

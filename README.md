@@ -60,7 +60,9 @@ Set `loadUpstream` and `publishSessions` in the [daemon configuration](docs/refe
 
 ### Integrate an application
 
-If your application dispatches work, start `bard daemon --no-install` in one terminal and run an example in another. The examples use the local daemon and require no model key.
+**Cannot deploy a local daemon?** Use [direct SDK mode](sdk/direct.md#direct-integration) to connect your application to a Server and HTTP Session Store. This feature is on main after v0.1.0.
+
+For v0.1.0 or daemon-managed credentials and native sources, start `bard daemon --no-install` in one terminal and run an example in another. The examples use the local daemon and require no model key.
 
 | Runtime | Installation and example |
 | --- | --- |
@@ -71,7 +73,7 @@ Both examples retrieve an upstream retry rule. For other releases, see [SDK vers
 
 ### Separate server, Session Store and daemon
 
-Applications and plugins use their local daemon. **The daemon publishes and reads snapshots, the server indexes metadata and calls, and the Session Store holds the bytes.** Readers can fetch an unexpired publication after its producer exits. See the [Python and TypeScript SDKs](sdk/README.md) for application integration.
+This example uses a local daemon. **The daemon publishes and reads snapshots, the server indexes metadata and calls, and the Session Store holds the bytes.** Readers can fetch an unexpired publication after its producer exits. See the [Python and TypeScript SDKs](sdk/README.md) for application integration.
 
 Build from the current checkout. Use three terminals on a trusted single-user machine. Review [network and access settings](docs/08-trusted.md) before crossing hosts.
 
@@ -121,6 +123,8 @@ bard topology
 flowchart TB
   H["Harness plugin / Business SDK"] --> D["Daemon"]
   D -->|Metadata + events| R["Server"]
+  A["Direct SDK"] -->|Metadata + events| R
+  A -->|Snapshot| T["HTTP Session Store"]
   D -->|Snapshot| S["Session Store / S3"]
   C["Consumer daemon"] -->|Discover| R
   C -->|Fetch| S

@@ -20,7 +20,7 @@ type localWrite struct {
 	done         chan struct{}
 }
 
-func (s *Registry) updateLocal(w http.ResponseWriter, r *http.Request, n, t string, reg api.Registration, base int64) {
+func (s *Registry) updateLocal(w http.ResponseWriter, r *http.Request, n, t string, reg api.Registration, base int64, result any) {
 	c := s.shared
 	req := &localWrite{ttl: s.cfg.SessionTTLSeconds, callTTL: s.cfg.CallTTLSeconds, base: base, id: t + "/" + n, reg: reg, done: make(chan struct{})}
 	if c.writes == nil {
@@ -45,7 +45,7 @@ func (s *Registry) updateLocal(w http.ResponseWriter, r *http.Request, n, t stri
 		http.Error(w, req.msg, req.code)
 		return
 	}
-	api.Reply(w, true)
+	api.Reply(w, result)
 }
 
 // Group already waiting requests without adding a timer to the low-load path.

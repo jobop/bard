@@ -7,8 +7,8 @@ out=$(mkdir -p "$1" && cd "$1" && pwd)
 lab=$(mktemp -d)
 trap 'rm -rf "$lab"' EXIT
 mkdir "$lab/ts" "$lab/py" "$lab/consumer"
-cp sdk/typescript/{package.json,index.ts} "$lab/ts/"
-cp sdk/python/{pyproject.toml,bard_sdk.py} "$lab/py/"
+cp sdk/typescript/{package.json,index.ts,direct.js,direct.d.ts} "$lab/ts/"
+cp sdk/python/{pyproject.toml,bard_sdk.py,bard_direct.py} "$lab/py/"
 cp sdk/typescript/README.md "$lab/ts/README.md"
 cp sdk/python/README.md "$lab/py/README.md"
 if [[ -n ${2:-} ]]; then
@@ -36,5 +36,6 @@ for method in ('append', 'recover', 'publish_page', 'watch', 'install'):
     assert callable(getattr(Bard, method))
 END
 if [[ -n ${BARD_TEST_SDK_DOCS:-} ]]; then
+  python3 -B "$repo/scripts/sdk-direct-test.py" "$repo/bard" --installed
   PATH="$repo:$PATH" python3 -B "$repo/scripts/sdk-doc-test.py" "$lab/py/README.md"
 fi

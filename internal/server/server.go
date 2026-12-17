@@ -19,6 +19,7 @@ type lease struct {
 	until time.Time
 }
 type Registry struct {
+	sdkLocks    [128]sync.Mutex
 	routes      map[string]*routingIndex
 	ages        map[string]ageWindow
 	responses   topologyCache
@@ -119,7 +120,16 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		publisher += "/" + stream
 	}
+	if strings.HasPrefix(r.URL.Path, "/sdk/") {
+		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	}
 	switch r.URL.Path {
+	case "/sdk/lifecycle":
+		s.sdkLifecycle(w, r, n, t)
+		return
+	case "/sdk/prepare":
+		s.sdkPrepare(w, r, n, t)
+		return
 	case "/sdk/recover":
 		s.recoverSDK(w, r, n, t)
 		return
@@ -191,7 +201,7 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-	case "/topology/related", "/topology/lookup":
+	case "/topology/related", "/topology/lookup", "/sdk/upstream":
 		s.subscription(w, r, n, t)
 		return
 	case "/topology":
@@ -199,39 +209,43 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if s.shared != nil && r.URL.Path != "/topology" {
-		s.updateLocal(w, r, publisher, t, reg, base)
+	if r.URL.Path == "/topology" {
+		s.topology(w, r, n, t, false)
 		return
 	}
-	if r.URL.Path != "/topology" {
-		s.mu.Lock()
-		now := time.Now()
-		l := s.nodes[t+"/"+publisher]
-		if base != 0 && (!l.until.After(now) || l.Stamp != base) {
-			s.mu.Unlock()
-			http.Error(w, api.MissingBase, 409)
-			return
-		}
-		if l.until.After(now) && reg.Stamp > 0 && reg.Stamp < l.Stamp {
-			s.mu.Unlock()
-			http.Error(w, "stale registration", 409)
-			return
-		}
-		if reg.Stamp > 0 && reg.Stamp == l.Stamp && l.until.After(now) {
-			s.mu.Unlock()
-			api.Reply(w, true)
-			return
-		}
-		l.Registration = reg
-		s.bump(t)
-		l.until = streamExpiry(reg, now, s.cfg.CallTTLSeconds, s.cfg.SessionTTLSeconds)
-		s.nodes[t+"/"+publisher] = l
-		s.trackLease(l.until)
+	s.registerStream(w, r, publisher, t, reg, base, true)
+}
+
+func (s *Registry) registerStream(w http.ResponseWriter, r *http.Request, publisher, t string, reg api.Registration, base int64, result any) {
+	if s.shared != nil {
+		s.updateLocal(w, r, publisher, t, reg, base, result)
+		return
+	}
+	s.mu.Lock()
+	now := time.Now()
+	l := s.nodes[t+"/"+publisher]
+	if base != 0 && (!l.until.After(now) || l.Stamp != base) {
 		s.mu.Unlock()
-		api.Reply(w, true)
+		http.Error(w, api.MissingBase, 409)
 		return
 	}
-	s.topology(w, r, n, t, false)
+	if l.until.After(now) && reg.Stamp > 0 && reg.Stamp < l.Stamp {
+		s.mu.Unlock()
+		http.Error(w, "stale registration", 409)
+		return
+	}
+	if reg.Stamp > 0 && reg.Stamp == l.Stamp && l.until.After(now) {
+		s.mu.Unlock()
+		api.Reply(w, result)
+		return
+	}
+	l.Registration = reg
+	s.bump(t)
+	l.until = streamExpiry(reg, now, s.cfg.CallTTLSeconds, s.cfg.SessionTTLSeconds)
+	s.nodes[t+"/"+publisher] = l
+	s.trackLease(l.until)
+	s.mu.Unlock()
+	api.Reply(w, result)
 }
 
 // Caller holds s.mu. Lease expiry must run even on a response cache hit.

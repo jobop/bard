@@ -60,7 +60,9 @@ bard daemon
 
 ### 在自己的应用里接入 SDK
 
-如果应用自己负责派工，通过本机 Daemon 接入即可。在一个终端运行 `bard daemon --no-install`，在另一个终端运行示例。无需模型密钥。
+**业务环境无法部署 Daemon 时，使用 [SDK 直连模式](sdk/direct.md)。** 应用只安装语言包，直连 Server 和 HTTP Session Store。此功能在主干中提供，v0.1.0 尚未包含。
+
+使用 v0.1.0 或希望由 Daemon 管理凭证和本地来源时，在一个终端运行 `bard daemon --no-install`，在另一个终端运行示例。无需模型密钥。
 
 | 语言 | 安装与示例 |
 | --- | --- |
@@ -71,7 +73,7 @@ bard daemon
 
 ### 独立部署 Server、Session Store 和 Daemon
 
-业务系统和插件都通过本机 Daemon 接入。**Daemon 负责发布和回读，Server 保存目录和协作关系，Session Store 保存正文。** 发布端退出后，其他 Agent 仍可取回已发布且未过期的内容。接入自己的应用可参考 [Python 和 TypeScript SDK](sdk/README.md)。
+以下示例使用本机 Daemon。**Daemon 负责发布和回读，Server 保存目录和协作关系，Session Store 保存正文。** 发布端退出后，其他 Agent 仍可取回已发布且未过期的内容。接入自己的应用可参考 [Python 和 TypeScript SDK](sdk/README.md)。
 
 下面用同一台机器的三个终端验证。先从当前源码构建。示例只用于可信的单用户环境，跨机部署请先阅读[访问配置](docs/08-trusted.md)。
 
@@ -121,6 +123,8 @@ bard topology
 flowchart TB
   H["Harness plugin / Business SDK"] --> D["Daemon"]
   D -->|Metadata + events| R["Server"]
+  A["Direct SDK"] -->|Metadata + events| R
+  A -->|Snapshot| T["HTTP Session Store"]
   D -->|Snapshot| S["Session Store / S3"]
   C["Consumer daemon"] -->|Discover| R
   C -->|Fetch| S

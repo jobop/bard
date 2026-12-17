@@ -4,7 +4,7 @@
 
 ## 先决定哪些数据需要保留
 
-**业务 SDK、Harness 插件和原生来源统一交给 Daemon。** Daemon 向 Session Store 或 S3 写入快照，确认摘要后向 Server 登记单条引用和协作事件。业务代码无需保存存储凭证。详见 [SDK、运行时接入和自定义存储](../sdk/README.md)。
+**应用可选择[SDK 直连](#sdk-直连)或本机 Daemon。** Harness 插件和原生会话采集通过 Daemon 接入。两种路径都将正文放在独立存储中，Server 维护目录和协作关系。详见 [SDK、运行时接入和自定义存储](../sdk/README.md)。
 
 | 需求 | 目录 | Session 正文 |
 | --- | --- | --- |
@@ -577,10 +577,31 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 
 内置插件随二进制分发。自定义 Go 扩展需注册并重新构建，参见[开发指南](../internal/extension/README.md)。
 
+## SDK 直连
+
+适合不能部署 Daemon 的业务服务。使用同一主干提交的 SDK、Server 和 HTTP Store，见[可运行的 Python 和 TypeScript 示例](../sdk/direct.md)。省略直连参数时仍通过本机 Daemon。v0.1.0 仅提供 Daemon 模式。
+
+| Python / TypeScript | 配置含义 |
+| --- | --- |
+| `server`、`store` | 两个 HTTP(S) 服务的根地址。Store 的主机和端口必须与 Server 在该命名空间的 `archives` 配置一致。客户端不跟随重定向。不能混用本机 socket |
+| `publisher`、`namespace`、`harness` | 稳定发布身份、命名空间（默认 `default`）、Harness 名。自定义名称可用 `x-worker`。Session 标识为 `publisher/alias` |
+| `tls` | Server 的 `ca`、`cert`、`key` 文件路径。mTLS 服务名默认 `registry.bard`，可通过 `server_name` / `serverName` 指定 |
+| `store_tls` / `storeTLS` | 默认沿用 `tls`。mTLS 服务名默认 `archive.NAMESPACE.bard`。独立 HTTPS 配置应单独提供 CA，避免将 Server 客户端证书发送给其他服务 |
+| `store_auth` / `storeAuth` | 仅 HTTPS。传入两个元素，分别为 `Authorization` 或 `X-*` 头名和完整头值，例如 Python 的 `("Authorization", "Bearer " + os.environ["STORE_TOKEN"])`。Basic 使用对应的 Basic 头，API Key 使用配置的头名 |
+| `readers` | 授权读取者的发布身份数组。要求可信身份和已认证的 Store。关闭认证的部署无法提供身份隔离 |
+| `publish_sessions` / `publishSessions`、`load_upstream` / `loadUpstream` | 默认都为 true。可分别禁止正文发布或上游读取。流量携带的 `bard.load_upstream=false` 仍生效 |
+| `timeout` | 单次 HTTP 请求超时。Python 默认 15 秒，TypeScript 默认 15000 毫秒 |
+
+生命周期由 Server 的 `/sdk/lifecycle` 处理。`/sdk/prepare` 只接收描述、大小、修订号和摘要等元数据。SDK 向 Store 写入正文，收到回执后向 `/publish` 登记。直连追加需要 Store 支持 [POST 扩展](02-transfer.md#post-v2sessionsnodealias)。如使用 S3，可将其配置为 HTTP Store 后端。原生 S3 客户端仍由 Daemon 提供。
+
+`/sdk/upstream` 以本次调用和发布身份为边界，使用同一套 Happens-Before 和目录过滤逻辑。每次 `fetch` 都重新发现并下载。任务结束后调用 `close()` 清理临时文件。业务侧没有 Daemon 的离线缓存、补报队列或本地插件。服务不可用时调用抛错，宿主负责降级和重试。存储成功而登记失败时，保留原始数据并以同一修订号原样重试。
+
+多副本部署时，同一命名空间、发布身份、Session、Harness 和 Trace 的调用事件应固定路由到同一 Server。副本异步同步，切换前应等待数据收敛。业务保证一个调用只有一个活跃写入方，保存派工句柄，必要时使用 `recover`。单机 Server 重启可能丢失未随快照归档的调用事件。计划退出前在最后一次状态变更后发布更高修订并等待确认。
+
 ## SDK 接管与外部存储
 
 - [调用方接管](../sdk/README.md#派工端跨实例接续)使用 `recover(alias, job)` 恢复同一调用尚有效的派工与回执。应用须停止旧写入方并保留原调用对象。`receive` 仍以真实回执为准。
-- [业务数据源](../sdk/README.md#对接业务数据源)支持 `get`、游标分页 `list` 及变更订阅 `watch`。所有正文经本地 Daemon 发布。
+- [业务数据源](../sdk/README.md#对接业务数据源)支持 `get`、游标分页 `list` 及变更订阅 `watch`。正文按 SDK 选定的接入方式发布。
 - 自建 Go 后端实现 `store.SessionStore` 的 `Get` 和 `Put`，调用 [store.NewServer](../sdk/store/store.go) 复用五种认证。示例见[独立服务](../samples/sdk/custom-store/main.go)。示例使用临时内存，不持久化。
 
 ## 扩展 Harness

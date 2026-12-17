@@ -12,7 +12,13 @@ Daemon 可以[直连 S3 或配置 HTTP 服务](reference.zh-CN.md#daemon-外部�
 
 ## HTTP 服务
 
-Daemon 作为客户端发起 PUT 和 GET，只有 Session Store 提供正文服务。支持[五种 HTTP Store 认证方式](reference.zh-CN.md#http-store-认证)，可以独立于目录服务配置。mTLS 证书名分别为 NODE.NAMESPACE.bard 和 archive.NAMESPACE.bard。NODE 表示发布身份。消费方仅连接本地配置的地址。可用 [Go 扩展接口](../sdk/store/store.go) 实现自定义后端。
+Daemon 和[直连 SDK](../sdk/direct.md) 都可以作为客户端发起 PUT 和 GET，只有 Session Store 提供正文服务。支持[五种 HTTP Store 认证方式](reference.zh-CN.md#http-store-认证)，可以独立于目录服务配置。mTLS 证书名分别为 NODE.NAMESPACE.bard 和 archive.NAMESPACE.bard。NODE 表示发布身份。消费方仅连接本地配置的地址。可用 [Go 扩展接口](../sdk/store/store.go) 实现自定义后端。
+
+## POST /v2/sessions/NODE/ALIAS
+
+直连 SDK 的 `append` 使用这个扩展。请求头沿用 PUT 的 `Bard-Meta`，其中 `size` 和 `version` 对应本次单条 JSON 事件，`format` 为 `session-json`，`revision` 是从 1 开始的连续序号。`Bard-Max-Bytes` 为 Server 给出的完整快照字节上限，Store 还应执行自身容量限制。只允许所有者追加。
+
+Store 读取已有前缀，生成完整的 `bard.events.v1` 快照，按修订号进行条件写入。相同最新事件重试保留原截止时间。返回 PUT 回执并额外提供完整快照的 `size`，`version` 对应完整快照。上限按重建后的总大小检查。自建服务只实现 PUT、GET 时可用直连 `publish`，不能用直连 `append`。
 
 ## PUT /v2/sessions/NODE/ALIAS
 
