@@ -2,11 +2,11 @@
 
 Use Node.js 22.13+ with ES modules and the [Bard executable](https://github.com/jobop/bard/releases) for the same version. Put `bard` on PATH. By default the SDK calls the local daemon, which manages storage credentials and session discovery.
 
-If you cannot run a local daemon, use [direct SDK integration](https://github.com/jobop/bard/blob/main/sdk/direct.md#direct-integration) with a matching Server and HTTP Session Store. This option is available on main after v0.1.0 and requires no executable on the application host.
+If you cannot run a local daemon, use [direct SDK integration](https://github.com/jobop/bard/blob/main/sdk/direct.md#direct-integration) with a matching Server and HTTP Session Store. This option is available from v0.1.1 and requires no executable on the application host.
 
 ## Run a handoff with the local daemon
 
-Install from [npm](https://www.npmjs.com/package/@jobop/bard-sdk) once your version is available. For a local package, use the [build instructions](https://github.com/jobop/bard/blob/main/sdk/README.md).
+Install from [npm](https://www.npmjs.com/package/@jobop/bard-sdk) and pin the version used by your platform. For a local package, use the [build instructions](https://github.com/jobop/bard/blob/main/sdk/README.md).
 
 ```sh
 npm install --save-exact @jobop/bard-sdk

@@ -89,7 +89,7 @@ jobs:
 
   npm:
     needs: verify
-    if: needs.verify.outputs.npm == 'true'
+    if: needs.verify.outputs.npm == 'true' || (inputs.npm_run != '' && needs.verify.outputs.version != '')
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -133,6 +133,25 @@ jobs:
           echo '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$config"
           npm publish --userconfig="$config" --registry=https://registry.npmjs.org/ \
             --ignore-scripts --access public --tag "$CHANNEL" "$ARCHIVE"
+
+      - name: Confirm the public npm tarball matches the verified artifact
+        timeout-minutes: 8
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          dest=$(mktemp -d)
+          export npm_config_cache="$dest/cache"
+          for attempt in {1..31}; do
+            if npm pack "@jobop/bard-sdk@$VERSION" --registry=https://registry.npmjs.org/ \
+              --pack-destination "$dest" --ignore-scripts --prefer-online --fetch-retries=0 --loglevel=error; then
+              cmp "$ARCHIVE" "$dest/$(basename "$ARCHIVE")"
+              exit 0
+            fi
+            if (( attempt < 31 )); then sleep 10; fi
+          done
+          echo "::error::@jobop/bard-sdk@$VERSION is not publicly downloadable. Check npm Staged Packages and registry status before retrying."
+          exit 1
 
   pypi:
     needs: verify

@@ -70,16 +70,23 @@ class ReleaseTests(unittest.TestCase):
     def test_registry_checks(self, request):
         request.return_value.__enter__.return_value.status = 200
         absent = HTTPError("", 404, "absent", {}, None)
-        request.side_effect = [absent, absent, request.return_value]
+        response = request.return_value.__enter__.return_value
+        response.read.return_value = b'{}'
+        request.side_effect = [absent, request.return_value]
         self.assertEqual(plan("v0.1.1", "both"),
                          {"version": "0.1.1", "channel": "latest", "npm": "true", "npm_auth": "token"})
-        self.assertEqual(request.call_args_list[1].args[0], "https://registry.npmjs.org/@jobop%2fbard-sdk")
-        request.side_effect = [absent, request.return_value]
+        self.assertEqual(request.call_args_list[0].args[0], "https://registry.npmjs.org/@jobop%2fbard-sdk")
+        request.side_effect = None
+        response.read.return_value = b'{"versions":{"0.0.0-stage":{"stub":true}}}'
+        self.assertEqual(plan("v0.1.1", "npm")["npm_auth"], "pending")
+        response.read.return_value = b'{"versions":{"0.0.0-stage":{},"0.1.1":{}}}'
         self.assertEqual(plan("v1.2.3-rc.1", "npm"),
                          {"version": "1.2.3-rc.1", "channel": "next", "npm": "true", "npm_auth": "oidc"})
-        request.side_effect = [request.return_value]
-        self.assertEqual(plan("v0.1.0", "npm"), {"version": "0.1.0", "channel": "latest"})
-        request.side_effect = [absent, HTTPError("", 403, "denied", {}, None)]
+        self.assertEqual(plan("v0.1.1", "npm"), {"version": "0.1.1", "channel": "latest"})
+        response.read.return_value = b'null'
+        with self.assertRaises(ValueError):
+            plan("v0.1.1", "npm")
+        request.side_effect = HTTPError("", 403, "denied", {}, None)
         with self.assertRaises(HTTPError):
             plan("v0.1.1", "npm")
         request.side_effect = [absent]

@@ -67,34 +67,40 @@ def stage(root, tag):
         path.write_text(text)
 
 
-def missing(url):
+def metadata(url):
     try:
         with urlopen(url, timeout=25) as response:
             if response.status != 200:
                 raise ValueError(f"Unexpected registry response: {response.status}")
+            data = json.load(response)
+            if not isinstance(data, dict):
+                raise ValueError("Invalid registry metadata")
+            return data
     except HTTPError as error:
         if error.code == 404:
-            return True
+            return None
         raise
-    return False
 
 
 def plan(tag, target):
     npm, python, channel = versions(tag)
     outputs = {"version": npm, "channel": channel}
-    package = "https://registry.npmjs.org/@jobop%2fbard-sdk"
-    for registry, url in (
-        ("npm", f"{package}/{npm}"),
-        ("pypi", f"https://pypi.org/pypi/bard-session-sdk/{python}/json"),
-    ):
-        if target not in (registry, "both"):
-            continue
-        if not missing(url):
-            print(f"Already published, skipping {url}")
-            continue
-        outputs[registry] = "true"
-        if registry == "npm":
-            outputs["npm_auth"] = "token" if missing(package) else "oidc"
+    if target in ("npm", "both"):
+        package = metadata("https://registry.npmjs.org/@jobop%2fbard-sdk")
+        if package is None:
+            outputs.update(npm="true", npm_auth="token")
+        elif npm in package["versions"]:
+            print(f"Already published, skipping @jobop/bard-sdk@{npm}")
+        elif set(package["versions"]) == {"0.0.0-stage"}:
+            print("npm has a staging placeholder. Check the public package without re-uploading.")
+            outputs.update(npm="true", npm_auth="pending")
+        else:
+            outputs.update(npm="true", npm_auth="oidc")
+    if target in ("pypi", "both"):
+        if metadata(f"https://pypi.org/pypi/bard-session-sdk/{python}/json") is None:
+            outputs["pypi"] = "true"
+        else:
+            print(f"Already published, skipping bard-session-sdk=={python}")
     return outputs
 
 

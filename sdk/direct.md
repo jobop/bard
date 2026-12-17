@@ -4,7 +4,14 @@
 
 **适用于不能运行 Daemon 的业务服务和临时沙箱。** 应用只安装语言包。平台提供一个 Bard Server 和一个 HTTP Session Store。正文直接在应用与 Store 之间传输，Server 只处理目录元数据和调用事件。应用自己负责把派工上下文传给接收方。
 
-**当前主干功能，v0.1.0 未包含。** 先从同一提交构建 Server、Store 和 SDK。在仓库根目录执行以下命令。使用空输出目录、Python 虚拟环境、setuptools、wheel 和 Node.js 22.13+。
+**从 v0.1.1 起支持直连。** 部署同版本的 Server 和 HTTP Store，应用按语言任选一条安装命令。
+
+```sh
+python3 -m pip install bard-session-sdk==0.1.1
+npm install --save-exact @jobop/bard-sdk@0.1.1
+```
+
+如需从源码联调，请从同一提交构建 Server、Store 和 SDK。在仓库根目录执行以下命令。使用空输出目录、Python 虚拟环境、setuptools、wheel 和 Node.js 22.13+。
 
 ```sh
 go build -o bard ./cmd/bard
@@ -92,7 +99,7 @@ try {
 
 ## Direct integration
 
-**Available from source after v0.1.0.** Build the SDK packages, Server and HTTP Session Store from the same checkout using the commands above. Only the platform needs the Go binary. Install the wheel or npm archive in the application environment. Launch the two loopback services for a trusted local test. Run either example with Python 3.9+ or Node.js 22.13+ (save as `.mjs`). Both print `{"retry_503":false}`.
+**Available from v0.1.1.** Install the matching SDK from npm or PyPI using the commands above. Only the platform needs the Go binary for the Server and HTTP Session Store. Launch the two loopback services for a trusted local test. Run either example with Python 3.9+ or Node.js 22.13+ (save as `.mjs`). Both print `{"retry_503":false}`.
 
 Forward the dispatch headers in your application transport. Record a receipt only after the result arrives. The Server manages causal order and discovery. The application sends bytes directly to the configured Store. Each fetch checks the active invocation again and verifies size, ETag and SHA-256 before writing a private temporary file. Keep the client alive until the file has been consumed. Call `close()` at the end of the task to remove downloads. See [direct SDK settings](../docs/reference.md#direct-sdk) for credentials, retry semantics and operational limits.
 

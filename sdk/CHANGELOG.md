@@ -2,11 +2,18 @@
 
 [接入指南 · Guide](README.md) · [发布历史 · Releases](https://github.com/jobop/bard/releases) · [发布记录 · Registry jobs](https://github.com/jobop/bard/actions/workflows/sdk.yml)
 
-## 主干 · Unreleased
+## [v0.1.1](https://github.com/jobop/bard/releases/tag/v0.1.1)
 
-[无 Daemon 直连](direct.md)支持 Python 和 TypeScript。先升级 Server 和 HTTP Store，再用同一提交构建的 SDK。原有 Daemon 接入方式保持可用。v0.1.0 的安装包不含直连功能。
+| SDK | 安装 · Install |
+| --- | --- |
+| [Node.js 22.13+](https://www.npmjs.com/package/@jobop/bard-sdk/v/0.1.1) | `npm install --save-exact @jobop/bard-sdk@0.1.1` |
+| [Python 3.9+](https://pypi.org/project/bard-session-sdk/0.1.1/) | `python3 -m pip install bard-session-sdk==0.1.1` |
 
-[Direct SDK mode](direct.md#direct-integration) adds Python and TypeScript clients for applications without a local daemon. Upgrade the Server and HTTP Store first. Use SDK builds from the same checkout. Existing daemon clients continue to work.
+[npm 发布记录 · npm publication](https://github.com/jobop/bard/actions/runs/50031962000)
+
+[无 Daemon 直连](direct.md)支持 Python 和 TypeScript。先升级 Server 和 HTTP Store，再安装同版本 SDK。原有 Daemon 接入方式保持可用。v0.1.0 的安装包不含直连功能。
+
+[Direct SDK mode](direct.md#direct-integration) adds Python and TypeScript clients for applications without a local daemon. Upgrade the Server and HTTP Store first. Install the matching SDK version. Existing daemon clients continue to work.
 
 ## 选择版本 · Choosing a version
 
@@ -22,7 +29,7 @@ Run `bard version` and choose the corresponding GitHub release. Prefer the same 
 | --- | --- | --- |
 | Bard | [v0.1.0](https://github.com/jobop/bard/tree/v0.1.0) | Linux / macOS · amd64 / arm64 |
 | Python 3.9+ | [bard-session-sdk 0.1.0](https://pypi.org/project/bard-session-sdk/0.1.0/) | `python3 -m pip install bard-session-sdk==0.1.0` |
-| Node.js 22.13+ | [@jobop/bard-sdk 0.1.0 source](https://github.com/jobop/bard/tree/v0.1.0/sdk/typescript) | [从标签构建 · Build from tag](README.md#v010) · [npm 首发记录 · Publication](https://github.com/jobop/bard/actions/runs/50018609306) |
+| Node.js 22.13+ | [@jobop/bard-sdk 0.1.0 source](https://github.com/jobop/bard/tree/v0.1.0/sdk/typescript) | [从标签构建 · Build from tag](https://github.com/jobop/bard/blob/v0.1.1/sdk/README.md#v010) · [npm 首发记录 · Publication](https://github.com/jobop/bard/actions/runs/50018609306) |
 
 首个随 Bard 标签管理的 SDK 版本。Python 和 TypeScript 共用本地 Daemon。两端均可派工、记录回执、发布快照或追加事件、发现上游并下载证据。新增的业务数据源可按页读取或订阅变更。跨实例接管时，先停止旧写入者并保留原派工句柄。
 

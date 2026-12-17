@@ -60,14 +60,14 @@ Set `loadUpstream` and `publishSessions` in the [daemon configuration](docs/refe
 
 ### Integrate an application
 
-**Cannot deploy a local daemon?** Use [direct SDK mode](sdk/direct.md#direct-integration) to connect your application to a Server and HTTP Session Store. This feature is on main after v0.1.0.
+**Cannot deploy a local daemon?** Use [direct SDK mode](sdk/direct.md#direct-integration) to connect your application to a Server and HTTP Session Store. Direct mode is available from v0.1.1.
 
-For v0.1.0 or daemon-managed credentials and native sources, start `bard daemon --no-install` in one terminal and run an example in another. The examples use the local daemon and require no model key.
+For daemon-managed credentials and native sources, start `bard daemon --no-install` in one terminal and run an example in another. The examples use the local daemon and require no model key.
 
 | Runtime | Installation and example |
 | --- | --- |
-| Python 3.9+ | `python3 -m pip install bard-session-sdk==0.1.0` · [Python handoff](sdk/python/README.md) |
-| TypeScript / Node.js 22.13+ | [Install from v0.1.0](sdk/README.md#v010) · [TypeScript handoff](sdk/typescript/README.md) |
+| Python 3.9+ | `python3 -m pip install bard-session-sdk==0.1.1` · [Python handoff](sdk/python/README.md) |
+| TypeScript / Node.js 22.13+ | `npm install --save-exact @jobop/bard-sdk@0.1.1` · [TypeScript handoff](sdk/typescript/README.md) |
 
 Both examples retrieve an upstream retry rule. For other releases, see [SDK versions](sdk/CHANGELOG.md).
 

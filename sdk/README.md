@@ -2,35 +2,31 @@
 
 [English](#application-integration) · [版本与升级 · SDK versions](CHANGELOG.md) · [配置参考](../docs/reference.zh-CN.md) · [跨语言用例](../samples/sdk/team.py)
 
-**不能部署本机 Daemon 时，可以用 [Python 或 TypeScript 直连](direct.md)。** 业务服务向 Server 登记调用和快照引用，直接访问 HTTP Session Store。平台提供 Server 和 Store，应用侧无需安装 Bard 可执行文件。直连需要使用主干版本。
+**不能部署本机 Daemon 时，可以用 [Python 或 TypeScript 直连](direct.md)。** 业务服务向 Server 登记调用和快照引用，直接访问 HTTP Session Store。平台提供 Server 和 Store，应用侧无需安装 Bard 可执行文件。从 v0.1.1 起支持直连。
 
 已有 Daemon 的应用继续用默认接入方式。Daemon 管理发布身份、存储凭证、本机来源和目录缓存。两种模式可以在同一次协作中混用。
 
-## v0.1.0
+## v0.1.1
 
-下面用 [Bard v0.1.0](https://github.com/jobop/bard/releases/tag/v0.1.0) 演示。把同一版本的 `bard` 放入 PATH，在项目目录启动 Daemon，保持终端运行。另开终端进入同一目录，按语言任选一种安装。
+下面用 [Bard v0.1.1](https://github.com/jobop/bard/releases/tag/v0.1.1) 演示。把同一版本的 `bard` 放入 PATH，在项目目录启动 Daemon，保持终端运行。另开终端进入同一目录，按语言任选一种安装。
 
-Use [Bard v0.1.0](https://github.com/jobop/bard/releases/tag/v0.1.0) for this example. Put `bard` on PATH and start the daemon. In another terminal in the same directory, choose one SDK below.
+Use [Bard v0.1.1](https://github.com/jobop/bard/releases/tag/v0.1.1) for this example. Put `bard` on PATH and start the daemon. In another terminal in the same directory, choose one SDK below.
 
 ```sh
 bard version
 bard daemon --no-install
 ```
 
-**Python 3.9+** · [PyPI](https://pypi.org/project/bard-session-sdk/0.1.0/) · [运行示例 · Run the example](python/README.md)
+**Python 3.9+** · [PyPI](https://pypi.org/project/bard-session-sdk/0.1.1/) · [运行示例 · Run the example](python/README.md)
 
 ```sh
-python3 -m pip install bard-session-sdk==0.1.0
+python3 -m pip install bard-session-sdk==0.1.1
 ```
 
-**TypeScript / Node.js 22.13+** · [运行示例 · Run the example](typescript/README.md)
-
-npm 首发遇到权限错误。下面直接用固定标签构建已测试的包。The initial npm publish was rejected. Build from the pinned Git tag to run the example without waiting for the registry.
+**TypeScript / Node.js 22.13+** · [npm](https://www.npmjs.com/package/@jobop/bard-sdk/v/0.1.1) · [运行示例 · Run the example](typescript/README.md)
 
 ```sh
-git clone --depth 1 --branch v0.1.0 https://github.com/jobop/bard.git bard-v0.1.0
-(cd bard-v0.1.0/sdk/typescript && npm pack)
-npm install ./bard-v0.1.0/sdk/typescript/jobop-bard-sdk-0.1.0.tgz
+npm install --save-exact @jobop/bard-sdk@0.1.1
 ```
 
 两个示例都用一个进程模拟派工和接收，依次执行 `open → publish → dispatch → open → upstream → fetch`。接收方只读取发现的上游记录，输出 `False` 或 `false`，表示 HTTP 503 不重试。跨服务时由业务传递 headers，调用方收到实际结果后才调用 `receive`。
@@ -163,7 +159,9 @@ SDK 每次只传一条 JSON 事件。直连模式由 Store 处理追加，默认
 
 当 npm 上还没有 `@jobop/bard-sdk` 时，首发使用仓库密钥 `NPM_TOKEN`，不限版本。请在 npmjs.com 用有权创建该包的账号生成短期细粒度令牌，将 Packages and scopes 设为 Read and write，授权 `@jobop` 并勾选 Bypass 2FA。首发后在 npm 包设置中配置可信发布，再撤销令牌并删除密钥。后续 npm 和 PyPI 均使用 GitHub Actions 可信发布，设置仓库 `jobop/bard`、工作流 `sdk.yml`，环境名留空。npm 需允许直接执行 `npm publish`。已存在的版本会跳过，可信发布失败不会自动改用令牌。
 
-**补发旧标签的 npm 包**。如果原标签的工作流需要修复，在 `main` 运行新版 SDK 工作流，填写 `publish=npm` 和原 SDK 标签推送的运行 ID，例如下方的 `v0.1.1`。工作流核对仓库、标签提交和打包作业结果，复用仍在保留期内的安装包，不重打标签，不发布 PyPI。补发时不为旧产物生成指向 `main` 的构建证明。
+npm 接受上传后，流水线会从公开仓库下载指定版本，用独立的空缓存与已验证的安装包逐字节比较。如果只看到 `0.0.0-stage` 占位版本，流水线会等待约五分钟。超时请先检查公开版本和账号的 Staged Packages，避免重复上传。
+
+**补发旧标签的 npm 包**。如果原标签的工作流需要修复，在 `main` 运行新版 SDK 工作流，填写 `publish=npm` 和原 SDK 标签推送的运行 ID，例如下方的 `v0.1.1`。工作流核对仓库、标签提交和打包作业结果，复用仍在保留期内的安装包，不重打标签，不发布 PyPI。已发布的 npm 版本只验证公开下载，不重复上传。补发时不为旧产物生成指向 `main` 的构建证明。
 
 ```sh
 gh workflow run sdk.yml -R jobop/bard --ref main -f publish=npm -f npm_run=50029769818
@@ -182,7 +180,7 @@ gh workflow run sdk.yml -R jobop/bard --ref main -f publish=npm -f npm_run=50029
 
 ## Application integration
 
-For services without a local daemon use [direct HTTP integration](direct.md#direct-integration) on main. In the default mode the Python and TypeScript bindings call the local daemon through `bard sdk` over a private socket. See [installation](#v010), [Python](python/README.md), [TypeScript](typescript/README.md) and [version history](CHANGELOG.md). Configure the daemon with a stable publisher, namespace, readers and storage. The application supplies a session alias and a monotonically increasing revision. A publication succeeds after the Store confirms the digest and the directory acknowledges the reference. Preserve the source on failure. A lower revision or any change to the bytes, readers or metadata at the same SDK revision is rejected. If registration fails after storage succeeds, another daemon sharing the publisher can retry the exact input and receive the original deadline while the stored snapshot remains valid. Use a shared source sequence across replicas.
+For services without a local daemon use [direct HTTP integration](direct.md#direct-integration) from v0.1.1. In the default mode the Python and TypeScript bindings call the local daemon through `bard sdk` over a private socket. See [installation](#v011), [Python](python/README.md), [TypeScript](typescript/README.md) and [version history](CHANGELOG.md). Configure the daemon with a stable publisher, namespace, readers and storage. The application supplies a session alias and a monotonically increasing revision. A publication succeeds after the Store confirms the digest and the directory acknowledges the reference. Preserve the source on failure. A lower revision or any change to the bytes, readers or metadata at the same SDK revision is rejected. If registration fails after storage succeeds, another daemon sharing the publisher can retry the exact input and receive the original deadline while the stored snapshot remains valid. Use a shared source sequence across replicas.
 
 When a new invocation relies on an older session, publish a higher revision before dispatch and wait for confirmation, even if the bytes are unchanged. Retrying the same revision, reading and reconnecting preserve the existing deadline. A new publication cannot reactivate an expired invocation.
 
@@ -216,4 +214,6 @@ Tag `v1.2.3` publishes both SDKs as `1.2.3`. Tag `v1.2.4-rc.1` publishes npm `1.
 
 If `@jobop/bard-sdk` does not yet exist on npm, the workflow uses the repository secret `NPM_TOKEN` for the first publication at any version. On npmjs.com create a short-lived granular token with permission to create the package under `@jobop`, read and write access to that scope and Bypass 2FA enabled. After the first publication configure trusted publishing on the package, then revoke the token and delete the secret. Use GitHub Actions trusted publishing for both registries with `jobop/bard`, workflow `sdk.yml`, no environment and direct `npm publish` permission on npm. Published versions are skipped. A trusted publishing failure never falls back to the token.
 
-To retry a tag whose workflow needs a fix, run SDK on `main` with `publish=npm` and `npm_run` set to the original SDK tag push run ID. See the [v0.1.1 command](#sdk-安装包). The workflow checks the repository, tag commit and verification job before reusing the unexpired package. It leaves the tag and PyPI unchanged and omits provenance that would identify the retry on `main` as the build.
+After uploading, the workflow uses an empty cache to download the exact public npm version and compares its bytes with the verified package. If only the `0.0.0-stage` placeholder is visible, it waits about five minutes. On timeout check the public version and your Staged Packages before retrying.
+
+To retry a tag whose workflow needs a fix, run SDK on `main` with `publish=npm` and `npm_run` set to the original SDK tag push run ID. See the [v0.1.1 command](#sdk-安装包). The workflow checks the repository, tag commit and verification job before reusing the unexpired package. If the version is already public, the retry verifies the download without uploading again. It leaves the tag and PyPI unchanged and omits provenance that would identify the retry on `main` as the build.

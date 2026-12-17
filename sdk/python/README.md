@@ -2,7 +2,7 @@
 
 Use Python 3.9+ and the [Bard executable](https://github.com/jobop/bard/releases) for the same version. Put `bard` on PATH. By default the SDK calls the local daemon, which manages storage credentials and session discovery.
 
-If you cannot run a local daemon, use [direct SDK integration](https://github.com/jobop/bard/blob/main/sdk/direct.md#direct-integration) with a matching Server and HTTP Session Store. This option is available on main after v0.1.0 and requires no executable on the application host.
+If you cannot run a local daemon, use [direct SDK integration](https://github.com/jobop/bard/blob/main/sdk/direct.md#direct-integration) with a matching Server and HTTP Session Store. This option is available from v0.1.1 and requires no executable on the application host.
 
 ## Run a handoff with the local daemon
 
