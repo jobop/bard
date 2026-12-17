@@ -28,15 +28,3 @@ var (
 func Handler(namespace string, backend SessionStore) http.Handler {
 	return archive.Service{Namespace: namespace, Store: backend}
 }
-
-// ReadRequest is derived from the verified peer and the stored metadata.
-type ReadRequest = archive.ReadRequest
-type Authorizer = archive.Authorizer
-
-// AuthorizedHandler applies an additional application check after the reader ACL.
-func AuthorizedHandler(namespace string, backend SessionStore, allow Authorizer) http.Handler {
-	if allow == nil {
-		panic("nil read authorizer")
-	}
-	return archive.Service{Namespace: namespace, Store: backend, Authorize: allow}
-}

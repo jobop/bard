@@ -347,18 +347,10 @@ Server 的 `archives` 填 `{"demo":"store.internal:7401"}`，在 `nodes` 中把 
 
 - **Bearer、API Key 和 Basic 均走 HTTPS**。Daemon 默认校验系统信任链和 endpoint 主机名。私有 CA 放在 `storage.auth.ca`。自带 Store 顶层提供 `cert` 和 `key`。Daemon 不发送注册用的客户端证书。三种方式分别发送 `Authorization: Bearer <token>`、自定义请求头（默认 `X-API-Key`）、`Authorization: Basic <base64(username:password)>`。API Key 不能占用 Bard 身份、元数据或 HTTP 控制头。
 - 进程启动时从环境变量读取凭证。两端变量名可不同，值须匹配。每份凭证只能绑定一个发布身份。轮换时可先为同一身份增加新凭证，重启 Store，再更新 Daemon 并重启，最后删除旧凭证并重启 Store。不要把密钥放入 URL、会话或元数据。
-- 自建服务从已验证的凭证确定发布身份和命名空间。凭证缺失、错误或重复返回 401。只能向自己名下的 Session 写入，读取受所有者和 `readers` 限制，越权返回 403。伪造 `Bard-Node` 不能更改身份。可叠加下文的 `readPolicyURL`。Server 使用 `none` 时目录身份仍不可信，Store 会独立复核正文权限。
+- 自建服务从已验证的凭证确定发布身份和命名空间。凭证缺失、错误或重复返回 401。只能向自己名下的 Session 写入，读取受所有者和 `readers` 限制，越权返回 403。伪造 `Bard-Node` 不能更改身份。Server 使用 `none` 时目录身份仍不可信，Store 会独立复核正文权限。
 - mTLS 方式沿用 `archive.NAMESPACE.bard` 和 `PUBLISHER.NAMESPACE.bard`。Store 顶层需要 `cert`、`key`、`ca`。Daemon 可以在 `storage.auth` 单独提供整套证书，也可省略三项复用已有 mTLS 证书。`none` 使用明文 HTTP，只适用于隔离测试，不能设置 Store 读者名单。
 - Server 的 `archives` 始终填写 `host:port`。显式配置 `storage.auth` 时，Daemon 的 `endpoint` 也可以使用与认证匹配的 URL，HTTPS 默认 443，HTTP 默认 80。不支持路径前缀、查询参数、用户信息和重定向。
 - 上传、追加时读取已有事件、下载、缓存复核和 `finalize` 确认都使用相同凭证。自建服务还需实现下文的[读写协议](02-transfer.md#http-服务)。[端到端用例](../scripts/store-auth-test.py)覆盖全部五种方式。
-
-### 按业务策略授权读取
-
-在 `bard store` 的配置中加入 `"readPolicyURL": "https://policy.example.org/bard/read"`。生产环境应启用 mTLS 或上述 HTTPS 凭证以验证读者身份。只允许 HTTPS 或回环 IP 的 HTTP 地址，URL 不可含凭据、查询参数或片段。
-
-通过命名空间、读者列表和到期检查后，Store 每次 GET 都向策略端 POST JSON，包括可能返回 304 的请求。字段为 `namespace`、`reader`、`session`、`version`、`revision` 和可选的 `metadata`。读者是 Daemon 发布身份，用户级鉴权需要业务侧提供可信映射。发布方提供的元数据不应单独作为身份凭证。策略服务还需允许发布方回读自己的事件前缀，才能继续追加。
-
-只有 204 放行。401 或 403 拒绝。其他响应、重定向和超过 2 秒未响应均视为策略不可用，Store 返回 503。策略不能扩大读者列表，也不能撤回已交付的文件。此配置只作用于 HTTP Store。直连 S3 依靠存储权限与读者列表。需要集中执行策略时可使用以 S3 为后端的 HTTP Store。
 
 ### 使用兼容 HTTP 服务
 

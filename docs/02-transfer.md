@@ -52,7 +52,7 @@ Daemon 核对摘要、修订号和时间后才登记[目录引用](01-topology.m
 
 ### 追加事件时读取前缀
 
-发布方从第二条事件起，通过不带 `version` 的 GET 获取自己的最新 `session-json` 快照。兼容服务应在所有者的 200 响应中同时提供带引号的 SHA-256 `ETag` 和十进制正整数 `Bard-Event-Revision`，两者与正文来自同一份记录。需要先执行原有读权限、过期检查和可选的[动态授权](reference.zh-CN.md#按业务策略授权读取)。Go 后端可以使用 [store.AuthorizedHandler](../sdk/store/store.go)。
+发布方从第二条事件起，通过不带 `version` 的 GET 获取自己的最新 `session-json` 快照。兼容服务应在所有者的 200 响应中同时提供带引号的 SHA-256 `ETag` 和十进制正整数 `Bard-Event-Revision`，两者与正文来自同一份记录。读取前校验身份、命名空间、读者名单和有效期。Go 后端可以使用 [store.Handler](../sdk/store/store.go)。
 
 Daemon 校验字节数、摘要、事件数和 Harness。`{"schema":"bard.events.v1","harness":"x-orders","events":[{"type":"created"}]}` 对应序号 1。追加使用同一个 PUT 协议，目标端必须原子比较修订号，防止多个发布副本静默覆盖彼此的结果。
 

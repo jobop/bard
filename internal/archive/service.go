@@ -13,7 +13,6 @@ import (
 
 type Service struct {
 	Verify    identity.StoreVerifier
-	Authorize Authorizer
 	Auth      api.Auth
 	Namespace string
 	Store     Store
@@ -84,18 +83,6 @@ func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			writeFailure(w, err)
 			return
-		}
-		if s.Authorize != nil {
-			query := ReadRequest{Namespace: t, Reader: n, Session: id, Version: doc.Meta.Version, Revision: doc.Meta.Revision, Metadata: doc.Meta.Metadata}
-			allowed, err := s.Authorize(r.Context(), query)
-			if err != nil {
-				http.Error(w, "read policy unavailable", 503)
-				return
-			}
-			if !allowed {
-				http.Error(w, "access denied", 403)
-				return
-			}
 		}
 		if owner && doc.Meta.Format == "session-json" {
 			w.Header().Set("Bard-Event-Revision", strconv.FormatInt(doc.Meta.Revision, 10))

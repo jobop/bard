@@ -342,18 +342,10 @@ Run `bard store store.json` with a server certificate valid for `store.internal`
 
 - **Bearer, API key and Basic require HTTPS.** The daemon verifies the endpoint hostname and uses system roots or a private `storage.auth.ca`. Give the Store top-level `cert` and `key`. Registry client certificates stay on the control connection. Expect `Authorization: Bearer <token>`, a custom header (default `X-API-Key`) or `Authorization: Basic <base64(username:password)>`. Reserve Bard metadata, identity and HTTP control headers.
 - Both processes load credentials from their environments at startup. Variable names may differ. Bind each credential to one publisher. To rotate, add a second credential for that publisher, restart the Store, update and restart the daemon, then remove the old credential and restart the Store. Keep secrets out of URLs, session files and metadata.
-- Derive publisher and namespace from authenticated credentials. Return 401 for missing, incorrect or duplicate credentials. Enforce owner-only writes and owner or reader access on GET. Return 403 for insufficient permissions. Ignore caller-supplied `Bard-Node` for authenticated identity. The optional `readPolicyURL` further restricts reads. With an anonymous registry, directory identities remain untrusted even when the Store enforces its own ACL.
+- Derive publisher and namespace from authenticated credentials. Return 401 for missing, incorrect or duplicate credentials. Enforce owner-only writes and owner or reader access on GET. Return 403 for insufficient permissions. Ignore caller-supplied `Bard-Node` for authenticated identity. With an anonymous registry, directory identities remain untrusted even when the Store enforces its own ACL.
 - For mTLS use `archive.NAMESPACE.bard` and `PUBLISHER.NAMESPACE.bard` identities. Set top-level `cert`, `key` and `ca` on the Store. The daemon can provide all three separately under `storage.auth` or reuse existing registry mTLS certificates. `none` uses cleartext HTTP for isolated tests only and cannot enforce reader lists.
 - Server `archives` always uses `host:port`. With explicit `storage.auth`, daemon `endpoint` also accepts a matching URL, defaulting to 443 for HTTPS or 80 for HTTP. Paths, query strings, embedded credentials and redirects are unsupported.
 - Uploads, append prefix reads, downloads, cache checks and `finalize` confirmations use the same credentials. See the [HTTP protocol](02-transfer.md#http-服务) and [end-to-end matrix](../scripts/store-auth-test.py).
-
-### Business read policy
-
-Set `"readPolicyURL": "https://policy.example.org/bard/read"` on `bard store`. Authenticate readers with mTLS or HTTPS credentials. The endpoint requires HTTPS or loopback IP HTTP without credentials, query or fragment.
-
-After namespace, ACL and expiry checks, the Store POSTs JSON on every GET, including conditional reads. Fields are `namespace`, `reader`, `session`, `version`, `revision` and optional `metadata`. The reader identifies a daemon principal. Use a trusted mapping for user-level rules. Publisher metadata alone cannot establish identity. An app using append also needs permission to read its own prefix.
-
-Only 204 allows a read. 401 and 403 deny access. Other responses, redirects and a two-second timeout cause a 503. The policy cannot expand the ACL or retract delivered copies. Direct S3 uses storage permissions and reader lists. Route reads through an S3-backed HTTP Store to enforce this callback.
 
 ### Compatible HTTP service
 

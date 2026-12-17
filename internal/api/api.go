@@ -99,8 +99,7 @@ const DefaultNamespace = "default"
 const DefaultRetention int64 = 3 * 24 * 60 * 60
 
 type Config struct {
-	ReadPolicyURL string   `json:"readPolicyURL,omitempty"`
-	SDKReaders    []string `json:"sdkReaders,omitempty"`
+	SDKReaders []string `json:"sdkReaders,omitempty"`
 
 	LoadUpstream      *bool `json:"loadUpstream,omitempty"`
 	PublishSessions   *bool `json:"publishSessions,omitempty"`

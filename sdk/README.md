@@ -6,7 +6,7 @@
 
 ## 在本机运行
 
-从仓库根目录执行以下命令，需要 Go、Python 3.9+ 和 Node.js 22.13+。测试启动独立的 Server、文件型 Store、策略服务和多个 Daemon，用 Python 派工、TypeScript 发布、另一个实例重试。它不请求模型。
+从仓库根目录执行以下命令，需要 Go、Python 3.9+ 和 Node.js 22.13+。测试启动独立的 Server、文件型 Store 和多个 Daemon，用 Python 派工、TypeScript 发布、另一个实例重试。它不请求模型。
 
 ```sh
 go build -o bard ./cmd/bard

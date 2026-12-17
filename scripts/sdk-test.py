@@ -10,7 +10,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'samples/sdk'))
 from team import Bard, run, wait
-from distributed import exercise, policy_service
+from distributed import exercise
 import time
 
 
@@ -36,9 +36,8 @@ with tempfile.TemporaryDirectory(prefix='bard-sdk-') as tmp, ExitStack() as stac
         stack.callback(stop, child)
         return child
 
-    policy, url = stack.enter_context(policy_service())
     store_config = base / "store.json"
-    store_config.write_text(json.dumps(dict(listen=store, auth={"mode": "none"}, readPolicyURL=url,
+    store_config.write_text(json.dumps(dict(listen=store, auth={"mode": "none"},
                                              storage=dict(type="file", path="store"))))
     start("store", store_config)
     config = base / 'registry.json'
@@ -68,7 +67,7 @@ with tempfile.TemporaryDirectory(prefix='bard-sdk-') as tmp, ExitStack() as stac
     replica, _ = launch('replica', 'team')
     run(binary, caller, worker, replica, lambda: stop(proc))
 
-    exercise(binary, caller, replica, launch, stop, base, policy)
+    exercise(binary, caller, replica, launch, stop, base)
 
     if os.environ.get("BARD_TEST_KAFKA"):
         from transports import exercise_transports

@@ -179,7 +179,7 @@ python3 -B scripts/store-auth-test.py ./bard
 
 ### SDK 传输和打包
 
-普通 `python3 -B scripts/sdk-test.py ./bard` 覆盖 Python 到 TypeScript 的 HTTP 派工、重复投递、异地接续追加、策略撤权和进程退出后回读。若需验证真实消息传输，准备一个仅用于测试的本机 Kafka Broker，再在独立 Python 环境执行以下命令。
+普通 `python3 -B scripts/sdk-test.py ./bard` 覆盖 Python 到 TypeScript 的 HTTP 派工、重复投递、跨实例追加、缓存复核和进程退出后回读。若需验证真实消息传输，准备一个仅用于测试的本机 Kafka Broker，再在独立 Python 环境执行以下命令。
 
 ```sh
 python3 -m pip install grpcio==1.76.0 kafka-python==2.2.15 setuptools wheel
