@@ -252,13 +252,16 @@ alice_rpc(){
 }
 register_offline(){
  local value
- value=$(jq -nc --argjson count "$2" --argjson stamp "$3" '{stamp:$stamp,sessions:{"alice/offline":{harness:"pi",provider:"pi",version:("f"*64),count:$count}}}')
+ value=$(jq -nc --argjson count "$2" --argjson stamp "$3" '{stamp:$stamp,sessions:{"alice/offline":{harness:"pi",provider:"pi",version:("f"*64),count:$count,started_at:($stamp/1000000|floor)}}}')
  alice_rpc "$1" register "$value"
  graph "$1" ".degraded and .sessions[\"alice/offline\"].count==$2"
 }
 stamp=$(date +%s%6N)
 register_offline 18400 1 "$stamp"
 register_offline 18404 2 "$((stamp+1))"
+# Replay identical session metadata across a wall-clock second. Omitting
+# started_at would ask the registry to assign a fresh start on each request.
+sleep 1
 register_offline 18400 1 "$stamp"
 kill -KILL "$two"; wait "$two" || true
 ../bard server two.json >offline-restart.log 2>&1 & two=$!

@@ -50,6 +50,8 @@ BARD_LARGE_DIRECTORY=1 go test ./internal/daemon -run '^TestLargeDirectorySync$'
 
 ### 增量注册
 
+手工构造带会话描述的注册报告时，重试同一 `stamp` 应保留原有的 `started_at`（Unix 秒）。省略该字段时，Server 会使用收件时间，跨秒重试可能因同一版本的内容不一致返回 409。
+
 首次注册使用完整报告。后续请求可携带上一份已确认的 `base`、新 `stamp` 和重建后完整报告的 `digest`。会话按 ID 更新或删除（`upsert`、`remove`），事件按原数组下标升序移除再追加（`drop`、`append`）。摘要覆盖发布端数据，排除 Server 写入的过期时间。Server 在提交时再次检查基线，旧补丁不能覆盖新状态。
 
 补丁超过 1 MiB、基线失效或响应丢失后双方进度不同，Daemon 可重新提交完整报告。拒绝授权和一般校验失败不会触发降级。增量只优化注册传输，副本持久化仍以节点为单位。与 Session 正文的按哈希获取、消费端目录同步分别处理。
