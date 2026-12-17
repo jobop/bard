@@ -1,24 +1,47 @@
 # 接入 Bard
 
-[English](#application-integration) · [配置参考](../docs/reference.zh-CN.md) · [跨语言用例](../samples/sdk/team.py)
+[English](#application-integration) · [版本与升级 · SDK versions](CHANGELOG.md) · [配置参考](../docs/reference.zh-CN.md) · [跨语言用例](../samples/sdk/team.py)
 
 应用向本机 Daemon 提交生命周期事件和 JSON 快照。Daemon 统一校验发布开关、身份、元数据、大小和到期策略，向 Session Store 写入正文，核对摘要后向 Server 登记引用。读取也经过 Daemon。SDK 无需 Server 地址、对象存储密钥或单独的写入实现。
 
-## 在本机运行
+## v0.1.0
 
-从仓库根目录执行以下命令，需要 Go、Python 3.9+ 和 Node.js 22.13+。测试启动独立的 Server、文件型 Store 和多个 Daemon，用 Python 派工、TypeScript 发布、另一个实例重试。它不请求模型。
+下面用 [Bard v0.1.0](https://github.com/jobop/bard/releases/tag/v0.1.0) 演示。把同一版本的 `bard` 放入 PATH，在项目目录启动 Daemon，保持终端运行。另开终端进入同一目录，按语言任选一种安装。
+
+Use [Bard v0.1.0](https://github.com/jobop/bard/releases/tag/v0.1.0) for this example. Put `bard` on PATH and start the daemon. In another terminal in the same directory, choose one SDK below.
+
+```sh
+bard version
+bard daemon --no-install
+```
+
+**Python 3.9+** · [PyPI](https://pypi.org/project/bard-session-sdk/0.1.0/) · [运行示例 · Run the example](python/README.md)
+
+```sh
+python3 -m pip install bard-session-sdk==0.1.0
+```
+
+**TypeScript / Node.js 22.13+** · [运行示例 · Run the example](typescript/README.md)
+
+npm 首发遇到权限错误。下面直接用固定标签构建已测试的包。The initial npm publish was rejected. Build from the pinned Git tag to run the example without waiting for the registry.
+
+```sh
+git clone --depth 1 --branch v0.1.0 https://github.com/jobop/bard.git bard-v0.1.0
+(cd bard-v0.1.0/sdk/typescript && npm pack)
+npm install ./bard-v0.1.0/sdk/typescript/jobop-bard-sdk-0.1.0.tgz
+```
+
+两个示例都用一个进程模拟派工和接收，依次执行 `open → publish → dispatch → open → upstream → fetch`。接收方只读取发现的上游记录，输出 `False` 或 `false`，表示 HTTP 503 不重试。跨服务时由业务传递 headers，调用方收到实际结果后才调用 `receive`。
+
+Both examples use two roles in one process. The reader discovers the source, fetches its snapshot and prints `False` or `false` for the HTTP 503 retry rule. In production, forward the headers with the request and call `receive` when the result arrives.
+
+## 跨语言集成验证
+
+在仓库根目录运行以下命令，需要 Go、Python 3.9+ 和 Node.js 22.13+。测试启动独立的 Server、文件型 Store 和多个 Daemon，用 Python 派工、TypeScript 发布、另一个实例重试。它不请求模型。
 
 ```sh
 go build -o bard ./cmd/bard
 python3 -B scripts/sdk-test.py ./bard
-```
-
-按[快速开始](../README.zh-CN.md)启动自己的 Daemon，把同一版本的 `bard` 放进 PATH。应用和 Daemon 使用同一个本地 socket。可以从源码安装两种绑定，选择需要的一种。
-
-```sh
-python3 -m pip install ./sdk/python
-(cd sdk/typescript && npm pack)
-npm install ./sdk/typescript/jobop-bard-sdk-0.1.0.tgz
 ```
 
 ### Python 调用方
@@ -125,6 +148,8 @@ SDK 每次只传一条 JSON 事件。Daemon 从 Store 读取已有事件，生�
 
 ## SDK 安装包
 
+新版本会在 [GitHub Releases](https://github.com/jobop/bard/releases) 中列出安装命令、对应标签的文档和发布作业。SDK 接口变化、兼容性与迁移步骤记录在[版本与升级](CHANGELOG.md)。
+
 推送新的 `vX.Y.Z` 标签时，[SDK 流水线](../.github/workflows/sdk.yml)会测试、打包、试装两个 SDK，分别检查 npm 和 PyPI，仅发布缺少的版本。普通分支推送只验证和打包。版本号写入临时构建目录，源文件中的开发版本不随发布修改。
 
 | Git tag | npm | PyPI |
@@ -149,7 +174,7 @@ SDK 每次只传一条 JSON 事件。Daemon 从 Store 读取已有事件，生�
 
 ## Application integration
 
-The Python and TypeScript bindings call the local daemon through `bard sdk` over a private socket. Install from the checkout using the commands above. Configure the daemon with a stable publisher, namespace, readers and storage. The application supplies a session alias and a monotonically increasing revision. A publication succeeds after the Store confirms the digest and the directory acknowledges the reference. Preserve the source on failure. A lower revision or any change to the bytes, readers or metadata at the same SDK revision is rejected. If registration fails after storage succeeds, another daemon sharing the publisher can retry the exact input and receive the original deadline while the stored snapshot remains valid. Use a shared source sequence across replicas.
+The Python and TypeScript bindings call the local daemon through `bard sdk` over a private socket. See [installation](#v010), [Python](python/README.md), [TypeScript](typescript/README.md) and [version history](CHANGELOG.md). Configure the daemon with a stable publisher, namespace, readers and storage. The application supplies a session alias and a monotonically increasing revision. A publication succeeds after the Store confirms the digest and the directory acknowledges the reference. Preserve the source on failure. A lower revision or any change to the bytes, readers or metadata at the same SDK revision is rejected. If registration fails after storage succeeds, another daemon sharing the publisher can retry the exact input and receive the original deadline while the stored snapshot remains valid. Use a shared source sequence across replicas.
 
 When a new invocation relies on an older session, publish a higher revision before dispatch and wait for confirmation, even if the bytes are unchanged. Retrying the same revision, reading and reconnecting preserve the existing deadline. A new publication cannot reactivate an expired invocation.
 
@@ -172,6 +197,10 @@ Use `httpHeaders(job)`, `grpcMetadata(job)` or `kafkaHeaders(job)` in TypeScript
 Keep the dispatch object and correlate the result using the full dispatch traceparent or a business key. A trace can have multiple outstanding jobs. The caller daemon must retain or restore the dispatch history. See [gRPC with a Kafka reply](../samples/sdk/transports.py). Redelivery with the same carrier, publisher, harness and alias reuses the activation ID. Use a new dispatch for each branch or intentional retry. Applications handle business idempotency and broker acknowledgements.
 
 Use `append(alias, sequence, event)` with consecutive numbers starting at one, shared across replicas. Only an identical retry of the latest event is idempotent. Keep snapshot and append aliases separate. The daemon reads the Store prefix and republishes the complete `bard.events.v1` JSON snapshot, subject to the full upload limit (default 1 MiB). Keep long logs in your business store. Recover missing prefixes from your source.
+
+### Publishing and upgrades
+
+New [GitHub Releases](https://github.com/jobop/bard/releases) include pinned install commands, documentation for the tag and a link to the registry jobs. See [SDK versions](CHANGELOG.md) for API changes and migration notes.
 
 The [SDK workflow](../.github/workflows/sdk.yml) builds, tests and installs both packages on a new version tag. It publishes only versions missing from each registry. Branch pushes never publish. The build updates temporary copies of the manifests. For a local check, run `bash scripts/sdk-pack.sh dist v1.2.3` with npm, pip, setuptools, wheel and an empty output directory.
 

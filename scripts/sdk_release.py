@@ -22,6 +22,25 @@ def versions(tag):
     return tag[1:], python, "next" if kind else "latest"
 
 
+def release_notes(tag):
+    """Show the exact package targets even if a registry is still publishing."""
+    if not TAG.fullmatch(tag):
+        return "This Bard tag has no corresponding SDK version."
+    npm, python, _ = versions(tag)
+    repo = "https://github.com/jobop/bard"
+    return f"""## SDKs
+
+[Integration guide]({repo}/tree/{tag}/sdk) · [Examples]({repo}/tree/{tag}/samples/sdk) · [Publication status]({repo}/actions/workflows/sdk.yml?query=branch%3A{tag})
+
+Use the matching Bard executable and start `bard daemon --no-install`.
+Each registry publishes independently. Check availability before installing.
+
+| SDK | Registry | Pinned install |
+| --- | --- | --- |
+| Python | [PyPI {python}](https://pypi.org/project/bard-session-sdk/{python}/) | `python3 -m pip install bard-session-sdk=={python}` |
+| TypeScript | [npm {npm}](https://www.npmjs.com/package/@jobop/bard-sdk/v/{npm}) | `npm install --save-exact @jobop/bard-sdk@{npm}` |"""
+
+
 def stage(root, tag):
     npm, python, _ = versions(tag)
     package = root / "ts/package.json"
@@ -35,6 +54,16 @@ def stage(root, tag):
     data["version"] = npm
     package.write_text(json.dumps(data) + "\n")
     project.write_text(toml)
+    for path in (package, project, root / "ts/README.md", root / "py/README.md"):
+        text = path.read_text()
+        for kind in ("tree", "blob"):
+            prefix = f"https://github.com/jobop/bard/{kind}/"
+            text = text.replace(prefix + "main/", prefix + tag + "/")
+        if path.name == "README.md":
+            text = text.replace("jobop/bard/releases)", f"jobop/bard/releases/tag/{tag})")
+            text = text.replace("pip install bard-session-sdk\n", f"pip install bard-session-sdk=={python}\n")
+            text = text.replace("save-exact @jobop/bard-sdk\n", f"save-exact @jobop/bard-sdk@{npm}\n")
+        path.write_text(text)
 
 
 def missing(url):
@@ -68,9 +97,12 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--stage", type=Path)
     mode.add_argument("--publish", choices=("npm", "pypi", "both"))
+    mode.add_argument("--notes", action="store_true")
     args = parser.parse_args()
     if args.stage:
         stage(args.stage, args.tag)
+    elif args.notes:
+        print(release_notes(args.tag))
     else:
         outputs = plan(args.tag, args.publish)
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:

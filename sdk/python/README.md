@@ -1,15 +1,51 @@
-# Bard Session SDK
+# Bard Python SDK
 
-Python 3.9+ bindings for the local [Bard daemon](https://github.com/jobop/bard). Install the matching Bard executable and put it on PATH. Your application only needs the local socket. Configure the registry, Store and credentials on the daemon.
+Use Python 3.9+ and the [Bard executable](https://github.com/jobop/bard/releases) for the same version. Put `bard` on PATH. The SDK calls the local daemon, which manages storage credentials and session discovery.
 
-```python
-from bard_sdk import Bard, http_headers
+## Run a handoff
 
-client = Bard("x-worker", socket="/run/app/bard.sock")
-root = client.open("order")
-client.publish("order", 1, {"status": "ready"})
-job = client.dispatch("order", root)
-headers = http_headers(job)
+Install the [PyPI package](https://pypi.org/project/bard-session-sdk/) in a virtual environment. To reproduce a release, pin the version shown in its release notes.
+
+```sh
+python3 -m pip install bard-session-sdk
+bard daemon --no-install
 ```
 
-Forward the headers on the actual request. Keep the dispatch object to record the result once the caller receives it. See [SDK integration and examples](https://github.com/jobop/bard/blob/main/sdk/README.md) and [configuration](https://github.com/jobop/bard/blob/main/docs/reference.md).
+Keep the daemon running. In a second terminal in the same directory, use the same virtual environment. Save this as `handoff.py` and run `python3 handoff.py`.
+
+```python
+import json
+from pathlib import Path
+from time import sleep
+from uuid import uuid4
+from bard_sdk import Bard
+
+source = Bard("x-product")
+reader = Bard("x-review")
+key = uuid4().hex
+root = source.open(key)
+published = source.publish(key, 1, {"retry_503": False})
+job = source.dispatch(key, root)
+
+# In a distributed application, pass these headers with the actual request.
+active = reader.open("review-" + key, job["headers"])
+session = published["session"]
+for _ in range(50):
+    if session in (reader.upstream(active).get("sessions") or {}):
+        break
+    sleep(0.2)
+else:
+    raise TimeoutError("Upstream not visible")
+
+snapshot = reader.fetch(active, session)
+data = json.loads(Path(snapshot["path"]).read_bytes())
+print(data["retry_503"])
+reader.finish("review-" + key, active)
+# The synchronous call has returned its result to the caller.
+source.receive(key, job)
+source.finish(key, root)
+```
+
+The example prints `False`. Both roles run in one process to show how a dispatch carries context. In an asynchronous system, call `receive` only after the result arrives. The path returned by `fetch` is local to the reader.
+
+[SDK guide](https://github.com/jobop/bard/blob/main/sdk/README.md) · [Cross-language example](https://github.com/jobop/bard/blob/main/samples/sdk/team.py) · [Configuration](https://github.com/jobop/bard/blob/main/docs/reference.md)

@@ -1,29 +1,40 @@
 """Offline release checks for the SDK workflow."""
 import json
+import shutil
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from sdk_release import plan, stage, versions
+from sdk_release import plan, release_notes, stage, versions
 
 
 class ReleaseTests(unittest.TestCase):
     def test_staged_versions(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "ts").mkdir()
-            (root / "py").mkdir()
+            sdk = Path(__file__).resolve().parents[1] / "sdk"
+            for src, dest, manifest in (("python", "py", "pyproject.toml"), ("typescript", "ts", "package.json")):
+                (root / dest).mkdir()
+                for file in (manifest, "README.md"):
+                    shutil.copyfile(sdk / src / file, root / dest / file)
             package, project = root / "ts/package.json", root / "py/pyproject.toml"
-            package.write_text('{"name":"@jobop/bard-sdk","version":"0.0.0"}')
-            project.write_text('[project]\nname = "bard-session-sdk"\nversion = "0.0.0"\n')
             stage(root, "v1.2.3")
             self.assertEqual(json.loads(package.read_text())["version"], "1.2.3")
             self.assertIn('version = "1.2.3"', project.read_text())
-            stage(root, "v1.2.4-rc.1")
-            self.assertEqual(json.loads(package.read_text())["version"], "1.2.4-rc.1")
-            self.assertIn('version = "1.2.4rc1"', project.read_text())
+            for folder in ("ts", "py"):
+                self.assertIn("/blob/v1.2.3/sdk/", (root / folder / "README.md").read_text())
+            self.assertIn("@jobop/bard-sdk@1.2.3", (root / "ts/README.md").read_text())
+            self.assertIn("bard-session-sdk==1.2.3", (root / "py/README.md").read_text())
+
+    def test_release_notes(self):
+        notes = release_notes("v1.2.3-rc.1")
+        self.assertIn("bard-session-sdk==1.2.3rc1", notes)
+        self.assertIn("@jobop/bard-sdk@1.2.3-rc.1", notes)
+        self.assertIn("/tree/v1.2.3-rc.1/sdk", notes)
+        self.assertNotIn("/main/", notes)
+        self.assertNotIn("pip install", release_notes("v1.2.3-custom"))
 
     def test_channels(self):
         self.assertEqual(versions("v0.1.0"), ("0.1.0", "0.1.0", "latest"))

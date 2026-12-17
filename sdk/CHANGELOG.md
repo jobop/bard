@@ -1,0 +1,25 @@
+# SDK 版本与升级 · SDK versions and upgrades
+
+[接入指南 · Guide](README.md) · [发布历史 · Releases](https://github.com/jobop/bard/releases) · [发布记录 · Registry jobs](https://github.com/jobop/bard/actions/workflows/sdk.yml)
+
+## 选择版本 · Choosing a version
+
+1. 运行 `bard version`，在 GitHub Releases 找到对应标签。优先让 CLI、Daemon 和 SDK 使用同一版本。跨版本组合需要单独验证。
+2. 查看该版本的发布记录，分别确认目标包已上架。GitHub Release、PyPI 和 npm 各自有独立的发布结果。需要复现旧版时，使用该标签下的源码和文档。
+3. 在应用中锁定精确版本，保留依赖锁文件。升级时先用测试环境验证派工、实际回执、上游发现和读取，再切换业务流量。
+
+Run `bard version` and choose the corresponding GitHub release. Prefer the same release for the CLI, daemon and SDK. Check each registry separately. Pin dependencies and keep the lockfile. Test dispatch, receipts, upstream discovery and reads before upgrading. Cross-version combinations require separate testing.
+
+## [v0.1.0](https://github.com/jobop/bard/releases/tag/v0.1.0)
+
+| 组件 · Component | 版本 · Version | 说明 · Notes |
+| --- | --- | --- |
+| Bard | [v0.1.0](https://github.com/jobop/bard/tree/v0.1.0) | Linux / macOS · amd64 / arm64 |
+| Python 3.9+ | [bard-session-sdk 0.1.0](https://pypi.org/project/bard-session-sdk/0.1.0/) | `python3 -m pip install bard-session-sdk==0.1.0` |
+| Node.js 22.13+ | [@jobop/bard-sdk 0.1.0 source](https://github.com/jobop/bard/tree/v0.1.0/sdk/typescript) | [从标签构建 · Build from tag](README.md#v010) · [npm 首发记录 · Publication](https://github.com/jobop/bard/actions/runs/50018609306) |
+
+首个随 Bard 标签管理的 SDK 版本。Python 和 TypeScript 共用本地 Daemon。两端均可派工、记录回执、发布快照或追加事件、发现上游并下载证据。新增的业务数据源可按页读取或订阅变更。跨实例接管时，先停止旧写入者并保留原派工句柄。
+
+This release groups the Python and TypeScript SDKs under the Bard tag. Both use the local daemon for dispatch, receipts, snapshots, event ingestion, discovery and retrieval. Runtime sources support pagination and subscriptions. Fence the old writer and preserve the dispatch handle before takeover.
+
+[跨语言协作 · Cross-language](https://github.com/jobop/bard/blob/v0.1.0/samples/sdk/team.py) · [跨实例接管 · Takeover](https://github.com/jobop/bard/blob/v0.1.0/samples/sdk/takeover.py) · [HTTP / gRPC / Kafka](https://github.com/jobop/bard/tree/v0.1.0/samples/sdk)

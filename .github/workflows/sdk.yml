@@ -52,6 +52,7 @@ jobs:
           python3 -B scripts/sdk-release-test.py
       - name: Build and test packages with the release version
         env:
+          BARD_TEST_SDK_DOCS: '1'
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: bash scripts/sdk-pack.sh dist "$TAG"
       - id: plan

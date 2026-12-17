@@ -1,15 +1,47 @@
 # Bard TypeScript SDK
 
-ES modules for Node.js 22.13+. Install the matching [Bard executable](https://github.com/jobop/bard), add it to PATH and start a local daemon. Configure the registry, Store and credentials on the daemon.
+Use Node.js 22.13+ with ES modules and the [Bard executable](https://github.com/jobop/bard/releases) for the same version. Put `bard` on PATH. The SDK calls the local daemon, which manages storage credentials and session discovery.
 
-```ts
-import { Bard, httpHeaders } from '@jobop/bard-sdk'
+## Run a handoff
 
-const client = new Bard({ harness: 'x-worker', socket: '/run/app/bard.sock' })
-const root = await client.open('order')
-await client.publish('order', 1, { status: 'ready' })
-const job = await client.dispatch('order', root)
-const headers = httpHeaders(job)
+Install from [npm](https://www.npmjs.com/package/@jobop/bard-sdk) once your version is available. For a local package, use the [build instructions](https://github.com/jobop/bard/blob/main/sdk/README.md).
+
+```sh
+npm install --save-exact @jobop/bard-sdk
+bard daemon --no-install
 ```
 
-Send these headers with the actual request. Keep the dispatch object and call `client.receive('order', job)` only when the result arrives. See [integration and examples](https://github.com/jobop/bard/blob/main/sdk/README.md) and [configuration](https://github.com/jobop/bard/blob/main/docs/reference.md).
+Keep the daemon running. In a second terminal in the same directory, save this as `handoff.mjs` and run `node handoff.mjs`. The same ES module works in a TypeScript project.
+
+```js
+import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { Bard } from '@jobop/bard-sdk'
+
+const source = new Bard({ harness: 'x-product' })
+const reader = new Bard({ harness: 'x-review' })
+const key = randomUUID()
+const root = await source.open(key)
+const { session } = await source.publish(key, 1, { retry_503: false })
+const job = await source.dispatch(key, root)
+
+// In a distributed application, pass these headers with the actual request.
+const active = await reader.open('review-' + key, job.headers)
+for (let i = 0; ; i++) {
+  if ((await reader.upstream(active)).sessions?.[session]) break
+  if (i >= 49) throw new Error('Upstream not visible')
+  await sleep(200)
+}
+const snapshot = await reader.fetch(active, session)
+const data = JSON.parse(await readFile(snapshot.path, 'utf8'))
+console.log(data.retry_503)
+await reader.finish('review-' + key, active)
+// The synchronous call has returned its result to the caller.
+await source.receive(key, job)
+await source.finish(key, root)
+```
+
+The example prints `false`. Both roles run in one process to show how a dispatch carries context. In an asynchronous system, call `receive` only after the result arrives. The path returned by `fetch` is local to the reader.
+
+[SDK guide](https://github.com/jobop/bard/blob/main/sdk/README.md) · [Cross-language example](https://github.com/jobop/bard/blob/main/samples/sdk/team.py) · [Configuration](https://github.com/jobop/bard/blob/main/docs/reference.md)

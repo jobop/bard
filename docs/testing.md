@@ -201,3 +201,16 @@ bash scripts/sdk-pack.sh dist
 ```
 
 测试临时启动 gRPC 服务，创建并删除随机 Kafka 主题，检查回执前后可见范围和重复消费。打包脚本在临时目录试装并导入两个 SDK。[SDK 工作流](../.github/workflows/sdk.yml)提供独立 Kafka 服务。这些验证不使用模型。
+
+
+### SDK 文档与版本验证
+
+构建 `bard` 后，在仓库根目录使用空的输出目录执行。最后一条命令只预览发布说明。
+
+```sh
+python3 -B scripts/sdk-release-test.py
+BARD_TEST_SDK_DOCS=1 bash scripts/sdk-pack.sh dist v1.2.3
+python3 -B scripts/sdk_release.py v1.2.3 --notes
+```
+
+SDK 流水线会从两份 README 取出可执行示例，使用刚安装的 wheel 和 npm 包连接临时 Daemon，分别断言输出 `False` 和 `false`。用例覆盖发布、派工、发现和取回，整个过程无需模型。版本测试还会检查打包后的文档链接、安装命令、预发布版本转换和已有版本跳过策略。

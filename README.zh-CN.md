@@ -11,7 +11,7 @@
 [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-43853d)](plugins/package.json)
 [![OpenTelemetry](https://img.shields.io/badge/Tracing-OpenTelemetry-425980)](docs/05-otel.md)
 
-[快速开始](#快速开始) · [配置参考](docs/reference.zh-CN.md) · [协作样例](samples/README.md) · [中文论文](book/zh/README.md) · [PDF](docs/editions/bard-zh-v9.pdf) · [参与贡献](#参与贡献)
+[快速开始](#快速开始) · [SDK 接入](sdk/README.md) · [版本与升级](sdk/CHANGELOG.md) · [配置参考](docs/reference.zh-CN.md) · [协作样例](samples/README.md) · [中文论文](book/zh/README.md) · [PDF](docs/editions/bard-zh-v9.pdf) · [参与贡献](#参与贡献)
 
 </div>
 
@@ -25,7 +25,7 @@ Bard 目前支持 **DeepSeek Harness（dsh）、OpenCode 和 Pi**。每个 Agent
 
 从 [GitHub Releases](https://github.com/jobop/bard/releases) 下载 Linux 或 macOS 压缩包。Intel 和 AMD 处理器选 `amd64`，Apple 芯片和 ARM64 Linux 选 `arm64`。用 `SHA256SUMS` 核对文件，解压后将 `bard` 放到 Agent 能找到的 `PATH` 目录中，运行 `bard version` 查看版本。
 
-v0.0.3 已包含 `--namespace`。也可以用 Go 1.23+ 从源码构建。
+也可以用 Go 1.23+ 从源码构建。
 
 ```sh
 git clone https://github.com/jobop/bard.git
@@ -34,7 +34,7 @@ go build -o bard ./cmd/bard
 export PATH="$PWD:$PATH"
 ```
 
-Windows 原生支持目前在 `main` 上验证，v0.0.3 未包含 Windows 安装包。Windows 需要支持 AF_UNIX 的系统和用户私有的 NTFS 目录。在 PowerShell 中从源码运行 `go build -o bard.exe ./cmd/bard`，然后执行 `.\bard.exe daemon --no-install`。三平台的[原生测试与真实模型验收](docs/testing.md)分开运行。
+Windows 用户请从源码构建。Windows 需要支持 AF_UNIX 的系统和用户私有的 NTFS 目录。在 PowerShell 中从源码运行 `go build -o bard.exe ./cmd/bard`，然后执行 `.\bard.exe daemon --no-install`。三平台的[原生测试与真实模型验收](docs/testing.md)分开运行。
 
 ### 本机启动
 
@@ -57,6 +57,17 @@ bard daemon
 非交互式启动默认跳过安装。其他 dsh profile 可用[独立安装包](plugins/README.md)。已安装的外部文件不纳入 Bard 的卸载范围。
 
 在 [Daemon 配置](docs/reference.zh-CN.md#读取与发布开关)中用 `loadUpstream` 控制读取上游，用 `publishSessions` 控制对外发布。两者默认均为 `true`，对共用该 Daemon 的所有 Agent 生效。
+
+### 在自己的应用里接入 SDK
+
+如果应用自己负责派工，通过本机 Daemon 接入即可。在一个终端运行 `bard daemon --no-install`，在另一个终端运行示例。无需模型密钥。
+
+| 语言 | 安装与示例 |
+| --- | --- |
+| Python 3.9+ | `python3 -m pip install bard-session-sdk==0.1.0` · [交接示例](sdk/python/README.md) |
+| TypeScript / Node.js 22.13+ | [从 v0.1.0 标签安装](sdk/README.md#v010) · [交接示例](sdk/typescript/README.md) |
+
+两个示例都让接收方回读上游的重试规则。使用其他版本时，按[版本记录](sdk/CHANGELOG.md)选择对应的 SDK。
 
 ### 独立部署 Server、Session Store 和 Daemon
 

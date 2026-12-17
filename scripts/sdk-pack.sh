@@ -2,6 +2,7 @@
 # Build and import the packaged bindings outside the source tree.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+repo=$PWD
 out=$(mkdir -p "$1" && cd "$1" && pwd)
 lab=$(mktemp -d)
 trap 'rm -rf "$lab"' EXIT
@@ -34,3 +35,6 @@ assert extract_headers(kafka_headers({"headers":headers})) == headers
 for method in ('append', 'recover', 'publish_page', 'watch', 'install'):
     assert callable(getattr(Bard, method))
 END
+if [[ -n ${BARD_TEST_SDK_DOCS:-} ]]; then
+  PATH="$repo:$PATH" python3 -B "$repo/scripts/sdk-doc-test.py" "$lab/py/README.md"
+fi

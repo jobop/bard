@@ -11,7 +11,7 @@ English · [简体中文](README.zh-CN.md)
 [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-43853d)](plugins/package.json)
 [![OpenTelemetry](https://img.shields.io/badge/Tracing-OpenTelemetry-425980)](docs/05-otel.md)
 
-[Quick start](#quick-start) · [Reference](docs/reference.md) · [Examples](samples/README.md) · [Paper](book/en/README.md) · [PDF](docs/editions/bard-en-v9.pdf) · [Contributing](#contributing)
+[Quick start](#quick-start) · [SDK guide](sdk/README.md#application-integration) · [SDK versions](sdk/CHANGELOG.md) · [Reference](docs/reference.md) · [Examples](samples/README.md) · [Paper](book/en/README.md) · [PDF](docs/editions/bard-en-v9.pdf) · [Contributing](#contributing)
 
 </div>
 
@@ -25,7 +25,7 @@ Bard currently integrates with **DeepSeek Harness (dsh), OpenCode and Pi**. Each
 
 Download the archive for Linux or macOS from [GitHub Releases](https://github.com/jobop/bard/releases). Choose `amd64` for Intel or AMD processors and `arm64` for Apple silicon or ARM64 Linux. Verify the archive against `SHA256SUMS`, extract it and put `bard` on the PATH used by your agent. Run `bard version` to check the installed version.
 
-The v0.0.3 release includes `--namespace`. You can also build from source with Go 1.23+.
+You can also build from source with Go 1.23+.
 
 ```sh
 git clone https://github.com/jobop/bard.git
@@ -34,7 +34,7 @@ go build -o bard ./cmd/bard
 export PATH="$PWD:$PATH"
 ```
 
-Windows support is being tested on `main`. The v0.0.3 release has no Windows binary. Use a Windows system with AF_UNIX and a private NTFS directory. In PowerShell, build with `go build -o bard.exe ./cmd/bard` and run `.\bard.exe daemon --no-install`. [Native CI and live model checks](docs/testing.md) run separately.
+Build from source on Windows. Use a Windows system with AF_UNIX and a private NTFS directory. In PowerShell, build with `go build -o bard.exe ./cmd/bard` and run `.\bard.exe daemon --no-install`. [Native CI and live model checks](docs/testing.md) run separately.
 
 ### Run locally
 
@@ -57,6 +57,17 @@ Leave the daemon running. In another terminal, open your project and run `pi`, `
 Noninteractive starts skip installation by default. Other dsh profiles can use the [standalone package](plugins/README.md). Bard leaves externally installed files in place.
 
 Set `loadUpstream` and `publishSessions` in the [daemon configuration](docs/reference.md#reading-and-publishing). Both default to `true` and apply to every agent on that daemon.
+
+### Integrate an application
+
+If your application dispatches work, start `bard daemon --no-install` in one terminal and run an example in another. The examples use the local daemon and require no model key.
+
+| Runtime | Installation and example |
+| --- | --- |
+| Python 3.9+ | `python3 -m pip install bard-session-sdk==0.1.0` · [Python handoff](sdk/python/README.md) |
+| TypeScript / Node.js 22.13+ | [Install from v0.1.0](sdk/README.md#v010) · [TypeScript handoff](sdk/typescript/README.md) |
+
+Both examples retrieve an upstream retry rule. For other releases, see [SDK versions](sdk/CHANGELOG.md).
 
 ### Separate server, Session Store and daemon
 
