@@ -50,7 +50,8 @@ func Private(path string, _ os.FileInfo) bool {
 		if ace.Header.AceFlags&windows.INHERIT_ONLY_ACE != 0 && sid.IsWellKnown(windows.WinCreatorOwnerSid) {
 			continue
 		}
-		if !trusted(sid, user.User.Sid) {
+		// OWNER RIGHTS grants apply only to the owner checked above.
+		if !sid.IsWellKnown(windows.WinCreatorOwnerRightsSid) && !trusted(sid, user.User.Sid) {
 			return false
 		}
 	}

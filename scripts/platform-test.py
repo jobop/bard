@@ -79,4 +79,8 @@ if __name__ == "__main__":
     parser.add_argument("binary", type=Path)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="bard-") as tmp, ExitStack() as stack:
-        exercise(args.binary.resolve(strict=True), Path(tmp), stack)
+        home = Path(tmp)
+        if os.name == "nt":
+            # Inherit the runner's private ACL rather than the shell's default TMPDIR.
+            subprocess.run(["icacls", tmp], check=True)
+        exercise(args.binary.resolve(strict=True), home, stack)

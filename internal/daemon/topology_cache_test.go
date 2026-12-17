@@ -15,6 +15,7 @@ func TestRecoverTopologyIdentityAndAge(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		t.Cleanup(func() { d.Close() })
 		if err = d.RecoverTopology(path); err != nil {
 			t.Fatal(err)
 		}
@@ -44,7 +45,9 @@ func TestRecoverTopologyIdentityAndAge(t *testing.T) {
 	if err = os.WriteFile(path, []byte("{"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err = (&Daemon{}).RecoverTopology(path); err == nil {
+	var broken Daemon
+	defer broken.Close()
+	if err = broken.RecoverTopology(path); err == nil {
 		t.Fatal("bad checkpoint")
 	}
 }

@@ -126,12 +126,9 @@ jobs:
           go build -o "bard$(go env GOEXE)" ./cmd/bard
       - name: Go package tests
         run: go test -count=1 -timeout=8m ./...
-      - name: Launch native server, daemons and CLI
-        if: '!cancelled()'
-        shell: bash
-        run: |
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            python scripts/platform-test.py ./bard.exe
-          else
-            python3 scripts/platform-test.py ./bard
-          fi
+      - name: Launch native server, daemons and CLI on Unix
+        if: "!cancelled() && runner.os != 'Windows'"
+        run: python3 scripts/platform-test.py ./bard
+      - name: Launch native server, daemons and CLI on Windows
+        if: "!cancelled() && runner.os == 'Windows'"
+        run: python scripts/platform-test.py ./bard.exe

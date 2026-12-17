@@ -1,1 +1,2 @@
 *.pdf binary
+skills/**/SKILL.md text eol=lf
