@@ -81,9 +81,20 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		if e != nil {
 			return e
 		}
+		if ext := strings.ToLower(filepath.Ext(file)); mode == "server" && (ext == ".yaml" || ext == ".yml") {
+			return serveComponents(raw)
+		}
 		if err := decodeConfig(mode, raw, &c); err != nil {
 			return err
 		}
+	}
+	return serveConfig(context.Background(), mode, c, socket, setupMode, metadata, standalone)
+}
+
+func serveConfig(parent context.Context, mode string, c api.Config, socket, setupMode string, metadata api.Metadata, standalone bool) error {
+	legacyWeb := mode == "server"
+	if mode == "registry" {
+		mode = "server"
 	}
 	if mode != "daemon" && (c.LoadUpstream != nil || c.PublishSessions != nil) {
 		return errors.New("loadUpstream and publishSessions belong on the daemon")
@@ -104,7 +115,7 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 	}
 	if c.Auth.None() {
 		if c.Listen == "" {
-			c.Listen = map[string]string{"daemon": "127.0.0.1:0", "server": "127.0.0.1:8080", "store": "127.0.0.1:8081"}[mode]
+			c.Listen = map[string]string{"daemon": "127.0.0.1:0", "server": "127.0.0.1:8080", "store": "127.0.0.1:8081", "web": "127.0.0.1:8082"}[mode]
 		}
 		if !standalone {
 			log.Print("WARNING: auth.mode=none uses cleartext HTTP with no access controls; use an isolated network")
@@ -157,15 +168,32 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 			return e
 		}
 		defer registry.Close()
-		enabled, err := webEnabled(".env")
-		if err != nil {
+		handler = registry
+		if legacyWeb {
+			enabled, err := webEnabled(".env")
+			if err != nil {
+				return err
+			}
+			if enabled {
+				handler = registry.WithWeb()
+				log.Print("read-only topology UI enabled at /web/")
+			}
+		}
+	} else if mode == "web" {
+		if err := daemon.ValidateServers(c); err != nil {
 			return err
 		}
-		handler = registry
-		if enabled {
-			handler = registry.WithWeb()
-			log.Print("read-only topology UI enabled at /web/")
+		if !api.Name.MatchString(c.Node) {
+			return errors.New("invalid web publisher")
 		}
+		if t != nil {
+			if err := identity.CheckNamespace(t, c.Node, c.Namespace); err != nil {
+				return err
+			}
+		}
+		client := identity.ClientFor(c, t, "registry")
+		defer client.CloseIdleConnections()
+		handler = server.RemoteWeb(c, client)
 	} else if mode == "store" {
 		store, err := archive.Open(c.Storage)
 		if err != nil {
@@ -296,7 +324,7 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 	}
 	if srv == nil {
 		srv = api.HTTP(handler)
-		if t != nil && mode == "server" {
+		if t != nil && (mode == "server" || mode == "web") {
 			srv.TLSConfig = t.Clone()
 		}
 	}
@@ -304,7 +332,7 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		srv.WriteTimeout = 110 * time.Second
 		srv.ReadTimeout = 95 * time.Second
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() { <-ctx.Done(); srv.Close() }()
 	if c.Auth.None() || mode == "daemon" {

@@ -39,3 +39,8 @@ __pycache__/
 *.streams.sqlite*
 node-*.sqlite*
 python-*.sqlite*
+
+# Local files from deploy/server.yaml.example
+/server.yaml
+/sessions/
+/registry-state/

@@ -15,6 +15,39 @@
 
 Set `--publisher team` or `"publisher":"team"` to register `team/design` independently in a namespace. Replicas can share the identity with separate sockets and event stream files. Process exit does not expire a session. Reads still require Store verification. An in-memory directory loses references on restart.
 
+## Server YAML
+
+Run `bard server server.yaml` with any combination of sections from the [example](../deploy/server.yaml.example). Each section opens its own listener. All sections in one file run in one process and stop together if startup fails. For independent restarts, run the same command with separate files. Paths resolve from the working directory.
+
+| Section | Service | Configuration |
+| --- | --- | --- |
+| `registry` | Directory | Use memory or persist with either `catalog` or `mysql`. Map namespaces to Store addresses or `s3` under `archives` for external storage |
+| `web` | [Read-only UI](http://127.0.0.1:8082/web/) | Set `server` to the registry’s `host:port`. No MySQL or Store credentials required |
+| `store` | HTTP Session Store | Set `storage` to use `file`, `memory` or `s3`. Runs independently of the registry |
+
+**For a MySQL registry alone**, initialize the database with [the cluster instructions](04-cluster.md), set the password environment variable and save the following as `server.yaml` with your database address. Use a separate `stateDir` per replica.
+
+```yaml
+registry:
+  listen: 127.0.0.1:8080
+  auth: {mode: none}
+  mysql:
+    cluster: production
+    generation: 1
+    address: mysql.internal:3306
+    database: bard
+    user: bard
+    passwordEnv: BARD_MYSQL_PASSWORD
+    stateDir: ./registry-state
+    tls: true
+```
+
+MySQL TCP verifies certificates by default. For a private CA, set `ca` under `mysql`. Set `tls` to `false` only for a plaintext database on an isolated network. This affects only the database connection.
+
+Each service defaults to mTLS with `listen`, `ca`, `cert` and `key`. Reserve `auth: {mode: none}` for isolated networks. Standalone Web uses a fixed `publisher` (default `web`) and `namespace` (default `default`) regardless of browser parameters. For mTLS, allow this identity in the registry’s `nodes` and use Web and browser client certificates identifying the same viewer, e.g. `web.default.bard`. Web uses the same authentication mode to reach the registry. Its filtered view omits bodies, reader lists, metadata and local checkpoint recovery flags.
+
+YAML uses only the configured sections and ignores `BARD_WEB_ENABLED`. The shared-port Web switch below applies only to JSON and command-line configurations.
+
 ## Namespace
 
 **A namespace isolates both the graph and session content.** The session key is `(namespace, publisher/alias)`. Both `red` and `blue` can publish `source/work` starting at revision 1. Updating one leaves the other’s body, cache and revision unchanged. Writers sharing the same key across machines must coordinate revisions. The HTTP Store compares the revision and digest for that key and rejects stale writes with HTTP 409.
@@ -43,7 +76,7 @@ Unknown configuration fields cause startup to fail.
 
 ## Web, recovery and topology retention
 
-The read-only UI is off by default. Put `BARD_WEB_ENABLED=true` in `.env` in the working directory of `bard server` and restart it. A process environment value takes precedence. The Server embeds the UI on its existing listener. The in-process directory in a standalone daemon has no Web listener.
+The embedded UI for JSON and CLI startup is off by default. Put `BARD_WEB_ENABLED=true` in `.env` in the working directory of `bard server` and restart it. A process environment value takes precedence. The Server embeds the UI on its existing listener. The in-process directory in a standalone daemon has no Web listener.
 
 Open [http://127.0.0.1:8080/web/](http://127.0.0.1:8080/web/) for the loopback example below. Search by session or invocation ID and select a call to inspect its upstreams and expiry. The UI checks the revision every three seconds, labels a disconnected view and supports pausing refresh. A recovered node loaded a local checkpoint at startup.
 

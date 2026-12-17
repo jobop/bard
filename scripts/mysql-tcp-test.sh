@@ -6,6 +6,11 @@ umask 077
 tmp=$(mktemp -d)
 cleanup() {
   rc=$?
+  if [[ -n ${registry:-} ]]; then
+    kill "$registry" 2>/dev/null || true
+    wait "$registry" || true
+    if ((rc)); then tail -n 12 "$tmp/registry.log" >&2; fi
+  fi
   if [[ -n ${pid:-} ]]; then
     kill "$pid" 2>/dev/null || true
     wait "$pid" || true
@@ -63,3 +68,32 @@ start --bind-address=127.0.0.1 --port="$port" --ssl-ca="$tmp/ca.pem" \
 BARD_TEST_MYSQL_ADDR="127.0.0.1:$port" BARD_TEST_MYSQL_CA="$tmp/ca.pem" \
   BARD_TEST_DB_PASSWORD="$BARD_TEST_DB_PASSWORD" \
   go test -race -count=1 -v -run '^TestMySQL(TransportPolicy|TCP)$' ./internal/server
+
+# Start only the registry from YAML and verify that it actually joins MySQL.
+go build -o "$tmp/bard" ./cmd/bard
+cat > "$tmp/server.yaml" <<YAML
+registry:
+  listen: 127.0.0.1:0
+  auth: {mode: none}
+  mysql:
+    cluster: yamltest
+    generation: 1
+    address: 127.0.0.1:$port
+    database: bard
+    user: bard
+    passwordEnv: BARD_TEST_DB_PASSWORD
+    stateDir: "$tmp/replica"
+    tls: false
+YAML
+BARD_TEST_DB_PASSWORD="$BARD_TEST_DB_PASSWORD" "$tmp/bard" server "$tmp/server.yaml" >"$tmp/registry.log" 2>&1 &
+registry=$!
+for _ in {1..100}; do
+  kill -0 "$registry"
+  addr=$(awk '/server listening on/ {print $NF}' "$tmp/registry.log")
+  if [[ -n $addr ]] && curl -fsS --max-time 2 "http://$addr/syncz" | grep -q '"directory_revision"'; then
+    echo "YAML registry synchronized with MySQL"
+    exit 0
+  fi
+  sleep .2
+done
+exit 1

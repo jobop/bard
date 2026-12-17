@@ -1,0 +1,33 @@
+# Copy to server.yaml, keep only the sections you need, then run:
+# bard server server.yaml
+# Loopback demo only. Each listener defaults to mTLS if auth is omitted.
+registry:
+  listen: 127.0.0.1:8080
+  auth: {mode: none}
+  catalog: ./catalog.json
+  archives:
+    default: 127.0.0.1:8081
+  # For a shared registry, remove catalog and uncomment mysql.
+  # Initialize the database with deploy/mysql.sql first.
+  # mysql:
+  #   cluster: production
+  #   generation: 1
+  #   address: mysql.internal:3306
+  #   database: bard
+  #   user: bard
+  #   passwordEnv: BARD_MYSQL_PASSWORD
+  #   stateDir: ./registry-state
+  #   tls: true
+  #   ca: /etc/bard/mysql-ca.pem
+
+web:
+  listen: 127.0.0.1:8082
+  auth: {mode: none}
+  server: 127.0.0.1:8080
+
+store:
+  listen: 127.0.0.1:8081
+  auth: {mode: none}
+  storage:
+    type: file
+    path: ./sessions

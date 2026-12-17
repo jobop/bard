@@ -57,3 +57,43 @@ func TestNamespaceWebVisibility(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoteWeb(t *testing.T) {
+	c := api.Config{Node: "web", Namespace: "demo"}
+	web := RemoteWeb(c, nil)
+	for _, identity := range []string{"", "other.demo.bard", "web.other.bard"} {
+		r := httptest.NewRequest(http.MethodGet, "/web/data", nil)
+		r.Header.Set("Bard-Node", "web")
+		r.Header.Set("Bard-Namespace", "demo")
+		if identity != "" {
+			r.TLS = &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{{DNSNames: []string{identity}}}}}
+		}
+		w := httptest.NewRecorder()
+		web.ServeHTTP(w, r)
+		if w.Code != 403 {
+			t.Fatal(identity, w.Code)
+		}
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" || r.URL.RequestURI() != "/topology?since=old" || r.Header.Get("Authorization") != "" {
+			t.Errorf("unexpected upstream request %s %s", r.Method, r.URL)
+		}
+		api.Reply(w, api.Graph{Sessions: map[string]api.Meta{"a/work": {Harness: "pi", Address: "private:1234", Description: "secret", Metadata: api.Metadata{"project": "internal"}}}})
+	}))
+	defer upstream.Close()
+	c.Auth.Mode = "none"
+	c.Server = strings.TrimPrefix(upstream.URL, "http://")
+	r := httptest.NewRequest(http.MethodGet, "/web/data?since=old&node=spoof&namespace=other", nil)
+	r.Header.Set("Authorization", "Bearer secret")
+	w := httptest.NewRecorder()
+	RemoteWeb(c, upstream.Client()).ServeHTTP(w, r)
+	body := w.Body.String()
+	if w.Code != 200 || !strings.Contains(body, "a/work") || !strings.Contains(body, "demo") {
+		t.Fatal(w.Code, body)
+	}
+	for _, hidden := range []string{"private:1234", "secret", "internal", "spoof", "other"} {
+		if strings.Contains(body, hidden) {
+			t.Fatal(body)
+		}
+	}
+}

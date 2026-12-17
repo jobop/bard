@@ -2,6 +2,7 @@
 
 import argparse
 from contextlib import ExitStack
+import http.client
 import json
 import os
 from pathlib import Path
@@ -47,17 +48,83 @@ def exercise(binary, home, stack):
     local = start("--socket", home / "local", "daemon", "--no-install")
     wait_for("local", local)
     stop(local)
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        address = f"127.0.0.1:{s.getsockname()[1]}"
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        store = f"127.0.0.1:{s.getsockname()[1]}"
-    def storage():
-        return start("store", "--auth", "none", "--listen", store, "--namespace", "demo",
-                     "--storage", "file", "--path", home / "store")
-    service = storage()
-    start("server", "--auth", "none", "--namespace", "demo", "--listen", address, "--store", store)
+    def request(addr, path, status=200, method="GET"):
+        deadline = time.monotonic() + 15
+        while True:
+            conn = http.client.HTTPConnection(addr, timeout=3)
+            try:
+                conn.request(method, path, headers={"Bard-Node": "spoof", "Bard-Namespace": "other"})
+                resp = conn.getresponse()
+                data = resp.read()
+                if resp.status != status:
+                    raise AssertionError((addr, path, resp.status, data[:150]))
+                return data
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(.1)
+            finally:
+                conn.close()
+
+    with ExitStack() as ports:
+        def address_for_test():
+            s = ports.enter_context(socket.socket())
+            s.bind(("127.0.0.1", 0))
+            return f"127.0.0.1:{s.getsockname()[1]}"
+        address, store, web = (address_for_test() for _ in range(3))
+
+    registry_yaml = f"""registry:
+  auth: {{mode: none}}
+  listen: {address}
+  namespace: demo
+  archives: {{demo: "{store}"}}
+"""
+    store_yaml = f"""store:
+  auth: {{mode: none}}
+  listen: {store}
+  namespace: demo
+  storage: {{type: file, path: ./store}}
+"""
+    web_yaml = f"""web:
+  auth: {{mode: none}}
+  listen: {web}
+  namespace: demo
+  server: {address}
+"""
+
+    def launch(filename, contents):
+        path = home / filename
+        path.write_text(contents, encoding="utf-8")
+        return start("server", path)
+
+    env["BARD_WEB_ENABLED"] = "true"
+    combined = launch("combined.yml", registry_yaml + store_yaml + web_yaml)
+    request(address, "/readyz")
+    request(address, "/web/", 403)
+    request(store, "/web/", 403)
+    request(web, "/web/")
+    request(web, "/web/app.js")
+    request(web, "/register", 404, "POST")
+    request(web, "/web/data", 405, "POST")
+    view = json.loads(request(web, "/web/data?node=spoof"))
+    if view["node"] != "web" or view["namespace"] != "demo":
+        raise AssertionError("browser changed the Web identity")
+    if not json.loads(request(web, "/web/data?since=" + view["version"])).get("unchanged"):
+        raise AssertionError("Web version probe failed")
+    stop(combined)
+    # A failed listener must terminate its siblings instead of leaving a partial service.
+    invalid = home / "conflict.yaml"
+    invalid.write_text(registry_yaml + web_yaml.replace(web, address), encoding="utf-8")
+    if cli("server", invalid, check=False).returncode == 0:
+        raise AssertionError("accepted conflicting listeners")
+    launch("web.yaml", web_yaml)
+    request(web, "/web/data", 502)
+    launch("registry.yaml", registry_yaml)
+    request(address, "/readyz")
+    request(address, "/web/", 403)
+    service = launch("store.yaml", store_yaml)
+    request(store, "/web/", 403)
+    del env["BARD_WEB_ENABLED"]
     source = home / "work sample.jsonl"
     source.write_bytes(b'{"type":"user/message","data":{"role":"user","content":"portable"}}\n')
 
@@ -72,11 +139,14 @@ def exercise(binary, home, stack):
 
     publisher = daemon("alice")
     wait_for("alice", publisher, "alice/work")
+    if "alice/work" not in json.loads(request(web, "/web/data"))["sessions"]:
+        raise AssertionError("standalone Web did not see the published session")
     expected = source.read_bytes()
     stop(publisher)
     source.unlink()
     stop(service)
-    storage()
+    start("store", "--auth", "none", "--listen", store, "--namespace", "demo",
+          "--storage", "file", "--path", home / "store")
     for restart in (False, True):
         reader = daemon("bob")
         wait_for("bob", reader, "alice/work")

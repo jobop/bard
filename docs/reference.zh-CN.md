@@ -15,6 +15,39 @@
 
 使用 `--publisher team` 或 JSON 的 `"publisher":"team"` 指定发布身份。`team/design` 在 Namespace 内独立登记。多个 Daemon 可以共享发布身份，必须使用不同的 socket 和观测流文件。发布方退出不会使会话失效。每次读取仍要通过 Store 校验。仅用内存目录时，进程退出会丢失引用。
 
+## Server YAML
+
+用 `bard server server.yaml` 启动。复制[完整示例](../deploy/server.yaml.example)，按部署需要保留任意一段或多段。每段独立监听，同一文件中的服务共用进程。任一服务启动失败，整个进程退出。需要独立重启时，拆成多份文件，分别运行同一条命令。相对路径以进程工作目录为准。
+
+| 保留的段 | 启动的服务 | 需要配置的内容 |
+| --- | --- | --- |
+| `registry` | 注册中心 | 可以只用内存，持久化时选 `catalog` 或 `mysql`。使用外部存储时，用 `archives` 按 Namespace 指定 Store 地址或 `s3` |
+| `web` | [只读拓扑页面](http://127.0.0.1:8082/web/) | `server` 填已有注册中心的 `host:port`。只读拓扑，无需 MySQL 和 Store 凭据 |
+| `store` | HTTP Session Store | 在 `storage` 下选择 `file`、`memory` 或 `s3`。可独立于注册中心运行 |
+
+**仅启动使用 MySQL 的注册中心**时，可以将下面的配置单独保存为 `server.yaml`。先按[集群部署说明](04-cluster.md)初始化数据库，替换地址并设置密码环境变量。各副本使用独立的 `stateDir`。
+
+```yaml
+registry:
+  listen: 127.0.0.1:8080
+  auth: {mode: none}
+  mysql:
+    cluster: production
+    generation: 1
+    address: mysql.internal:3306
+    database: bard
+    user: bard
+    passwordEnv: BARD_MYSQL_PASSWORD
+    stateDir: ./registry-state
+    tls: true
+```
+
+MySQL TCP 默认校验证书。私有 CA 在 `mysql` 下填写 `ca` 路径。仅当受信网络中的数据库只支持明文时，将上面的 `tls` 改成 `false`。这只影响注册中心到数据库的连接。
+
+每个服务默认使用双向 TLS，需配置 `listen`、`ca`、`cert`、`key`。示例的 `auth: {mode: none}` 仅用于隔离环境。独立 Web 使用固定的 `publisher`（默认 `web`）和 `namespace`（默认 `default`），忽略浏览器传入的身份。启用 mTLS 时，注册中心的 `nodes` 需允许该身份，Web 证书和浏览器客户端证书均需标识该身份，例如 `web.default.bard`。Web 使用同一认证模式连接注册中心。页面展示已过滤的拓扑，不展示正文、读者、元数据或本机检查点恢复标记。
+
+YAML 只按配置段启动服务，不读取 `BARD_WEB_ENABLED`。以下共用注册中心端口的 Web 开关仅适用于 JSON 和命令行参数启动方式。
+
 ## Namespace
 
 **Namespace 同时隔离拓扑和会话正文。** 会话的唯一键是 `(namespace, publisher/alias)`。例如 `red` 和 `blue` 都可以发布 `source/work`，各自从修订号 1 开始。更新一边不会改动另一边的正文、缓存或修订号。多台机器在同一空间更新同一个 ID 时，必须共用修订序列。HTTP Store 在该键上比较修订号和摘要，过时写入返回 409。
@@ -43,7 +76,7 @@ bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 --namespace payments
 
 ## Web、异常恢复与拓扑老化
 
-**只读 Web** 默认关闭。单独启动 `bard server` 时，它只读取工作目录下 `.env` 中的 `BARD_WEB_ENABLED`，进程环境变量优先。修改后重启 Server。页面和静态资源嵌入二进制，共用 Server 的端口。内置于单机 Daemon 的目录不开放 Web。
+**JSON 或命令行方式的内嵌 Web** 默认关闭。`bard server` 读取工作目录下 `.env` 中的 `BARD_WEB_ENABLED`，进程环境变量优先。修改后重启 Server。页面和静态资源嵌入二进制，共用 Server 的端口。内置于单机 Daemon 的目录不开放 Web。
 
 ```dotenv
 BARD_WEB_ENABLED=true

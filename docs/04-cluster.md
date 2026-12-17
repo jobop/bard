@@ -14,6 +14,8 @@ Daemon B ──┴── Server 2 ──┘
 
 ## 最小部署
 
+使用 [Server YAML](reference.zh-CN.md#server-yaml) 时，将下述注册中心字段放在 `registry` 段，启动命令改为 `bard server /etc/bard/server.yaml`。可以单独部署 Web 和 Session Store。下文的 systemd 模板使用 JSON。
+
 1. 准备 MySQL 8 的可写入口，生产环境使用跨故障域、能自动切换主库的高可用实例。不要把查询分发到延迟只读副本。Bard 不负责 MySQL 选主、复制或备份。创建独立数据库 bard，使用管理员账号执行 `mysql bard < deploy/mysql.sql`。默认只需两张表的 SELECT、INSERT 和 UPDATE 权限。开启节点删除标记清理时还需要对 bard_directory 授予 DELETE 权限。
 2. 使用 Go 1.23+ 在仓库根目录运行 `go build -o bard ./cmd/bard`。在两个以上故障域安装二进制。参考 [server.json.example](../deploy/server.json.example)，填写共同的 mysql.address、database、cluster 和 generation。TCP 默认启用 TLS 并校验证书。省略 `mysql.ca` 时使用系统根证书。可信内网的明文 MySQL 可在 `mysql` 对象中设置 `"tls": false`，此时忽略 `ca`。本机可以用绝对路径 socket 替代 address。passwordEnv 填写提供密码的环境变量名。systemd 模板从 /etc/bard/server.env 加载 BARD_MYSQL_PASSWORD，请用 0600 权限保护。每台 Server 用各自的私钥和由 Bard CA 签发、SAN 为 registry.bard 的证书。集群模式删除 catalog 配置。
 3. 运行 `bard server /etc/bard/server.json`。Linux 可用 [systemd 模板](../deploy/bard-server.service)，预先创建 bard 系统用户和组，安装二进制到 /usr/local/bin/bard，确保该账号可读配置和证书。将模板放到 /etc/systemd/system/ 后执行 `systemctl daemon-reload` 和 `systemctl enable --now bard-server`。逐机检查就绪状态。

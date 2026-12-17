@@ -75,23 +75,18 @@ bard daemon
 
 以下示例使用本机 Daemon。**Daemon 负责发布和回读，Server 保存目录和协作关系，Session Store 保存正文。** 发布端退出后，其他 Agent 仍可取回已发布且未过期的内容。接入自己的应用可参考 [Python 和 TypeScript SDK](sdk/README.md)。
 
-下面用同一台机器的三个终端验证。先从当前源码构建。示例只用于可信的单用户环境，跨机部署请先阅读[访问配置](docs/08-trusted.md)。
+#### 1. 按需启动服务
 
-#### 1. 启动 Session Store
-
-```sh
-bard store --auth none --listen 127.0.0.1:8081 --storage file --path ./bard-store
-```
-
-#### 2. 启动目录服务
+从当前源码构建，在仓库根目录运行以下命令。示例只监听本机，未启用认证。跨机部署请先配置[访问控制](docs/08-trusted.md)。
 
 ```sh
-bard server --auth none --listen 127.0.0.1:8080 --store 127.0.0.1:8081 --catalog ./catalog.json
+cp deploy/server.yaml.example server.yaml
+bard server server.yaml
 ```
 
-单个 Server 无需外接数据库。`--catalog` 在重启后保留发布引用及关联证据。[多副本部署](docs/reference.zh-CN.md)使用 MySQL。Server 工作目录的 `.env` 中设置 `BARD_WEB_ENABLED=true` 并重启可开启[拓扑页面](http://127.0.0.1:8080/web/)。
+[示例文件](deploy/server.yaml.example)中**保留哪一段就启动哪个服务**。默认启动注册中心（8080）、[只读 Web](http://127.0.0.1:8082/web/)（8082）和 Session Store（8081）。单机使用本地目录文件，多副本可在 `registry` 下配置 [MySQL](docs/reference.zh-CN.md#server-yaml)。
 
-#### 3. 启动 Daemon，再打开 Harness
+#### 2. 在另一个终端启动 Daemon，再打开 Harness
 
 保留需要发布的来源参数。仅用 SDK 时可省略所有来源参数。
 
@@ -102,7 +97,7 @@ bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 --publisher team \
   --dsh-dir "$HOME/.dsh/sessions"
 ```
 
-`team` 是发布身份，Session 用 `team/别名` 标识。三个进程默认使用 `default`，更换时统一设置 `--namespace payments`。无认证模式仅适用于可信环境。
+`team` 是发布身份，Session 用 `team/别名` 标识。默认空间为 `default`。要切换到 `payments`，在 Daemon 加上 `--namespace payments`，同步调整 YAML 中的归档映射以及 Web 和 Store 的 `namespace`。无认证模式仅适用于可信环境。
 
 ### 验证接入
 

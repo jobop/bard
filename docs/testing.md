@@ -14,10 +14,10 @@
 
 | 作业 | 主要验收条件 | 本地入口 |
 | --- | --- | --- |
-| `native-ubuntu-24.04`、`native-macos-15`、`native-windows-2025` | Go 静态检查、编译和全部常规 Go 测试。另用本机二进制启动本地 Daemon、独立 Server 和两个 Daemon，核对下载的 Session 原文并验证强杀消费端后重启命中缓存。用 Python 3.12 和 Node.js 24 验证直连 SDK 及混合接入 | [原生测试命令](../AGENTS.md#原生测试) |
+| `native-ubuntu-24.04`、`native-macos-15`、`native-windows-2025` | Go 静态检查、编译和全部常规 Go 测试。先用 YAML 分别和组合启动注册中心、Web 与 Store，检查端口冲突退出、Web 断线恢复及只读边界。另用本机二进制启动本地 Daemon、独立 Server 和两个 Daemon，核对下载的 Session 原文并验证强杀消费端后重启命中缓存。用 Python 3.12 和 Node.js 24 验证直连 SDK 及混合接入 | [原生测试命令](../AGENTS.md#原生测试) |
 | `regression` | 两轮乱序竞态测试、插件安装、盲审环境隔离、离线缓存、过期清理、断线补同步、11 种拓扑、跨 Trace 隔离、HITL 消息交接和 300 份会话恢复 | `bash scripts/regression-test.sh` |
 | `mysql-outage` | MySQL 中断 48 秒后仍可发现上游，离线写入、崩溃重启、只读恢复和积压补写后两副本收敛。两个 Namespace 在不同副本注册同名会话后，分别核对目录与归档隔离 | `BARD_CLUSTER_AUTH=none BARD_TEST_LONG_OUTAGE=1 bash scripts/cluster-test.sh` |
-| `mysql-sdk-direct` | 先验证默认 TLS、显式 TLS、明文和不受信任证书拒绝。随后在无 Daemon 环境验证双 Server 切换、回执幂等、断库期间继续派工和发布、强杀重启、恢复后另一副本的调用关系及正文哈希 | `bash scripts/mysql-tcp-test.sh`，然后 `bash scripts/cluster-test.sh --sdk-direct` |
+| `mysql-sdk-direct` | 先验证默认 TLS、显式 TLS、明文和不受信任证书拒绝，再用 YAML 单独启动注册中心并检查 MySQL 同步状态。随后在无 Daemon 环境验证双 Server 切换、回执幂等、断库期间继续派工和发布、强杀重启、恢复后另一副本的调用关系及正文哈希 | `bash scripts/mysql-tcp-test.sh`，然后 `bash scripts/cluster-test.sh --sdk-direct` |
 | `mysql-compact` | 双向 TLS、删除标记回收、失联副本全量补同步、归档容量和策略代次校验 | `BARD_TEST_COMPACT=1 bash scripts/cluster-test.sh` |
 | `registration-chaos` | 32 路并发注册期间随机强杀并重启 Server 共 8 轮，逐条核对已确认的注册、两份 SQLite 和 MySQL。另跑 8 类请求，检查错误数和落盘一致性 | `bash scripts/server-load.sh --chaos`，然后 `WORKERS=8 NODES=64 DURATION=2s bash scripts/server-load.sh` |
 | `scale` | 62,000 份会话的目录订阅、增量与重启，1,000 份会话的 Daemon 强杀恢复 | 见下表“大目录”和“端侧规模和进程故障” |

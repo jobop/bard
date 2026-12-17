@@ -75,23 +75,18 @@ Both examples retrieve an upstream retry rule. For other releases, see [SDK vers
 
 This example uses a local daemon. **The daemon publishes and reads snapshots, the server indexes metadata and calls, and the Session Store holds the bytes.** Readers can fetch an unexpired publication after its producer exits. See the [Python and TypeScript SDKs](sdk/README.md) for application integration.
 
-Build from the current checkout. Use three terminals on a trusted single-user machine. Review [network and access settings](docs/08-trusted.md) before crossing hosts.
+#### 1. Start the services you need
 
-#### 1. Start the Session Store
-
-```sh
-bard store --auth none --listen 127.0.0.1:8081 --storage file --path ./bard-store
-```
-
-#### 2. Start the directory server
+Build from the current checkout and run these commands at the repository root. The example binds to loopback without authentication. Review [access settings](docs/08-trusted.md) before crossing hosts.
 
 ```sh
-bard server --auth none --listen 127.0.0.1:8080 --store 127.0.0.1:8081 --catalog ./catalog.json
+cp deploy/server.yaml.example server.yaml
+bard server server.yaml
 ```
 
-A single server needs no external database. The catalog retains publication references and associated evidence across restarts. [Replicas](docs/reference.md) share MySQL. To enable the [read-only topology UI](http://127.0.0.1:8080/web/), set `BARD_WEB_ENABLED=true` in the server working directory’s `.env` and restart the server.
+**Keep only the sections you want to run** in the [example](deploy/server.yaml.example). It starts the registry on 8080, the [read-only UI](http://127.0.0.1:8082/web/) on 8082 and the Session Store on 8081. One registry can use a local catalog. For replicas, configure [MySQL](docs/reference.md#server-yaml) under `registry`.
 
-#### 3. Start the daemon and open your harness
+#### 2. Start the daemon in another terminal and open your harness
 
 Keep only the sources you want to publish. SDK-only deployments can omit all source flags.
 
@@ -102,7 +97,7 @@ bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 --publisher team \
   --dsh-dir "$HOME/.dsh/sessions"
 ```
 
-`team` is the publishing identity in `team/alias`. All three services use the `default` namespace. To change it, pass `--namespace payments` to all three. Use mTLS across trust boundaries.
+`team` is the publishing identity in `team/alias`. To switch from `default` to `payments`, add `--namespace payments` to the daemon and update the registry archive mapping and the Web and Store namespaces in YAML. Use mTLS across trust boundaries.
 
 ### Verify the connection
 
