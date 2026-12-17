@@ -30,8 +30,14 @@ func TestLocalAndRemoteDefaults(t *testing.T) {
 	if err != nil || len(remote.AutoPublish) != 0 || remote.Namespace != "default" || remote.Listen != "" {
 		t.Fatal(remote, err)
 	}
-	if _, err := quick("server", []string{"--listen", "127.0.0.1:8080"}); err == nil {
-		t.Fatal("implicit cleartext server")
+	for mode, listen := range map[string]string{"server": "127.0.0.1:8080", "store": "127.0.0.1:8081"} {
+		c, err := quick(mode, nil)
+		if err != nil || !c.Auth.None() || c.Listen != listen {
+			t.Fatalf("%s default: %+v %v", mode, c, err)
+		}
+		if _, err := quick(mode, []string{"--auth", "typo"}); err == nil {
+			t.Fatalf("%s ignored invalid authentication", mode)
+		}
 	}
 }
 

@@ -41,8 +41,13 @@ type Client = api.StorePrincipal
 type Credential = api.StoreCredential
 
 // NewServer exposes an application-supplied SessionStore with the same five
-// authentication modes as bard store. Use ListenAndServeTLS("", "") except
-// for explicit mode none, which uses ListenAndServe on an isolated network.
+// authentication modes as bard store. When TLSConfig is nil, use ListenAndServe
+// on a trusted network. Otherwise use ListenAndServeTLS("", "").
 func NewServer(c Config, backend SessionStore) (*http.Server, error) {
-	return archive.NewServer(api.Config{Listen: c.Listen, Namespace: c.Namespace, Cert: c.Cert, Key: c.Key, CA: c.CA, Auth: c.Auth}, backend)
+	cfg := api.Config{Listen: c.Listen, Namespace: c.Namespace, Cert: c.Cert, Key: c.Key, CA: c.CA, Auth: c.Auth}
+	cfg.DefaultAuth()
+	if cfg.Listen == "" && cfg.Auth.None() {
+		cfg.Listen = "127.0.0.1:8081"
+	}
+	return archive.NewServer(cfg, backend)
 }

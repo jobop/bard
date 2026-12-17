@@ -30,7 +30,6 @@ Run `bard server server.yaml` with any combination of sections from the [example
 ```yaml
 registry:
   listen: 127.0.0.1:8080
-  auth: {mode: none}
   mysql:
     cluster: production
     generation: 1
@@ -44,7 +43,11 @@ registry:
 
 MySQL TCP verifies certificates by default. For a private CA, set `ca` under `mysql`. Set `tls` to `false` only for a plaintext database on an isolated network. This affects only the database connection.
 
-Each service defaults to mTLS with `listen`, `ca`, `cert` and `key`. Reserve `auth: {mode: none}` for isolated networks. Standalone Web uses a fixed `publisher` (default `web`) and `namespace` (default `default`) regardless of browser parameters. For mTLS, allow this identity in the registry’s `nodes` and use Web and browser client certificates identifying the same viewer, e.g. `web.default.bard`. Web uses the same authentication mode to reach the registry. Its filtered view omits bodies, reader lists, metadata and local checkpoint recovery flags.
+**Authentication is off by default.** In the current source, the registry, Web, Store and daemon use HTTP when you omit `auth` and credentials. Restrict network access. Any reachable client can impersonate a publisher. With v0.1.5, set `auth: {mode: none}` explicitly.
+
+To enable mTLS, configure `auth: {mode: mtls}` and certificates. Top-level certificate settings or a `nodes` map still select mTLS when `auth` is omitted. Incomplete settings fail validation. Daemon `--server` and `--store` and Web `server` also accept an HTTPS gateway origin such as `https://registry.example.com`. In anonymous mode, clients verify the gateway certificate without presenting client certificates.
+
+Standalone Web uses a fixed `publisher` (default `web`) and `namespace` (default `default`) regardless of browser parameters. For mTLS, allow this identity in the registry’s `nodes` and use Web and browser client certificates identifying the same viewer, e.g. `web.default.bard`. Web uses the same authentication mode to reach the registry. Its filtered view omits bodies, reader lists, metadata and local checkpoint recovery flags.
 
 YAML uses only the configured sections and ignores `BARD_WEB_ENABLED`. The shared-port Web switch below applies only to JSON and command-line configurations.
 
@@ -235,12 +238,12 @@ Keep Server limits identical across MySQL replicas and increment `generation` wh
 
 ## Try a separate archive on one machine
 
-Use three terminals under the same account. Stop any other daemon using the default socket first. This example uses loopback and the default namespace. Use `--auth none` only on a trusted single-user machine. Any process with access to these plaintext HTTP endpoints can impersonate a node.
+Use three terminals under the same account. Stop any other daemon using the default socket first. This example uses loopback and the default namespace. Use a trusted single-user machine. Any process with access to these plaintext HTTP endpoints can impersonate a node.
 
 **Terminal 1 · Archive**
 
 ```sh
-bard store --auth none --listen 127.0.0.1:8081
+bard store
 ```
 
 **Terminal 2 · Server**
@@ -248,7 +251,7 @@ bard store --auth none --listen 127.0.0.1:8081
 ```sh
 mkdir -p "$HOME/.bard"
 chmod 700 "$HOME/.bard"
-bard server --auth none --listen 127.0.0.1:8080 \
+bard server --listen 127.0.0.1:8080 \
   --catalog "$HOME/.bard/catalog.json"
 ```
 
@@ -381,8 +384,8 @@ Run `bard store store.json` with a server certificate valid for `store.internal`
 - **Bearer, API key and Basic require HTTPS.** The daemon verifies the endpoint hostname and uses system roots or a private `storage.auth.ca`. Give the Store top-level `cert` and `key`. Registry client certificates stay on the control connection. Expect `Authorization: Bearer <token>`, a custom header (default `X-API-Key`) or `Authorization: Basic <base64(username:password)>`. Reserve Bard metadata, identity and HTTP control headers.
 - Both processes load credentials from their environments at startup. Variable names may differ. Bind each credential to one publisher. To rotate, add a second credential for that publisher, restart the Store, update and restart the daemon, then remove the old credential and restart the Store. Keep secrets out of URLs, session files and metadata.
 - Derive publisher and namespace from authenticated credentials. Return 401 for missing, incorrect or duplicate credentials. Enforce owner-only writes and owner or reader access on GET. Return 403 for insufficient permissions. Ignore caller-supplied `Bard-Node` for authenticated identity. With an anonymous registry, directory identities remain untrusted even when the Store enforces its own ACL.
-- For mTLS use `archive.NAMESPACE.bard` and `PUBLISHER.NAMESPACE.bard` identities. Set top-level `cert`, `key` and `ca` on the Store. The daemon can provide all three separately under `storage.auth` or reuse existing registry mTLS certificates. `none` uses cleartext HTTP for isolated tests only and cannot enforce reader lists.
-- An optional HTTP entry in `archives` uses `host:port`. With explicit `storage.auth`, daemon `endpoint` also accepts a matching URL, defaulting to 443 for HTTPS or 80 for HTTP. Paths, query strings, embedded credentials and redirects are unsupported.
+- For mTLS use `archive.NAMESPACE.bard` and `PUBLISHER.NAMESPACE.bard` identities. Set top-level `cert`, `key` and `ca` on the Store. The daemon can provide all three separately under `storage.auth` or reuse existing registry mTLS certificates. `none` cannot enforce reader lists.
+- An optional HTTP entry in `archives` uses `host:port`. With anonymous access or explicit `storage.auth`, daemon `endpoint` also accepts a matching URL, defaulting to 443 for HTTPS or 80 for HTTP. Paths, query strings, embedded credentials and redirects are unsupported.
 - Uploads, append prefix reads, downloads, cache checks and `finalize` confirmations use the same credentials. See the [HTTP protocol](02-transfer.md#http-服务) and [end-to-end matrix](../scripts/store-auth-test.py).
 
 ### Compatible HTTP service
@@ -394,7 +397,7 @@ Run `bard store store.json` with a server certificate valid for `store.internal`
 }
 ```
 
-Implement `PUT /v2/sessions/NODE/ALIAS`, versioned GET and conditional GET. Use a host and port, or a URL as described under HTTP Store authentication. The default is mTLS with the certificate identity `archive.demo.bard`. Plain HTTP requires `auth.mode=none` on a trusted isolated network.
+Implement `PUT /v2/sessions/NODE/ALIAS`, versioned GET and conditional GET. Use a host and port, or a URL as described under HTTP Store authentication. Bare addresses default to HTTP. With mTLS the certificate identity for the demo namespace is `archive.demo.bard`.
 
 **HTTP Store uses compare-and-swap per session.** Writers sharing a backend and trust domain compete on `namespace + publisher/alias`, regardless of host or trace. Send the directory revision and SHA-256 in `Bard-Base-Revision` and `Bard-Base-Version`. Omitting both permits creation or exact replay only. A stale update receives 409. After a lost directory commit, retry the original publication before advancing. At most two bodies remain accessible. Independent local databases cannot coordinate writers. S3 behind HTTP requires conditional copies and writes. Direct SDK S3 uses its own bucket lifecycle.
 
@@ -406,12 +409,13 @@ Implement `PUT /v2/sessions/NODE/ALIAS`, versioned GET and conditional GET. Use 
 
 ### Session Store Redis version index
 
+**Redis 5.0.14** passed concurrent write and recovery tests. For a native Redis 5 endpoint on a trusted network, set `tls: false` under the nested `redis` block, omit `user` and use `passwordEnv` if a password is required. Keep TLS verification enabled for a TLS proxy. Allow Lua scripts (`EVAL`, `EVALSHA`). The scripts pair plain `SET` with `EXPIREAT` for bodies and receipts and use `PEXPIRE` for upload leases. They do not require `SET ... EXAT`.
+
 HTTP Store replicas can share one writable Redis endpoint and a private S3 bucket even when the bucket ignores conditional writes. Use either `store.redis` or `store.mysql`. The registry chooses its persistence independently. This loopback example starts only the Store. In production configure authentication, a stable service endpoint and a private persistent volume per replica.
 
 ```yaml
 store:
   listen: 127.0.0.1:8081
-  auth: {mode: none}
   storage:
     type: s3
     endpoint: s3.us-east-1.amazonaws.com
@@ -437,7 +441,6 @@ For multiple HTTP Store replicas on a bucket without conditional writes, use MyS
 ```yaml
 store:
   listen: 127.0.0.1:8081
-  auth: {mode: none}
   storage:
     type: s3
     endpoint: s3.us-east-1.amazonaws.com
@@ -503,7 +506,7 @@ Run `bard store /etc/bard/archive.json`. Supply the S3 hostname and optional por
 | Source and consumer daemons | `"namespace": "demo"` and `"storage":{"type":"http","endpoint":"archive.internal:7401"}`. Both must be able to reach Archive |
 | Archive | Use the same namespace and a certificate covering `archive.demo.bard`. Only Archive accesses the bucket |
 
-JSON configurations default to mTLS. Certificate names are `registry.bard`, `archive.NAMESPACE.bard` and `NODE.NAMESPACE.bard`. Match each daemon connection to its respective listener. Keep anonymous and authenticated data in separate storage. The [certificate fixture](../scripts/demo.sh) is for isolated tests.
+JSON uses the same defaults as YAML. For mTLS, certificate names are `registry.bard`, `archive.NAMESPACE.bard` and `NODE.NAMESPACE.bard`. Match each daemon connection to its respective listener. Keep anonymous and authenticated data in separate storage. The [certificate fixture](../scripts/demo.sh) is for isolated tests.
 
 ## Automatic uploads and size limits
 

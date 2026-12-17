@@ -204,7 +204,7 @@ func (d *Daemon) publish(ctx context.Context, input Session, confirmed string) (
 			cl := *d.control
 			cl.Timeout = 2 * time.Second
 			var ok bool
-			_ = api.Call(&cl, c.Auth.Scheme()+addr+"/publish", pub, &ok)
+			_ = api.Call(&cl, c.Auth.RegistryURL(addr)+"/publish", pub, &ok)
 		}
 	}
 	pub.Evidence = nil
@@ -221,7 +221,7 @@ func (d *Daemon) storeSnapshot(parent context.Context, id string, meta api.Meta,
 	}
 	cl := *d.storeClient
 	cl.Timeout = 0 // The request context carries the longer upload deadline.
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, c.StoreAuth().Scheme()+c.StoreAddress+api.Files+id, bytes.NewReader(data))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, c.StoreURL()+api.Files+id, bytes.NewReader(data))
 	if err != nil {
 		return receipt, err
 	}

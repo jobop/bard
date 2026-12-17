@@ -89,6 +89,18 @@ type StoreAuth struct {
 	StoreCredential
 }
 
+// DefaultAuth applies at configuration boundaries. Never downgrade an existing
+// certificate or allowlist deployment, even if some TLS settings are missing.
+func (c *Config) DefaultAuth() {
+	if c.Auth.Mode != "" {
+		return
+	}
+	c.Auth.Mode = "none"
+	if c.Cert != "" || c.Key != "" || c.CA != "" || c.Nodes != nil {
+		c.Auth.Mode = "mtls"
+	}
+}
+
 func (c Config) StoreAuth() Auth {
 	if c.Storage.Type == "http" && c.Storage.Auth != nil {
 		return Auth{Mode: c.Storage.Auth.Mode}
@@ -102,6 +114,21 @@ func (a Auth) Scheme() string {
 		return "http://"
 	}
 	return "https://"
+}
+
+// Gateway clients can use ordinary HTTPS without a client certificate.
+func (a Auth) RegistryURL(addr string) string {
+	if a.None() && (strings.HasPrefix(addr, "https://") || strings.HasPrefix(addr, "http://")) {
+		return strings.TrimSuffix(addr, "/")
+	}
+	return a.Scheme() + addr
+}
+
+func (c Config) StoreURL() string {
+	if strings.HasPrefix(c.Storage.Endpoint, "https://") {
+		return "https://" + c.StoreAddress
+	}
+	return c.StoreAuth().Scheme() + c.StoreAddress
 }
 
 const DefaultNamespace = "default"

@@ -37,23 +37,28 @@ func configureStorage(c *api.Config) (*archive.Service, error) {
 			return nil, errors.New("unexpected HTTP Store fields")
 		}
 		endpoint := s.Endpoint
-		if strings.Contains(endpoint, "://") {
-			if s.Auth == nil || !strings.HasPrefix(endpoint, c.StoreAuth().Scheme()) {
+		scheme := c.StoreAuth().Scheme()
+		explicit := strings.Contains(endpoint, "://")
+		if explicit {
+			if c.StoreAuth().None() && strings.HasPrefix(endpoint, "https://") {
+				scheme = "https://"
+			}
+			if (s.Auth == nil && !c.StoreAuth().None()) || !strings.HasPrefix(endpoint, scheme) {
 				return nil, errors.New("HTTP Store URL requires matching storage.auth and scheme")
 			}
-			endpoint = strings.TrimSuffix(strings.TrimPrefix(endpoint, c.StoreAuth().Scheme()), "/")
+			endpoint = strings.TrimSuffix(strings.TrimPrefix(endpoint, scheme), "/")
 		}
-		u, err := url.Parse(c.StoreAuth().Scheme() + endpoint)
+		u, err := url.Parse(scheme + endpoint)
 		if err != nil || u.Host != endpoint || u.Hostname() == "" || strings.ContainsAny(endpoint, "/@?#%") || strings.HasSuffix(endpoint, ":") {
 			return nil, errors.New("HTTP Store requires a host and optional port without credentials or path")
 		}
 		port := u.Port()
 		if port == "" {
-			if s.Auth == nil {
+			if s.Auth == nil && !explicit {
 				return nil, errors.New("HTTP Store requires a port")
 			}
 			port = "443"
-			if c.StoreAuth().None() {
+			if scheme == "http://" {
 				port = "80"
 			}
 		}

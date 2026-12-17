@@ -37,7 +37,7 @@ func components(raw []byte) (map[string]api.Config, error) {
 		if _, ok := options[name]; !ok {
 			return nil, fmt.Errorf("unknown component %q", name)
 		}
-		if len(fields) == 0 {
+		if fields == nil {
 			return nil, fmt.Errorf("empty %s configuration", name)
 		}
 		for key := range fields {

@@ -155,7 +155,8 @@ func (r *redisIndex) head(ctx context.Context, id string) (redisHead, error) {
 }
 
 // Only a matching generation may publish. Move compressed bytes in Redis
-// without copying them through Lua. The worker queue has one member per ID.
+// without copying them through Lua. SET and EXPIREAT run atomically in this
+// script and retain the original deadlines on Redis 5.
 var commitRedis = redis.NewScript(`
 local k = KEYS[1]
 local now = tonumber(redis.call('TIME')[1])
@@ -169,12 +170,16 @@ if prev and redis.call('HGET', k, 'version') ~= ARGV[3] then
 elseif not prev then
  redis.call('DEL', KEYS[3])
 end
-redis.call('SET', KEYS[2], ARGV[6], 'EXAT', ARGV[4])
+redis.call('SET', KEYS[2], ARGV[6])
+redis.call('EXPIREAT', KEYS[2], ARGV[4])
 redis.call('HSET', k, 'token', ARGV[2], 'version', ARGV[3], 'policy', ARGV[5], 'synced', '0')
 redis.call('EXPIREAT', k, ARGV[4])
 if redis.call('TTL', KEYS[3]) > tonumber(ARGV[4])-now then redis.call('EXPIREAT', KEYS[3], ARGV[4]) end
 redis.call('ZADD', KEYS[4], now, ARGV[7])
-if ARGV[8] ~= '' then redis.call('SET', KEYS[5], ARGV[8], 'EXAT', tonumber(ARGV[4])+86400) end
+if ARGV[8] ~= '' then
+ redis.call('SET', KEYS[5], ARGV[8])
+ redis.call('EXPIREAT', KEYS[5], tonumber(ARGV[4])+86400)
+end
 return 1
 `)
 

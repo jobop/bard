@@ -40,7 +40,7 @@ python3 -m pip install 'boto3>=1.36,<2'
 npm install @aws-sdk/client-s3@^3.750.0
 ```
 
-从 v0.1.5 起由 SDK 上报 S3 位置指纹，注册中心无需配置桶或 Store。使用默认空间的隔离本机测试可运行下方命令。生产环境请使用 mTLS。Server 无需桶凭证，业务进程通过 AWS SDK 凭证链获取自己的权限。
+从 v0.1.5 起由 SDK 上报 S3 位置指纹，注册中心无需配置桶或 Store。下方命令兼容 v0.1.5。使用当前源码时，可信本机环境可省略 `--auth none`。生产环境请使用 mTLS。Server 无需桶凭证，业务进程通过 AWS SDK 凭证链获取自己的权限。
 
 ```sh
 ./bard server --auth none --listen 127.0.0.1:7400 --catalog ./direct-catalog.json

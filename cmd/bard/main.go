@@ -39,10 +39,13 @@ func decodeConfig(mode string, raw []byte, c *api.Config) error {
 	}
 	// Only an omitted namespace uses the default. Reject explicit null or empty names.
 	namespace := api.DefaultNamespace
+	// Omitted auth uses deployment defaults. Reject explicit null or empty modes.
+	var auth *api.Auth
 	input := struct {
 		*api.Config
-		Namespace *string `json:"namespace"`
-	}{Config: c, Namespace: &namespace}
+		Namespace *string    `json:"namespace"`
+		Auth      **api.Auth `json:"auth"`
+	}{Config: c, Namespace: &namespace, Auth: &auth}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if e := dec.Decode(&input); e != nil {
@@ -52,6 +55,13 @@ func decodeConfig(mode string, raw []byte, c *api.Config) error {
 		return errors.New("invalid namespace name")
 	}
 	c.Namespace = *input.Namespace
+	if input.Auth == nil || auth != nil && auth.Mode == "" {
+		return errors.New("auth requires a mode")
+	}
+	if auth != nil {
+		c.Auth = *auth
+	}
+	c.DefaultAuth()
 	if dec.Decode(new(any)) != io.EOF {
 		return errors.New("invalid trailing config data")
 	}
@@ -73,7 +83,7 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		if err != nil {
 			return err
 		}
-	} else if len(args) > 0 {
+	} else if file == "" {
 		var err error
 		c, err = quick(mode, args)
 		if err != nil {
@@ -121,7 +131,7 @@ func serveConfig(parent context.Context, mode string, c api.Config, socket, setu
 			c.Listen = map[string]string{"daemon": "127.0.0.1:0", "server": "127.0.0.1:8080", "store": "127.0.0.1:8081", "web": "127.0.0.1:8082"}[mode]
 		}
 		if !standalone {
-			log.Print("WARNING: auth.mode=none uses cleartext HTTP with no access controls; use an isolated network")
+			log.Print("WARNING: no Bard authentication. Restrict access to trusted clients.")
 		}
 	}
 	if c.Storage.Auth != nil && (mode != "daemon" || c.Storage.Type != "http") {
@@ -419,7 +429,7 @@ func run() error {
 				return serve(q.Op, "", sock, nil, policy, metadata)
 			}
 		}
-		if len(args) > 0 && strings.HasPrefix(args[0], "-") {
+		if len(args) == 0 || strings.HasPrefix(args[0], "-") {
 			return serve(q.Op, "", sock, args, policy, metadata)
 		}
 		if len(args) != 1 {

@@ -7,6 +7,8 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -20,6 +22,19 @@ func ValidateServers(c api.Config) error {
 		return fmt.Errorf("choose server or servers")
 	}
 	for _, a := range addresses(c) {
+		if c.Auth.None() && strings.Contains(a, "://") {
+			u, err := url.Parse(c.Auth.RegistryURL(a))
+			if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" ||
+				strings.ContainsAny(u.Host, "%") || strings.HasSuffix(u.Host, ":") || u.Scheme+"://"+u.Host != c.Auth.RegistryURL(a) {
+				return fmt.Errorf("expected HTTP(S) registry origin without credentials or path")
+			}
+			if u.Port() != "" {
+				if port, err := strconv.ParseUint(u.Port(), 10, 16); err != nil || port == 0 {
+					return fmt.Errorf("invalid registry port")
+				}
+			}
+			continue
+		}
 		host, port, e := net.SplitHostPort(a)
 		if e != nil || host == "" || port == "" || strings.ContainsAny(a, "/@?#") {
 			return fmt.Errorf("expected registry host:port")
@@ -83,7 +98,7 @@ func (d *Daemon) registry(path string, in, out any) error {
 				return fmt.Errorf("registry timeout: %w", last)
 			}
 		}
-		endpoint := d.lib.cfg.Auth.Scheme() + servers[idx] + path
+		endpoint := d.lib.cfg.Auth.RegistryURL(servers[idx]) + path
 		var err error
 		if pull, ok := in.(*indexRequest); ok {
 			var next api.Graph
@@ -150,7 +165,7 @@ func (d *Daemon) mirrors() func(api.Registration) {
 						continue
 					}
 					var ok bool
-					if err := api.Call(&cl, c.Auth.Scheme()+addr+"/register"+d.stream, update.reg, &ok); err != nil {
+					if err := api.Call(&cl, c.Auth.RegistryURL(addr)+"/register"+d.stream, update.reg, &ok); err != nil {
 						log.Printf("secondary registration %s: %v", addr, err)
 					}
 				}

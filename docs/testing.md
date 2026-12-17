@@ -215,7 +215,7 @@ python3 -B scripts/sdk-test.py ./bard
 
 `python3 -B scripts/sdk-direct-test.py ./bard` 启动未配置 `archives` 的注册中心。在同一个空间、同一发布身份下将两份 Session 写入两个 HTTP Store，分别验证正确回读和错误地址拒绝。
 
-安装 Redis 7 的 `redis-server` 和 `redis-cli`，使用 storage 作业的 Python 环境。脚本使用临时目录、随机回环端口和本地模拟 S3。默认启动三个 Store 进程并发写入 100 次。可选的百进程测试需要更多内存和文件描述符。
+安装 Redis 5.0.14 或 Redis 7 的 `redis-server` 和 `redis-cli`。CI 分别使用 Redis 5.0.14 和系统 Redis 运行同一脚本，使用 storage 作业的 Python 环境。脚本使用临时目录、随机回环端口和本地模拟 S3。默认启动三个 Store 进程并发写入 100 次。可选的百进程测试需要更多内存和文件描述符。
 
 ```sh
 go build -o bard ./cmd/bard

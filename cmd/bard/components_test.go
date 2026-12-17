@@ -3,6 +3,9 @@ package main
 import (
 	"os"
 	"testing"
+
+	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/identity"
 )
 
 func TestComponents(t *testing.T) {
@@ -29,7 +32,7 @@ func TestComponents(t *testing.T) {
 
 func TestBadComponents(t *testing.T) {
 	for _, input := range []string{
-		"{}", "web:", "registry: {}", "server: {listen: localhost:8080}", "web: {listen: localhost:8082}",
+		"{}", "web:", "registry:", "server: {listen: localhost:8080}", "web: {listen: localhost:8082}",
 		"registry: {mysql.tls: false}", "registry: {mysql: {tll: false}}", "registry: {mysql: {tls: 'false'}}",
 		"store: {mysql: null, storage: {type: s3}}",
 		"store: {redis: null, storage: {type: s3}}",
@@ -76,6 +79,33 @@ func TestStoreMySQLComponents(t *testing.T) {
 			reg := cfg["registry"].MySQL
 			if reg == nil || reg.TLS == nil || !*reg.TLS || reg.Address == db.Address {
 				t.Fatal("registry connection changed")
+			}
+		}
+	}
+}
+
+func TestAuthenticationDefaults(t *testing.T) {
+	parts, err := components([]byte("registry: {}\nweb: {server: 'localhost:8080'}\nstore: {storage: {type: memory}}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range parts {
+		if !c.Auth.None() {
+			t.Fatalf("%s requires credentials", name)
+		}
+	}
+	for _, mode := range []string{"daemon", "store", "server", "web"} {
+		var cfg api.Config
+		if err := decodeConfig(mode, []byte(`{}`), &cfg); err != nil || !cfg.Auth.None() {
+			t.Fatalf("%s: %v, %v", mode, cfg.Auth, err)
+		}
+		for _, raw := range []string{`{"auth":{"mode":"mtls"}}`, `{"auth":{"mode":"typo"}}`, `{"ca":"missing"}`, `{"nodes":{"alice":"demo"}}`, `{"key":"missing"}`, `{"cert":"missing"}`, `{"auth":null}`, `{"auth":{"mode":""}}`} {
+			var c api.Config
+			if err := decodeConfig(mode, []byte(raw), &c); err != nil {
+				continue
+			}
+			if _, err := identity.Load(c); err == nil {
+				t.Fatalf("%s: accepted %s", mode, raw)
 			}
 		}
 	}

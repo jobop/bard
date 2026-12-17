@@ -71,14 +71,14 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
         storage = dict(type="s3", endpoint=os.environ["BARD_TEST_S3"], bucket="bard-test",
                        region="us-east-1", insecure=True)
     else:
-        launch("store", "--auth", "none", "--listen", store, "--storage", "file", "--path", "data")
+        launch("store", "--listen", store, "--storage", "file", "--path", "data")
         second = address()
         while second in (server, store):
             second = address()
-        launch("store", "--auth", "none", "--listen", second, "--storage", "file", "--path", "second")
+        launch("store", "--listen", second, "--storage", "file", "--path", "second")
         endpoints = [server, store, second]
         storage = dict(type="http", endpoint=store)
-    launch("server", "--auth", "none", "--listen", server, "--catalog", "./state")
+    launch("server", "--listen", server, "--catalog", "./state")
     for endpoint in endpoints:
         wait(lambda: socket.create_connection(("127.0.0.1", int(endpoint.split(":")[1])), timeout=1)).close()
 
@@ -230,7 +230,7 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
     # Only the legacy participant gets a Daemon and an absolute binary path.
     os.environ["PATH"] = original_path
     local = Path(lab) / "local"
-    cfg = dict(auth=dict(mode="none"), server=server, publisher="legacy", syncSeconds=1,
+    cfg = dict(server=server, publisher="legacy", syncSeconds=1,
                storage=storage)
     Path(lab, "legacy.json").write_text(json.dumps(cfg))
     daemon = launch("--socket", local, "daemon", "legacy.json", "--no-install")

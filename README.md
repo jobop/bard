@@ -77,7 +77,7 @@ This example uses a local daemon. **The daemon publishes and reads snapshots, th
 
 #### 1. Start the services you need
 
-Build from the current checkout and run these commands at the repository root. The example binds to loopback without authentication. Review [access settings](docs/08-trusted.md) before crossing hosts.
+Build from the current checkout and run these commands at the repository root. **Bard defaults to HTTP without certificates, tokens or authentication flags.** The example binds to loopback. Any client that can reach these services can impersonate a publisher. Review [access settings](docs/08-trusted.md) before crossing hosts.
 
 ```sh
 cp deploy/server.yaml.example server.yaml

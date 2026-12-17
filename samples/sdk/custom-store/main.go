@@ -69,7 +69,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if c.Auth.Mode == "none" {
+	if srv.TLSConfig == nil {
 		log.Fatal(srv.ListenAndServe())
 	}
 	log.Fatal(srv.ListenAndServeTLS("", ""))

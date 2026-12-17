@@ -13,7 +13,11 @@ tmp=$(mktemp -d)
 go build -race -buildvcs=false -o "$tmp/bard" ./cmd/bard
 cd "$tmp"
 trap 'if [[ -n ${paused:-} ]]; then kill -CONT "$paused" 2>/dev/null || true; fi; jobs -pr | xargs -r kill 2>/dev/null || true; wait || true; rm -rf "$tmp"' EXIT
-sh "$root/scripts/demo.sh"
+if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]]; then
+  sh "$root/scripts/demo.sh" --no-auth
+else
+  sh "$root/scripts/demo.sh"
+fi
 cd .demo
 sed -i "s/:1740/:1840/g" alice.json bob.json archive.json server.json
 export GORACE="atexit_sleep_ms=0 halt_on_error=1"
@@ -55,12 +59,6 @@ fi
 jq '.listen="127.0.0.1:18404"' one.json > two.json
 jq '.sessions.fix.metadata={role:"owner"}|.reportPlugins=[{name:"set",options:{harness:"dsh",values:{issue:"B-42"}}}]|.otlpListen="127.0.0.1:18431"|.sessions.fix.nativeId="fix"|.sessions.review.nativeId="review"|del(.server)|.servers=["127.0.0.1:18400","127.0.0.1:18404"]' alice.json > a.json
 jq '.topologyPostprocessors=[{name:"set",options:{match:{namespace:"team"},values:{local:"yes"}}}]|.otlpListen="127.0.0.1:18432"|.sessions.check.nativeId="demo"|del(.server)|.servers=["127.0.0.1:18404","127.0.0.1:18400"]' bob.json > b.json
-if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]];then
- for config in one.json two.json a.json b.json archive.json;do
-   jq 'del(.cert,.key,.ca,.nodes) | .auth={mode:"none"} | if .sessions then .sessions |= map_values(del(.readers)) else . end' "$config" > trusted.json
-   mv trusted.json "$config"
- done
-fi
 rpc(){
  if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]];then
    curl -fsS --max-time 5 --noproxy '*' -H 'Bard-Node: bob' -H 'Bard-Namespace: demo' "http://127.0.0.1:$1/$2" "${@:3}"

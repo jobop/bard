@@ -79,7 +79,7 @@ bard daemon
 
 #### 1. 按需启动服务
 
-从当前源码构建，在仓库根目录运行以下命令。示例只监听本机，未启用认证。跨机部署请先配置[访问控制](docs/08-trusted.md)。
+从当前源码构建，在仓库根目录运行以下命令。**默认使用 HTTP，无需证书、Token 或认证参数。** 示例只监听本机。能连接服务的客户端可以冒用发布身份。跨机部署请先[限制网络访问](docs/08-trusted.md)。
 
 ```sh
 cp deploy/server.yaml.example server.yaml

@@ -63,13 +63,14 @@ Server 支持多副本同时服务。集群模式使用 MySQL 共享调用记录
 
 ## 本地双节点演示
 
-Linux 或 macOS，Go 1.23+，Node.js 22+，OpenSSL 3 和 jq。无需模型、API Key 或登录。脚本生成临时演示证书和合成会话，拒绝覆盖已有的 .demo 目录。以下命令从仓库根目录执行。
+Linux 或 macOS，Go 1.23+，Node.js 22+，jq。无需模型、API Key 或登录。此处只用回环 HTTP，脚本生成合成会话，跳过证书生成，拒绝覆盖已有的 .demo 目录。以下命令从仓库根目录执行。
 
 ```sh
 go build -o bard ./cmd/bard
 (cd plugins && npm ci)
-sh scripts/demo.sh
+sh scripts/demo.sh --no-auth
 cd .demo
+(
 jq '.otlpListen="127.0.0.1:19431"|.sessions.review.nativeId="review"|.sessions.fix.nativeId="fix"' alice.json > a.cfg
 jq '.otlpListen="127.0.0.1:19432"|.sessions.check.nativeId="demo"' bob.json > b.cfg
 ../bard store archive.json & store=$!
@@ -77,9 +78,15 @@ jq '.otlpListen="127.0.0.1:19432"|.sessions.check.nativeId="demo"' bob.json > b.
 ../bard --socket alice.sock daemon a.cfg & alice=$!
 export BARD_SOCKET="$PWD/bob.sock" BARD_SESSION=bob/check
 ../bard daemon b.cfg & bob=$!
+trap 'kill "$server" "$alice" "$bob" "$store" 2>/dev/null || true' EXIT
 sleep 3
 node ../plugins/fixture.js
-sleep 4
+# 等 Bob 同步到上游目录，再演示注册中心停机后的回读。
+for n in $(seq 1 30); do
+  ../bard topology | jq -e '.sessions["alice/fix"].readable == true' >/dev/null && break
+  sleep 1
+done
+../bard topology | jq -e '.sessions["alice/fix"].readable == true' >/dev/null || exit 1
 ../bard local
 ../bard topology
 ../bard upstream
@@ -87,14 +94,14 @@ file=$(../bard fetch alice/fix | jq -er '.path')
 jq -r '.type' "$file" | tail -n 10
 kill "$server"
 ../bard fetch alice/fix
-kill "$alice" "$bob" "$store"
+)
 ```
 
-演示通过真实 OTel SDK 发送合成调用事件，不调用模型。脚本中的 Alice 与 Bob 共用操作系统用户，仅用于联调。真实使用应分离账号和私钥。将 bard 放入 Agent 的 PATH，设置 BARD_SOCKET 和 BARD_SESSION，按 Harness 的 Skill 加载方式引入 [Bard Skill](../skills/bard/SKILL.md)。也可直接通过 Shell 工具调用 CLI。BARD_SESSION 是显式绑定的本机会话名，不会自动推断当前窗口。
+演示通过真实 OTel SDK 发送合成调用事件，不调用模型。脚本中的 Alice 与 Bob 共用操作系统用户，仅用于联调。跨机使用前请限制网络访问。将 bard 放入 Agent 的 PATH，设置 BARD_SOCKET 和 BARD_SESSION，按 Harness 的 Skill 加载方式引入 [Bard Skill](../skills/bard/SKILL.md)。也可直接通过 Shell 工具调用 CLI。BARD_SESSION 是显式绑定的本机会话名，不会自动推断当前窗口。
 
 ## 按 Session ID 读取最新内容
 
-Agent 用 `bard upstream` 选择会话，随后执行 `bard fetch alice/fix`。Daemon 根据摘要判断是否下载正文。重复读取仍需来源鉴权。打开的文件描述符继续读取原内容，重新打开同一路径可能读到新内容。
+Agent 用 `bard upstream` 选择会话，随后执行 `bard fetch alice/fix`。Daemon 根据摘要判断是否下载正文。重复读取仍会向 Store 确认内容可用。打开的文件描述符继续读取原内容，重新打开同一路径可能读到新内容。
 
 `harness` 标明会话由哪个客户端产生，`harnessVersion` 可选，由发布方填写。旧配置的 `provider` 仍可使用。升级时先更新所有 Server，再更新 Daemon，旧 Server 会拒绝含新字段的注册请求。
 

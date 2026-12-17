@@ -101,3 +101,33 @@ func TestDirectS3NeverFallsBack(t *testing.T) {
 		t.Fatal("denied object read")
 	}
 }
+
+func TestNoAuthGatewayOrigins(t *testing.T) {
+	auth := api.Auth{Mode: "none"}
+	for addr, expected := range map[string]string{
+		"https://gateway.internal/": "https://gateway.internal:443",
+		"http://gateway.internal":   "http://gateway.internal:80",
+		"https://[::1]:8443":        "https://[::1]:8443",
+		"localhost:8080":            "http://localhost:8080",
+	} {
+		c := api.Config{Server: addr, Auth: auth, Storage: api.Storage{Type: "http", Endpoint: addr}}
+		if err := ValidateServers(c); err != nil {
+			t.Fatal(addr, err)
+		}
+		if _, err := configureStorage(&c); err != nil || c.StoreURL() != expected {
+			t.Fatal(addr, c.StoreURL(), err)
+		}
+		if u := auth.RegistryURL(addr); u != strings.TrimSuffix(addr, "/") && u != expected {
+			t.Fatal(u)
+		}
+	}
+	for _, addr := range []string{"https://u:p@gateway", "https://gateway/secret", "https://gateway:0", "https://gateway:90000", "http://gateway?x", "https://gateway#y", "ftp://gateway", "https://gateway//"} {
+		c := api.Config{Server: addr, Auth: auth, Storage: api.Storage{Type: "http", Endpoint: addr}}
+		if ValidateServers(c) == nil {
+			t.Error("accepted invalid registry", addr)
+		}
+		if _, err := configureStorage(&c); err == nil {
+			t.Error("accepted invalid Store", addr)
+		}
+	}
+}

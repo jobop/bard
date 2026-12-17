@@ -93,7 +93,7 @@ Daemon 校验字节数、摘要、事件数和 Harness。`{"schema":"bard.events
 
 ## 参考实现
 
-从仓库根目录执行 `go build -o bard ./cmd/bard` 和 `sh scripts/demo.sh` 后进入 .demo。目录已存在时在干净工作目录演示。分别运行以下进程。
+从仓库根目录执行 `go build -o bard ./cmd/bard` 和 `sh scripts/demo.sh --no-auth` 后进入 .demo。目录已存在时在干净工作目录演示。分别运行以下进程。
 
 ```sh
 ../bard server server.json

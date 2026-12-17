@@ -24,8 +24,8 @@ bard daemon
 
 ```sh
 # Run each process in its own terminal.
-bard store --auth none --listen 192.168.1.100:8081 --storage file --path ./store
-bard server --auth none --listen 192.168.1.100:8080 --catalog ./catalog.json
+bard store --listen 192.168.1.100:8081 --storage file --path ./store
+bard server --listen 192.168.1.100:8080 --catalog ./catalog.json
 ```
 
 消费端需要目录服务和 Session Store 地址。仅接收任务时可省略会话来源。
@@ -44,13 +44,15 @@ bard daemon --server 192.168.1.100:8080 --store 192.168.1.100:8081 \
 
 三个进程使用同一个 Namespace，默认 `default`。可通过 `--publisher` 指定稳定的逻辑发布身份。省略时在 socket 旁的 .node 文件保存随机身份。每个实例使用独立的 .stream 文件，不要打入公共镜像。Daemon 只需能访问 Server 和 Store，各 Daemon 之间无需互通。网络模式的本地插件端口默认为 4318，可通过 --otlp 修改。
 
-**无认证模式使用明文 HTTP。** Bard-Node 与 Bard-Namespace 只是路由标签，任何可达方都能伪造，可以冒名登记、读取或覆盖归档。Namespace 用于分组，无法隔离恶意请求。上游筛选只约束发现结果。知道 ID 的调用方可以直接请求其他已发布会话。不要向公网开放。可见文本也可能包含凭据。
+**默认直接用 HTTP，不需要证书。** 网络隔离由部署方通过回环监听、防火墙或网关实现。 Bard-Node 与 Bard-Namespace 只是路由标签，任何可达方都能伪造，可以冒名登记、读取或覆盖归档。Namespace 用于分组，无法隔离恶意请求。上游筛选只约束发现结果。知道 ID 的调用方可以直接请求其他已发布会话。不要向公网开放。可见文本也可能包含凭据。
 
 ## 与已有部署共存
 
-JSON 配置省略 auth 或使用 `{"auth":{"mode":"mtls"}}` 时继续双向认证。显式选择 `{"auth":{"mode":"none"}}` 时删除 cert、key、ca、nodes 和非空 readers。三类服务都须使用相同模式，连接失败不会自动降级。模式切换应使用独立的 catalog、MySQL cluster ID 和存储空间。对象键前缀分别为 bard/v1/ 与 bard/none/v1/。
+YAML 和 JSON 省略 `auth`、顶层证书和 `nodes` 时默认免认证。使用 HTTPS 网关时，Daemon 可直接指定 `--server https://registry.example.com --store https://store.example.com`，客户端仍验证网关身份。
 
-无认证模式仍执行会话格式、摘要、上传大小和归档地址检查。单机 Server 加 `--catalog PATH`，发布端和消费端 Daemon 加 `--store HOST:PORT`，再独立运行 `bard store --auth none --listen HOST:PORT`。快速启动使用内存，重启归档进程会丢失正文。持久化和自动上传使用 [JSON 配置](06-auto-publish.md)。
+已有证书配置或 `nodes` 时，省略 `auth` 仍使用双向 TLS。若要切换到免认证，删除顶层 cert、key、ca、nodes 和非空 readers，并检查独立配置的 storage.auth。连接失败不会自动降级。模式切换应使用独立的 catalog、MySQL cluster ID 和存储空间。对象键前缀分别为 bard/v1/ 与 bard/none/v1/。
+
+无认证模式仍执行会话格式、摘要、上传大小和归档地址检查。单机 Server 加 `--catalog PATH`，发布端和消费端 Daemon 加 `--store HOST:PORT`，再独立运行 `bard store --listen HOST:PORT`。快速启动使用内存，重启归档进程会丢失正文。持久化和自动上传使用 [JSON 配置](06-auto-publish.md)。
 
 ```sh
 bash samples/trusted.sh

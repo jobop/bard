@@ -74,19 +74,15 @@ def exercise(binary, home, stack):
         address, store, web = (address_for_test() for _ in range(3))
 
     registry_yaml = f"""registry:
-  auth: {{mode: none}}
   listen: {address}
   namespace: demo
-  archives: {{demo: "{store}"}}
 """
     store_yaml = f"""store:
-  auth: {{mode: none}}
   listen: {store}
   namespace: demo
   storage: {{type: file, path: ./store}}
 """
     web_yaml = f"""web:
-  auth: {{mode: none}}
   listen: {web}
   namespace: demo
   server: {address}
@@ -129,7 +125,7 @@ def exercise(binary, home, stack):
     source.write_bytes(b'{"type":"user/message","data":{"role":"user","content":"portable"}}\n')
 
     def daemon(node):
-        config = dict(auth={"mode": "none"}, server=address, publisher=node, namespace="demo",
+        config = dict(server=address, publisher=node, namespace="demo",
                       syncSeconds=1, subscriptionMode="full", storage=dict(type="http", endpoint=store))
         if node == "alice":
             config["sessions"] = {"work": dict(path=str(source), harness="dsh", native=True)}
@@ -145,7 +141,7 @@ def exercise(binary, home, stack):
     stop(publisher)
     source.unlink()
     stop(service)
-    start("store", "--auth", "none", "--listen", store, "--namespace", "demo",
+    start("store", "--listen", store, "--namespace", "demo",
           "--storage", "file", "--path", home / "store")
     for restart in (False, True):
         reader = daemon("bob")

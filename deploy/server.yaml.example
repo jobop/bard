@@ -1,9 +1,8 @@
 # Copy to server.yaml, keep only the sections you need, then run:
 # bard server server.yaml
-# Loopback demo only. Each listener defaults to mTLS if auth is omitted.
+# Loopback only. No authentication or certificates are needed by default.
 registry:
   listen: 127.0.0.1:8080
-  auth: {mode: none}
   catalog: ./catalog.json
   # Daemons and direct SDKs publish their own Store addresses.
   # For a shared registry, remove catalog and uncomment mysql.
@@ -21,12 +20,10 @@ registry:
 
 web:
   listen: 127.0.0.1:8082
-  auth: {mode: none}
   server: 127.0.0.1:8080
 
 store:
   listen: 127.0.0.1:8081
-  auth: {mode: none}
   storage:
     type: file
     path: ./sessions
@@ -41,7 +38,7 @@ store:
   # redis:
   #   address: redis.internal:6379
   #   passwordEnv: BARD_STORE_REDIS_PASSWORD
-  #   tls: true
+  #   tls: false  # Native Redis 5 on a trusted network. Use true for TLS.
   #   stateDir: ./store-state
   #   maxPending: 1000
   # For independent object keys instead, initialize deploy/store-mysql.sql.

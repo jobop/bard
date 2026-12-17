@@ -168,11 +168,11 @@ def run(stack, root):
         return proc
 
     db = start_db()
+    print(subprocess.check_output(["redis-server", "--version"], text=True).strip(), flush=True)
 
     def launch(slot, ns="default", listen="127.0.0.1:0"):
         cfg = root / f"{slot}.yaml"
         cfg.write_text(f"""store:
-  auth: {{mode: none}}
   namespace: {ns}
   listen: {listen}
   storage: {{type: s3, endpoint: {addr}, bucket: {bucket}, region: us-east-1, insecure: true}}
@@ -239,6 +239,7 @@ def run(stack, root):
     lock = cli("KEYS", "bard:store:*:lock")
     assert lock and len(lock.splitlines()) == 1
     owner = cli("GET", lock)
+    assert 0 < int(cli("PTTL", lock)) <= 15000
     status, new = request(peers[2], b"newer", 4, json.loads(raw))
     assert status == 200
     # A slow object PUT does not block a new Redis commit. No second PUT
@@ -250,7 +251,16 @@ def run(stack, root):
     assert cli("DEL", lock) == "1"
     wait(lambda: stored(b"newer"), "replacement upload")
     # Simulate a different owner. The first uploader must not release its lock.
-    assert cli("SET", lock, "replacement", "NX", "PX", "12000") == "OK"
+    assert (
+        cli(
+            "EVAL",
+            "if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end "
+            "redis.call('SET', KEYS[1], 'replacement') return redis.call('PEXPIRE', KEYS[1], 12000)",
+            "1",
+            lock,
+        )
+        == "1"
+    )
     release.set()
     assert completed.wait(8)
     wait(lambda: stored(held_body), "old PUT arriving last")
@@ -301,6 +311,10 @@ def run(stack, root):
     wait(lambda: sorted(outcomes()) == [200, 409, 409], "offline receipts")
     winner = f"offline-{outcomes().index(200)}".encode()
     wait(lambda: stored(winner), "offline winner")
+    receipts = cli("KEYS", "bard:store:*:receipt:*").splitlines()
+    assert receipts and all(int(cli("TTL", k)) > 0 for k in receipts)
+    bodies = cli("KEYS", "bard:store:*:body").splitlines()
+    assert bodies and all(int(cli("TTL", k)) > 0 for k in bodies)
     assert client.list_objects_v2(Bucket=bucket)["KeyCount"] == 1
     assert all(request(p) == (200, winner) for p in peers)
     status, data = request(peers[0], b'{"op":"a"}', event=True, alias="events")
@@ -313,7 +327,7 @@ def run(stack, root):
     log = root / "registry.log"
     with log.open("w") as f:
         registry = subprocess.Popen(
-            [binary, "server", "--auth", "none", "--listen", "127.0.0.1:0"],
+            [binary, "server", "--listen", "127.0.0.1:0"],
             cwd=root,
             stdout=f,
             stderr=subprocess.STDOUT,

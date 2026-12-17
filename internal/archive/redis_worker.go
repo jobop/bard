@@ -19,6 +19,11 @@ func fixedPath(id string) string { return "bard/index/redis/v1/" + id }
 
 // The lease belongs to this attempt, not to a host. An expired writer
 // may neither renew the replacement's lease nor mark its own upload current.
+var acquireRedisLock = redis.NewScript(`
+if redis.call('EXISTS',KEYS[1]) ~= 0 then return 0 end
+redis.call('SET',KEYS[1],ARGV[1])
+return redis.call('PEXPIRE',KEYS[1],ARGV[2])
+`)
 var renewRedisLock = redis.NewScript(`
 if redis.call('GET',KEYS[1]) ~= ARGV[1] then return 0 end
 return redis.call('PEXPIRE',KEYS[1],ARGV[2])
@@ -88,8 +93,8 @@ func (s *indexedStore) transferLocked(ctx context.Context, id string) error {
 	r := s.locked
 	key := r.prefix + id
 	lock, owner := key+":lock", nonce()
-	got, err := r.client.SetNX(ctx, lock, owner, uploadLease).Result()
-	if err != nil || !got {
+	got, err := acquireRedisLock.Run(ctx, r.client, []string{lock}, owner, uploadLease.Milliseconds()).Int()
+	if err != nil || got != 1 {
 		return err
 	}
 	ioctx, cancel := context.WithTimeout(ctx, 90*time.Second)

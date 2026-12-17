@@ -51,10 +51,10 @@ func quick(mode string, args []string) (api.Config, error) {
 	var c api.Config
 	var store string
 	f := flag.NewFlagSet(mode, flag.ContinueOnError)
-	f.StringVar(&c.Auth.Mode, "auth", "", "none for trusted networks")
+	f.StringVar(&c.Auth.Mode, "auth", "none", "none for trusted networks")
 	f.StringVar(&c.Namespace, "namespace", api.DefaultNamespace, "collaboration namespace")
 	if mode == "server" || mode == "daemon" {
-		f.StringVar(&store, "store", "", "Session Store host:port (server may use s3)")
+		f.StringVar(&store, "store", "", "Session Store host:port (daemon also accepts HTTP(S) origins, server may use s3)")
 	}
 	switch mode {
 	case "server":
@@ -66,7 +66,7 @@ func quick(mode string, args []string) (api.Config, error) {
 		f.StringVar(&c.Storage.Path, "path", "", "private directory for file storage")
 	case "daemon":
 		f.StringVar(&c.SubscriptionMode, "subscription-mode", "", "directory subscription: related (default) or full")
-		f.StringVar(&c.Server, "server", "", "registry host:port (trusted network only)")
+		f.StringVar(&c.Server, "server", "", "registry host:port or HTTP(S) origin")
 		f.StringVar(&c.Node, "publisher", "", "stable publishing identity")
 		f.StringVar(&c.OTLPListen, "otlp", "127.0.0.1:4318", "loopback OTLP address")
 		f.IntVar(&c.SyncSeconds, "sync", 2, "directory refresh interval in seconds")
@@ -88,11 +88,8 @@ func quick(mode string, args []string) (api.Config, error) {
 	if f.NArg() != 0 {
 		return c, fmt.Errorf("unexpected startup arguments")
 	}
-	if mode == "daemon" && c.Auth.Mode == "" {
-		c.Auth.Mode = "none"
-	}
 	if !c.Auth.None() {
-		return c, fmt.Errorf("startup flags require --auth none; use a config file for mTLS")
+		return c, fmt.Errorf("use a config file to enable authentication")
 	}
 	if mode == "server" && store != "" {
 		c.Archives = map[string]string{c.Namespace: store}

@@ -101,6 +101,15 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends redis-server redis-tools
           fi
+      - name: Verify fixed-key writes and failover on Redis 5
+        if: matrix.suite == 'storage'
+        run: |
+          curl --fail --silent --show-error --retry 3 https://download.redis.io/releases/redis-5.0.14.tar.gz -o "$RUNNER_TEMP/redis5.tar.gz"
+          echo "3ea5024766d983249e80d4aa9457c897a9f079957d0fb1f35682df233f997f32  $RUNNER_TEMP/redis5.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/redis5.tar.gz" -C "$RUNNER_TEMP"
+          make -C "$RUNNER_TEMP/redis-5.0.14" -j2 MALLOC=libc redis-server redis-cli
+          go build -o bard ./cmd/bard
+          PATH="$RUNNER_TEMP/redis-5.0.14/src:$PATH" python -B scripts/store/redis_lock.py
       - name: Direct S3, automatic uploads and HTTP archive recovery on loopback
         if: matrix.suite == 'storage'
         run: |

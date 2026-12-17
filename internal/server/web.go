@@ -50,7 +50,7 @@ func RemoteWeb(c api.Config, client *http.Client) http.Handler {
 		n, t := identity.PeerFor(c.Auth, r)
 		return c.Node, c.Namespace, c.Auth.None() || (n == c.Node && t == c.Namespace)
 	}, func(w http.ResponseWriter, r *http.Request, n, t string) {
-		endpoint := c.Auth.Scheme() + c.Server + "/topology"
+		endpoint := c.Auth.RegistryURL(c.Server) + "/topology"
 		if since := r.URL.Query().Get("since"); since != "" {
 			endpoint += "?since=" + url.QueryEscape(since)
 		}

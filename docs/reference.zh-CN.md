@@ -30,7 +30,6 @@
 ```yaml
 registry:
   listen: 127.0.0.1:8080
-  auth: {mode: none}
   mysql:
     cluster: production
     generation: 1
@@ -44,7 +43,11 @@ registry:
 
 MySQL TCP 默认校验证书。私有 CA 在 `mysql` 下填写 `ca` 路径。仅当受信网络中的数据库只支持明文时，将上面的 `tls` 改成 `false`。这只影响注册中心到数据库的连接。
 
-每个服务默认使用双向 TLS，需配置 `listen`、`ca`、`cert`、`key`。示例的 `auth: {mode: none}` 仅用于隔离环境。独立 Web 使用固定的 `publisher`（默认 `web`）和 `namespace`（默认 `default`），忽略浏览器传入的身份。启用 mTLS 时，注册中心的 `nodes` 需允许该身份，Web 证书和浏览器客户端证书均需标识该身份，例如 `web.default.bard`。Web 使用同一认证模式连接注册中心。页面展示已过滤的拓扑，不展示正文、读者、元数据或本机检查点恢复标记。
+**默认免认证。** 当前源码中，注册中心、Web、Session Store 和 Daemon 都可以省略 `auth`，直接使用 HTTP。请限制网络访问，所有可达客户端都能冒用发布身份。v0.1.5 仍需显式设置 `auth: {mode: none}`。
+
+如需双向 TLS，配置 `auth: {mode: mtls}` 和证书。已有顶层证书或 `nodes` 配置时，省略 `auth` 仍按双向 TLS 校验，配置不完整会报错。Daemon 的 `--server`、`--store` 和 Web 的 `server` 可填写 HTTPS 网关地址，如 `https://registry.example.com`。免认证时客户端校验网关证书，无需客户端证书。
+
+独立 Web 使用固定的 `publisher`（默认 `web`）和 `namespace`（默认 `default`），忽略浏览器传入的身份。启用 mTLS 时，注册中心的 `nodes` 需允许该身份，Web 证书和浏览器客户端证书均需标识该身份，例如 `web.default.bard`。Web 使用同一认证模式连接注册中心。页面展示已过滤的拓扑，不展示正文、读者、元数据或本机检查点恢复标记。
 
 YAML 只按配置段启动服务，不读取 `BARD_WEB_ENABLED`。以下共用注册中心端口的 Web 开关仅适用于 JSON 和命令行参数启动方式。
 
@@ -240,12 +243,12 @@ MySQL 副本需要统一 Server 限制并在策略变化时递增 `generation`�
 
 ## 在本机试用独立归档
 
-下面三条启动命令分别在三个终端执行，使用回环地址、默认 Namespace 和同一用户。先停掉占用默认 socket 的其他 Daemon。示例只用于可信的单用户机器，`--auth none` 使用明文 HTTP，任何可达进程都能冒用节点身份。
+下面三条启动命令分别在三个终端执行，使用回环地址、默认 Namespace 和同一用户。先停掉占用默认 socket 的其他 Daemon。示例只用于可信的单用户机器，默认使用明文 HTTP，任何可达进程都能冒用节点身份。
 
 **终端一 · Archive**
 
 ```sh
-bard store --auth none --listen 127.0.0.1:8081
+bard store
 ```
 
 **终端二 · Server**
@@ -253,7 +256,7 @@ bard store --auth none --listen 127.0.0.1:8081
 ```sh
 mkdir -p "$HOME/.bard"
 chmod 700 "$HOME/.bard"
-bard server --auth none --listen 127.0.0.1:8080 \
+bard server --listen 127.0.0.1:8080 \
   --catalog "$HOME/.bard/catalog.json"
 ```
 
@@ -386,8 +389,8 @@ Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `
 - **Bearer、API Key 和 Basic 均走 HTTPS**。Daemon 默认校验系统信任链和 endpoint 主机名。私有 CA 放在 `storage.auth.ca`。自带 Store 顶层提供 `cert` 和 `key`。Daemon 不发送注册用的客户端证书。三种方式分别发送 `Authorization: Bearer <token>`、自定义请求头（默认 `X-API-Key`）、`Authorization: Basic <base64(username:password)>`。API Key 不能占用 Bard 身份、元数据或 HTTP 控制头。
 - 进程启动时从环境变量读取凭证。两端变量名可不同，值须匹配。每份凭证只能绑定一个发布身份。轮换时可先为同一身份增加新凭证，重启 Store，再更新 Daemon 并重启，最后删除旧凭证并重启 Store。不要把密钥放入 URL、会话或元数据。
 - 自建服务从已验证的凭证确定发布身份和命名空间。凭证缺失、错误或重复返回 401。只能向自己名下的 Session 写入，读取受所有者和 `readers` 限制，越权返回 403。伪造 `Bard-Node` 不能更改身份。Server 使用 `none` 时目录身份仍不可信，Store 会独立复核正文权限。
-- mTLS 方式沿用 `archive.NAMESPACE.bard` 和 `PUBLISHER.NAMESPACE.bard`。Store 顶层需要 `cert`、`key`、`ca`。Daemon 可以在 `storage.auth` 单独提供整套证书，也可省略三项复用已有 mTLS 证书。`none` 使用明文 HTTP，只适用于隔离测试，不能设置 Store 读者名单。
-- Server 如需限制 HTTP 入口，在 `archives` 填写 `host:port`。显式配置 `storage.auth` 时，Daemon 的 `endpoint` 也可以使用与认证匹配的 URL，HTTPS 默认 443，HTTP 默认 80。不支持路径前缀、查询参数、用户信息和重定向。
+- mTLS 方式沿用 `archive.NAMESPACE.bard` 和 `PUBLISHER.NAMESPACE.bard`。Store 顶层需要 `cert`、`key`、`ca`。Daemon 可以在 `storage.auth` 单独提供整套证书，也可省略三项复用已有 mTLS 证书。`none` 不能设置 Store 读者名单。
+- Server 如需限制 HTTP 入口，在 `archives` 填写 `host:port`。免认证或显式配置 `storage.auth` 时，Daemon 的 `endpoint` 也可以使用与认证匹配的 URL，HTTPS 默认 443，HTTP 默认 80。不支持路径前缀、查询参数、用户信息和重定向。
 - 上传、追加时读取已有事件、下载、缓存复核和 `finalize` 确认都使用相同凭证。自建服务还需实现下文的[读写协议](02-transfer.md#http-服务)。[端到端用例](../scripts/store-auth-test.py)覆盖全部五种方式。
 
 ### 使用兼容 HTTP 服务
@@ -399,7 +402,7 @@ Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `
 }
 ```
 
-HTTP 服务须支持 `PUT /v2/sessions/NODE/ALIAS`、带版本的 GET 和条件 GET。默认使用双向 TLS，证书名称为 `archive.demo.bard`。使用 `host:port`，或按上面的 HTTP Store 认证规则填写 URL。只有可信隔离网络的 `auth.mode=none` 使用明文 HTTP。
+HTTP 服务须支持 `PUT /v2/sessions/NODE/ALIAS`、带版本的 GET 和条件 GET。默认填写 `host:port` 走 HTTP，也可填写 HTTPS 网关地址。启用双向 TLS 时，demo 空间的服务证书名为 `archive.demo.bard`。
 
 **HTTP Store 按 Session 执行 CAS。** 同一个共享后端和认证域中，键为 `Namespace + 发布身份/别名`。Daemon 和直连 SDK 以目录的旧修订号及 SHA-256 为写入条件。不同的新正文竞争同一个版本时只有一份成功，其他请求收到 409。若 Store 写入后目录登记失败，原样重试补报。每个 Session 最多保留两份正文，见[协议与恢复边界](02-transfer.md#按-session-比较并交换cas)。独立的本地库不能跨机协调。新旧客户端混用时，缺少写入条件的请求只能创建或原样重试。
 
@@ -411,12 +414,13 @@ HTTP 服务须支持 `PUT /v2/sessions/NODE/ALIAS`、带版本的 GET 和条件 
 
 ### Session Store 的 Redis 版本索引
 
+**Redis 5.0.14** 已通过并发写入与故障恢复测试。在可信网络内直连原生 Redis 5 时，在 `store` 下的 `redis` 区块内设置 `tls: false`，省略 `user`。有密码时用 `passwordEnv` 指向环境变量。通过 TLS 代理连接时保留默认的 TLS 校验。服务必须允许 Lua 脚本（`EVAL`、`EVALSHA`）。脚本用普通 `SET` 配合 `EXPIREAT` 设置正文和回执期限，用 `PEXPIRE` 控制上传锁，无需 `SET ... EXAT`。
+
 多个 HTTP Store 副本共享一个可写 Redis 和一个私有桶。适用于不支持条件写、希望每个 Session 只占一个 S3 键的场景。该模式不需要 MySQL，`store.redis` 与 `store.mysql` 互斥，注册中心独立选择持久化方式。下面的 HTTP 监听仅供本机验证。生产环境应配置认证，副本共用稳定的服务入口，各自挂载独立的持久卷。
 
 ```yaml
 store:
   listen: 127.0.0.1:8081
-  auth: {mode: none}
   storage:
     type: s3
     endpoint: s3.us-east-1.amazonaws.com
@@ -442,7 +446,6 @@ store:
 ```yaml
 store:
   listen: 127.0.0.1:8081
-  auth: {mode: none}
   storage:
     type: s3
     endpoint: s3.us-east-1.amazonaws.com
@@ -508,7 +511,7 @@ store:
 | 发布端与消费端 Daemon | `"namespace": "demo"` 和 `"storage":{"type":"http","endpoint":"archive.internal:7401"}`。双方都要能访问该地址 |
 | Archive | 使用相同 Namespace，证书包含 `archive.demo.bard`。只有 Archive 直接访问桶 |
 
-JSON 配置默认启用双向 TLS。证书身份分别为 `registry.bard`、`archive.NAMESPACE.bard` 和 `NODE.NAMESPACE.bard`。Daemon 连接 Server 和连接 Store 时分别匹配对端认证。无认证数据和认证数据使用独立的存储空间。[证书示例](../scripts/demo.sh)仅供隔离测试。
+JSON 与 YAML 的认证默认值相同。启用双向 TLS 时，证书身份分别为 `registry.bard`、`archive.NAMESPACE.bard` 和 `NODE.NAMESPACE.bard`。Daemon 连接 Server 和连接 Store 时分别匹配对端认证。无认证数据和认证数据使用独立的存储空间。[证书示例](../scripts/demo.sh)仅供隔离测试。
 
 ## 自动上传与大小限制
 
