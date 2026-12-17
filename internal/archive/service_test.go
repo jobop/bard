@@ -3,12 +3,12 @@ package archive
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"encoding/json"
 	"github.com/jobop/bard/internal/api"
+	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -17,14 +17,20 @@ func TestArchivePolicy(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	s := Service{Namespace: "demo", Store: store}
+	s := Service{Auth: api.Auth{Mode: "bearer"}, Namespace: "demo", Store: store}
 	raw := []byte("{\"role\":\"assistant\"}\n")
 	m := api.Meta{Provider: "pi", Readers: []string{"bob"}, Count: 1, Version: api.Digest(raw), Format: "native-jsonl", Size: len(raw)}
 	var base string
 	check := func(peer, method, etag string, status int) {
 		t.Helper()
 		r := httptest.NewRequest(method, api.Files+"alice/fix", bytes.NewReader(raw))
-		r.TLS = &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{{DNSNames: []string{peer + ".bard"}}}}}
+		s.Verify = func(*http.Request) string {
+			name, ns, _ := strings.Cut(peer, ".")
+			if ns != "demo" {
+				return ""
+			}
+			return name
+		}
 		header, _ := json.Marshal(m)
 		r.Header.Set("Bard-Meta", string(header))
 		if method == "PUT" && base != "" {
@@ -47,11 +53,11 @@ func TestArchivePolicy(t *testing.T) {
 	tag := strconv.Quote(m.Version)
 	check("bob.demo", "PUT", "", 403)
 	check("alice.demo", "PUT", "", 200)
-	check("bob.other", "GET", "", 403)
+	check("bob.other", "GET", "", 401)
 	check("bob.demo", "GET", "", 200)
 	// Conditional reads must enforce the same namespace and reader checks.
 	check("carol.demo", "GET", tag, 403)
-	check("bob.other", "GET", tag, 403)
+	check("bob.other", "GET", tag, 401)
 	check("bob.demo", "GET", tag, 304)
 	m.Readers = nil
 	check("alice.demo", "PUT", "", 200)

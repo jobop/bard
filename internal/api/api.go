@@ -44,13 +44,12 @@ type Redis struct {
 }
 
 type MySQL struct {
-	TLS                                                       *bool  `json:"tls,omitempty"`
-	AuditSeconds                                              int    `json:"auditSeconds,omitempty"`
-	StateDir                                                  string `json:"stateDir,omitempty"`
-	MaxPending                                                int    `json:"maxPending,omitempty"`
-	TombstoneRevisions                                        int64  `json:"tombstoneRevisions,omitempty"`
-	Cluster, Address, Socket, Database, User, PasswordEnv, CA string
-	Generation                                                uint64
+	TLS                                              *bool  `json:"tls,omitempty"`
+	AuditSeconds                                     int    `json:"auditSeconds,omitempty"`
+	StateDir                                         string `json:"stateDir,omitempty"`
+	MaxPending                                       int    `json:"maxPending,omitempty"`
+	TombstoneRevisions                               int64  `json:"tombstoneRevisions,omitempty"`
+	Address, Socket, Database, User, PasswordEnv, CA string
 }
 type Source struct {
 	JSONL       *harness.JSONL `json:"jsonl,omitempty"`
@@ -84,21 +83,8 @@ type StoreAuth struct {
 	Mode   string `json:"mode"`
 	Header string `json:"header,omitempty"`
 	CA     string `json:"ca,omitempty"`
-	Cert   string `json:"cert,omitempty"`
-	Key    string `json:"key,omitempty"`
-	StoreCredential
-}
 
-// DefaultAuth applies at configuration boundaries. Never downgrade an existing
-// certificate or allowlist deployment, even if some TLS settings are missing.
-func (c *Config) DefaultAuth() {
-	if c.Auth.Mode != "" {
-		return
-	}
-	c.Auth.Mode = "none"
-	if c.Cert != "" || c.Key != "" || c.CA != "" || c.Nodes != nil {
-		c.Auth.Mode = "mtls"
-	}
+	StoreCredential
 }
 
 func (c Config) StoreAuth() Auth {
@@ -108,7 +94,7 @@ func (c Config) StoreAuth() Auth {
 	return c.Auth
 }
 
-func (a Auth) None() bool { return a.Mode == "none" }
+func (a Auth) None() bool { return a.Mode == "" || a.Mode == "none" }
 func (a Auth) Scheme() string {
 	if a.None() {
 		return "http://"
@@ -125,6 +111,9 @@ func (a Auth) RegistryURL(addr string) string {
 }
 
 func (c Config) StoreURL() string {
+	if strings.HasPrefix(c.Storage.Endpoint, "http://") {
+		return "http://" + c.StoreAddress
+	}
 	if strings.HasPrefix(c.Storage.Endpoint, "https://") {
 		return "https://" + c.StoreAddress
 	}
@@ -148,29 +137,28 @@ type Config struct {
 	CacheIdleSeconds    int64 `json:"cacheIdleSeconds,omitempty"`
 	CallTTLSeconds      int64 `json:"callTTLSeconds,omitempty"`
 
-	ReportPlugins                 []Plugin          `json:"reportPlugins,omitempty"`
-	SubscriptionMode              string            `json:"subscriptionMode,omitempty"`
-	TopologyFilters               []Plugin          `json:"topologyFilters,omitempty"`
-	TopologyPostprocessors        []Plugin          `json:"topologyPostprocessors,omitempty"`
-	Metadata                      Metadata          `json:"metadata,omitempty"`
-	Auth                          Auth              `json:"auth"`
-	AutoPublish                   map[string]Source `json:"autoPublish,omitempty"`
-	OTLPListen                    string            `json:"otlpListen,omitempty"`
-	MySQL                         *MySQL
-	Redis                         *Redis
-	Servers                       []string
-	MaxSessionUploadBytes         *int `json:"maxSessionUploadBytes,omitempty"`
-	CacheDir                      string
-	StoreAddress                  string `json:"-"`
-	Archives                      map[string]string
-	Catalog                       string
-	Storage                       Storage
-	SyncSeconds                   int
-	Namespace                     string `json:"namespace,omitempty"`
-	Node                          string `json:"publisher,omitempty"`
-	Listen, Server, Cert, Key, CA string
-	Sessions                      map[string]Spec
-	Nodes                         map[string]string
+	ReportPlugins          []Plugin          `json:"reportPlugins,omitempty"`
+	SubscriptionMode       string            `json:"subscriptionMode,omitempty"`
+	TopologyFilters        []Plugin          `json:"topologyFilters,omitempty"`
+	TopologyPostprocessors []Plugin          `json:"topologyPostprocessors,omitempty"`
+	Metadata               Metadata          `json:"metadata,omitempty"`
+	Auth                   Auth              `json:"auth"`
+	AutoPublish            map[string]Source `json:"autoPublish,omitempty"`
+	OTLPListen             string            `json:"otlpListen,omitempty"`
+	MySQL                  *MySQL
+	Redis                  *Redis
+	Servers                []string
+	MaxSessionUploadBytes  *int `json:"maxSessionUploadBytes,omitempty"`
+	CacheDir               string
+	StoreAddress           string `json:"-"`
+	Archives               map[string]string
+	Catalog                string
+	Storage                Storage
+	SyncSeconds            int
+	Namespace              string `json:"namespace,omitempty"`
+	Node                   string `json:"publisher,omitempty"`
+	Listen, Server         string
+	Sessions               map[string]Spec
 }
 type Meta struct {
 	// StoreBase is an HTTP write precondition, never persisted or sent to consumers.

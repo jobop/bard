@@ -1,6 +1,6 @@
 # 协作拓扑样例
 
-先在仓库根目录执行一次 `(cd plugins && npm ci)`。准备 Linux、Go 1.23+、Node.js 22+、Bash 和 OpenSSL 3。下表中的本地样例会在临时目录中启动服务和生成测试证书。不要在生产节点上运行。
+先在仓库根目录执行一次 `(cd plugins && npm ci)`。准备 Linux、Go 1.23+、Node.js 22+、Bash。下表中的本地样例会在临时目录中启动服务。不要在生产节点上运行。
 
 ## 人在环路的跨 Trace 交接
 
@@ -39,9 +39,9 @@ bash samples/开发小队效果验证.sh --git-repo OWNER/REPO
 - `bash samples/run.sh --full --isolation` 用真实模型执行四份同名签核任务。
 - `bash samples/run.sh --full --business` 用真实模型处理库存、工资、装箱和退避任务。
 
-三组都使用临时 mTLS 转发器检查 Server 接受的实际注册请求。后两组还核对 CLI 返回的文件、工具结果与最终答案。详见[验收方法与完整测试矩阵](../docs/testing.md)。
+三组都使用临时 HTTP 转发器检查 Server 接受的实际注册请求。后两组还核对 CLI 返回的文件、工具结果与最终答案。详见[验收方法与完整测试矩阵](../docs/testing.md)。
 
-## 不配置证书
+## 可信网络与本机测试
 
 `bash samples/trusted.sh` 使用无认证的独立 Server、Daemon 和 Archive 检查同名发布身份分组、Store 读取、缓存、重启与归档恢复。它使用 SDK 事件和测试文件。用 `bash samples/trusted.sh --local` 可以离线检查单机默认目录、插件端口发现和上游读取。准备好下文的模型网关和三个 Harness 后，还可以执行 `bash samples/agents.sh --local serial` 或 `bash samples/agents.sh --local swarm storage`。这两条使用无参数 `bard daemon`，不设置 Bard 端口、会话路径或节点身份。验证真实消费和本机缓存，不测试外部归档。
 

@@ -33,7 +33,7 @@ def _event(meta, event, previous, prefix):
 
 
 class S3:
-    def __init__(self, config, namespace, publisher, timeout):
+    def __init__(self, config, namespace, timeout):
         endpoint = config.get("endpoint", "").lower()
         self.bucket = config.get("bucket", "")
         insecure = config.get("insecure", False)
@@ -47,7 +47,7 @@ class S3:
             raise ValueError("expected S3 host[:port]")
         if insecure and not ipaddress.ip_address(u.hostname).is_loopback:
             raise ValueError("plaintext S3 only allowed on loopback")
-        self.namespace, self.publisher = namespace, publisher
+        self.namespace = namespace
         self.address = "s3:" + _sha(f"{str(insecure).lower()}\0{endpoint}\0{self.bucket}".encode())
         self.options = dict(endpoint_url=u.geturl(), region_name=config.get("region") or "us-east-1")
         self.timeout, self.client = timeout, None
@@ -70,13 +70,13 @@ class S3:
             self.client.close()
             self.client = None
 
-    def _key(self, session, meta, opened):
-        if (not isinstance(opened, bool) or meta.get("retrieval") != "s3"
+    def _key(self, session, meta):
+        if (meta.get("retrieval") != "s3"
                 or meta.get("address") != self.address or meta.get("expires_at", 0) <= time.time()
                 or not re.fullmatch(r"[0-9a-f]{64}", meta["version"])
                 or not 0 < meta["size"] <= 64 << 20):
             raise RuntimeError("untrusted or expired S3 descriptor")
-        root = "bard/none/" if opened else "bard/"
+        root = "bard/none/"
         if not meta.get("s3_blob"):
             return f"{root}v1/{self.namespace}/{session}.json"
         revision = meta["revision"]
@@ -84,8 +84,8 @@ class S3:
             raise RuntimeError("invalid S3 revision")
         return f"{root}v2/{self.namespace}/{session}/{revision}-{meta['version']}.json"
 
-    def read(self, session, meta, opened):
-        key = self._key(session, meta, opened)
+    def read(self, session, meta):
+        key = self._key(session, meta)
         limit = meta["size"] if meta.get("s3_blob") else 96 << 20
         response = self._client().get_object(Bucket=self.bucket, Key=key)
         stream = response["Body"]
@@ -96,12 +96,10 @@ class S3:
         if len(data) > limit:
             raise RuntimeError("oversized S3 response")
         if not meta.get("s3_blob"):
-            # Native daemon snapshots carry an independent, mutable read policy.
             doc = json.loads(data)
             m = doc["meta"]
             if (doc["session"] != session or m["version"] != meta["version"]
-                    or m["expires_at"] <= time.time() or (not opened and not session.startswith(self.publisher + "/")
-                    and self.publisher not in m.get("readers", []))):
+                    or m["expires_at"] <= time.time()):
                 raise RuntimeError("stale or denied S3 snapshot")
             data = base64.b64decode(doc["data"], validate=True)
         if len(data) != meta["size"] or _sha(data) != meta["version"]:
@@ -110,7 +108,6 @@ class S3:
 
     def write(self, ticket, data, append):
         session, meta, previous = ticket["session"], ticket["meta"], ticket.get("previous")
-        opened = ticket["s3_open"]
         if not meta.get("s3_blob"):
             raise RuntimeError("invalid S3 upload descriptor")
         if append:
@@ -118,12 +115,12 @@ class S3:
             if meta["revision"] > 1:
                 if not previous or previous["revision"] not in (meta["revision"] - 1, meta["revision"]):
                     raise RuntimeError("409: event sequence mismatch")
-                prefix = self.read(session, previous, opened)
+                prefix = self.read(session, previous)
             data = _event(meta, data, previous, prefix)
             meta.update(size=len(data), count=meta["revision"], version=_sha(data))
         if not 0 < len(data) == meta["size"] <= ticket["max_bytes"]:
             raise RuntimeError("413: snapshot exceeds upload limit")
-        key = self._key(session, meta, opened)
+        key = self._key(session, meta)
         if previous and previous["revision"] == meta["revision"] and previous["version"] != meta["version"]:
             raise RuntimeError("409: conflicting revision")
         self._client().put_object(Bucket=self.bucket, Key=key, Body=data, ContentType="application/json")

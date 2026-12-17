@@ -40,17 +40,21 @@ func configureStorage(c *api.Config) (*archive.Service, error) {
 		scheme := c.StoreAuth().Scheme()
 		explicit := strings.Contains(endpoint, "://")
 		if explicit {
-			if c.StoreAuth().None() && strings.HasPrefix(endpoint, "https://") {
+			if strings.HasPrefix(endpoint, "https://") {
 				scheme = "https://"
-			}
-			if (s.Auth == nil && !c.StoreAuth().None()) || !strings.HasPrefix(endpoint, scheme) {
-				return nil, errors.New("HTTP Store URL requires matching storage.auth and scheme")
+			} else if strings.HasPrefix(endpoint, "http://") {
+				scheme = "http://"
+			} else {
+				return nil, errors.New("invalid HTTP Store scheme")
 			}
 			endpoint = strings.TrimSuffix(strings.TrimPrefix(endpoint, scheme), "/")
 		}
 		u, err := url.Parse(scheme + endpoint)
 		if err != nil || u.Host != endpoint || u.Hostname() == "" || strings.ContainsAny(endpoint, "/@?#%") || strings.HasSuffix(endpoint, ":") {
 			return nil, errors.New("HTTP Store requires a host and optional port without credentials or path")
+		}
+		if scheme == "http://" && !c.StoreAuth().None() && (!net.ParseIP(u.Hostname()).IsLoopback() || s.Auth.CA != "") {
+			return nil, errors.New("remote Store credentials require HTTPS")
 		}
 		port := u.Port()
 		if port == "" {
@@ -100,10 +104,7 @@ func (d *Daemon) readBlob(ctx context.Context, id string, m api.Meta) ([]byte, e
 	if !api.ValidID(id) || !m.Valid() || !m.S3Blob || m.Address != c.StoreAddress || m.Expired(time.Now().Unix()) {
 		return nil, errors.New("invalid S3 blob descriptor")
 	}
-	prefix := "bard/v2/"
-	if c.Auth.None() {
-		prefix = "bard/none/v2/"
-	}
+	const prefix = "bard/none/v2/"
 	key := fmt.Sprintf("%s%s/%s/%d-%s.json", prefix, c.Namespace, id, m.Revision, m.Version)
 	data, err := d.objects.Store.Get(ctx, key)
 	if err != nil {

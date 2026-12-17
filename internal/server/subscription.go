@@ -29,6 +29,20 @@ type routingIndex struct {
 	versions               sync.Map // registered node -> digest of the authorized projection
 }
 
+// Reader hints affect discovery only. The Store checks credentials on each request.
+func sessionView(n, id string, m api.Meta) api.Meta {
+	if len(m.Readers) > 0 && n != sessionOwner(id) && !slices.Contains(m.Readers, n) {
+		m.Readable = false
+	}
+	m.Readers = nil
+	if !m.Readable {
+		m.Address = ""
+		m.Description = ""
+		m.Metadata = nil
+	}
+	return m
+}
+
 func sessionOwner(id string) string {
 	n, _, _ := strings.Cut(id, "/")
 	return n
@@ -217,14 +231,7 @@ func (s *Registry) projectRoutes(x *routingIndex, n, t string, q api.Query, now 
 		if !ok || m.Expired(now) {
 			return api.Meta{}, false
 		}
-		m.Readable = m.Readable && (s.cfg.Auth.None() || sessionOwner(id) == n || slices.Contains(m.Readers, n))
-		m.Readers = nil
-		if !m.Readable {
-			m.Address = ""
-
-			m.Description = ""
-			m.Metadata = nil
-		}
+		m = sessionView(n, id, m)
 		return m, true
 	}
 	if len(s.cfg.TopologyFilters) == 0 {
@@ -398,9 +405,8 @@ acquire:
 		_, until := g.Active(now.Unix())
 		api.Reply(w, struct {
 			api.Graph
-			Open       bool  `json:"s3_open"`
 			CacheUntil int64 `json:"cache_until"`
-		}{view.WithStatus(), s.cfg.Auth.None(), until})
+		}{view.WithStatus(), until})
 		return
 	}
 	if q.Session == "" {

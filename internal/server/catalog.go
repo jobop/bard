@@ -43,7 +43,7 @@ func (s *Registry) LoadCatalog() error {
 			return fmt.Errorf("missing session metadata in catalog")
 		}
 		s.trackCatalog(row.Meta.ExpiresAt)
-		if row.Open != s.cfg.Auth.None() {
+		if !row.Open {
 			return fmt.Errorf("archive catalog auth mode mismatch")
 		}
 	}
@@ -251,10 +251,7 @@ func (s *Registry) archives(g *api.Graph, n, t string, events *[]api.Observation
 			continue
 		}
 		s.restore(t, record, events)
-		m.Readable = n == "" || s.cfg.Auth.None() || n == owner || slices.Contains(m.Readers, n)
-		if !m.Readable {
-			m.Address = ""
-		}
+		m.Readable = true
 		g.Sessions[id] = m
 	}
 	// The archive may disappear before the file/SQL sweep changes the base

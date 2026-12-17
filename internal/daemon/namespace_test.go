@@ -47,7 +47,7 @@ func TestNamespaceIsolation(t *testing.T) {
 	cache := t.TempDir() + "/cache"
 	start := func(namespace, node, mode string) *Daemon {
 		t.Helper()
-		d, err := New(api.Config{Server: strings.TrimPrefix(srv.URL, "http://"), Node: node, Namespace: namespace, Auth: auth, StoreAddress: endpoints[namespace], CacheDir: cache, SubscriptionMode: mode}, nil)
+		d, err := New(api.Config{Server: strings.TrimPrefix(srv.URL, "http://"), Node: node, Namespace: namespace, Auth: auth, StoreAddress: endpoints[namespace], CacheDir: cache, SubscriptionMode: mode})
 		if err != nil {
 			t.Fatal(err)
 		}

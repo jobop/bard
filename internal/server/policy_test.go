@@ -2,8 +2,6 @@ package server
 
 import (
 	"bytes"
-	"crypto/tls"
-	"crypto/x509"
 	"encoding/json"
 	"net/http/httptest"
 	"testing"
@@ -12,7 +10,7 @@ import (
 )
 
 func TestUploadPolicy(t *testing.T) {
-	c := api.Config{MaxArchiveEvidence: 1, MaxArchivedSessions: 1, Nodes: map[string]string{"a": "demo"}, Archives: map[string]string{"demo": "localhost:1234"}, Catalog: t.TempDir() + "/catalog.json"}
+	c := api.Config{MaxArchiveEvidence: 1, MaxArchivedSessions: 1, Archives: map[string]string{"demo": "localhost:1234"}, Catalog: t.TempDir() + "/catalog.json"}
 	s, err := New(c)
 	if err != nil || s.uploadLimit != 1<<20 {
 		t.Fatal("unexpected default", err)
@@ -37,7 +35,8 @@ func TestUploadPolicy(t *testing.T) {
 		t.Helper()
 		b, _ := json.Marshal(payload)
 		r := httptest.NewRequest("POST", path, bytes.NewReader(b))
-		r.TLS = &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{{DNSNames: []string{"a.demo.bard"}}}}}
+		r.Header.Set("Bard-Node", "a")
+		r.Header.Set("Bard-Namespace", "demo")
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, r)
 		if w.Code != want {

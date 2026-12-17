@@ -40,8 +40,7 @@ type cluster struct {
 	maxArchivedSessions int
 	tombstoneRevisions  int64
 	db                  *sql.DB
-	name, policy        string
-	generation          uint64
+	policy              string
 	cancel              context.CancelFunc
 	healthy             atomic.Int64
 	cursor              int64
@@ -50,9 +49,6 @@ type cluster struct {
 }
 
 func clientConfig(c api.MySQL) (*mysql.Config, error) {
-	if !api.Name.MatchString(c.Cluster) || c.Database == "" || c.User == "" {
-		return nil, errors.New("mysql requires cluster, database and user")
-	}
 	if c.AuditSeconds < 0 || c.AuditSeconds > 86400 {
 		return nil, errors.New("invalid mysql auditSeconds")
 	}
@@ -83,10 +79,7 @@ func (s *Registry) startCluster() error {
 	db.SetMaxIdleConns(6)
 	db.SetConnMaxLifetime(5 * time.Minute)
 	// Replicas must agree on expiry semantics as well as access rules.
-	policy := []any{s.cfg.Nodes, s.cfg.Archives, s.uploadLimit}
-	if s.cfg.Auth.None() {
-		policy = append(policy, "none")
-	}
+	policy := []any{s.cfg.Archives, s.uploadLimit}
 	policy = append(policy, "writeBehindEventsV3", "sessionTTLSeconds", s.cfg.SessionTTLSeconds, "callTTLSeconds", s.cfg.CallTTLSeconds)
 	if len(s.cfg.TopologyFilters) > 0 {
 		policy = append(policy, s.cfg.TopologyFilters)
@@ -102,7 +95,7 @@ func (s *Registry) startCluster() error {
 	}
 	data, _ := json.Marshal(policy)
 	ctx, cancel := context.WithCancel(context.Background())
-	c := &cluster{maxArchivedSessions: s.cfg.MaxArchivedSessions, tombstoneRevisions: conf.TombstoneRevisions, db: db, name: conf.Cluster, generation: conf.Generation, policy: api.Digest(data), cancel: cancel}
+	c := &cluster{maxArchivedSessions: s.cfg.MaxArchivedSessions, tombstoneRevisions: conf.TombstoneRevisions, db: db, policy: api.Digest(data), cancel: cancel}
 	s.shared = c
 	warm, err := s.openReplica()
 	if err != nil {
@@ -115,7 +108,7 @@ func (s *Registry) startCluster() error {
 		if errors.Is(err, mismatch) {
 			c.fence()
 		}
-		if !warm || errors.Is(err, mismatch) || errors.Is(err, oldSchema) {
+		if !warm || errors.Is(err, mismatch) {
 			s.Close()
 			return err
 		}
@@ -151,44 +144,24 @@ func (c *cluster) synced() bool {
 	return c.ready() && !c.readOnly.Load() && !c.writeFailed.Load() && time.Since(time.Unix(0, c.healthy.Load())) < 8*time.Second
 }
 
-var oldSchema = errors.New("missing lease revisions: run deploy/mysql-lease-upgrade.sql before upgrading")
-var mismatch = errors.New("cluster policy mismatch; check config and generation")
+var mismatch = errors.New("registry policy mismatch: all replicas must use the same settings")
 
 func (c *cluster) claim(ctx context.Context) error {
-	// Fail before advancing policy_generation on an incompatible database.
-	rows, err := c.db.QueryContext(ctx, "SELECT c.lease_revision,d.lease_revision FROM bard_clusters c,bard_directory d LIMIT 0")
-	if err != nil {
-		var m *mysql.MySQLError
-		if errors.As(err, &m) && m.Number == 1054 {
-			return oldSchema
-		}
-		return err
-	}
-	if err = rows.Close(); err != nil {
-		return err
-	}
 	tx, e := c.db.BeginTx(ctx, nil)
 	if e != nil {
 		return e
 	}
 	defer tx.Rollback()
-	_, e = tx.ExecContext(ctx, `INSERT INTO bard_clusters(cluster_id,policy_generation,policy_hash) VALUES(?,?,?)
- ON DUPLICATE KEY UPDATE cluster_id=cluster_id`, c.name, c.generation, c.policy)
+	_, e = tx.ExecContext(ctx, `INSERT INTO bard_registry(id,policy_hash) VALUES(1,?) ON DUPLICATE KEY UPDATE policy_hash=COALESCE(policy_hash,?)`, c.policy, c.policy)
 	if e != nil {
 		return e
 	}
-	var generation uint64
 	var hash string
-	if e = tx.QueryRowContext(ctx, "SELECT policy_generation,policy_hash FROM bard_clusters WHERE cluster_id=? FOR UPDATE", c.name).Scan(&generation, &hash); e != nil {
+	if e = tx.QueryRowContext(ctx, "SELECT policy_hash FROM bard_registry WHERE id=1 FOR UPDATE").Scan(&hash); e != nil {
 		return e
 	}
-	if c.generation < generation || c.generation == generation && hash != c.policy {
+	if hash != c.policy {
 		return mismatch
-	}
-	if c.generation > generation {
-		if _, e = tx.ExecContext(ctx, "UPDATE bard_clusters SET policy_generation=?,policy_hash=? WHERE cluster_id=?", c.generation, c.policy, c.name); e != nil {
-			return e
-		}
 	}
 	return tx.Commit()
 }
@@ -202,7 +175,7 @@ func (c *cluster) change(ctx context.Context, key string, payload []byte) error 
 	}
 	defer tx.Rollback()
 	var rev int64
-	e = tx.QueryRowContext(ctx, `SELECT revision FROM bard_clusters WHERE cluster_id=? AND policy_generation=? AND policy_hash=? FOR UPDATE`, c.name, c.generation, c.policy).Scan(&rev)
+	e = tx.QueryRowContext(ctx, `SELECT revision FROM bard_registry WHERE id=1 AND policy_hash=? FOR UPDATE`, c.policy).Scan(&rev)
 	if errors.Is(e, sql.ErrNoRows) {
 		return mismatch
 	}
@@ -212,8 +185,8 @@ func (c *cluster) change(ctx context.Context, key string, payload []byte) error 
 	rev++
 	if key == "" {
 		// Keep tombstones so a disconnected replica can catch up after expiry.
-		r, err := tx.ExecContext(ctx, `UPDATE bard_directory SET revision=?,payload=NULL,expires_at=NULL
- WHERE cluster_id=? AND expires_at<=UTC_TIMESTAMP(6) LIMIT 512`, rev, c.name)
+		r, err := tx.ExecContext(ctx, `UPDATE bard_entries SET revision=?,payload=NULL,expires_at=NULL
+ WHERE expires_at<=UTC_TIMESTAMP(6) LIMIT 512`, rev)
 		if err != nil {
 			return err
 		}
@@ -223,9 +196,9 @@ func (c *cluster) change(ctx context.Context, key string, payload []byte) error 
 		// Bound each sweep under the same revision lock as lease expiry.
 		// Only expired rows have null payloads.
 		if k := c.tombstoneRevisions; k > 0 && rev > k {
-			if _, err := tx.ExecContext(ctx, `DELETE FROM bard_directory
-    WHERE cluster_id=? AND (entry_key LIKE 'nodes/%' OR entry_key LIKE 'archives/%') AND payload IS NULL AND revision<=?
-    ORDER BY revision LIMIT 512`, c.name, rev-k); err != nil {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM bard_entries
+    WHERE (entry_key LIKE 'nodes/%' OR entry_key LIKE 'archives/%') AND payload IS NULL AND revision<=?
+    ORDER BY revision LIMIT 512`, rev-k); err != nil {
 				return err
 			}
 		}
@@ -241,8 +214,8 @@ func (c *cluster) change(ctx context.Context, key string, payload []byte) error 
 		// The revision lock serializes quota admission across all replicas.
 		if c.maxArchivedSessions > 0 {
 			var admit bool
-			err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM bard_directory WHERE cluster_id=? AND entry_key=? AND payload IS NOT NULL)
-     OR (SELECT COUNT(*) FROM bard_directory WHERE cluster_id=? AND entry_key LIKE 'archives/%' AND payload IS NOT NULL AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP(6))) < ?`, c.name, key, c.name, c.maxArchivedSessions).Scan(&admit)
+			err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM bard_entries WHERE entry_key=? AND payload IS NOT NULL)
+     OR (SELECT COUNT(*) FROM bard_entries WHERE entry_key LIKE 'archives/%' AND payload IS NOT NULL AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP(6))) < ?`, key, c.maxArchivedSessions).Scan(&admit)
 			if err != nil {
 				return err
 			}
@@ -250,14 +223,14 @@ func (c *cluster) change(ctx context.Context, key string, payload []byte) error 
 				return catalogFull
 			}
 		}
-		_, e = tx.ExecContext(ctx, `INSERT INTO bard_directory(cluster_id,entry_key,revision,payload,expires_at)
- VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE revision=?,payload=?,expires_at=?`,
-			c.name, key, rev, payload, expires, rev, payload, expires)
+		_, e = tx.ExecContext(ctx, `INSERT INTO bard_entries(entry_key,revision,payload,expires_at)
+ VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE revision=?,payload=?,expires_at=?`,
+			key, rev, payload, expires, rev, payload, expires)
 		if e != nil {
 			return e
 		}
 	}
-	if _, e = tx.ExecContext(ctx, "UPDATE bard_clusters SET revision=? WHERE cluster_id=?", rev, c.name); e != nil {
+	if _, e = tx.ExecContext(ctx, "UPDATE bard_registry SET revision=? WHERE id=1", rev); e != nil {
 		return e
 	}
 	return tx.Commit()
@@ -315,7 +288,7 @@ func (s *Registry) apply(key string, value []byte, rev int64, deleted bool) erro
 			if err := json.Unmarshal(value, &m); err != nil {
 				return err
 			}
-			if m.Open != s.cfg.Auth.None() {
+			if !m.Open {
 				return fmt.Errorf("archive auth mode mismatch")
 			}
 			s.saved[suffix] = m

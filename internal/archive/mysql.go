@@ -32,7 +32,7 @@ func OpenStore(c api.Config) (Store, error) {
 	if storage.Type != "s3" {
 		return nil, errors.New("store.mysql requires storage.type: s3")
 	}
-	if index.Cluster != "" || index.Generation != 0 || index.MaxPending < 0 || index.AuditSeconds != 0 || index.TombstoneRevisions != 0 {
+	if index.MaxPending < 0 || index.AuditSeconds != 0 || index.TombstoneRevisions != 0 {
 		return nil, errors.New("registry settings are not supported in store.mysql")
 	}
 	cfg, err := mysqlconn.Config(*index)

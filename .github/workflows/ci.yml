@@ -46,7 +46,6 @@ jobs:
       - name: Failover, full lease without MySQL, offline replay and read-only recovery
         if: matrix.suite == 'mysql-outage'
         env:
-          BARD_CLUSTER_AUTH: none
           BARD_TEST_LONG_OUTAGE: '1'
         run: bash scripts/cluster-test.sh
       - name: Check MySQL TLS defaults, plaintext opt-in and certificate rejection
@@ -55,7 +54,7 @@ jobs:
       - name: Direct SDK takeover, disconnected writes and cold recovery
         if: matrix.suite == 'mysql-sdk-direct'
         run: bash scripts/cluster-test.sh --sdk-direct
-      - name: mTLS, tombstone compaction and disconnected replica recovery
+      - name: Tombstone compaction and disconnected replica recovery
         if: matrix.suite == 'mysql-compact'
         env:
           BARD_TEST_COMPACT: '1'

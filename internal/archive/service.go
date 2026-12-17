@@ -24,13 +24,13 @@ func NewServer(c api.Config, backend Store) (*http.Server, error) {
 	if !api.Name.MatchString(c.Namespace) {
 		return nil, fmt.Errorf("invalid Store namespace")
 	}
-	cfg, verify, err := identity.StoreServer(c)
+	verify, err := identity.StoreServer(c)
 	if err != nil {
 		return nil, err
 	}
 	srv := api.HTTP(Service{Verify: verify, Auth: c.Auth, Namespace: c.Namespace, Store: backend})
 	srv.Addr = c.Listen
-	srv.TLSConfig = cfg
+
 	srv.ReadTimeout = 95 * time.Second
 	srv.WriteTimeout = 110 * time.Second
 	return srv, nil
@@ -54,8 +54,8 @@ type stored struct {
 func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var n, t string
 	switch s.Auth.Mode {
-	case "", "mtls", "none":
-		n, t = identity.PeerFor(s.Auth, r)
+	case "", "none":
+		n, t = identity.Peer(r)
 	default:
 		if s.Verify != nil {
 			n = s.Verify(r)

@@ -82,7 +82,7 @@ func (l *library) read(node string, q api.Query) (*snapshot, error) {
 	l.RLock()
 	defer l.RUnlock()
 	s := l.items[q.Session]
-	if s == nil || l.expired(q.Session) || !l.cfg.Auth.None() && node != l.cfg.Node && !slices.Contains(s.meta.Readers, node) {
+	if s == nil || l.expired(q.Session) || node != l.cfg.Node && !slices.Contains(s.meta.Readers, node) {
 		return nil, fmt.Errorf("access denied")
 	}
 	if q.Version != "" && q.Version != s.meta.Version {

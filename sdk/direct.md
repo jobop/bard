@@ -11,8 +11,8 @@ Python 和 TypeScript 的 `namespace` 都默认为 `default`。Server 和 Store 
 **从 v0.1.1 升级时，请同步升级 Server、SDK 及参与协作的 Daemon 和 HTTP Store。** 旧客户端缺少更新已有会话所需的写入条件。按语言选择一条安装命令。
 
 ```sh
-python3 -m pip install bard-session-sdk==0.1.5
-npm install --save-exact @jobop/bard-sdk@0.1.5
+python3 -m pip install bard-session-sdk==0.1.7
+npm install --save-exact @jobop/bard-sdk@0.1.7
 ```
 
 如需从源码联调，请从同一提交构建 Server 和 SDK。使用 HTTP Store 时一并构建 Store。在仓库根目录执行以下命令。使用空输出目录、Python 虚拟环境、setuptools、wheel 和 Node.js 22.13+。
@@ -40,10 +40,10 @@ python3 -m pip install 'boto3>=1.36,<2'
 npm install @aws-sdk/client-s3@^3.750.0
 ```
 
-从 v0.1.5 起由 SDK 上报 S3 位置指纹，注册中心无需配置桶或 Store。下方命令兼容 v0.1.5。使用当前源码时，可信本机环境可省略 `--auth none`。生产环境请使用 mTLS。Server 无需桶凭证，业务进程通过 AWS SDK 凭证链获取自己的权限。
+从 v0.1.5 起由 SDK 上报 S3 位置指纹，注册中心无需配置桶或 Store。请限制注册中心的网络访问。Server 无需桶凭证，业务进程通过 AWS SDK 凭证链获取自己的权限。
 
 ```sh
-./bard server --auth none --listen 127.0.0.1:7400 --catalog ./direct-catalog.json
+./bard server --listen 127.0.0.1:7400 --catalog ./direct-catalog.json
 ```
 
 把下文示例的 `store` 地址替换为配置对象。下面展示两种语言中同一个发布方的配置，实际运行时选择一种。所有参与方使用相同桶、端点和命名空间。
@@ -70,7 +70,7 @@ const client = await Bard.create({
 - `endpoint` 只写主机和可选端口。默认使用 HTTPS，只有回环 IP 可配置 `insecure: true`。HTTP Store 专用的认证参数不能用于 S3。客户端使用路径式寻址和 SigV4，区域默认为 `us-east-1`。
 - SDK 直接使用 `PutObject` 和 `GetObject`。可配置工作负载身份或环境变量 `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` 和可选的 `AWS_SESSION_TOKEN`。按发布方前缀授权，限制读取范围。持有直接读桶权限的进程可以绕过 Bard 的读取检查。若业务不能持有桶权限，使用 HTTP Store。
 - `publish`、`append`、`upstream` 和 `fetch` 调用方式不变。追加先读取已有事件，再上传完整记录，整体受 Server 大小限制。SDK 在每次回读前查询当前调用的上游，校验位置指纹、长度与 SHA-256。
-- 直连 SDK 以 `bard/v2/NAMESPACE/PUBLISHER/ALIAS/REVISION-SHA256.json` 写入正文，读取 Daemon 记录时还需要相应的 `bard/v1/` 权限。无认证环境前缀分别为 `bard/none/v2/` 和 `bard/none/v1/`。混合接入请同步升级 Daemon。
+- 直连 SDK 以 `bard/none/v2/NAMESPACE/PUBLISHER/ALIAS/REVISION-SHA256.json` 写入正文，读取 Daemon 记录时还需要相应的 `bard/none/v1/` 权限。混合接入请同步升级 Daemon。
 - 目录只指向当前修订。延迟上传不会覆盖其他修订的正文。旧对象和未登记的上传由桶生命周期清理，保留期要覆盖最长 Session TTL 并留出余量。同一 Session 仍须由业务统一分配修订号，跨副本接管前等待目录收敛。
 
 ## 直连故障恢复
@@ -109,11 +109,11 @@ const confirmed = await client.flush()
 在两个终端分别启动平台服务。无认证模式仅限可信单用户测试。生产配置见[参考](../docs/reference.zh-CN.md#sdk-直连)。
 
 ```sh
-./bard store --auth none --listen 127.0.0.1:7401 --storage file --path ./direct-store
+./bard store --listen 127.0.0.1:7401 --storage file --path ./direct-store
 ```
 
 ```sh
-./bard server --auth none --listen 127.0.0.1:7400 --catalog ./direct-catalog.json
+./bard server --listen 127.0.0.1:7400 --catalog ./direct-catalog.json
 ```
 
 下面两个例子相互独立。每个都模拟一次派工，接收方只收到 W3C headers。跨进程时用业务请求传输这些 headers，等真实结果到达调用方后再登记回执。
@@ -186,9 +186,9 @@ Forward the dispatch headers in your application transport. Record a receipt onl
 
 ### Direct S3
 
-Direct S3 requires Server v0.1.2 or later and a matching SDK. Starting with v0.1.5, the publisher reports the S3 location fingerprint. Older servers require `archives.default` set to `s3`. The [Python and TypeScript examples](#sdk-直连-s3) show the optional dependencies and the `store` object. Run only Bard Server alongside your existing bucket. The application reads and writes S3 directly through the AWS SDK credential chain. Use a path-style S3 endpoint with a host and optional port, no URL scheme. Only loopback IPs accept plaintext. Use mTLS for the Server in production.
+Direct S3 requires Server v0.1.2 or later and a matching SDK. Starting with v0.1.5, the publisher reports the S3 location fingerprint. Older servers require `archives.default` set to `s3`. The [Python and TypeScript examples](#sdk-直连-s3) show the optional dependencies and the `store` object. Run only Bard Server alongside your existing bucket. The application reads and writes S3 directly through the AWS SDK credential chain. Use a path-style S3 endpoint with a host and optional port, no URL scheme. Only loopback IPs accept plaintext. Restrict Server access to trusted networks or use a gateway.
 
-Grant publishers GetObject and PutObject on their own `bard/v2/NAMESPACE/PUBLISHER/` prefix and consumers GetObject only on permitted sources. Daemon records use `bard/v1/`. Unauthenticated tests insert `none/` after `bard/`. Upgrade participating daemons together. Bucket permissions are independent of Bard's reader checks. Use an HTTP Store if applications cannot hold bucket credentials.
+Grant publishers GetObject and PutObject on their own `bard/none/v2/NAMESPACE/PUBLISHER/` prefix and consumers GetObject only on permitted sources. Daemon records use `bard/none/v1/`. Upgrade participating daemons together. Bucket policies control direct S3 access. Use an HTTP Store if applications cannot hold bucket credentials.
 
 Each revision and digest maps to a separate key, so a late PUT cannot overwrite different data. The directory selects the current reference. Set bucket lifecycle expiration beyond the longest session TTL to collect superseded and unregistered objects. Use one revision sequence per session and wait for convergence before failover. Appends read the prefix and write the full bounded log. Fetch verifies current upstream access, location, length and SHA-256.
 

@@ -40,7 +40,7 @@ func TestRetryAfterLostRegistration(t *testing.T) {
 	}))
 	defer proxy.Close()
 	replica := func() *Daemon {
-		d, err := New(api.Config{Auth: auth, Namespace: "team", Node: "app", Server: strings.TrimPrefix(proxy.URL, "http://"), Storage: api.Storage{Type: "http", Endpoint: address}}, nil)
+		d, err := New(api.Config{Auth: auth, Namespace: "team", Node: "app", Server: strings.TrimPrefix(proxy.URL, "http://"), Storage: api.Storage{Type: "http", Endpoint: address}})
 		if err != nil {
 			t.Fatal(err)
 		}

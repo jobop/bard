@@ -1,7 +1,6 @@
 package identity
 
 import (
-	"crypto/tls"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -21,7 +20,7 @@ func TestStoreAuthValidation(t *testing.T) {
 		{Mode: "apiKey", Header: "Bard-Meta", StoreCredential: api.StoreCredential{ValueEnv: "STORE_KEY"}},
 		{Mode: "bearer", StoreCredential: api.StoreCredential{TokenEnv: "BARD_UNDEFINED_TEST_VAR"}},
 	} {
-		if _, err := StoreClient(api.Config{Storage: api.Storage{Type: "http", Auth: &a}}, nil); err == nil {
+		if _, err := StoreClient(api.Config{Storage: api.Storage{Type: "http", Auth: &a}}); err == nil {
 			t.Fatalf("accepted invalid credentials %v", a)
 		}
 	}
@@ -50,7 +49,7 @@ func TestStoreCredentialDestination(t *testing.T) {
 	}))
 	defer source.Close()
 	tr := source.Client().Transport.(*http.Transport)
-	cl := client(credentials{tr, source.Listener.Addr().String(), "X-API-Key", "test-value"})
+	cl := client(credentials{tr, source.Listener.Addr().String(), "X-API-Key", "test-value", "https"})
 	defer cl.CloseIdleConnections()
 	resp, err := cl.Get(source.URL)
 	if err != nil {
@@ -66,8 +65,5 @@ func TestStoreCredentialDestination(t *testing.T) {
 	if _, err := cl.Get("http://" + source.Listener.Addr().String()); err == nil {
 		t.Fatal("accepted insecure HTTP")
 	}
-	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS13}
-	if _, err := StoreClient(api.Config{Storage: api.Storage{Type: "http", Auth: &api.StoreAuth{Mode: "mtls"}}}, tlsConfig); err == nil {
-		t.Fatal("accepted missing client certificate")
-	}
+
 }

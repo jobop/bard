@@ -20,7 +20,7 @@ function appendEvent(meta, bytes, previous, prefix) {
 }
 
 export class S3 {
-  constructor(config, namespace, publisher, timeout) {
+  constructor(config, namespace, timeout) {
     const { type, endpoint, bucket, region = 'us-east-1', insecure = false, ...rest } = config
     if (type !== 's3' || typeof insecure !== 'boolean' || Object.keys(rest).length ||
         typeof bucket !== 'string' || !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket) ||
@@ -36,7 +36,6 @@ export class S3 {
     this.options = { endpoint: origin.origin, region, forcePathStyle: true, maxAttempts: 1,
       requestChecksumCalculation: 'WHEN_REQUIRED', followRegionRedirects: false }
     this.namespace = namespace
-    this.publisher = publisher
     this.bucket = bucket
     this.timeout = timeout
   }
@@ -55,20 +54,20 @@ export class S3 {
     this.client = undefined
   }
 
-  key(session, meta, opened) {
-    if (typeof opened !== 'boolean' || meta.retrieval !== 's3' || meta.address !== this.address ||
+  key(session, meta) {
+    if (meta.retrieval !== 's3' || meta.address !== this.address ||
         !(meta.expires_at > Date.now() / 1000) || !/^[0-9a-f]{64}$/.test(meta.version) ||
         !Number.isSafeInteger(meta.size) || meta.size < 1 || meta.size > (64 << 20)) {
       throw Error('untrusted or expired S3 descriptor')
     }
-    const root = opened ? 'bard/none/' : 'bard/'
+    const root = 'bard/none/'
     if (!meta.s3_blob) return root + 'v1/' + this.namespace + '/' + session + '.json'
     if (!Number.isSafeInteger(meta.revision) || meta.revision < 1) throw Error('invalid S3 revision')
     return root + 'v2/' + this.namespace + '/' + session + '/' + meta.revision + '-' + meta.version + '.json'
   }
 
-  async read(session, meta, opened) {
-    const key = this.key(session, meta, opened)
+  async read(session, meta) {
+    const key = this.key(session, meta)
     const { Body } = await this.request('get', key)
     const limit = meta.s3_blob ? meta.size : 96 << 20
     let size = 0
@@ -82,8 +81,7 @@ export class S3 {
     if (!meta.s3_blob) {
       const doc = JSON.parse(data.toString())
       const m = doc.meta
-      if (doc.session !== session || m.version !== meta.version || !(m.expires_at > Date.now() / 1000) ||
-          (!opened && !session.startsWith(this.publisher + '/') && !m.readers?.includes(this.publisher))) {
+      if (doc.session !== session || m.version !== meta.version || !(m.expires_at > Date.now() / 1000)) {
         throw Error('stale or denied S3 snapshot')
       }
       data = Buffer.from(doc.data, 'base64')
@@ -93,7 +91,7 @@ export class S3 {
   }
 
   async write(ticket, data, append) {
-    const { session, meta, previous, s3_open: opened } = ticket
+    const { session, meta, previous } = ticket
     if (!meta.s3_blob) throw Error('invalid S3 upload descriptor')
     if (append) {
       let prefix
@@ -101,7 +99,7 @@ export class S3 {
         if (![meta.revision - 1, meta.revision].includes(previous?.revision)) {
           throw Error('409: event sequence mismatch')
         }
-        prefix = await this.read(session, previous, opened)
+        prefix = await this.read(session, previous)
       }
       data = appendEvent(meta, data, previous, prefix)
       Object.assign(meta, { size: data.length, count: meta.revision, version: sha(data) })
@@ -109,7 +107,7 @@ export class S3 {
     if (!data.length || data.length !== meta.size || !(data.length <= ticket.max_bytes)) {
       throw Error('413: snapshot exceeds upload limit')
     }
-    const key = this.key(session, meta, opened)
+    const key = this.key(session, meta)
     if (previous?.revision === meta.revision && previous.version !== meta.version) throw Error('409: conflicting revision')
     await this.request('put', key, data)
     return meta

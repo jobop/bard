@@ -5,7 +5,6 @@ if (( $# > 1 )) || [[ $# == 1 && $1 != --sdk-direct ]]; then
   exit 2
 fi
 if [[ ${1:-} == --sdk-direct ]]; then
-  BARD_CLUSTER_AUTH=none
   BARD_TEST_COMPACT=0
 fi
 root=$PWD
@@ -13,11 +12,7 @@ tmp=$(mktemp -d)
 go build -race -buildvcs=false -o "$tmp/bard" ./cmd/bard
 cd "$tmp"
 trap 'if [[ -n ${paused:-} ]]; then kill -CONT "$paused" 2>/dev/null || true; fi; jobs -pr | xargs -r kill 2>/dev/null || true; wait || true; rm -rf "$tmp"' EXIT
-if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]]; then
-  sh "$root/scripts/demo.sh" --no-auth
-else
-  sh "$root/scripts/demo.sh"
-fi
+sh "$root/scripts/demo.sh"
 cd .demo
 sed -i "s/:1740/:1840/g" alice.json bob.json archive.json server.json
 export GORACE="atexit_sleep_ms=0 halt_on_error=1"
@@ -43,12 +38,9 @@ start_database(){
 start_database
 sql -e "CREATE DATABASE bard; CREATE USER 'bard'@'localhost'; GRANT SELECT,INSERT,UPDATE ON bard.* TO 'bard'@'localhost'"
 sql bard < "$root/deploy/mysql.sql"
-# Verify an existing installation can apply the additive schema upgrade.
-sql bard -e "ALTER TABLE bard_directory DROP INDEX beats,DROP COLUMN lease_revision; ALTER TABLE bard_clusters DROP COLUMN lease_revision"
-sql bard < "$root/deploy/mysql-lease-upgrade.sql"
-jq --arg socket "$socket" 'del(.catalog) | .topologyFilters=[{name:"set",options:{node:"bob",match:{role:"owner"},values:{namespace:"team"}}}] | .mysql={cluster:"test",generation:1,auditSeconds:4,socket:$socket,database:"bard",user:"bard"}' server.json > one.json
+jq --arg socket "$socket" 'del(.catalog) | .topologyFilters=[{name:"set",options:{node:"bob",match:{role:"owner"},values:{namespace:"team"}}}] | .mysql={auditSeconds:4,socket:$socket,database:"bard",user:"bard"}' server.json > one.json
 if [[ ${BARD_TEST_COMPACT:-0} == 1 ]]; then
- sql bard -e "GRANT DELETE ON bard.bard_directory TO 'bard'@'localhost'"
+ sql bard -e "GRANT DELETE ON bard.bard_entries TO 'bard'@'localhost'"
  jq '.mysql.tombstoneRevisions=2 | .maxArchivedSessions=3' one.json > compact.json
  mv compact.json one.json
 fi
@@ -60,11 +52,7 @@ jq '.listen="127.0.0.1:18404"' one.json > two.json
 jq '.sessions.fix.metadata={role:"owner"}|.reportPlugins=[{name:"set",options:{harness:"dsh",values:{issue:"B-42"}}}]|.otlpListen="127.0.0.1:18431"|.sessions.fix.nativeId="fix"|.sessions.review.nativeId="review"|del(.server)|.servers=["127.0.0.1:18400","127.0.0.1:18404"]' alice.json > a.json
 jq '.topologyPostprocessors=[{name:"set",options:{match:{namespace:"team"},values:{local:"yes"}}}]|.otlpListen="127.0.0.1:18432"|.sessions.check.nativeId="demo"|del(.server)|.servers=["127.0.0.1:18404","127.0.0.1:18400"]' bob.json > b.json
 rpc(){
- if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]];then
-   curl -fsS --max-time 5 --noproxy '*' -H 'Bard-Node: bob' -H 'Bard-Namespace: demo' "http://127.0.0.1:$1/$2" "${@:3}"
-   return
- fi
- curl -fsS --max-time 5 --noproxy '*' --resolve "registry.bard:$1:127.0.0.1" --cacert ca.pem --cert bob.demo.pem --key bob.demo.key "https://registry.bard:$1/$2" "${@:3}"
+ curl -fsS --max-time 5 --noproxy '*' -H 'Bard-Node: bob' -H 'Bard-Namespace: demo' "http://127.0.0.1:$1/$2" "${@:3}"
 }
 degraded(){ [[ $(rpc "$1" syncz -o /dev/null -w '%{http_code}' || true) == 503 ]]; }
 drained(){ rpc "$1" syncz | jq -e '.synchronized and .pending==0'; }
@@ -89,7 +77,7 @@ if [[ ${1:-} == --sdk-direct ]]; then
   until_ok drained 18400
   until_ok drained 18404
   python3 -B "$root/scripts/sdk-routing-test.py" verify
-  sql bard -N -B --raw -e "SELECT payload FROM bard_directory WHERE entry_key LIKE 'nodes/demo/route%/e-%'" | jq -es '
+  sql bard -N -B --raw -e "SELECT payload FROM bard_entries WHERE entry_key LIKE 'nodes/demo/route%/e-%'" | jq -es '
     length==96 and all(.[]; (.observations|length)==1)'
   sdk seed
   until_ok drained 18400
@@ -119,29 +107,31 @@ if [[ ${1:-} == --sdk-direct ]]; then
   ../bard server one.json >restarted.log 2>&1 & one=$!
   until_ok drained 18400
   sdk verify
+  [[ $(sql bard -N -e "SELECT COUNT(*) FROM bard_registry") == 1 ]]
+  echo "Both replicas share one registry"
   exit 0
 fi
 jq '.maxSessionUploadBytes=100|.listen="127.0.0.1:18405"' two.json > conflict.json
 if timeout 10 ../bard server conflict.json >conflict.log 2>&1;then exit 1;fi
-grep -q 'cluster policy mismatch' conflict.log
+grep -q 'registry policy mismatch' conflict.log
 if [[ ${BARD_TEST_COMPACT:-0} == 1 ]]; then
  # Pause one replica with a real registration in its local cache.
- sql bard -e "UPDATE bard_clusters SET revision=1 WHERE cluster_id='test';
- INSERT INTO bard_directory(cluster_id,entry_key,revision,payload,expires_at) VALUES ('test','nodes/demo/bob',1,'{}',UTC_TIMESTAMP(6)+INTERVAL 1 MINUTE)"
+ sql bard -e "UPDATE bard_registry SET revision=1 WHERE id=1;
+ INSERT INTO bard_entries(entry_key,revision,payload,expires_at) VALUES ('nodes/demo/bob',1,'{}',UTC_TIMESTAMP(6)+INTERVAL 1 MINUTE)"
  until_ok graph 18404 '(.sessions|length)==0'
  paused=$two
  kill -STOP "$paused"
- revision(){ graph 18400 'true' && [[ $(sql bard -N -e "SELECT revision FROM bard_clusters WHERE cluster_id='test'") == "$1" ]]; }
+ revision(){ graph 18400 'true' && [[ $(sql bard -N -e "SELECT revision FROM bard_registry WHERE id=1") == "$1" ]]; }
  for i in 2 3 4; do
    if [[ $i == 2 ]]; then
-     sql bard -e "UPDATE bard_directory SET expires_at=UTC_TIMESTAMP(6) WHERE entry_key='nodes/demo/bob'"
+     sql bard -e "UPDATE bard_entries SET expires_at=UTC_TIMESTAMP(6) WHERE entry_key='nodes/demo/bob'"
    else
-     sql bard -e "INSERT INTO bard_directory(cluster_id,entry_key,revision,payload,expires_at) VALUES ('test','nodes/demo/old$i',1,'{}',UTC_TIMESTAMP(6))"
+     sql bard -e "INSERT INTO bard_entries(entry_key,revision,payload,expires_at) VALUES ('nodes/demo/old$i',1,'{}',UTC_TIMESTAMP(6))"
    fi
    until_ok revision "$i"
  done
- [[ $(sql bard -N -e "SELECT COUNT(*) FROM bard_directory WHERE entry_key='nodes/demo/bob'") == 0 ]]
- [[ $(sql bard -N -e "SELECT COUNT(*) FROM bard_directory WHERE payload IS NULL") == 2 ]]
+ [[ $(sql bard -N -e "SELECT COUNT(*) FROM bard_entries WHERE entry_key='nodes/demo/bob'") == 0 ]]
+ [[ $(sql bard -N -e "SELECT COUNT(*) FROM bard_entries WHERE payload IS NULL") == 2 ]]
  kill -CONT "$paused"
  paused=
  lost_registration(){ graph 18404 '(.sessions|length)==0'; }
@@ -158,9 +148,9 @@ until_ok graph 18400 '.sessions["alice/fix"].count==2 and (.calls|length)==2 and
 until_ok graph 18404 '.sessions["alice/fix"].count==2 and (.calls|length)==2 and ([.calls[].prior[]?]==["alice/fix"])'
 until_ok graph 18404 '.sessions["alice/fix"].metadata=={role:"owner",issue:"B-42",namespace:"team"}'
 until_ok cache '.sessions["alice/fix"].metadata.local=="yes"'
-sql bard -N -B --raw -e "SELECT payload FROM bard_directory WHERE entry_key='archives/demo/alice/fix'" | jq -e '.meta.metadata=={role:"owner",issue:"B-42"}'
+sql bard -N -B --raw -e "SELECT payload FROM bard_entries WHERE entry_key='archives/demo/alice/fix'" | jq -e '.meta.metadata=={role:"owner",issue:"B-42"}'
 # Inspect the actual registrations accepted by MySQL, including a fast return.
-sql bard -N -B --raw -e "SELECT payload FROM bard_directory WHERE entry_key LIKE 'nodes/%' AND payload IS NOT NULL" | jq -es '
+sql bard -N -B --raw -e "SELECT payload FROM bard_entries WHERE entry_key LIKE 'nodes/%' AND payload IS NOT NULL" | jq -es '
   all(.[]; (.observations|length)<=1) and
   ([.[].observations[]? | .kind] | sort) == ["dispatch","dispatch","open","open","open","receive","receive"]'
 echo "300 ordinary shells, only 7 collaboration observations registered"
@@ -192,13 +182,9 @@ until_ok graph 18404 '.sessions["alice/fix"].retrieval=="http"'
 echo 'Registry failover and archive publication passed'
 if [[ ${BARD_TEST_COMPACT:-0} == 1 ]]; then
   # Replay the existing key at capacity, then try to add a second one.
-  row=$(sql bard -N -B --raw -e "SELECT payload FROM bard_directory WHERE entry_key='archives/demo/alice/fix'")
+  row=$(sql bard -N -B --raw -e "SELECT payload FROM bard_entries WHERE entry_key='archives/demo/alice/fix'")
   pub=$(jq -c '{session:"alice/fix",meta:.meta}' <<<"$row")
-  if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]];then
     post(){ curl -sS -H 'Bard-Node: alice' -H 'Bard-Namespace: demo' http://127.0.0.1:18404/publish -d "$1" -o /dev/null -w '%{http_code}'; }
-  else
-    post(){ curl -sS --noproxy '*' --resolve registry.bard:18404:127.0.0.1 --cacert ca.pem --cert alice.demo.pem --key alice.demo.key https://registry.bard:18404/publish -d "$1" -o /dev/null -w '%{http_code}'; }
-  fi
   [[ $(post "$pub") == 200 ]]
   [[ $(post "$(jq -c '.session="alice/extra"' <<<"$pub")") == 507 ]]
   echo "Archive catalog quota and replacement passed"
@@ -206,7 +192,7 @@ fi
 echo '{"type":"user/message","data":{"content":"new live version"}}' >> dsh.jsonl
 until_ok cache '.sessions["alice/fix"].count==4 and .stale==false'
 echo 'Changed source replaced the previous stored snapshot'
-persisted(){ sql bard -N -B --raw -e "SELECT payload FROM bard_directory WHERE entry_key='archives/demo/alice/fix'" | jq -e '.meta.count==4'; }
+persisted(){ sql bard -N -B --raw -e "SELECT payload FROM bard_entries WHERE entry_key='archives/demo/alice/fix'" | jq -e '.meta.count==4'; }
 until_ok persisted
 kill "$alice" "$two"
 wait "$alice";wait "$two"
@@ -231,7 +217,7 @@ until_ok rpc 18404 syncz
 # must miss on both replicas after their independent audit passes.
 until_ok same_version
 old=$(rpc 18400 topology -d null | jq -er .version)
-sql bard -e "UPDATE bard_directory SET payload=JSON_SET(CAST(payload AS CHAR),
+sql bard -e "UPDATE bard_entries SET payload=JSON_SET(CAST(payload AS CHAR),
  '$.meta.description','repaired') WHERE entry_key='archives/demo/alice/fix'"
 for port in 18400 18404; do
  until_ok graph "$port" '.sessions["alice/fix"].description=="repaired"'
@@ -262,15 +248,11 @@ if [[ ${BARD_TEST_LONG_OUTAGE:-0} == 1 ]]; then
  echo 'Cross-replica discovery survived a full lease interval without MySQL'
 fi
 alice_rpc(){
- if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]];then
-  curl -fsS --max-time 2 --noproxy '*' -H 'Bard-Node: alice' -H 'Bard-Namespace: demo' "http://127.0.0.1:$1/$2" -d "$3"
- else
-  curl -fsS --max-time 2 --noproxy '*' --resolve "registry.bard:$1:127.0.0.1" --cacert ca.pem --cert alice.demo.pem --key alice.demo.key "https://registry.bard:$1/$2" -d "$3"
- fi
+ curl -fsS --max-time 2 --noproxy '*' -H 'Bard-Node: alice' -H 'Bard-Namespace: demo' "http://127.0.0.1:$1/$2" -d "$3"
 }
 register_offline(){
  local value
- value=$(jq -nc --argjson count "$2" --argjson stamp "$3" '{stamp:$stamp,sessions:{"alice/offline":{harness:"pi",provider:"pi",version:("f"*64),count:$count,readers:["bob"]}}}')
+ value=$(jq -nc --argjson count "$2" --argjson stamp "$3" '{stamp:$stamp,sessions:{"alice/offline":{harness:"pi",provider:"pi",version:("f"*64),count:$count}}}')
  alice_rpc "$1" register "$value"
  graph "$1" ".degraded and .sessions[\"alice/offline\"].count==$2"
 }
@@ -288,15 +270,15 @@ for port in 18400 18404; do
  until_ok drained "$port"
  until_ok graph "$port" '(.degraded!=true) and .sessions["alice/offline"].count==2'
 done
-sql bard -N -B --raw -e "SELECT payload FROM bard_directory WHERE entry_key='nodes/demo/alice'" | jq -e '.sessions["alice/offline"].count==2'
+sql bard -N -B --raw -e "SELECT payload FROM bard_entries WHERE entry_key='nodes/demo/alice'" | jq -e '.sessions["alice/offline"].count==2'
 until_ok cache '.stale==false and (.degraded!=true) and .sessions["alice/fix"].retrieval=="http"'
 echo 'MySQL outage, local writes, crash recovery, stale replay conflict and convergence passed'
 if [[ ${BARD_TEST_COMPACT:-0} == 1 ]]; then
  # Force the archived deadline in the private test database.
- [[ $(sql bard -N -e "SELECT COUNT(*) FROM bard_directory WHERE entry_key='archives/demo/alice/fix' AND expires_at IS NOT NULL AND payload IS NOT NULL") == 1 ]]
- sql bard -e "UPDATE bard_directory SET expires_at=UTC_TIMESTAMP(6) WHERE entry_key='archives/demo/alice/fix'"
+ [[ $(sql bard -N -e "SELECT COUNT(*) FROM bard_entries WHERE entry_key='archives/demo/alice/fix' AND expires_at IS NOT NULL AND payload IS NOT NULL") == 1 ]]
+ sql bard -e "UPDATE bard_entries SET expires_at=UTC_TIMESTAMP(6) WHERE entry_key='archives/demo/alice/fix'"
  until_ok graph 18400 '.sessions["alice/fix"].retrieval!="http"'
- cleared(){ [[ $(sql bard -N -e "SELECT COUNT(*) FROM bard_directory WHERE entry_key='archives/demo/alice/fix' AND payload IS NOT NULL") == 0 ]]; }
+ cleared(){ [[ $(sql bard -N -e "SELECT COUNT(*) FROM bard_entries WHERE entry_key='archives/demo/alice/fix' AND payload IS NOT NULL") == 0 ]]; }
  until_ok cleared
  echo 'Expired archive removed from MySQL and replica view'
 fi
@@ -317,14 +299,14 @@ sql -e "SET GLOBAL read_only=ON"
 until_ok degraded 18400
 until_ok degraded 18404
 sql bard -e "START TRANSACTION;
- UPDATE bard_clusters SET revision=revision+1 WHERE cluster_id='test';
- UPDATE bard_directory SET revision=(SELECT revision FROM bard_clusters WHERE cluster_id='test'),
+ UPDATE bard_registry SET revision=revision+1 WHERE id=1;
+ UPDATE bard_entries SET revision=(SELECT revision FROM bard_registry WHERE id=1),
  payload=JSON_SET(CAST(payload AS CHAR), '$.sessions.\"alice/offline\".count', 4)
  WHERE entry_key='nodes/demo/alice'; COMMIT"
 for port in 18400 18404; do
  until_ok graph "$port" '.degraded and .sessions["alice/offline"].count==4'
 done
-sql bard -e "UPDATE bard_directory SET payload=JSON_SET(CAST(payload AS CHAR),
+sql bard -e "UPDATE bard_entries SET payload=JSON_SET(CAST(payload AS CHAR),
  '$.sessions.\"alice/offline\".count', 5) WHERE entry_key='nodes/demo/alice'"
 for port in 18400 18404; do
  until_ok graph "$port" '.degraded and .sessions["alice/offline"].count==5'
@@ -335,7 +317,7 @@ until_ok drained 18404
 echo 'Both replicas pulled while read-only and repaired same-count silent divergence'
 
 # Drop the ability to acquire the writer lock, without blocking snapshot reads.
-sql bard -e "START TRANSACTION; SELECT revision FROM bard_clusters WHERE cluster_id='test' FOR UPDATE;
+sql bard -e "START TRANSACTION; SELECT revision FROM bard_registry WHERE id=1 FOR UPDATE;
  SELECT GET_LOCK('held',2); SELECT SLEEP(6); COMMIT" >lock.log & locker=$!
 locked(){ [[ $(sql -N -e "SELECT IS_USED_LOCK('held') IS NOT NULL") == 1 ]]; }
 until_ok locked
@@ -350,13 +332,12 @@ echo "Stalled MySQL writer did not block registration or local discovery"
 
 # A reader requires no registration or heartbeat.
 until_ok drained 18400
-rev(){ sql bard -N -e "SELECT revision FROM bard_clusters WHERE cluster_id='test'"; }
+rev(){ sql bard -N -e "SELECT revision FROM bard_registry WHERE id=1"; }
 prev=$(rev)
 alice_rpc 18400 topology null >/dev/null
 [[ $(rev) == "$prev" ]]
 echo 'Read-only discovery left the revision unchanged'
 
-if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]]; then
  # Accumulate more than two batches before allowing a single DB write.
  sql -e "SET GLOBAL read_only=ON"
  until_ok degraded 18400
@@ -365,27 +346,25 @@ if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]]; then
      http://127.0.0.1:18400/register -d '{"sessions":{}}' >/dev/null
  done
  rpc 18400 syncz -o /dev/null 2>/dev/null && exit 1
- [[ $(sql bard -N -e "SELECT COUNT(*) FROM bard_directory WHERE entry_key LIKE 'nodes/demo/burst%'") == 0 ]]
+ [[ $(sql bard -N -e "SELECT COUNT(*) FROM bard_entries WHERE entry_key LIKE 'nodes/demo/burst%'") == 0 ]]
  sql -e "SET GLOBAL read_only=OFF"
  until_ok drained 18400
- summary=$(sql bard -N -e "SELECT COUNT(*),COUNT(DISTINCT revision) FROM bard_directory WHERE entry_key LIKE 'nodes/demo/burst%' AND payload IS NOT NULL")
+ summary=$(sql bard -N -e "SELECT COUNT(*),COUNT(DISTINCT revision) FROM bard_entries WHERE entry_key LIKE 'nodes/demo/burst%' AND payload IS NOT NULL")
  read -r count batches <<<"$summary"
  [[ $count == 130 && $batches == 3 ]]
  recovered(){ curl -fsS --noproxy '*' --max-time 2 -H 'Bard-Node: burst130' -H 'Bard-Namespace: demo' http://127.0.0.1:18404/topology -d null >/dev/null; }
  until_ok recovered
  echo "Recovered $count offline registrations in $batches MySQL batches"
-fi
 
 # Removing the observation checkpoint must not remove independent sessions.
 sql bard -e "START TRANSACTION;
- UPDATE bard_clusters SET revision=revision+1 WHERE cluster_id='test';
- UPDATE bard_directory SET revision=(SELECT revision FROM bard_clusters WHERE cluster_id='test'),
+ UPDATE bard_registry SET revision=revision+1 WHERE id=1;
+ UPDATE bard_entries SET revision=(SELECT revision FROM bard_registry WHERE id=1),
  payload=NULL,expires_at=NULL WHERE entry_key LIKE 'nodes/demo/bob/%'; COMMIT"
 until_ok graph 18400 '.sessions["bob/check"].count==2'
 until_ok graph 18404 '.sessions["bob/check"].count==2'
 echo "Published session survived observation checkpoint loss"
 
-if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]]; then
  # Reuse Bob's ID on the other replica, with a different value in a new namespace.
  other_namespace(){
   curl -fsS --noproxy '*' --max-time 2 -H 'Bard-Node: bob' -H 'Bard-Namespace: other' "http://127.0.0.1:$1/$2" -d "$3"
@@ -402,11 +381,21 @@ if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]]; then
   fi
  done
  echo "Both replicas kept same-name sessions and archive views isolated by namespace"
-fi
 
 # A known newer policy still fences the old replicas.
-sql bard -e "UPDATE bard_clusters SET policy_generation=policy_generation+1"
+sql bard -e "UPDATE bard_registry SET policy_hash=REPEAT('0',64)"
 fenced(){ [[ $(rpc "$1" readyz -o /dev/null -w '%{http_code}' || true) == 503 ]]; }
 until_ok fenced 18400
 until_ok fenced 18404
 echo "Policy fence passed"
+# With all replicas stopped, an administrator can reset the settings
+# fingerprint without resetting the revisions or deleting registrations.
+kill "$one" "$two"
+wait "$one" || true
+wait "$two" || true
+before=$(sql bard -N -e 'SELECT revision FROM bard_registry WHERE id=1')
+sql bard -e 'UPDATE bard_registry SET policy_hash=NULL WHERE id=1'
+../bard server conflict.json >new-policy.log 2>&1 & one=$!
+until_ok drained 18405
+[[ $(sql bard -N -e 'SELECT revision FROM bard_registry WHERE id=1 AND policy_hash IS NOT NULL') -ge $before ]]
+echo "Policy update retained the registry revision"

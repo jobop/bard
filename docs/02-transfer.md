@@ -1,6 +1,6 @@
 # 2 · Session 文件传输 v2
 
-下文以原有 mTLS 部署为例。[本机模式和可信网络模式](08-trusted.md)使用不同的接入方式。
+请先将服务限制在[可信网络](08-trusted.md)内。
 
 Daemon 可以[直连 S3 或配置 HTTP 服务](reference.zh-CN.md#daemon-外部存储)。[Python 和 TypeScript SDK](../sdk/direct.md#sdk-直连-s3) 也可独立使用这两种方式。发起读写的客户端负责上传、下载和版本校验。Server 只接收元数据与调用证据。
 
@@ -14,13 +14,13 @@ HTTP 路径是 Bard 的应用协议。后端对象键由 Store 自己管理。�
 
 发布端和消费端使用本地配置的 S3 客户端。目录中的位置指纹为 `s3:` 加 SHA-256，输入依次为小写布尔值 insecure、小写 endpoint 和 bucket，字段之间以一个 NUL 字节分隔。目录不下发 S3 凭证或可跳转的 URL。
 
-Daemon 写入的 v1 对象格式与独立 Archive 的 S3 后端一致。每个对象包含 session、meta 和 Base64 编码的 data。对象键为 `bard/v1/NAMESPACE/NODE/ALIAS.json`，无认证模式使用 `bard/none/v1/` 前缀。上传时按单个对象覆盖正文和读者列表。缓存命中可用 HEAD 获取 Bard-Policy 用户元数据，缺少可解析策略时执行 GET。读取时核对过期时间、读者和 SHA-256。S3 自身的 ETag 不作为正文版本。
+Daemon 写入的 v1 对象格式与独立 Archive 的 S3 后端一致。每个对象包含 session、meta 和 Base64 编码的 data。对象键为 `bard/none/v1/NAMESPACE/NODE/ALIAS.json`。上传时按单个对象覆盖正文和读者列表。缓存命中可用 HEAD 获取 Bard-Policy 用户元数据，缺少可解析策略时执行 GET。读取时核对过期时间、读者和 SHA-256。S3 自身的 ETag 不作为正文版本。
 
-直连 SDK 使用 `s3_blob: true` 标记原始正文。对象键为 `bard/v2/NAMESPACE/NODE/ALIAS/REVISION-SHA256.json`，无认证模式使用 `bard/none/v2/`。SDK 和 Daemon 均可读取两种格式。目录只登记当前修订，客户端按登记的大小和摘要验收正文。过期、被替换及登记失败的对象由桶生命周期回收，保留期应长于最长 Session TTL。S3 的 IAM 策略独立于目录权限，应按身份收窄可读写的前缀。
+直连 SDK 使用 `s3_blob: true` 标记原始正文。对象键为 `bard/none/v2/NAMESPACE/NODE/ALIAS/REVISION-SHA256.json`。SDK 和 Daemon 均可读取两种格式。目录只登记当前修订，客户端按登记的大小和摘要验收正文。过期、被替换及登记失败的对象由桶生命周期回收，保留期应长于最长 Session TTL。S3 的 IAM 策略独立于目录权限，应按身份收窄可读写的前缀。
 
 ## HTTP 服务
 
-Daemon 和[直连 SDK](../sdk/direct.md) 都可以作为客户端发起 PUT 和 GET，只有 Session Store 提供正文服务。支持[五种 HTTP Store 认证方式](reference.zh-CN.md#http-store-认证)，可以独立于目录服务配置。mTLS 证书名分别为 NODE.NAMESPACE.bard 和 archive.NAMESPACE.bard。NODE 表示发布身份。消费方仅连接本地配置的地址。可用 [Go 扩展接口](../sdk/store/store.go) 实现自定义后端。
+Daemon 和[直连 SDK](../sdk/direct.md) 都可以作为客户端发起 PUT 和 GET，只有 Session Store 提供正文服务。支持[四种 HTTP Store 认证配置](reference.zh-CN.md#http-store-认证)，可以独立于目录服务配置。NODE 表示发布身份。消费方仅连接本地配置的地址。可用 [Go 扩展接口](../sdk/store/store.go) 实现自定义后端。
 
 ## POST /v2/sessions/NODE/ALIAS
 
@@ -93,7 +93,7 @@ Daemon 校验字节数、摘要、事件数和 Harness。`{"schema":"bard.events
 
 ## 参考实现
 
-从仓库根目录执行 `go build -o bard ./cmd/bard` 和 `sh scripts/demo.sh --no-auth` 后进入 .demo。目录已存在时在干净工作目录演示。分别运行以下进程。
+从仓库根目录执行 `go build -o bard ./cmd/bard` 和 `sh scripts/demo.sh` 后进入 .demo。目录已存在时在干净工作目录演示。分别运行以下进程。
 
 ```sh
 ../bard server server.json

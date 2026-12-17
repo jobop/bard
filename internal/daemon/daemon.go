@@ -1,7 +1,6 @@
 package daemon
 
 import (
-	"crypto/tls"
 	"fmt"
 	"log"
 	"net/http"
@@ -51,7 +50,7 @@ type Daemon struct {
 	storeClient                 *http.Client
 }
 
-func New(c api.Config, t *tls.Config) (*Daemon, error) {
+func New(c api.Config) (*Daemon, error) {
 	switch c.SubscriptionMode {
 	case "":
 		c.SubscriptionMode = "related"
@@ -78,11 +77,21 @@ func New(c api.Config, t *tls.Config) (*Daemon, error) {
 	if interval <= 0 {
 		interval = 15 * time.Second
 	}
-	storeClient, err := identity.StoreClient(c, t)
+	storeClient, err := identity.StoreClient(c)
 	if err != nil {
 		return nil, err
 	}
-	return &Daemon{objects: objects, storeClient: storeClient, reports: reports, post: post, Discovery: discovery.New(c), interval: interval, lib: library{cfg: c, items: map[string]*snapshot{}}, control: identity.ClientFor(c, t, "registry")}, nil
+	return &Daemon{objects: objects, storeClient: storeClient, reports: reports, post: post, Discovery: discovery.New(c), interval: interval, lib: library{cfg: c, items: map[string]*snapshot{}}, control: identity.ClientFor(c)}, nil
+}
+
+// An empty reader list on an authenticated Store means owner only.
+// Make this explicit so the registry can hide unreadable sources in both views.
+func (d *Daemon) reportMeta(id string, m api.Meta) (api.Meta, error) {
+	c := d.lib.cfg
+	if !c.StoreAuth().None() && len(m.Readers) == 0 {
+		m.Readers = []string{c.Node}
+	}
+	return d.reports.Apply(id, m)
 }
 
 // Prepare a detached report. Re-registration and publication use the same rules.
@@ -92,7 +101,7 @@ func (d *Daemon) catalog() (map[string]api.Meta, error) {
 	}
 	rows := d.lib.catalog()
 	for id, m := range rows {
-		entry, err := d.reports.Apply(id, m)
+		entry, err := d.reportMeta(id, m)
 		if err != nil {
 			return nil, err
 		}

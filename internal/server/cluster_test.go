@@ -7,14 +7,14 @@ import (
 
 func TestClusterTransport(t *testing.T) {
 	for _, ep := range []string{"host", "host:0", "file:///etc", ""} {
-		if _, e := clientConfig(api.MySQL{Cluster: "a", Address: ep, Database: "bard", User: "bard"}); e == nil {
+		if _, e := clientConfig(api.MySQL{Address: ep, Database: "bard", User: "bard"}); e == nil {
 			t.Fatal("invalid endpoint accepted", ep)
 		}
 	}
 }
 func TestRevisionAcrossReplicas(t *testing.T) {
 	build := func() *Registry {
-		r, _ := New(api.Config{Nodes: map[string]string{"a": "t", "b": "t"}})
+		r, _ := New(api.Config{})
 		r.shared = &cluster{mods: map[string]map[string]int64{}, versions: map[string]string{}}
 		return r
 	}
@@ -53,7 +53,7 @@ func TestCompactionCursorBoundary(t *testing.T) {
 	if c.needsFullSync(10000) {
 		t.Fatal("unbounded log forced full sync")
 	}
-	if _, err := clientConfig(api.MySQL{Cluster: "test", Database: "db", User: "bard", Socket: "/tmp/test", TombstoneRevisions: -1}); err == nil {
+	if _, err := clientConfig(api.MySQL{Database: "db", User: "bard", Socket: "/tmp/test", TombstoneRevisions: -1}); err == nil {
 		t.Fatal("negative compaction horizon")
 	}
 }

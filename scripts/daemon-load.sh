@@ -62,8 +62,8 @@ with ExitStack() as cleanup:
         return p
     def daemon():
         return start("--socket","test.sock","daemon","--no-install","node.json")
-    start("store","--auth","none","--listen",store,"--namespace","test")
-    start("server","--auth","none","--listen",server,"--namespace","test","--store",store)
+    start("store","--listen",store,"--namespace","test")
+    start("server","--listen",server,"--namespace","test","--store",store)
     d=daemon()
     wait(lambda: not cli("topology")["stale"])
     start_at=time.monotonic()

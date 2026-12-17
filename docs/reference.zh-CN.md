@@ -25,29 +25,28 @@
 | `web` | [只读拓扑页面](http://127.0.0.1:8082/web/) | `server` 填已有注册中心的 `host:port`。只读拓扑，无需 MySQL 和 Store 凭据 |
 | `store` | HTTP Session Store | 在 `storage` 下选择 `file`、`memory` 或 `s3`。可独立运行。多个 Store 副本可选择 [Redis](#session-store-的-redis-版本索引) 或 [MySQL 版本索引](#session-store-的-mysql-版本索引) |
 
-**仅启动使用 MySQL 的注册中心**时，可以将下面的配置单独保存为 `server.yaml`。先按[集群部署说明](04-cluster.md)初始化数据库，替换地址并设置密码环境变量。各副本使用独立的 `stateDir`。
+**仅启动使用 MySQL 的注册中心**时，可以将下面的配置单独保存为 `server.yaml`。先按[集群部署说明](04-cluster.md)初始化数据库，替换地址并设置密码环境变量。多个副本使用相同的数据库配置。
 
 ```yaml
 registry:
   listen: 127.0.0.1:8080
   mysql:
-    cluster: production
-    generation: 1
     address: mysql.internal:3306
     database: bard
     user: bard
     passwordEnv: BARD_MYSQL_PASSWORD
-    stateDir: ./registry-state
     tls: true
 ```
+
+**一个 MySQL 库对应一套注册中心。** 各副本连接同一个写入口，使用相同策略。Bard 自动创建本地写缓存，无需设置分组名或目录。
+
+**从 v0.1.6 或更早版本升级**前，先停写，确认各副本 `/syncz` 正常且 `pending=0`，备份后停服。删除 `mysql.cluster`、`mysql.generation`、顶层 `cert`、`key`、`ca`、`nodes` 和旧证书认证配置。执行 `mysql bard < deploy/mysql.sql` 创建新表。旧表保留，历史记录不会自动迁移。重启发布方并重新登记仍需使用的会话。详见[升级步骤](04-cluster.md#策略与升级)。
 
 MySQL TCP 默认校验证书。私有 CA 在 `mysql` 下填写 `ca` 路径。仅当受信网络中的数据库只支持明文时，将上面的 `tls` 改成 `false`。这只影响注册中心到数据库的连接。
 
 **默认免认证。** 当前源码中，注册中心、Web、Session Store 和 Daemon 都可以省略 `auth`，直接使用 HTTP。请限制网络访问，所有可达客户端都能冒用发布身份。v0.1.5 仍需显式设置 `auth: {mode: none}`。
 
-如需双向 TLS，配置 `auth: {mode: mtls}` 和证书。已有顶层证书或 `nodes` 配置时，省略 `auth` 仍按双向 TLS 校验，配置不完整会报错。Daemon 的 `--server`、`--store` 和 Web 的 `server` 可填写 HTTPS 网关地址，如 `https://registry.example.com`。免认证时客户端校验网关证书，无需客户端证书。
-
-独立 Web 使用固定的 `publisher`（默认 `web`）和 `namespace`（默认 `default`），忽略浏览器传入的身份。启用 mTLS 时，注册中心的 `nodes` 需允许该身份，Web 证书和浏览器客户端证书均需标识该身份，例如 `web.default.bard`。Web 使用同一认证模式连接注册中心。页面展示已过滤的拓扑，不展示正文、读者、元数据或本机检查点恢复标记。
+独立 Web 固定使用所配置的 `publisher` 和 `namespace`，默认值分别为 `web` 和 `default`。浏览器参数不能切换身份。
 
 YAML 只按配置段启动服务，不读取 `BARD_WEB_ENABLED`。以下共用注册中心端口的 Web 开关仅适用于 JSON 和命令行参数启动方式。
 
@@ -69,11 +68,10 @@ bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 --namespace payments
 | --- | --- | --- |
 | Daemon | `"namespace": "payments"` | 注册、发现、按 ID 补查、快照缓存与归档使用相同空间。元数据中同名字段不改变路由 |
 | Daemon | `"subscriptionMode": "related"` | 默认只同步本机相关目录。选 `full` 同步本空间可见全图，读取权限不变 |
-| Server | `"nodes": {"alice":"payments"}` | mTLS 下节点名映射到一个空间。客户端证书需匹配 `alice.payments.bard` |
 | Server | `"archives": {"payments":"s3"}` | 可选。配置后只接受列出的空间和对应位置。快捷启动的 `--namespace` 只选择无认证 Web 展示的空间及单个 `--store` 的映射 |
-| HTTP Archive | `"namespace": "payments"` | 一个实例服务一个空间。mTLS 证书需匹配 `archive.payments.bard` |
+| HTTP Archive | `"namespace": "payments"` | 一个实例服务一个空间 |
 
-**信任边界。** `--auth none` 时 Server 根据 `Bard-Namespace` 和 `Bard-Node` 路由，无需预建空间。可达客户端可以冒用这些标签。跨信任域请启用 mTLS，并限制直接访问 S3 的凭据和原生文件权限。切换空间后 Daemon 重新同步目录，旧缓存文件仍可能保留到过期。不要把同一个原生会话来源同时发布到需要隔离的空间。
+**信任边界。** Server 根据 `Bard-Namespace` 和 `Bard-Node` 路由，无需预建空间。可达客户端可以冒用这些标签。跨信任域请使用网关鉴权，并限制直接访问 S3 的凭据和原生文件权限。切换空间后 Daemon 重新同步目录，旧缓存文件仍可能保留到过期。不要把同一个原生会话来源同时发布到需要隔离的空间。
 
 配置文件包含未知字段时，进程会报错并停止启动。
 
@@ -87,7 +85,7 @@ BARD_WEB_ENABLED=true
 
 使用回环地址的示例可访问 [http://127.0.0.1:8080/web/](http://127.0.0.1:8080/web/)。在下方的独立归档示例中，先将开关写入启动 Server 的工作目录。页面每 3 秒检查版本，可暂停刷新、搜索会话或调用 ID，选择一次调用查看委派、前序结果、显式来源和过期时间。断线时保留最后一份视图并提示连接中断。节点的恢复标记表示本次启动读到了本地检查点。
 
-mTLS 部署使用浏览器的节点客户端证书，按证书所属 Namespace、读取权限及 Server 过滤规则展示。页面不返回正文、地址、自定义元数据或读者名单。`--auth none` 下任何可达客户端都能查看 Server 配置的 Namespace（默认 `default`），仅限隔离的可信环境。Web 使用 `web` 作为默认节点标识，可通过 `?node=alice` 切换无认证视角。该参数在 mTLS 模式下无效。
+Web 展示当前 Namespace 的拓扑和元数据，不返回会话正文。请限制管理页面的访问范围。
 
 **恢复**。启用 OTLP 的 Daemon 将有限的发现事件、原生会话 ID 映射和待确认 Shell 记录原子保存到 socket 旁的 `.state` 文件（0600），在写入落盘后才确认事件批次。保护整个私有目录，不要将它打进镜像。使用相同 socket 重启，保持节点、Namespace、认证配置和 Server 列表不变。上述身份或服务范围改变时跳过旧状态。文件损坏时启动报错，先保留副本供排查。进程锁防止两个 Daemon 共用同一 socket。断线期间缓存标记为 `stale`，重连后按最近一次成功提交的哈希补同步。同步沿用版本轮询，无需派工方参与。未送达、已从 16384 条观测窗口淘汰或随临时磁盘丢失的事件无法靠检查点恢复。沙箱销毁前仍需归档并执行 `bard finalize`。
 
@@ -126,7 +124,6 @@ mTLS 部署使用浏览器的节点客户端证书，按证书所属 Namespace�
 
 `upstream` 按调用键沿因果依赖访问本地索引中的前序记录。`topology` 逐条输出当前缓存的目录。目录协议不再限制整体 128 MiB，单行小于 16 MiB。请为数据库、索引和 WAL 预留空间。依赖完整目录的自定义后处理器仍有 128 MiB 限制。内置 `set` 和 `filter` 支持新协议。Server 定期回收空 Namespace。详见[拓扑同步协议](01-topology.md)。
 
-
 ### Session 可以比调用关系保留得更久
 
 Server 默认保留调用关系和 Session 各 3 天。以下配置让调用关系保留 3 天，Session 保留 7 天。
@@ -135,7 +132,7 @@ Server 默认保留调用关系和 Session 各 3 天。以下配置让调用关�
 {"callTTLSeconds": 259200, "sessionTTLSeconds": 604800}
 ```
 
-两个值以秒为单位，范围为 1 到 31536000。Server 拒绝 Session 保留期短于调用关系的配置。两个字段各自默认为 3 天，省略或填 0 时使用默认值。若 Session 保留不足 3 天，需同时设置更短或相等的调用期限。所有 MySQL 副本须使用一致策略，变更策略时递增 `mysql.generation`。
+两个值以秒为单位，范围为 1 到 31536000。Server 拒绝 Session 保留期短于调用关系的配置。两个字段各自默认为 3 天，省略或填 0 时使用默认值。若 Session 保留不足 3 天，需同时设置更短或相等的调用期限。所有 MySQL 副本须使用一致策略。
 
 | 位置 | 何时失效 | 如何回收 |
 | --- | --- | --- |
@@ -239,7 +236,7 @@ async function onMessage({ controller, requestId, replyTo, text }, inbox, askAge
 
 S3 需在存储端管理容量。开启桶版本控制时，设置非当前版本过期和未完成分段上传清理。删除当前对象前先核对有效引用。Bard 暂不自动对账或回收无引用对象。内存后端的容量字段不能用于 S3。
 
-MySQL 副本需要统一 Server 限制并在策略变化时递增 `generation`。启用删除标记清理还需授予应用账号对 `bard_directory` 的 DELETE 权限。清理过期记录时，最多清理 512 个超过修订窗口的旧删除标记。落后超过窗口的副本从一致性快照重建目录。此机制清理过期节点和过期归档的删除标记。
+MySQL 副本需要统一 Server 限制。启用删除标记清理还需授予应用账号对 `bard_entries` 的 DELETE 权限。清理过期记录时，最多清理 512 个超过修订窗口的旧删除标记。落后超过窗口的副本从一致性快照重建目录。此机制清理过期节点和过期归档的删除标记。
 
 ## 在本机试用独立归档
 
@@ -271,15 +268,13 @@ bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 \
 
 ## 多副本 Server 接入 MySQL
 
-1. 准备 MySQL 8 数据库 `bard`。在仓库根目录用管理员账号执行 `mysql bard < deploy/mysql.sql`。默认配置下应用账号只需对 `bard_clusters` 和 `bard_directory` 拥有 SELECT、INSERT、UPDATE 权限。
-2. 复制[完整 Server 配置](../deploy/server.json.example)，调整证书、节点与 Namespace。默认省略 `archives`。启用 `mysql` 时移除 `catalog`。以下是 Server 配置中的字段。
-3. 为每个 Server 进程注入 `BARD_MYSQL_PASSWORD`，再执行 `bard server /etc/bard/server.json`。多个副本使用同一个写入口、集群名和策略。修改策略时递增 `generation`，按[集群指南](04-cluster.md)滚动更新。
+1. 准备 MySQL 8 数据库 `bard`。在仓库根目录用管理员账号执行 `mysql bard < deploy/mysql.sql`。默认配置下应用账号只需对 `bard_registry` 和 `bard_entries` 拥有 SELECT、INSERT、UPDATE 权限。
+2. 复制[完整 Server 配置](../deploy/server.json.example)，调整监听地址和 MySQL 连接参数。默认省略 `archives`。启用 `mysql` 时移除 `catalog`。以下是 Server 配置中的字段。
+3. 为各副本设置 `BARD_MYSQL_PASSWORD` 并启动 `bard server /etc/bard/server.json`。修改策略前请阅读[升级步骤](04-cluster.md#策略与升级)。
 
 ```json
 {
   "mysql": {
-    "cluster": "production",
-    "generation": 1,
     "address": "mysql-writer.internal:3306",
     "database": "bard",
     "user": "bard",
@@ -292,9 +287,9 @@ bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 \
 
 `passwordEnv` 填环境变量名。TCP 默认使用 TLS 并校验主机名，省略 `mysql.ca` 时使用系统信任根。**仅对可信内网的明文 MySQL，将上例的 `mysql.tls` 设为 `false`。** 此时忽略 `mysql.ca`，数据库流量不加密。省略 `tls` 或设为 `true` 时，证书错误不会触发明文降级。本机可用绝对路径 `socket` 替代 `address`。在 Daemon 配置里用 `"servers": ["registry-a.internal:7400", "registry-b.internal:7400"]` 替换 `server`。负载均衡使用 `GET /readyz`。监控使用 `GET /syncz`，数据库同步异常时返回 503，同时报告 `pending` 和 `last_success`。MySQL 自身的主备切换和备份由部署方负责。
 
-每个 Server 使用专属的 `mysql.stateDir` 持久卷，默认 `.bard-registry`。SQLite 本地提交后注册立即可查，后台每批最多 64 个键。会话描述和每条独立埋点分别占用待写键，`mysql.maxPending` 默认 16385，达到门槛后新键返回 507，已有键可更新。保留本地文件的已验证副本可断库重启。首次启动和策略变更需连接 MySQL。保持节点时钟同步，升级时增加策略代次。断库期间多地址 Daemon 向其他副本异步补报。丢失未同步的本地磁盘可能丢失写入。归档确认仍需共享存储可用，详见[恢复流程](04-cluster.md)。
+每个 Server 自动使用工作目录下的 `.bard-registry`。仅在更换路径时设置 `mysql.stateDir`。如需重建实例后恢复未同步的写入，请为每个副本单独持久化该路径。SQLite 本地提交后注册立即可查，后台每批最多 64 个键。会话描述和每条独立埋点分别占用待写键，`mysql.maxPending` 默认 16385，达到门槛后新键返回 507，已有键可更新。保留本地文件的已验证副本可断库重启。首次启动和策略变更需连接 MySQL。保持节点时钟同步。断库期间多地址 Daemon 向其他副本异步补报。丢失未同步的本地磁盘可能丢失写入。归档确认仍需共享存储可用，详见[恢复流程](04-cluster.md)。
 
-跨机 Daemon 用 `.topology.db` 保存订阅目录，全图后处理器使用 `.topology` 文件。身份、证书、来源、过滤配置和服务地址匹配时，重启可使用未过期视图。共享快照保存在 Session Store。
+跨机 Daemon 用 `.topology.db` 保存订阅目录，全图后处理器使用 `.topology` 文件。身份、来源、过滤配置和服务地址匹配时，重启可使用未过期视图。共享快照保存在 Session Store。
 
 ## Daemon 外部存储
 
@@ -327,52 +322,45 @@ Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `
 
 只给需要访问桶的 Daemon 注入 `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` 和可选的 `AWS_SESSION_TOKEN`。Server 和 Agent 不需要桶凭证。目录的 `retrieval` 为 `s3`，`address` 为存储位置的指纹。Daemon 只连接本地配置的端点，指纹不匹配时拒绝读取。
 
-- 发布端对自己的前缀授予 `s3:PutObject` 和 `s3:GetObject`，例如 `bard/v1/demo/alice/*`。消费端只需对获准读取的对象授予 `s3:GetObject`。无认证模式使用独立前缀 `bard/none/v1/`。
+- 发布端对自己的前缀授予 `s3:PutObject` 和 `s3:GetObject`，例如 `bard/none/v1/demo/alice/*`。消费端只需对获准读取的对象授予 `s3:GetObject`。
 - **桶权限决定持有凭证的人能直接访问哪些数据。** Bard 会复核目录权限、对象读者和过期时间。原始桶凭证可绕过 Bard，请限制 IAM 权限。需要集中执行读者策略时选择 HTTP 归档。按保留策略配置桶生命周期，启用版本控制的桶也要清理非当前版本。
 - 每个 Session 覆盖同一个对象。缓存命中时，Daemon 通过 HEAD 核对摘要、读者和过期时间。旧对象或读者列表过长时回退到 GET。销毁沙箱前执行 `bard finalize`，直连模式会完整回读并校验内容。
 
 ### HTTP Store 认证
 
-**Daemon 顶层 `auth` 控制连接 Server 的认证方式。`storage.auth` 单独控制访问 HTTP Store 的方式。** 省略 `storage.auth` 时沿用顶层认证及证书。`bard store` 使用自己的顶层 `auth`，其 `storage` 用于指定正文后端。每个 Store 监听地址选择一种模式。
+默认使用 HTTP。可在 Daemon 的 `storage.auth` 和 HTTP Store 的 `auth` 中配置同一种凭证。注册中心不接收这些凭证。
 
 | 模式 | Daemon 的 `storage.auth` | 自带 Store 的 `auth` |
 | --- | --- | --- |
 | `none` | `{"mode":"none"}` | `{"mode":"none"}` |
-| `mtls` | `{"mode":"mtls","cert":"alice.pem","key":"alice.key","ca":"ca.pem"}` | `{"mode":"mtls"}` |
 | `bearer` | `{"mode":"bearer","tokenEnv":"ALICE_TOKEN"}` | `{"mode":"bearer","clients":[{"publisher":"alice","tokenEnv":"ALICE_TOKEN"}]}` |
 | `apiKey` | `{"mode":"apiKey","header":"X-Company-Key","valueEnv":"ALICE_KEY"}` | `{"mode":"apiKey","header":"X-Company-Key","clients":[{"publisher":"alice","valueEnv":"ALICE_KEY"}]}` |
 | `basic` | `{"mode":"basic","username":"service-alice","passwordEnv":"ALICE_PASS"}` | `{"mode":"basic","clients":[{"publisher":"alice","username":"service-alice","passwordEnv":"ALICE_PASS"}]}` |
 
-#### Server 用 mTLS，Store 用 Bearer
+#### 使用 Bearer 访问 Store
 
-在 Server 的 `nodes` 中把 `alice` 和 `bob` 绑定到 `demo`。用 `bard daemon alice.json` 启动发布端。下面的 `sdkReaders` 允许 Bob 读取 Alice 通过 SDK 发布的会话。原生来源各自配置 `readers`。
+用 `bard daemon alice.json` 启动发布端。下例允许 Bob 读取 Alice 通过 SDK 发布的会话。
 
 ```json
 {
   "publisher": "alice",
   "namespace": "demo",
   "server": "registry.internal:7400",
-  "auth": {"mode": "mtls"},
-  "cert": "alice.demo.pem",
-  "key": "alice.demo.key",
-  "ca": "registry-ca.pem",
   "sdkReaders": ["bob"],
   "storage": {
     "type": "http",
-    "endpoint": "https://store.internal:7401",
+    "endpoint": "https://store.internal",
     "auth": {"mode": "bearer", "tokenEnv": "ALICE_TOKEN", "ca": "store-ca.pem"}
   }
 }
 ```
 
-用 `bard store store.json` 启动 Store。它的服务端证书须覆盖 `store.internal`。Store 进程能读取两份令牌，Alice 的 Daemon 只需要 `ALICE_TOKEN`。Bob 的 Daemon 将发布身份、注册证书、私钥和令牌环境变量换成自己的，并按需调整 `sdkReaders`。
+用 `bard store store.json` 启动后端，在同机 HTTPS 网关上将 `store.internal` 转发到后端。Store 进程读取两个 Token。Alice 的 Daemon 只需自己的 Token。
 
 ```json
 {
   "namespace": "demo",
-  "listen": "0.0.0.0:7401",
-  "cert": "store.pem",
-  "key": "store.key",
+  "listen": "127.0.0.1:7401",
   "auth": {
     "mode": "bearer",
     "clients": [
@@ -386,12 +374,11 @@ Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `
 
 #### 自建服务需要实现什么
 
-- **Bearer、API Key 和 Basic 均走 HTTPS**。Daemon 默认校验系统信任链和 endpoint 主机名。私有 CA 放在 `storage.auth.ca`。自带 Store 顶层提供 `cert` 和 `key`。Daemon 不发送注册用的客户端证书。三种方式分别发送 `Authorization: Bearer <token>`、自定义请求头（默认 `X-API-Key`）、`Authorization: Basic <base64(username:password)>`。API Key 不能占用 Bard 身份、元数据或 HTTP 控制头。
+- **远程凭证必须走 HTTPS**。Daemon 默认验证网关域名和系统信任链，也可以设置 `storage.auth.ca`。本机联调可显式使用 `http://127.0.0.1:7401`，此时省略 `ca`。
 - 进程启动时从环境变量读取凭证。两端变量名可不同，值须匹配。每份凭证只能绑定一个发布身份。轮换时可先为同一身份增加新凭证，重启 Store，再更新 Daemon 并重启，最后删除旧凭证并重启 Store。不要把密钥放入 URL、会话或元数据。
 - 自建服务从已验证的凭证确定发布身份和命名空间。凭证缺失、错误或重复返回 401。只能向自己名下的 Session 写入，读取受所有者和 `readers` 限制，越权返回 403。伪造 `Bard-Node` 不能更改身份。Server 使用 `none` 时目录身份仍不可信，Store 会独立复核正文权限。
-- mTLS 方式沿用 `archive.NAMESPACE.bard` 和 `PUBLISHER.NAMESPACE.bard`。Store 顶层需要 `cert`、`key`、`ca`。Daemon 可以在 `storage.auth` 单独提供整套证书，也可省略三项复用已有 mTLS 证书。`none` 不能设置 Store 读者名单。
 - Server 如需限制 HTTP 入口，在 `archives` 填写 `host:port`。免认证或显式配置 `storage.auth` 时，Daemon 的 `endpoint` 也可以使用与认证匹配的 URL，HTTPS 默认 443，HTTP 默认 80。不支持路径前缀、查询参数、用户信息和重定向。
-- 上传、追加时读取已有事件、下载、缓存复核和 `finalize` 确认都使用相同凭证。自建服务还需实现下文的[读写协议](02-transfer.md#http-服务)。[端到端用例](../scripts/store-auth-test.py)覆盖全部五种方式。
+- 上传、追加时读取已有事件、下载、缓存复核和 `finalize` 确认都使用相同凭证。自建服务还需实现下文的[读写协议](02-transfer.md#http-服务)。[端到端用例](../scripts/store-auth-test.py)覆盖全部四种方式。
 
 ### 使用兼容 HTTP 服务
 
@@ -402,7 +389,7 @@ Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `
 }
 ```
 
-HTTP 服务须支持 `PUT /v2/sessions/NODE/ALIAS`、带版本的 GET 和条件 GET。默认填写 `host:port` 走 HTTP，也可填写 HTTPS 网关地址。启用双向 TLS 时，demo 空间的服务证书名为 `archive.demo.bard`。
+HTTP 服务须支持 `PUT /v2/sessions/NODE/ALIAS`、带版本的 GET 和条件 GET。地址可填 `host:port` 或 HTTP(S) 源地址，不能带用户信息、路径、查询参数或片段。
 
 **HTTP Store 按 Session 执行 CAS。** 同一个共享后端和认证域中，键为 `Namespace + 发布身份/别名`。Daemon 和直连 SDK 以目录的旧修订号及 SHA-256 为写入条件。不同的新正文竞争同一个版本时只有一份成功，其他请求收到 409。若 Store 写入后目录登记失败，原样重试补报。每个 Session 最多保留两份正文，见[协议与恢复边界](02-transfer.md#按-session-比较并交换cas)。独立的本地库不能跨机协调。新旧客户端混用时，缺少写入条件的请求只能创建或原样重试。
 
@@ -430,7 +417,6 @@ store:
     address: redis.internal:6379
     passwordEnv: BARD_STORE_REDIS_PASSWORD
     tls: true
-    stateDir: ./store-state
     maxPending: 1000
 ```
 
@@ -456,7 +442,6 @@ store:
     database: bard_index
     user: bard_store
     passwordEnv: BARD_STORE_MYSQL_PASSWORD
-    stateDir: ./store-state
     maxPending: 1000
     tls: true
 ```
@@ -484,16 +469,12 @@ store:
 
 ### 通过独立 Archive 连接 S3
 
-
-先创建私有桶。只给 Archive 进程提供 `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` 和可选的 `AWS_SESSION_TOKEN`。双向 TLS 模式下，对 `bard/v1/demo/*` 授予 GetObject 和 PutObject 即可。以下是完整的 `archive.json` 示例，使用 Namespace `demo`。替换桶名、区域、服务地址和证书路径。
+先创建私有桶。只给 Store 进程提供 `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` 和可选的 `AWS_SESSION_TOKEN`。以下示例在 `bard/none/v1/demo/` 下读写对象。
 
 ```json
 {
   "namespace": "demo",
   "listen": "0.0.0.0:7401",
-  "ca": "/etc/bard/bard-ca.pem",
-  "cert": "/etc/bard/archive.demo.pem",
-  "key": "/etc/bard/archive.demo.key",
   "storage": {
     "type": "s3",
     "endpoint": "s3.us-east-1.amazonaws.com",
@@ -509,13 +490,11 @@ store:
 | --- | --- |
 | Server | 单机提供可写的 `catalog` 路径，集群使用 `mysql` |
 | 发布端与消费端 Daemon | `"namespace": "demo"` 和 `"storage":{"type":"http","endpoint":"archive.internal:7401"}`。双方都要能访问该地址 |
-| Archive | 使用相同 Namespace，证书包含 `archive.demo.bard`。只有 Archive 直接访问桶 |
-
-JSON 与 YAML 的认证默认值相同。启用双向 TLS 时，证书身份分别为 `registry.bard`、`archive.NAMESPACE.bard` 和 `NODE.NAMESPACE.bard`。Daemon 连接 Server 和连接 Store 时分别匹配对端认证。无认证数据和认证数据使用独立的存储空间。[证书示例](../scripts/demo.sh)仅供隔离测试。
+| Archive | 使用相同 Namespace。仅 Archive 访问 S3 |
 
 ## 自动上传与大小限制
 
-把以下字段合入发布端的双向 TLS Daemon 配置。新会话打开时，插件通知 Daemon 按原生 ID 在指定目录查找。示例允许同一 Namespace 下的 bob 读取 Pi 会话。
+把以下字段合入发布端的已配置 Store 鉴权的 Daemon 配置。新会话打开时，插件通知 Daemon 按原生 ID 在指定目录查找。示例允许同一 Namespace 下的 bob 读取 Pi 会话。
 
 ```json
 {
@@ -633,11 +612,11 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 
 关联订阅按 Namespace 共用调用索引，按节点保留可见版本。对于全量 JSON 接口，每个 Server 在内存中保留过滤后的全量响应和版本未变化的响应，最多 1024 份视图，字节缓冲区合计上限 32 MiB。达到上限时淘汰最近最少使用的视图，单份超限仍可直接返回。无需迁移数据库或修改 Daemon。
 
-每次请求仍要检查身份与记录有效期。启用 mTLS、配置服务端过滤插件或存在未匹配的父调用时，按请求节点隔离视图。版本仅供同一身份和 Namespace 复用。缓存命中会跳过插件执行，插件应对相同输入和配置产生相同结果。目录变化和记录到期会使旧视图失效。副本之间仍可能存在同步延迟。
+每次请求仍要检查记录有效期。设置了读者提示、配置服务端过滤插件或存在未匹配的父调用时，按请求节点隔离视图。版本仅供同一身份和 Namespace 复用。缓存命中会跳过插件执行，插件应对相同输入和配置产生相同结果。目录变化和记录到期会使旧视图失效。副本之间仍可能存在同步延迟。
 
 ## 自定义 Session 元数据与拓扑
 
-假设 Alice 负责调研，Bob 只想看 red 项目的上游。把下面三段分别合入现有双向 TLS 配置，重启相应进程。所有插件均可选，按数组顺序执行。
+假设 Alice 负责调研，Bob 只想看 red 项目的上游。把下面三段分别合入现有的 Store 鉴权配置，重启相应进程。所有插件均可选，按数组顺序执行。
 
 **发布端 Daemon** 在注册和归档时添加项目、角色和工单号。
 
@@ -686,7 +665,7 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 - `node` 匹配上报者或请求者，`namespace` 限定协作范围。两者不匹配时跳过该步骤。`match` 要求所有指定字段精确匹配，可与 `harness` 组合。`set` 写入 `values`，在拓扑中只修改可读项。
 - `filter` 仅用于拓扑，支持 `include`、`exclude`，至少指定一个条件（非空 `match`、`harness`、布尔值 `readable`）。删除 Session 会同步清理相关引用。过滤不能替代读取权限，来源自报的标签不能用于授予访问权。
 - 每个 Session 最多 32 对字符串，JSON 编码后总计不超过 2048 字节。键匹配 `^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,63}$`，值为无控制字符的 UTF-8 文本，最多 256 字节。请勿写入密钥。
-- MySQL 集群的过滤配置应在各副本保持一致，修改时递增 `mysql.generation`。处理失败时不会返回未过滤的结果，Daemon 保留上一份有效缓存并标记过期。
+- MySQL 集群的过滤配置应在各副本保持一致。处理失败时不会返回未过滤的结果，Daemon 保留上一份有效缓存并标记过期。
 
 内置插件随二进制分发。自定义 Go 扩展需注册并重新构建，参见[开发指南](../internal/extension/README.md)。
 
@@ -698,9 +677,9 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 | --- | --- |
 | `server`、`store` | Server 的 HTTP(S) 根地址。`store` 可传 HTTP(S) 根地址或 [S3 配置对象](../sdk/direct.md#sdk-直连-s3)。客户端上报地址或位置指纹。不能混用本机 socket |
 | `publisher`、`namespace`、`harness` | 稳定发布身份、命名空间（默认 `default`）、Harness 名。自定义名称可用 `x-worker`。Session 标识为 `publisher/alias` |
-| `tls` | Server 的 `ca`、`cert`、`key` 文件路径。mTLS 服务名默认 `registry.bard`，可通过 `server_name` / `serverName` 指定 |
-| `store_tls` / `storeTLS` | 默认沿用 `tls`。mTLS 服务名默认 `archive.NAMESPACE.bard`。独立 HTTPS 配置应单独提供 CA，避免将 Server 客户端证书发送给其他服务 |
-| `store_auth` / `storeAuth` | 仅 HTTPS。传入两个元素，分别为 `Authorization` 或 `X-*` 头名和完整头值，例如 Python 的 `("Authorization", "Bearer " + os.environ["STORE_TOKEN"])`。Basic 使用对应的 Basic 头，API Key 使用配置的头名 |
+| `tls` | HTTPS 网关的可选 CA 文件 `ca` 和域名 `server_name` / `serverName` |
+| `store_tls` / `storeTLS` | HTTP Store 网关的验证选项，默认沿用 `tls` |
+| `store_auth` / `storeAuth` | 远程地址要求 HTTPS，本机测试可显式用 `http://127.0.0.1` 或 `http://[::1]`。传入两个元素，分别为 `Authorization` 或 `X-*` 头名和完整头值，例如 Python 的 `("Authorization", "Bearer " + os.environ["STORE_TOKEN"])`。Basic 使用对应的 Basic 头，API Key 使用配置的头名 |
 | `readers` | 授权读取者的发布身份数组。要求可信身份和已认证的 Store。关闭认证的部署无法提供身份隔离 |
 | `publish_sessions` / `publishSessions`、`load_upstream` / `loadUpstream` | 默认都为 true。可分别禁止正文发布或上游读取。流量携带的 `bard.load_upstream=false` 仍生效 |
 | `timeout` | 单次 HTTP 请求超时。Python 默认 15 秒，TypeScript 默认 15000 毫秒 |
@@ -724,7 +703,7 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 
 **同一次激活只允许一个活跃写入方。** 保存原始句柄。切换业务进程前停止旧写入方，等副本收敛，再在新客户端用 `recover(alias, delivery)` 恢复。优先使用最新回执或派工句柄。SDK 最多记住 16,384 个激活及派工句柄，打开新激活时可淘汰最久未用的整组历史。未知句柄需要恢复，容量耗尽时派工会报错。恢复接口只读取已可见的历史，无法仲裁并发接管。
 
-**从 v0.1.4 升级**时直连 SDK 与 Server 需使用同一版协议。停止旧写入，确认所有副本 `/syncz` 正常且 `pending=0`，再统一提高注册中心的 `mysql.generation` 并切换副本。不要混用新旧协议。历史记录仍按原期限到期。
+**升级**时请同时更新直连 SDK、Daemon 和 Server，尤其是 S3 直连流程。请先阅读[注册中心升级说明](#server-yaml)。
 
 单机 Server 配置 `catalog` 后使用相邻的 `<catalog>.streams.sqlite` 保存已确认的调用流，重启时恢复原调用和到期时间。目录及 SQLite 文件需在同一持久卷，停服备份时一并保留 WAL 文件。省略 `catalog` 且未配置 MySQL 时只使用内存。
 
@@ -732,7 +711,7 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 
 - [调用方接管](../sdk/README.md#派工端跨实例接续)使用 `recover(alias, job)` 恢复同一调用尚有效的派工与回执。应用须停止旧写入方并保留原调用对象。`receive` 仍以真实回执为准。
 - [业务数据源](../sdk/README.md#对接业务数据源)支持 `get`、游标分页 `list` 及变更订阅 `watch`。正文按 SDK 选定的接入方式发布。
-- 自建 Go 后端实现 `store.SessionStore` 的 `Get` 和 `Put`，调用 [store.NewServer](../sdk/store/store.go) 复用五种认证。示例见[独立服务](../samples/sdk/custom-store/main.go)。示例使用临时内存，不持久化。
+- 自建 Go 后端实现 `store.SessionStore` 的 `Get` 和 `Put`，调用 [store.NewServer](../sdk/store/store.go) 复用四种认证配置。示例见[独立服务](../samples/sdk/custom-store/main.go)。示例使用临时内存，不持久化。
 
 ## 扩展 Harness
 

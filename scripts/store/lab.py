@@ -50,7 +50,7 @@ class Lab:
             self.store = dict(
                 type="s3", bucket="bard-test", endpoint=self.target, insecure=True
             )
-        common = ["--auth", "none", "--listen"]
+        common = ["--listen"]
         self.args = {
             "server": [
                 "server",

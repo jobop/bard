@@ -2,6 +2,12 @@
 
 [接入指南 · Guide](README.md) · [发布历史 · Releases](https://github.com/jobop/bard/releases) · [发布记录 · Registry jobs](https://github.com/jobop/bard/actions/workflows/sdk.yml)
 
+## [v0.1.7](https://github.com/jobop/bard/releases/tag/v0.1.7)
+
+**升级时请同时更新 Server、Daemon 和直连 SDK。** Bard 使用 HTTP，无需客户端证书。远程 HTTP Store 可通过 HTTPS 网关使用 Bearer、API Key 或 Basic。S3 直连使用桶权限，不支持 `readers`。MySQL 注册中心需要[初始化新表并重新登记](../docs/reference.zh-CN.md#server-yaml)。
+
+**Upgrade the Server, daemon and direct SDK together.** Bard now serves HTTP. Remove client certificates. Remote Store credentials require an HTTPS gateway. Direct S3 uses bucket permissions and rejects `readers`. MySQL registries need [new tables and fresh registrations](../docs/reference.md#server-yaml).
+
 ## [v0.1.5](https://github.com/jobop/bard/releases/tag/v0.1.5)
 
 Daemon 和直连 SDK 在发布 Session 时上报存储位置。注册中心可省略 `archives`，消费端仍核对可信入口。HTTP Store 的 S3 后端可选 Redis 或 MySQL 版本索引，支持多副本并发写、故障排队和恢复重放。

@@ -22,7 +22,7 @@ func TestConfirmationNeedsArchivedEdges(t *testing.T) {
 		events[i].Trace = tr
 		events[i].Harness = "pi"
 	}
-	s := Registry{cfg: api.Config{Nodes: map[string]string{"a": "demo", "b": "demo"}, Archives: map[string]string{"demo": "archive:1"}},
+	s := Registry{cfg: api.Config{Archives: map[string]string{"demo": "archive:1"}},
 		saved: map[string]archived{}, nodes: map[string]lease{"demo/a": {Registration: api.Registration{Observations: events}}}}
 	m := api.Meta{Version: api.Digest([]byte("snapshot")), Address: "archive:1", Harness: "pi"}
 	q := api.ArchiveCheck{Session: session, Version: m.Version, Calls: map[string]api.Invocation{key: {Caller: "a/parent", Callee: session, Prior: []string{"a/first"}}}}

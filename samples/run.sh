@@ -52,7 +52,8 @@ fi
 cd "$lab"
 export PATH="$lab/bin:$PATH" HOME=$lab
 unset BARD_TRACEPARENT DSH_BARD_TRACEPARENT BARD_INVOCATION DSH_BARD_INVOCATION BARD_SOURCE_CONTEXTS BARD_SESSION BARD_SOCKET
-sh "$root/scripts/demo.sh" 2>cert.log || { cat cert.log;exit 1; }
+sh "$root/scripts/demo.sh"
+source "$root/scripts/demo-readers.sh"
 cd .demo
 run(){ node "$root/samples/runner.mjs" "$@"; }
 run plan "$@"

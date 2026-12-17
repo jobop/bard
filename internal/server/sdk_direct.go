@@ -130,7 +130,7 @@ func (s *Registry) sdkPrepare(w http.ResponseWriter, r *http.Request, n, t strin
 	}
 	if addr == "s3" {
 		m.Retrieval, m.Address, m.S3Blob = "s3", in.S3, true
-		if !s.acceptsArchive(t, m) || (s.cfg.Auth.None() && len(m.Readers) > 0) {
+		if !s.acceptsArchive(t, m) || len(m.Readers) > 0 {
 			http.Error(w, "invalid S3 descriptor or readers", 400)
 			return
 		}
@@ -146,7 +146,6 @@ func (s *Registry) sdkPrepare(w http.ResponseWriter, r *http.Request, n, t strin
 			}
 		}
 		ticket["meta"] = m
-		ticket["s3_open"] = s.cfg.Auth.None()
 	}
 	api.Reply(w, ticket)
 }

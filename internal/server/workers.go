@@ -78,7 +78,7 @@ func (s *Registry) reclaimLoop(parent context.Context) {
 		}
 		ctx, cancel := context.WithTimeout(parent, 4*time.Second)
 		var expired bool
-		err := c.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM bard_directory WHERE cluster_id=? AND expires_at<=UTC_TIMESTAMP(6))`, c.name).Scan(&expired)
+		err := c.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM bard_entries WHERE expires_at<=UTC_TIMESTAMP(6))`).Scan(&expired)
 		if err == nil && expired {
 			err = c.change(ctx, "", nil)
 		}
@@ -123,8 +123,8 @@ func (s *Registry) syncDirectory(ctx context.Context, full bool) error {
 	defer tx.Rollback()
 	var head, beat int64
 	var readOnly bool
-	err = tx.QueryRowContext(ctx, `SELECT revision,lease_revision,@@global.read_only FROM bard_clusters
-       WHERE cluster_id=? AND policy_generation=? AND policy_hash=?`, c.name, c.generation, c.policy).Scan(&head, &beat, &readOnly)
+	err = tx.QueryRowContext(ctx, `SELECT revision,lease_revision,@@global.read_only FROM bard_registry
+       WHERE id=1 AND policy_hash=?`, c.policy).Scan(&head, &beat, &readOnly)
 	if errors.Is(err, sql.ErrNoRows) {
 		return mismatch
 	}
@@ -176,12 +176,12 @@ func (c *cluster) changes(ctx context.Context, tx *sql.Tx, full bool) ([]rowChan
 	if full {
 		since = 0
 	}
-	sqlText := `SELECT entry_key,revision,payload,` + deadlineSQL + ` FROM bard_directory WHERE cluster_id=? AND revision>?`
-	params := []any{c.name, since}
+	sqlText := `SELECT entry_key,revision,payload,` + deadlineSQL + ` FROM bard_entries WHERE revision>?`
+	params := []any{since}
 	if !full {
-		sqlText += ` UNION ALL SELECT entry_key,revision,NULL,` + deadlineSQL + ` FROM bard_directory
-        WHERE cluster_id=? AND lease_revision>? AND revision<=? AND payload IS NOT NULL`
-		params = append(params, c.name, c.leaseCursor, since)
+		sqlText += ` UNION ALL SELECT entry_key,revision,NULL,` + deadlineSQL + ` FROM bard_entries
+        WHERE lease_revision>? AND revision<=? AND payload IS NOT NULL`
+		params = append(params, c.leaseCursor, since)
 	}
 	rows, err := tx.QueryContext(ctx, sqlText, params...)
 	if err != nil {

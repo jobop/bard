@@ -105,8 +105,9 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
         stack.callback(client.close)
         return client
 
-    denied(lambda: direct("host", readers=["reader"]), "HTTPS")
-    denied(lambda: direct("host", store_auth=("Authorization", "test")), "TLS")
+    denied(lambda: direct("host", readers=["reader"]), "Store authentication")
+    denied(lambda: direct("host", server="https://localhost", tls={"cert": "old"}), "unsupported")
+    denied(lambda: direct("host", store="http://example.org", store_auth=("Authorization", "test")), "TLS")
     if not S3:
         clock = direct("clock")
         active = clock.open("root")
@@ -257,7 +258,7 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
         stop(restarted)
         finished = shared.append("events", 3, {"done": True})
         assert finished["meta"]["count"] == 3
-        obj = shared.direct.store.read("legacy/events", finished["meta"], True)
+        obj = shared.direct.store.read("legacy/events", finished["meta"])
         assert json.loads(obj)["events"] == [{"value": 9007199254740993}, {"ok": True}, {"done": True}]
         # Verify the read path rejects a corrupted public reference.
         key = "bard/none/v2/default/host/root/3-" + newest["meta"]["version"] + ".json"
@@ -265,33 +266,3 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
         denied(lambda: reader.fetch(review, "host/root"), "digest")
         print("Direct S3: cross-runtime append takeover and tampered body rejection passed")
     print("Mixed SDK: direct -> Daemon -> direct, including after Daemon exit passed")
-
-    if S3:
-        # An authenticated registry and an unauthenticated one share a bucket.
-        # Never grant a reader access through an expired or superseded ACL.
-        subprocess.run(["sh", ROOT / "scripts/demo.sh"], cwd=lab, check=True)
-        folder = Path(lab, ".demo")
-        secure = address()
-        config = json.loads((folder / "server.json").read_text())
-        config.update(listen=secure, archives={"demo": "s3"}, catalog="secure-catalog.json")
-        for field in ("ca", "cert", "key"):
-            config[field] = str(folder / config[field])
-        (folder / "server.json").write_text(json.dumps(config))
-        launch("server", folder / "server.json")
-        wait(lambda: socket.create_connection(("127.0.0.1", int(secure.split(":")[1])), timeout=1)).close()
-
-        def authenticated(name, grant):
-            return direct(name, namespace="demo", server="https://" + secure, readers=grant, tls=dict(
-                ca=folder / "ca.pem", cert=folder / f"{name}.demo.pem", key=folder / f"{name}.demo.key"))
-
-        writer, consumer = authenticated("alice", ["bob"]), authenticated("bob", [])
-        origin = writer.open("root")
-        writer.publish("root", 1, {"value": "private"})
-        job = consumer.open("review", writer.dispatch("root", origin)["headers"])
-        before = consumer.fetch(job, "alice/root")
-        assert json.loads(Path(before["path"]).read_bytes()) == {"value": "private"}
-        replacement = authenticated("alice", [])
-        denied(lambda: replacement.publish("root", 1, {"value": "private"}), "409")
-        replacement.publish("root", 2, {"value": "private"})
-        denied(lambda: consumer.fetch(job, "alice/root"), "outside")
-        print("Direct S3: mTLS, same-revision ACL rejection and revoked access passed")

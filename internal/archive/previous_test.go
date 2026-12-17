@@ -51,7 +51,7 @@ func TestPreviousConfirmedBody(t *testing.T) {
 			if db, ok := backend.(*fileStore); ok {
 				defer db.Close()
 			}
-			s := Service{Namespace: "demo", Store: backend}
+			s := Service{Auth: api.Auth{Mode: "bearer"}, Namespace: "demo", Store: backend}
 			ctx := context.Background()
 			check := func(node, body string, want int) {
 				t.Helper()
@@ -98,7 +98,7 @@ func TestConcurrentStoresBounded(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { backend.(*fileStore).Close() })
-		return Service{Namespace: "test", Store: backend}
+		return Service{Auth: api.Auth{Mode: "bearer"}, Namespace: "test", Store: backend}
 	}
 	a, b, c := open(), open(), open()
 	db := a.Store.(*fileStore)

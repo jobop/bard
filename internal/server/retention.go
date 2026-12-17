@@ -36,7 +36,7 @@ func (s *Registry) retain(p api.Publication, node, namespace string) (archived, 
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	record := archived{Meta: p.Meta, Open: s.cfg.Auth.None()}
+	record := archived{Meta: p.Meta, Open: true}
 	// Cover an explicit upload racing the publisher's first registration.
 	for k, l := range s.nodes {
 		if k != namespace+"/"+node && !strings.HasPrefix(k, namespace+"/"+node+"/") {

@@ -30,7 +30,7 @@ func subscribe(t *testing.T, s *Registry, n, since string, q api.Query) api.Grap
 }
 
 func TestRelatedVisibility(t *testing.T) {
-	s := testDirectory(t, "mtls")
+	s := testDirectory(t)
 	now := time.Now().Unix()
 	event := func(id, kind, span, parent string, seq int64) api.Observation {
 		return api.Observation{Session: id, Kind: kind, Span: span, Parent: parent, Trace: "t", Harness: "pi", RecordedAt: now, Sequence: seq}
@@ -78,28 +78,28 @@ func TestRelatedVisibility(t *testing.T) {
 	if !view("c", serial.Version).Unchanged {
 		t.Fatal("lookup changed subscription")
 	}
-	secret.Readers = nil
+	secret.Description = "updated"
 	b.Sessions = map[string]api.Meta{"b/first": secret}
 	s.nodes["test/b"] = b
 	s.bump("test")
-	revoked := view("c", serial.Version)
-	for _, g := range []api.Graph{revoked, subscribe(t, s, "c", "", api.Query{Session: "b/first", Op: "fetch"})} {
+	updated := view("c", serial.Version)
+	for _, g := range []api.Graph{updated, subscribe(t, s, "c", "", api.Query{Session: "b/first", Op: "fetch"})} {
 		m, ok := g.Sessions["b/first"]
-		if !ok || m.Readable || m.Address != "" || m.Description != "" || m.Metadata != nil || m.Readers != nil {
-			t.Fatal("revoked", g)
+		if !ok || !m.Readable || m.Description != "updated" || m.Readers != nil {
+			t.Fatal("updated", g)
 		}
 	}
 	b.Observations = nil
 	s.nodes["test/b"] = b
 	s.bump("test")
-	gone := view("c", revoked.Version)
+	gone := view("c", updated.Version)
 	if _, ok := gone.Sessions["b/first"]; ok || len(gone.Sessions) != 2 || len(gone.Calls["t/three"].Prior) > 0 {
 		t.Fatal(gone)
 	}
 }
 
 func TestRelatedConcurrentExpiry(t *testing.T) {
-	s := testDirectory(t, "none")
+	s := testDirectory(t)
 	l := s.nodes["test/a"]
 	l.Sessions = map[string]api.Meta{"a/only": {Harness: "pi", ExpiresAt: time.Now().Unix() + 60}}
 	s.nodes["test/a"] = l
@@ -133,7 +133,7 @@ func TestRelatedConcurrentExpiry(t *testing.T) {
 }
 
 func TestRelatedKeepsExactAncestorInvocation(t *testing.T) {
-	s := testDirectory(t, "mtls")
+	s := testDirectory(t)
 	now := time.Now().Unix()
 	emit := func(session, kind, span, parent string) {
 		n := "test/" + sessionOwner(session)
@@ -169,11 +169,11 @@ func TestRelatedKeepsExactAncestorInvocation(t *testing.T) {
 	if _, found := g.Sessions["b/parallel"]; found {
 		t.Fatal("unrelated branch in descendant subscription")
 	}
-	l.Sessions = map[string]api.Meta{"a/root": {Harness: "pi", Description: "original"}}
+	l.Sessions = map[string]api.Meta{"a/root": {Harness: "pi", Description: "updated"}}
 	s.nodes["test/a"] = l
 	s.bump("test")
-	revoked := subscribe(t, s, "c", g.Version, api.Query{})
-	if m, ok := revoked.Sessions["a/root"]; !ok || m.Readable || m.Description != "" || m.Address != "" {
-		t.Fatal("ancestor revocation not reflected in subscription", revoked)
+	updated := subscribe(t, s, "c", g.Version, api.Query{})
+	if m, ok := updated.Sessions["a/root"]; !ok || !m.Readable || m.Description != "updated" {
+		t.Fatal("ancestor update not reflected in subscription", updated)
 	}
 }

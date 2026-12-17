@@ -36,7 +36,7 @@ func (c *cluster) audit(ctx context.Context, tx *sql.Tx) ([]rowChange, error) {
 		return nil, err
 	}
 	rows, err = tx.QueryContext(ctx, `SELECT entry_key,revision,`+deadlineSQL+`,SHA2(payload,256)
-        FROM bard_directory WHERE cluster_id=? AND payload IS NOT NULL`, c.name)
+        FROM bard_entries WHERE payload IS NOT NULL`)
 	if err != nil {
 		return nil, err
 	}
@@ -69,13 +69,13 @@ func (c *cluster) audit(ctx context.Context, tx *sql.Tx) ([]rowChange, error) {
 	}
 	for len(keys) > 0 {
 		n := min(64, len(keys))
-		args := []any{c.name}
+		args := []any{}
 		for _, k := range keys[:n] {
 			args = append(args, k)
 		}
 		keys = keys[n:]
 		data, err := tx.QueryContext(ctx, `SELECT entry_key,revision,payload,`+deadlineSQL+`
-            FROM bard_directory WHERE cluster_id=? AND entry_key IN (?`+strings.Repeat(",?", n-1)+")", args...)
+            FROM bard_entries WHERE entry_key IN (?`+strings.Repeat(",?", n-1)+")", args...)
 		if err != nil {
 			return nil, err
 		}

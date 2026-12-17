@@ -1,18 +1,7 @@
 {
-  "listen": "0.0.0.0:7400",
-  "ca": "/etc/bard/bard-ca.pem",
-  "cert": "/etc/bard/registry.pem",
-  "key": "/etc/bard/registry.key",
+  "listen": "127.0.0.1:7400",
   "maxSessionUploadBytes": 1048576,
-  "nodes": {
-    "alice": "demo",
-    "bob": "demo"
-  },
   "mysql": {
-    "cluster": "production",
-    "stateDir": "/var/lib/bard/registry",
-    "maxPending": 16385,
-    "generation": 1,
     "address": "mysql-writer.internal:3306",
     "database": "bard",
     "user": "bard",

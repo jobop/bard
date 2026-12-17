@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/jobop/bard/internal/api"
-	"github.com/jobop/bard/internal/identity"
 )
 
 //go:embed web/index.html
@@ -18,20 +17,16 @@ var index []byte
 var javascript []byte
 
 // WithWeb is installed only by an explicitly enabled standalone Server.
-// The browser cannot select another certificate identity, invoke an admin
-// action or read snapshots through these routes.
+// The browser only sees the configured namespace.
 func (s *Registry) WithWeb() http.Handler {
 	return webHandler(s, func(r *http.Request) (string, string, bool) {
-		n, t := identity.PeerFor(s.cfg.Auth, r)
-		if s.cfg.Auth.None() {
-			t = s.cfg.Namespace
-			if t == "" {
-				t = api.DefaultNamespace
-			}
-			n = r.URL.Query().Get("node")
-			if n == "" {
-				n = "web"
-			}
+		t := s.cfg.Namespace
+		if t == "" {
+			t = api.DefaultNamespace
+		}
+		n := r.URL.Query().Get("node")
+		if n == "" {
+			n = "web"
 		}
 		return n, t, s.accepts(n, t)
 	}, func(w http.ResponseWriter, r *http.Request, n, t string) {
@@ -47,8 +42,7 @@ func (s *Registry) WithWeb() http.Handler {
 // Browser input never selects the upstream, publisher or namespace.
 func RemoteWeb(c api.Config, client *http.Client) http.Handler {
 	return webHandler(http.NotFoundHandler(), func(r *http.Request) (string, string, bool) {
-		n, t := identity.PeerFor(c.Auth, r)
-		return c.Node, c.Namespace, c.Auth.None() || (n == c.Node && t == c.Namespace)
+		return c.Node, c.Namespace, true
 	}, func(w http.ResponseWriter, r *http.Request, n, t string) {
 		endpoint := c.Auth.RegistryURL(c.Server) + "/topology"
 		if since := r.URL.Query().Get("since"); since != "" {

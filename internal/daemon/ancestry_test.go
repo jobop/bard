@@ -12,7 +12,7 @@ import (
 
 func TestIndexedRecallOrderAndRevocation(t *testing.T) {
 	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "d", Namespace: "team"}
-	d, err := New(cfg, nil)
+	d, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestRecallTraversesDistinctActivationsBeforeDedup(t *testing.T) {
 }
 
 func TestIndexedResumptionBounds(t *testing.T) {
-	d, err := New(api.Config{Auth: api.Auth{Mode: "none"}, Node: "d", Namespace: "team"}, nil)
+	d, err := New(api.Config{Auth: api.Auth{Mode: "none"}, Node: "d", Namespace: "team"})
 	if err != nil {
 		t.Fatal(err)
 	}

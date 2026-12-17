@@ -42,8 +42,8 @@ func TestCatalogCollectionKeepsNewerSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.saved = map[string]archived{
-		"test/a/old": {Meta: api.Meta{Harness: "pi", Version: "old", ExpiresAt: 10}},
-		"test/a/new": {Meta: api.Meta{Harness: "pi", Version: "new", ExpiresAt: 20}},
+		"test/a/old": {Open: true, Meta: api.Meta{Harness: "pi", Version: "old", ExpiresAt: 10}},
+		"test/a/new": {Open: true, Meta: api.Meta{Harness: "pi", Version: "new", ExpiresAt: 20}},
 	}
 	if err = r.collect(10); err != nil {
 		t.Fatal(err)

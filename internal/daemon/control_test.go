@@ -1,7 +1,6 @@
 package daemon
 
 import (
-	"crypto/tls"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -16,17 +15,17 @@ func TestRegistryRetry(t *testing.T) {
 	var attempts atomic.Int32
 	var code atomic.Int32
 	code.Store(403)
-	first := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		attempts.Add(1)
 		http.Error(w, "rejected", int(code.Load()))
 	}))
 	defer first.Close()
-	second := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { api.Reply(w, true) }))
+	second := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { api.Reply(w, true) }))
 	defer second.Close()
 	client := first.Client()
-	// Both httptest servers share the same test CA.
-	hosts := []string{strings.TrimPrefix(first.URL, "https://"), strings.TrimPrefix(second.URL, "https://")}
-	d, err := New(api.Config{Servers: hosts}, &tls.Config{})
+
+	hosts := []string{strings.TrimPrefix(first.URL, "http://"), strings.TrimPrefix(second.URL, "http://")}
+	d, err := New(api.Config{Servers: hosts})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,8 +2,6 @@ package server
 
 import (
 	"bytes"
-	"crypto/tls"
-	"crypto/x509"
 	"encoding/json"
 	"net/http/httptest"
 	"strings"
@@ -13,7 +11,7 @@ import (
 )
 
 func TestMetadataRetentionAndViews(t *testing.T) {
-	cfg := api.Config{Nodes: map[string]string{"a": "demo", "b": "demo", "c": "demo"}, Catalog: t.TempDir() + "/catalog.json", Archives: map[string]string{"demo": "localhost:1234"},
+	cfg := api.Config{Catalog: t.TempDir() + "/catalog.json", Archives: map[string]string{"demo": "localhost:1234"},
 		TopologyFilters: []api.Plugin{
 			{Name: "filter", Options: json.RawMessage(`{"node":"b","mode":"exclude","match":{"project":"other"}}`)},
 			{Name: "set", Options: json.RawMessage(`{"node":"b","values":{"view":"b"}}`)},
@@ -33,7 +31,8 @@ func TestMetadataRetentionAndViews(t *testing.T) {
 	call := func(node, path string, in any) api.Graph {
 		b, _ := json.Marshal(in)
 		r := httptest.NewRequest("POST", path, bytes.NewReader(b))
-		r.TLS = &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{{DNSNames: []string{node + ".demo.bard"}}}}}
+		r.Header.Set("Bard-Node", node)
+		r.Header.Set("Bard-Namespace", "demo")
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, r)
 		if w.Code != 200 {
@@ -62,7 +61,7 @@ func TestMetadataRetentionAndViews(t *testing.T) {
 		t.Fatal(b)
 	}
 	denied := call("c", "/topology?since="+b.Version, nil)
-	if denied.Unchanged || len(denied.Sessions["a/s"].Metadata) > 0 || denied.Sessions["a/s"].Address != "" {
+	if denied.Unchanged || denied.Sessions["a/s"].Readable || len(denied.Sessions["a/s"].Metadata) > 0 || denied.Sessions["a/s"].Address != "" {
 		t.Fatal(denied)
 	}
 	if original := call("a", "/topology", nil); len(original.Sessions) != 2 || len(original.Sessions["a/s"].Metadata) != 1 {

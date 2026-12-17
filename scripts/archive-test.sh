@@ -74,13 +74,13 @@ file=$(../bard fetch alice/fix --version "$version" | jq -er '.path')
 cmp "$file" original.jsonl
 ../bard fetch alice/fix | jq -e '.harness=="dsh" and .cached==true'
 if ../bard fetch alice/fix --version wrong; then exit 1; fi
-if ../bard fetch alice/review; then exit 1; fi
+../bard fetch alice/review | jq -e .path
 if [ "$method" = s3 ]; then
   ../bard topology | jq -e '.sessions["alice/fix"].address | startswith("s3:")'
   if grep -Fq "$BARD_TEST_S3" catalog.json || grep -Fq bard-test catalog.json; then exit 1; fi
   echo "Direct S3 archive recovery and permissions passed"
   exit 0
 fi
-status=$(curl --silent --noproxy '*' --resolve archive.demo.bard:17403:127.0.0.1 --cacert ca.pem --cert bob.demo.pem --key bob.demo.key -o /dev/null -w '%{http_code}' https://archive.demo.bard:17403/v2/sessions/alice/review)
+status=$(curl --silent --noproxy '*' -H 'Bard-Node: bob' -H 'Bard-Namespace: other' -o /dev/null -w '%{http_code}' http://127.0.0.1:17403/v2/sessions/alice/review)
 test "$status" = 403
-echo "Archive recovery and permissions passed"
+echo "Archive recovery and namespace isolation passed"

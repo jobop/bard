@@ -975,7 +975,7 @@ A party that can discover a session may lack permission to read it.
 
 A party that can read the history may lack authority to continue the original task.
 
-Bard supports mutual authentication and read policies.
+We run the registry on a trusted network. The HTTP Session Store can restrict readers by credential. Bucket policies govern direct S3 access.
 
 In trusted local environments or isolated internal test networks, operators can disable authentication to simplify setup.
 

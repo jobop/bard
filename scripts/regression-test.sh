@@ -39,7 +39,7 @@ SESSIONS=300 bash scripts/daemon-load.sh
 if [[ ${1:-} == --mysql ]]; then
   bash scripts/mysql-tcp-test.sh
   bash scripts/cluster-test.sh --sdk-direct
-  BARD_TEST_LONG_OUTAGE=1 BARD_CLUSTER_AUTH=none BARD_TEST_COMPACT=0 bash scripts/cluster-test.sh
+  BARD_TEST_LONG_OUTAGE=1 BARD_TEST_COMPACT=0 bash scripts/cluster-test.sh
   BARD_TEST_COMPACT=1 bash scripts/cluster-test.sh
   bash scripts/server-load.sh --chaos
 fi

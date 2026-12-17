@@ -66,8 +66,8 @@ For daemon-managed credentials and native sources, start `bard daemon --no-insta
 
 | Runtime | Installation and example |
 | --- | --- |
-| Python 3.9+ | `python3 -m pip install bard-session-sdk==0.1.5` · [Python handoff](sdk/python/README.md) |
-| TypeScript / Node.js 22.13+ | `npm install --save-exact @jobop/bard-sdk@0.1.5` · [TypeScript handoff](sdk/typescript/README.md) |
+| Python 3.9+ | `python3 -m pip install bard-session-sdk==0.1.7` · [Python handoff](sdk/python/README.md) |
+| TypeScript / Node.js 22.13+ | `npm install --save-exact @jobop/bard-sdk@0.1.7` · [TypeScript handoff](sdk/typescript/README.md) |
 
 Both examples retrieve an upstream retry rule. For other releases, see [SDK versions](sdk/CHANGELOG.md).
 
@@ -99,7 +99,7 @@ bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 --publisher team \
 
 **Configure the Store on the publisher.** Use `--store` on the daemon or `store` in the direct SDK. The registry records the location per Session without a predefined mapping. Readers only contact endpoints matching their [local configuration](docs/reference.md#daemon-external-storage).
 
-`team` is the publishing identity in `team/alias`. To switch from `default` to `payments`, add `--namespace payments` to the daemon and update the Web and Store namespaces in YAML. Use mTLS across trust boundaries.
+`team` is the publishing identity in `team/alias`. To switch from `default` to `payments`, add `--namespace payments` to the daemon and update the Web and Store namespaces in YAML. Limit network access to trusted clients or use a gateway.
 
 ### Verify the connection
 

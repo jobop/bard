@@ -14,7 +14,7 @@ import (
 
 func TestLoadOptOutBeforeSyncOrCache(t *testing.T) {
 	enabled := false
-	d, err := New(api.Config{Auth: api.Auth{Mode: "none"}, LoadUpstream: &enabled}, nil)
+	d, err := New(api.Config{Auth: api.Auth{Mode: "none"}, LoadUpstream: &enabled})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestLoadOptOutBeforeSyncOrCache(t *testing.T) {
 }
 
 func TestMixedPublication(t *testing.T) {
-	d, err := New(api.Config{Node: "b", Auth: api.Auth{Mode: "none"}}, nil)
+	d, err := New(api.Config{Node: "b", Auth: api.Auth{Mode: "none"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestMixedPublication(t *testing.T) {
 
 func TestPublishOptOut(t *testing.T) {
 	off := false
-	d, err := New(api.Config{Node: "a", Namespace: "demo", Auth: api.Auth{Mode: "none"}, PublishSessions: &off}, nil)
+	d, err := New(api.Config{Node: "a", Namespace: "demo", Auth: api.Auth{Mode: "none"}, PublishSessions: &off})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestInvocationReadPolicyAfterRestart(t *testing.T) {
 		},
 	}
 	for _, restart := range []bool{false, true} {
-		d, err := New(c, nil)
+		d, err := New(c)
 		if err != nil {
 			t.Fatal(err)
 		}

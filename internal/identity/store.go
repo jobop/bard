@@ -82,11 +82,11 @@ func credential(mode string, c api.StoreCredential) (string, error) {
 
 type credentials struct {
 	*http.Transport
-	address, header, value string
+	address, header, value, scheme string
 }
 
 func (c credentials) RoundTrip(r *http.Request) (*http.Response, error) {
-	if r.URL.Scheme != "https" || r.URL.Host != c.address || r.URL.User != nil || r.Host != "" && r.Host != c.address {
+	if r.URL.Scheme != c.scheme || r.URL.Host != c.address || r.URL.User != nil || r.Host != "" && r.Host != c.address {
 		return nil, fmt.Errorf("unexpected Store destination")
 	}
 	req := r.Clone(r.Context())
@@ -96,41 +96,13 @@ func (c credentials) RoundTrip(r *http.Request) (*http.Response, error) {
 
 // StoreClient only receives the locally pinned address. The registry cannot
 // supply a credential destination or cause a redirect to another authority.
-func StoreClient(c api.Config, registry *tls.Config) (*http.Client, error) {
+func StoreClient(c api.Config) (*http.Client, error) {
 	a := c.Storage.Auth
-	if a == nil {
-		return ClientFor(c, registry, "archive."+c.Namespace), nil
-	}
-	switch a.Mode {
-	case "none":
-		if *a != (api.StoreAuth{Mode: "none"}) {
+	if a == nil || a.Mode == "none" {
+		if a != nil && *a != (api.StoreAuth{Mode: "none"}) {
 			return nil, fmt.Errorf("unexpected credentials for anonymous Store")
 		}
-		c.Auth = api.Auth{Mode: "none"}
-		return ClientFor(c, nil, ""), nil
-	case "mtls":
-		if a.Header != "" || a.StoreCredential != (api.StoreCredential{}) {
-			return nil, fmt.Errorf("unexpected credentials for mTLS")
-		}
-		t := registry
-		if a.Cert != "" || a.Key != "" || a.CA != "" {
-			cfg := api.Config{Cert: a.Cert, Key: a.Key, CA: a.CA}
-			var err error
-			t, err = Load(cfg)
-			if err != nil {
-				return nil, err
-			}
-		}
-		if t == nil || len(t.Certificates) == 0 {
-			return nil, fmt.Errorf("Store mTLS requires a client key, certificate and CA")
-		}
-		if err := CheckNamespace(t, c.Node, c.Namespace); err != nil {
-			return nil, err
-		}
-		return Client(t, "archive."+c.Namespace), nil
-	}
-	if a.Cert != "" || a.Key != "" {
-		return nil, fmt.Errorf("client certificates require Store mTLS")
+		return ClientFor(c), nil
 	}
 	header, err := credentialHeader(a.Mode, a.Header)
 	if err != nil {
@@ -151,51 +123,42 @@ func StoreClient(c api.Config, registry *tls.Config) (*http.Client, error) {
 			return nil, fmt.Errorf("invalid Store CA")
 		}
 	}
-	return client(credentials{&http.Transport{TLSClientConfig: cfg, IdleConnTimeout: 30 * time.Second}, c.StoreAddress, header, value}), nil
+	return client(credentials{&http.Transport{TLSClientConfig: cfg, IdleConnTimeout: 30 * time.Second}, c.StoreAddress, header, value, strings.SplitN(c.StoreURL(), ":", 2)[0]}), nil
 }
 
 type StoreVerifier func(*http.Request) string
 
 // StoreServer binds credentials to publishers in this Store's namespace.
 // Client-supplied routing labels never establish an authenticated identity.
-func StoreServer(c api.Config) (*tls.Config, StoreVerifier, error) {
-	switch c.Auth.Mode {
-	case "", "mtls", "none":
-		t, err := Load(c)
-		if err == nil && t != nil {
-			err = CheckNamespace(t, "archive", c.Namespace)
-		}
-		return t, nil, err
+func StoreServer(c api.Config) (StoreVerifier, error) {
+	if c.Auth.None() {
+		return nil, Validate(c)
 	}
 	header, err := credentialHeader(c.Auth.Mode, c.Auth.Header)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	if len(c.Auth.Clients) == 0 || c.CA != "" || len(c.Nodes) > 0 {
-		return nil, nil, fmt.Errorf("Store header authentication requires clients and server cert/key only")
-	}
-	cert, err := tls.LoadX509KeyPair(c.Cert, c.Key)
-	if err != nil {
-		return nil, nil, err
+	if len(c.Auth.Clients) == 0 {
+		return nil, fmt.Errorf("Store header authentication requires clients")
 	}
 	publishers := map[[32]byte]string{}
 	for _, p := range c.Auth.Clients {
 		if !api.Name.MatchString(p.Publisher) {
-			return nil, nil, fmt.Errorf("invalid credential publisher")
+			return nil, fmt.Errorf("invalid credential publisher")
 		}
 		value, err := credential(c.Auth.Mode, p.StoreCredential)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		key := sha256.Sum256([]byte(value))
 		if publishers[key] != "" {
-			return nil, nil, fmt.Errorf("duplicate Store credential")
+			return nil, fmt.Errorf("duplicate Store credential")
 		}
 		publishers[key] = p.Publisher
 	}
 	verify := func(r *http.Request) string {
 		values := r.Header.Values(header)
-		if r.TLS == nil || len(values) != 1 {
+		if len(values) != 1 {
 			return ""
 		}
 		value := values[0]
@@ -213,5 +176,5 @@ func StoreServer(c api.Config) (*tls.Config, StoreVerifier, error) {
 		}
 		return publishers[sha256.Sum256([]byte(value))]
 	}
-	return &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}, verify, nil
+	return verify, nil
 }

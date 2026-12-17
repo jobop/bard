@@ -19,7 +19,7 @@ func TestMySQLTransportPolicy(t *testing.T) {
 		{"", true}, {`,"tls":true`, true}, {`,"tls":false`, false},
 	} {
 		var opt api.MySQL
-		if err := json.Unmarshal([]byte(`{"cluster":"test","address":"db.example:3306","database":"test","user":"bard"`+tc.field+"}"), &opt); err != nil {
+		if err := json.Unmarshal([]byte(`{"address":"db.example:3306","database":"test","user":"bard"`+tc.field+"}"), &opt); err != nil {
 			t.Fatal(err)
 		}
 		cfg, err := clientConfig(opt)
@@ -56,7 +56,7 @@ func TestMySQLTCP(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := api.MySQL{
-				Cluster: "tcp", Address: addr, Database: "bard", User: "bard",
+				Address: addr, Database: "bard", User: "bard",
 				PasswordEnv: "BARD_TEST_DB_PASSWORD", CA: tc.ca, TLS: tc.tls, StateDir: t.TempDir(),
 			}
 			s, err := New(api.Config{Auth: api.Auth{Mode: "none"}, MySQL: &c})

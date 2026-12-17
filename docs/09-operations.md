@@ -63,12 +63,12 @@ Server 支持多副本同时服务。集群模式使用 MySQL 共享调用记录
 
 ## 本地双节点演示
 
-Linux 或 macOS，Go 1.23+，Node.js 22+，jq。无需模型、API Key 或登录。此处只用回环 HTTP，脚本生成合成会话，跳过证书生成，拒绝覆盖已有的 .demo 目录。以下命令从仓库根目录执行。
+Linux 或 macOS，Go 1.23+，Node.js 22+，jq。无需模型、API Key 或登录。此处只用回环 HTTP，脚本生成合成会话，拒绝覆盖已有的 .demo 目录。以下命令从仓库根目录执行。
 
 ```sh
 go build -o bard ./cmd/bard
 (cd plugins && npm ci)
-sh scripts/demo.sh --no-auth
+sh scripts/demo.sh
 cd .demo
 (
 jq '.otlpListen="127.0.0.1:19431"|.sessions.review.nativeId="review"|.sessions.fix.nativeId="fix"' alice.json > a.cfg
@@ -113,9 +113,9 @@ Agent 用 `bard upstream` 选择会话，随后执行 `bard fetch alice/fix`。D
 - 关联订阅下，缺失描述符时 Daemon 可以按 ID 补查。正文只从配置的 Session Store 或 S3 获取。读者变更后须重新发布权限。已下载的副本无法收回。
 - Daemon 周期检查显式配置的文件，修改后重新解析。源端只保留当前快照。若目录同步落后于源端，等待下次同步再取。文件和解压后的内容各限 64 MiB。
 
-## 在 mTLS 部署中显式绑定真实会话
+## 显式绑定真实会话
 
-参考 [演示配置生成脚本](../scripts/demo.sh)。在节点配置的 sessions 中设置别名、harness、path 和 readers。相对路径以 Daemon 工作目录为准。只发布经审查的记录，文本里也可能有密钥。默认仅发布可见文本，跳过工具结果与推理块。下表描述默认模式。
+参考 [演示配置生成脚本](../scripts/demo.sh)。在节点配置的 sessions 中设置别名、harness、path。只有使用凭证鉴权的 HTTP Store 才能设置 readers。相对路径以 Daemon 工作目录为准。只发布经审查的记录，文本里也可能有密钥。默认仅发布可见文本，跳过工具结果与推理块。下表描述默认模式。
 
 | harness | 输入与范围 |
 | --- | --- |
@@ -135,7 +135,7 @@ Agent 用 `bard upstream` 选择会话，随后执行 `bard fetch alice/fix`。D
 
 `bard fetch alice/fix` 只输出路径、格式、版本等元数据。缓存默认位于 socket 路径加 .cache 的目录，可通过 Daemon 的 cacheDir 指定。Agent 必须能访问同一路径，沙箱可将该私有目录只读挂载到相同位置。每个会话使用固定路径。内容相同则复用，变化时校验通过后原子覆盖。旧版按哈希命名的缓存需自行清理。再次 fetch 仍会向来源复核权限，已经交付的文件可以直接离线阅读。
 
-跨机部署时，每个 Daemon 都要能访问目录服务和同一 Namespace 的 Session Store。Daemon 之间无需互相开放入站端口。配置中用 `publisher` 指定发布身份，用 `server` 指定目录地址，用 `storage` 指定正文存储。使用独立私有 CA 签发单一 DNS SAN 证书，中心为 registry.bard，节点为 NODE.NAMESPACE.bard。每端只分发 CA 公钥证书、自身证书和私钥。演示 CA 私钥不得分发。当前不支持 NAT 穿透、证书吊销列表、同一节点内的 Agent 权限隔离或动态编排。
+跨机时，每个 Daemon 都要能访问注册中心和同一 Namespace 的 Session Store。Daemon 之间无需互相开放入站端口。配置中用 `publisher` 指定发布身份，用 `server` 指定注册中心地址，用 `storage` 指定正文存储。限制服务的网络访问。
 
 ## 代码与验证
 

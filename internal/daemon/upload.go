@@ -149,7 +149,7 @@ func (d *Daemon) publish(ctx context.Context, input Session, confirmed string) (
 	if len(data) == 0 || !meta.Valid() || meta.Revision < 0 || c.StoreAuth().None() && len(meta.Readers) > 0 {
 		return pub, fmt.Errorf("invalid session metadata or empty body")
 	}
-	meta, err := d.reports.Apply(id, meta)
+	meta, err := d.reportMeta(id, meta)
 	if err != nil {
 		return pub, err
 	}

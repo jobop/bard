@@ -16,7 +16,7 @@ const maxBytes = 64 << 20
 // Only configured origins receive requests. Never follow redirects or use a
 // registry-provided host to route a request carrying Store credentials.
 class Endpoint {
-  constructor(url, publisher, namespace, timeout, tls, identity, auth) {
+  constructor(url, publisher, namespace, timeout, tls, auth) {
     const u = new URL(url)
     if (!['http:', 'https:'].includes(u.protocol) || u.pathname !== '/' ||
         u.username || u.password || u.search || u.hash) throw Error('expected an HTTP(S) origin')
@@ -26,13 +26,9 @@ class Endpoint {
     this.timeout = timeout
     this.options = { hostname: u.hostname.replace(/^\[|\]$/g, ''), port: u.port || undefined }
     if (tls || auth) {
-      if (this.transport !== https) throw Error('TLS is required for credentials')
+      if (tls && Object.keys(tls).some(k => !['ca', 'serverName'].includes(k))) throw Error('unsupported TLS option')
+      if (this.transport !== https && (tls || !['127.0.0.1', '::1'].includes(this.options.hostname))) throw Error('TLS is required for credentials')
       if (tls?.ca) this.options.ca = readFileSync(tls.ca)
-      if (tls?.cert || tls?.key) {
-        this.options.cert = readFileSync(tls.cert)
-        this.options.key = readFileSync(tls.key)
-        this.options.servername = identity
-      }
       if (tls?.serverName) this.options.servername = tls.serverName
       if (auth) {
         const [name, value] = auth
@@ -76,13 +72,13 @@ export class Direct {
     if (!validName(publisher) || !validName(namespace)) throw Error('invalid publisher or namespace')
     this.s3 = typeof store === 'object'
     if (this.s3 && (config.storeTLS || storeAuth)) throw Error('HTTP credentials cannot be used with S3')
-    if (config.readers?.length && new URL(this.s3 ? server : store).protocol !== 'https:') {
-      throw Error('reader restrictions require an authenticated Store over HTTPS')
+    if (config.readers?.length && !storeAuth) {
+      throw Error('reader restrictions require Store authentication')
     }
-    this.config = { ...config, readers: config.readers?.slice() }
-    this.server = new Endpoint(server, publisher, namespace, timeout, tls, 'registry.bard')
+    this.config = { ...config, readers: config.readers?.length ? config.readers.slice() : (storeAuth ? [publisher] : []) }
+    this.server = new Endpoint(server, publisher, namespace, timeout, tls)
     this.clock = new Lifecycle(this.server, publisher, config.harness)
-    this.store = this.s3 ? new S3(store, namespace, publisher, timeout) : new Endpoint(store, publisher, namespace, timeout, storeTLS, 'archive.' + namespace + '.bard', storeAuth)
+    this.store = this.s3 ? new S3(store, namespace, timeout) : new Endpoint(store, publisher, namespace, timeout, storeTLS, storeAuth)
     this.hints = new Hints(config.topologyCacheSeconds)
     if (config.outboxDir && config.publishSessions !== false) {
       this.outbox = new Outbox(config.outboxDir, [server, this.store.address, this.s3 ? 's3' : store,
@@ -157,7 +153,7 @@ export class Direct {
     if (meta.retrieval !== (this.s3 ? 's3' : 'http') || meta.address !== this.store.address ||
         !/^[0-9a-f]{64}$/.test(version) || !Number.isSafeInteger(size) || size < 1 || size > maxBytes ||
         session.split('/').length !== 2 || !session.split('/').every(validName)) throw Error('untrusted Store or invalid descriptor')
-    const body = this.s3 ? await this.store.read(session, meta, view.s3_open) : await this.store.request('/v2/sessions/' + session + '?version=' + version, 'GET', null, {}, size)
+    const body = this.s3 ? await this.store.read(session, meta) : await this.store.request('/v2/sessions/' + session + '?version=' + version, 'GET', null, {}, size)
     if (digest(body) !== version) throw Error('snapshot digest mismatch')
     this.cache ??= mkdtempSync(join(tmpdir(), 'bard-sdk-'))
     const path = join(this.cache, randomUUID() + '.json')

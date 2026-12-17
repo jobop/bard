@@ -6,27 +6,27 @@
 
 已有 Daemon 的应用继续用默认接入方式。Daemon 管理发布身份、存储凭证、本机来源和目录缓存。两种模式可以在同一次协作中混用。
 
-## v0.1.5
+## v0.1.7
 
-下面用 [Bard v0.1.5](https://github.com/jobop/bard/releases/tag/v0.1.5) 演示。把同一版本的 `bard` 放入 PATH，在项目目录启动 Daemon，保持终端运行。另开终端进入同一目录，按语言任选一种安装。
+下面用 [Bard v0.1.7](https://github.com/jobop/bard/releases/tag/v0.1.7) 演示。把同一版本的 `bard` 放入 PATH，在项目目录启动 Daemon，保持终端运行。另开终端进入同一目录，按语言任选一种安装。
 
-Use [Bard v0.1.5](https://github.com/jobop/bard/releases/tag/v0.1.5) for this example. Put `bard` on PATH and start the daemon. In another terminal in the same directory, choose one SDK below.
+Use [Bard v0.1.7](https://github.com/jobop/bard/releases/tag/v0.1.7) for this example. Put `bard` on PATH and start the daemon. In another terminal in the same directory, choose one SDK below.
 
 ```sh
 bard version
 bard daemon --no-install
 ```
 
-**Python 3.9+** · [PyPI](https://pypi.org/project/bard-session-sdk/0.1.5/) · [运行示例 · Run the example](python/README.md)
+**Python 3.9+** · [PyPI](https://pypi.org/project/bard-session-sdk/0.1.7/) · [运行示例 · Run the example](python/README.md)
 
 ```sh
-python3 -m pip install bard-session-sdk==0.1.5
+python3 -m pip install bard-session-sdk==0.1.7
 ```
 
-**TypeScript / Node.js 22.13+** · [npm](https://www.npmjs.com/package/@jobop/bard-sdk/v/0.1.5) · [运行示例 · Run the example](typescript/README.md)
+**TypeScript / Node.js 22.13+** · [npm](https://www.npmjs.com/package/@jobop/bard-sdk/v/0.1.7) · [运行示例 · Run the example](typescript/README.md)
 
 ```sh
-npm install --save-exact @jobop/bard-sdk@0.1.5
+npm install --save-exact @jobop/bard-sdk@0.1.7
 ```
 
 两个示例都用一个进程模拟派工和接收，依次执行 `open → publish → dispatch → open → upstream → fetch`。接收方只读取发现的上游记录，输出 `False` 或 `false`，表示 HTTP 503 不重试。跨服务时由业务传递 headers，调用方收到实际结果后才调用 `receive`。
@@ -174,7 +174,7 @@ gh workflow run sdk.yml -R jobop/bard --ref main -f publish=npm -f npm_run=50029
 | 从业务数据库取得快照 | Python 的 `publish_from` 或 TS 的 `publishFrom` 接受 `SessionSource.get(alias)`。业务决定何时读取或监听变更。由当前 SDK 客户端发布 |
 | 接入新的运行环境 | 使用 `x-` 前缀，例如 `x-worker`。在应用中调用 `client.install(module, host)`。Python 通过模块名加载，TS 用可信模块 URL。模块导出 `install(host, client)`，见[示例](../samples/sdk/worker.mjs)。不要根据入站消息动态加载代码 |
 | 自建存储服务 | 实现 [HTTP 协议](../docs/02-transfer.md)，或使用 [store.NewServer](store/store.go) 包装自己的 Get/Put 后端，复用五种认证和同一份 HTTP 协议。参见[独立 Store](../samples/sdk/custom-store/main.go)。原子比较修订号、保存元数据和正文、清理过期对象由后端负责 |
-| 使用现成存储 | 运行 `bard store`，或为 SDK、Daemon 配置 S3。通过 `sdkReaders` 指定 mTLS 读者，发布开关沿用 `publishSessions` |
+| 使用现成存储 | 运行 `bard store`，或为 SDK、Daemon 配置 S3。使用凭证鉴权的 HTTP Store 时可通过 `sdkReaders` 指定读者，发布开关沿用 `publishSessions` |
 
 运行时模块由业务宿主加载。对于结构固定的 JSONL，Daemon 也支持[运行时字段映射](../docs/reference.zh-CN.md#扩展-harness)。内置客户端的自动探测、插件安装和专用原生格式解析仍使用[编译期适配器](../internal/harness/README.md)。跨服务调用需要应用或中间件传递 headers。当前 SDK 不会自动拦截任意消息总线。
 

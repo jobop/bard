@@ -15,7 +15,7 @@ import (
 
 func TestNamespaceOfflineIndexBoundaries(t *testing.T) {
 	backend := &indexedStore{}
-	service := Service{Store: backend, Namespace: "prod"}
+	service := Service{Auth: api.Auth{Mode: "bearer"}, Store: backend, Namespace: "prod"}
 	data := []byte("private")
 	m := api.Meta{Provider: "pi", Count: 1, Format: "native-jsonl", Readers: []string{"reader"}, Size: len(data), Version: api.Digest(data), ExpiresAt: time.Now().Unix() + 3600}
 	const id = "owner/app"

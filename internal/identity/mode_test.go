@@ -10,26 +10,23 @@ import (
 func TestExplicitModeOnly(t *testing.T) {
 	open := api.Auth{Mode: "none"}
 	for _, cfg := range []api.Config{
-		{}, {Auth: api.Auth{Mode: "mtls"}}, {Auth: api.Auth{Mode: "typo"}},
-		{Auth: open, CA: "ca.pem"}, {Auth: open, Nodes: map[string]string{"a": "test"}},
+		{Auth: api.Auth{Mode: "mtls"}}, {Auth: api.Auth{Mode: "typo"}},
+
 		{Auth: open, Sessions: map[string]api.Spec{"a": {Readers: []string{"b"}}}},
 		{Auth: open, AutoPublish: map[string]api.Source{"pi": {Readers: []string{"b"}}}},
 	} {
-		if _, err := Load(cfg); err == nil {
+		if err := Validate(cfg); err == nil {
 			t.Errorf("accepted %v", cfg)
 		}
 	}
 	req := httptest.NewRequest("POST", "/register", nil)
 	req.Header.Set("Bard-Node", "node")
 	req.Header.Set("Bard-Namespace", "namespace")
-	if n, namespace := PeerFor(api.Auth{}, req); n != "" || namespace != "" {
-		t.Fatal("trusted plaintext labels in TLS mode")
-	}
-	if n, namespace := PeerFor(open, req); n != "node" || namespace != "namespace" {
+	if n, namespace := Peer(req); n != "node" || namespace != "namespace" {
 		t.Fatal("missing routing labels")
 	}
 	req.Header.Set("Bard-Node", "a/b")
-	if n, _ := PeerFor(open, req); n != "" {
+	if n, _ := Peer(req); n != "" {
 		t.Fatal("accepted invalid node")
 	}
 }
@@ -45,7 +42,7 @@ func TestNamespaceHeaders(t *testing.T) {
 		for i := 0; i < len(headers); i += 2 {
 			r.Header.Add(headers[i], headers[i+1])
 		}
-		if n, _ := PeerFor(api.Auth{Mode: "none"}, r); n != "" {
+		if n, _ := Peer(r); n != "" {
 			t.Fatal("ambiguous or missing namespace accepted", headers)
 		}
 	}

@@ -24,15 +24,6 @@ type topologyCache struct {
 func (d *Daemon) RecoverTopology(path string) error {
 	c := d.lib.cfg
 	scope := []any{"directory-v3-hb-parents", c.SubscriptionMode, c.Node, c.Namespace, c.Auth, addresses(c), c.StoreAddress, c.TopologyPostprocessors, c.AutoPublish, c.Sessions}
-	for _, name := range []string{c.CA, c.Cert} {
-		if name != "" {
-			raw, err := os.ReadFile(name)
-			if err != nil {
-				return err
-			}
-			scope = append(scope, api.Digest(raw))
-		}
-	}
 	encoded, err := json.Marshal(scope)
 	if err != nil {
 		return err

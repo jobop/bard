@@ -11,7 +11,7 @@ mode=${1:-serial}
 : "${BARD_TEST_MODEL:?Set the live model ID or gateway alias}"
 [[ $BARD_TEST_MODEL_URL =~ ^http://127\.0\.0\.1:[0-9]+(/[a-zA-Z0-9_-]+)*/v1$ ]]
 [[ $BARD_TEST_MODEL =~ ^[A-Za-z0-9_.:/-]+$ ]]
-for tool in pi dsh opencode node go jq timeout openssl zstd;do command -v "$tool" >/dev/null;done
+for tool in pi dsh opencode node go jq timeout zstd;do command -v "$tool" >/dev/null;done
 root=$PWD
 lab=$(mktemp -d)
 pids=""
@@ -116,8 +116,8 @@ else
 sh "$root/scripts/demo.sh"
 cd .demo
 for f in server.json alice.json bob.json archive.json; do sed 's/:1740/:2240/g' "$f" >"$f.new"; mv "$f.new" "$f"; done
-jq --arg root "$LAB" '.sessions={} |.otlpListen="127.0.0.1:22431"|.syncSeconds=2|.autoPublish={dsh:{path:($root+"/.dsh/sessions"),readers:["bob"],native:true}, opencode:{path:($root+"/data/opencode/opencode.db"),readers:[]}}' alice.json >a.cfg
-jq --arg root "$LAB" '.sessions={}|.otlpListen="127.0.0.1:22432"|.syncSeconds=2|.autoPublish={pi:{path:($root+"/.pi/agent/sessions"),readers:[]}}' bob.json >b.cfg
+jq --arg root "$LAB" '.sessions={} |.otlpListen="127.0.0.1:22431"|.syncSeconds=2|.autoPublish={dsh:{path:($root+"/.dsh/sessions"),native:true}, opencode:{path:($root+"/data/opencode/opencode.db")}}' alice.json >a.cfg
+jq --arg root "$LAB" '.sessions={}|.otlpListen="127.0.0.1:22432"|.syncSeconds=2|.autoPublish={pi:{path:($root+"/.pi/agent/sessions")}}' bob.json >b.cfg
 start store archive.json; store=$pid
 start server server.json; server=$pid
 start --socket alice.sock daemon a.cfg; alice=$pid

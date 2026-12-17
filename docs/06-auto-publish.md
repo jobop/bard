@@ -1,12 +1,12 @@
 # 6 · 按 Harness 授权新会话，按调用关系找回上游
 
-下文以原有 mTLS 部署为例。[本机模式和可信网络模式](08-trusted.md)使用不同的接入方式。
+请先将服务限制在[可信网络](08-trusted.md)内。
 
 管理员一次指定会话来源和读者。插件发出 open 后，Daemon 在本机查找对应会话。Server 只接收目录和调用证据。消费端根据当前调用查上游，需要原文时再从 S3 或 HTTP Session Store 下载。
 
 ## 在源节点配置
 
-将下面的字段合并到已有 Daemon 配置。保留节点身份、证书、Server 和 Store 地址等配置。示例允许 bob 读取 dsh 的可见文本，Pi 和 OpenCode 只允许所属节点读取。按实际运行的 Harness 保留条目，修改路径和归档地址。按[插件说明](05-otel.md)设置同一个本地 OTLP 端口。
+将下面的字段合并到已有 Daemon 配置。保留 Server 和 Store 地址。示例使用[开启请求头鉴权的 Store](reference.zh-CN.md#http-store-认证)。使用默认 Store 时删除 `readers`。示例允许 bob 读取 dsh 的可见文本，Pi 和 OpenCode 只允许所属节点读取。按实际运行的 Harness 保留条目，修改路径和归档地址。按[插件说明](05-otel.md)设置同一个本地 OTLP 端口。
 
 ```json
 {
@@ -43,7 +43,7 @@ Pi 的工具记录显示它读取了 Skill，执行 upstream 和 fetch。独立 
 
 停止两个 Daemon 和 Server，保留内存 Archive，重启 Server 和空缓存消费端。两条调用关系仍可发现，按原调用键找到 dsh，重新下载的正文与解压后的源文件逐字节相同。这是指定分工的功能验证，未测量自主选择工具的成功率、Token 节省或跨机器可靠性。
 
-在隔离测试机上准备 Go、Node.js 22+、OpenSSL 3、jq、Bash 和 GNU 工具，先执行 `(cd plugins && npm ci)`。运行 `sh scripts/automatic-test.sh` 可用 SDK 事件和样本文件检查发布与恢复，无模型开销。
+在隔离测试机上准备 Go、Node.js 22+、jq、Bash 和 GNU 工具，先执行 `(cd plugins && npm ci)`。运行 `sh scripts/automatic-test.sh` 可用 SDK 事件和样本文件检查发布与恢复，无模型开销。
 
 真实模型测试还需要上述三个客户端、zstd 和本机 OpenAI 兼容网关。网关接收占位凭据 local，负责上游认证和模型映射。测试会产生模型费用，并执行生成的 Go 代码。只在一次性隔离环境运行，不向子进程传入真实密钥。以下地址和别名按网关配置修改。
 

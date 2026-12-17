@@ -24,7 +24,7 @@ func testCache(t *testing.T, c api.Config) *Daemon {
 	if err := os.Chmod(c.CacheDir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	d, err := New(c, nil)
+	d, err := New(c)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestCacheLeavesDirectoryPermissionsUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkDir()
-	restarted, err := New(d.lib.cfg, nil)
+	restarted, err := New(d.lib.cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,12 +17,12 @@ import (
 
 func TestCoalesceInvocationMiss(t *testing.T) {
 	var requests atomic.Int32
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
 		json.NewEncoder(w).Encode(api.Graph{Version: "new", MaxSessionUploadBytes: 128, Sessions: map[string]api.Meta{"a/x": {Harness: "pi"}, "b/y": {Harness: "dsh"}}, Calls: map[string]api.Invocation{"trace/span": {Caller: "a/x", Callee: "b/y"}}})
 	}))
 	defer srv.Close()
-	d := &Daemon{control: srv.Client(), lib: library{cfg: api.Config{Server: strings.TrimPrefix(srv.URL, "https://"), Node: "b"}}, interval: time.Minute, graph: api.Graph{Version: "old"}}
+	d := &Daemon{control: srv.Client(), lib: library{cfg: api.Config{Server: strings.TrimPrefix(srv.URL, "http://"), Node: "b"}}, interval: time.Minute, graph: api.Graph{Version: "old"}}
 	var wg sync.WaitGroup
 	for i := 0; i < 20; i++ {
 		wg.Add(1)
@@ -54,7 +54,7 @@ func checkFreshInvocation(t *testing.T, delay time.Duration, wantRequests int32)
 	const key = tr + "/" + parent
 	start := time.Now()
 	var requests atomic.Int32
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		g := api.Graph{Version: "pending", Sessions: map[string]api.Meta{"a/x": {Harness: "pi", Readable: true}, "b/y": {Harness: "dsh"}}}
 		if requests.Add(1) > 1 && time.Since(start) >= delay {
 			g.Version = "joined"
@@ -63,15 +63,15 @@ func checkFreshInvocation(t *testing.T, delay time.Duration, wantRequests int32)
 		json.NewEncoder(w).Encode(g)
 	}))
 	defer srv.Close()
-	cfg := api.Config{Server: strings.TrimPrefix(srv.URL, "https://"), Node: "b"}
-	d, err := New(cfg, srv.Client().Transport.(*http.Transport).TLSClientConfig.Clone())
+	cfg := api.Config{Server: strings.TrimPrefix(srv.URL, "http://"), Node: "b"}
+	d, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	d.control = srv.Client()
 	path := filepath.Join(t.TempDir(), "checkpoint")
 	e := api.Observation{Kind: "open", Harness: "dsh", Session: "b/y", Trace: tr, Parent: parent, Span: "bbbbbbbbbbbbbbbb", RecordedAt: time.Now().Unix()}
-	scope, _ := json.Marshal([]any{1, cfg.Node, cfg.Namespace, cfg.Auth, cfg.Server, cfg.Servers, cfg.CA, cfg.Cert, cfg.AutoPublish, cfg.Sessions})
+	scope, _ := json.Marshal([]any{1, cfg.Node, cfg.Namespace, cfg.Auth, cfg.Server, cfg.Servers, "", "", cfg.AutoPublish, cfg.Sessions})
 	data, _ := json.Marshal(map[string]any{"Scope": api.Digest(scope), "Events": []api.Observation{e}})
 	if err = os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)

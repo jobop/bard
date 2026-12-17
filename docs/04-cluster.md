@@ -1,6 +1,6 @@
 # Server 多副本与故障切换
 
-下文以原有 mTLS 部署为例。[本机模式和可信网络模式](08-trusted.md)使用不同的接入方式。
+每个副本使用同一套[注册中心配置](reference.zh-CN.md#server-yaml)，连接同一 MySQL 写入口。请限制网络访问，注册中心信任客户端提供的发布方和 Namespace。
 
 Bard 借鉴 Polaris 的[实例缓存更新](https://github.com/polarismesh/polaris/blob/df0ce073395eca9f5724f855f3777db73cfb9012/cache/service/instance.go#L147-L190)和[目录版本计算](https://github.com/polarismesh/polaris/blob/df0ce073395eca9f5724f855f3777db73cfb9012/cache/service/service_bucket.go#L140-L160)。参考其 [MySQL 增量查询](https://github.com/polarismesh/polaris/blob/df0ce073395eca9f5724f855f3777db73cfb9012/store/mysql/instance.go#L490-L506)，Bard 用事务版本号同步变更和删除标记。注册发现使用 Bard 自己的协议。
 
@@ -16,10 +16,10 @@ Daemon B ──┴── Server 2 ──┘
 
 使用 [Server YAML](reference.zh-CN.md#server-yaml) 时，将下述注册中心字段放在 `registry` 段，启动命令改为 `bard server /etc/bard/server.yaml`。可以单独部署 Web 和 Session Store。下文的 systemd 模板使用 JSON。
 
-1. 准备 MySQL 8 的可写入口，生产环境使用跨故障域、能自动切换主库的高可用实例。不要把查询分发到延迟只读副本。Bard 不负责 MySQL 选主、复制或备份。创建独立数据库 bard，使用管理员账号执行 `mysql bard < deploy/mysql.sql`。默认只需两张表的 SELECT、INSERT 和 UPDATE 权限。开启节点删除标记清理时还需要对 bard_directory 授予 DELETE 权限。
-2. 使用 Go 1.23+ 在仓库根目录运行 `go build -o bard ./cmd/bard`。在两个以上故障域安装二进制。参考 [server.json.example](../deploy/server.json.example)，填写共同的 mysql.address、database、cluster 和 generation。TCP 默认启用 TLS 并校验证书。省略 `mysql.ca` 时使用系统根证书。可信内网的明文 MySQL 可在 `mysql` 对象中设置 `"tls": false`，此时忽略 `ca`。本机可以用绝对路径 socket 替代 address。passwordEnv 填写提供密码的环境变量名。systemd 模板从 /etc/bard/server.env 加载 BARD_MYSQL_PASSWORD，请用 0600 权限保护。每台 Server 用各自的私钥和由 Bard CA 签发、SAN 为 registry.bard 的证书。集群模式删除 catalog 配置。
-3. 运行 `bard server /etc/bard/server.json`。Linux 可用 [systemd 模板](../deploy/bard-server.service)，预先创建 bard 系统用户和组，安装二进制到 /usr/local/bin/bard，确保该账号可读配置和证书。将模板放到 /etc/systemd/system/ 后执行 `systemctl daemon-reload` 和 `systemctl enable --now bard-server`。逐机检查就绪状态。
-4. 将 Daemon 的单值 server 替换为以下 servers。每个地址都是 host:port，不能同时填写两个字段。可以在不同节点轮换首选地址以分摊流量。也可保留 server，指向能透传客户端 TLS 的四层负载均衡器。
+1. 准备 MySQL 8 的可写入口，生产环境使用跨故障域、能自动切换主库的高可用实例。不要把查询分发到延迟只读副本。Bard 不负责 MySQL 选主、复制或备份。创建独立数据库 bard，使用管理员账号执行 `mysql bard < deploy/mysql.sql`。默认只需两张表的 SELECT、INSERT 和 UPDATE 权限。开启节点删除标记清理时还需要对 bard_entries 授予 DELETE 权限。
+2. 使用 Go 1.23+ 在仓库根目录运行 `go build -o bard ./cmd/bard`。在两个以上故障域安装二进制。参考 [server.json.example](../deploy/server.json.example)，填写数据库地址、库名、用户名和密码环境变量名。TCP 默认启用 TLS 并校验证书。省略 `mysql.ca` 时使用系统根证书。可信内网的明文 MySQL 可在 `mysql` 对象中设置 `"tls": false`，此时忽略 `ca`。本机可以用绝对路径 socket 替代 address。passwordEnv 填写提供密码的环境变量名。systemd 模板从 /etc/bard/server.env 加载 BARD_MYSQL_PASSWORD，请用 0600 权限保护。使用 MySQL 时省略 `catalog`。跨机时将示例的监听地址改为可信内网地址。
+3. 运行 `bard server /etc/bard/server.json`。Linux 可用 [systemd 模板](../deploy/bard-server.service)，预先创建 bard 系统用户和组，安装二进制到 /usr/local/bin/bard，确保该账号可读配置。将模板放到 /etc/systemd/system/ 后执行 `systemctl daemon-reload` 和 `systemctl enable --now bard-server`。逐机检查就绪状态。
+4. 将 Daemon 的单值 server 替换为以下 servers。每个地址都是 host:port，不能同时填写两个字段。可以在不同节点轮换首选地址以分摊流量。也可保留 server，指向统一的负载均衡地址。
 
 ```json
 {"servers":["registry-a.internal:7400","registry-b.internal:7400"]}
@@ -29,7 +29,7 @@ Daemon 优先使用上一次成功的地址。多地址模式单次尝试最多 
 
 ## 本地写入与跨副本恢复
 
-**注册成功表示接收副本已经落盘，其他副本可能还没看到。** 每个 Server 都需要专属的持久化目录。设置 `mysql.stateDir`，默认使用工作目录的 `.bard-registry`。systemd 示例使用 `/var/lib/bard/registry`。使用私有本地卷，限制目录权限为 0700。保留 SQLite 数据库和日志文件，禁止跨进程共享同一文件。文件按集群、数据库入口、监听地址和策略代次隔离。退役后再清理旧代次的文件。
+**注册成功表示接收副本已经落盘，其他副本可能还没看到。** Bard 自动在当前工作目录创建 `.bard-registry`，可选用 `mysql.stateDir` 修改位置。systemd 示例使用 `/var/lib/bard/.bard-registry`。使用私有本地卷，限制目录权限为 0700。保留 SQLite 数据库和日志文件，禁止跨进程共享同一文件。文件按数据库入口、监听地址和策略摘要隔离。
 
 1. 同时到达的本地写入最多 64 个合并一次 SQLite WAL 事务。事务提交后更新内存视图，再逐请求应答。本地接收队列最多等待 128 个请求，队满或磁盘写入失败返回 503。持久队列默认允许 16385 个积压键。每份注册描述和每条独立埋点各占一个键。若整份上报无法装入 `mysql.maxPending`，整份返回 507，不会只写入部分事件。已在排队的键仍可更新。按单次最大上报量及断库期间的新增量配置容量。
 2. 后台每 100 毫秒检查一次写队列，积压达到 64 个键时可提前唤醒。按首次积压时间取最多 64 个键，累计约 4 MiB 后停止追加。每秒独立拉取增量，本地与共享端的过期清理也各自独立。失败时各任务单独随机退避，最长 5 秒。MySQL 只读时继续拉取已提交的变化。
@@ -53,13 +53,15 @@ Daemon 优先使用上一次成功的地址。多地址模式单次尝试最多 
 
 ## 策略与升级
 
-- nodes、可选的 archives 白名单和上报上限由配置文件提供。相同 generation 的副本必须使用相同策略。冲突配置启动失败。修改策略时统一增加 generation 并滚动更新。更高代次生效会阻止旧副本提交写入，旧副本发现变化后退出就绪。切换时可能短暂不可用。回滚也要用更高代次。从 v0.1.4 切换到独立埋点协议属于策略变更。先停写并等待各副本同步正常、积压归零，再提高代次，同时升级直连 SDK。策略不变、只更新二进制时保持代次不变，逐个副本替换并等待就绪。
+各副本的 TTL、容量、归档限制和过滤规则必须一致。配置冲突时，新副本拒绝启动。只更换二进制且协议和策略均未变化时，可逐个替换并检查就绪状态。
 
-从支持手工配置关系的版本升级时，先删除 Server 配置里的 `edges`。先升级 Server 再升级 Daemon。调用事件按独立观测流复制，已登记的调用证据随归档引用保存，不参与策略摘要。
+**从 v0.1.6 或更早版本升级**时，先暂停写入，确认所有副本 `/syncz` 正常且 `pending=0`，备份并停止服务。移除旧的 `mysql.cluster`、`mysql.generation`、顶层证书字段、`nodes` 和证书认证配置。执行 `mysql bard < deploy/mysql.sql`，检查新表权限。旧表与旧文件保留，新注册中心从空表启动。升级直连 SDK 和 Daemon，重新上报需要的记录。受保护的旧归档不会自动开放。验证回读后再恢复流量。
+
+**在新版中变更策略**时，同样先停写、排空积压、备份并停止所有副本。执行 `UPDATE bard_registry SET policy_hash=NULL WHERE id=1;`。使用新配置启动一个副本并确认同步，再启动其余副本。此操作保留修订号与登记记录。
 
 ## 探测与迁移
 
-用可信的客户端证书检查以下端点。负载均衡器使用 `/readyz`。数据库故障期间保留可用副本。
+负载均衡器使用 `/readyz`。数据库故障期间保留可用副本。
 
 | GET | 用途 | 异常处理 |
 | --- | --- | --- |
@@ -67,25 +69,23 @@ Daemon 优先使用上一次成功的地址。多地址模式单次尝试最多 
 | `/readyz` | 本地目录可用 | 首次同步尚未完成、策略冲突时返回 503 |
 | `/syncz` | 最近的同步状态、待写键数 `pending` 和最近成功时间 `last_success`（Unix 秒） | 同步失败或超过 8 秒没有成功时返回 503。监控积压和磁盘空间，勿用作摘流条件 |
 
-以下地址及证书路径按部署替换。
+仅在可信网络中开放这些端点。
 
 ```sh
-curl -fsS --connect-to registry.bard:7400:registry-a.internal:7400 \
-  --cacert bard-ca.pem --cert probe.pem --key probe.key https://registry.bard:7400/readyz
+curl -fsS http://registry-a.internal:7400/readyz
 ```
 
-单机模式仍用内存观测流和本地 catalog，多个单机实例不能共享同一目录文件。切换存储前备份旧目录和归档正文。旧集群的 etcd 配置不再接受，历史元数据不会自动迁移。先导出归档元数据，在新集群中重新登记或上传需要保留的归档，逐项验证后再下线旧服务。没有源文件时，可用原发布者的节点身份按 [登记协议](01-topology.md) 提交旧 catalog 中的 session 和 meta。归档地址、Namespace 和所有者必须保持匹配。
+单机模式可用本地 `catalog` 持久保存归档引用。多个单机实例不能共享同一个文件。
 
-Server 高可用不覆盖独立 Archive 进程、S3。需要归档高可用时，多个 Archive 实例应共享同一持久桶，使用固定的四层入口和对应的 archive.NAMESPACE.bard 证书。内存后端仅供测试。
+需要 Session Store 高可用时，多个副本可以共享私有桶，并使用同一 Redis 或 MySQL 版本索引。内存后端仅供测试。
 
 ## 本机故障演练
 
 在隔离的 Linux 测试机上准备 Bash、Go、OpenSSL 3、jq、curl、timeout 和 MySQL 8.4 的 mysqld、mysql。将二进制放入 PATH，必要时通过 MYSQL_BASE 指向安装前缀。准备 Node.js 22+，在仓库根目录运行 `(cd plugins && npm ci)`。使用普通用户执行 `bash scripts/cluster-test.sh`。脚本在私有临时目录中初始化仅 Unix socket 可访问的 MySQL，启动两个 Server、两个 Daemon 和一个内存 Archive。回环端口为 18400、18401、18402、18403、18404、18405、18431 和 18432。测试覆盖动态调用跨副本同步和过期、配置冲突、跨副本事件同步、首选副本退出、冷启动、记录到期、数据库停止与恢复。测试不会连接已安装的数据库实例，也不模拟数据库主从选举。
 
+设置 `BARD_TEST_LONG_OUTAGE=1` 后，测试额外等待 48 秒，检查持续断库后两个副本仍然能够发现在线 Daemon。测试还覆盖断库注册、离线重启、旧报告冲突、恢复后查询 MySQL 和两个副本、策略冲突拒绝与更新。
 
-设置 `BARD_TEST_LONG_OUTAGE=1` 后，测试额外等待 48 秒，检查持续断库后两个副本仍然能够发现在线 Daemon。测试还覆盖断库注册、离线重启、旧报告冲突、恢复后查询 MySQL 和两个副本、策略代次隔离。
-
-在隔离测试机上运行 `bash scripts/regression-test.sh --mysql` 会依次覆盖普通回归、可信网络长时间断库、mTLS 集群和并发注册期间随机强杀。可信网络用例还会把 MySQL 设为只读，向单副本注册 130 个不同节点，恢复写入后检查数据库中共有 130 条记录、3 个批次修订号，并从另一副本查询最后一个节点。该数量用于跨越两个批次边界，不代表吞吐上限。
+在隔离测试机上运行 `bash scripts/regression-test.sh --mysql` 会依次覆盖普通回归、可信网络长时间断库、多副本恢复和并发注册期间随机强杀。可信网络用例还会把 MySQL 设为只读，向单副本注册 130 个不同节点，恢复写入后检查数据库中共有 130 条记录、3 个批次修订号，并从另一副本查询最后一个节点。该数量用于跨越两个批次边界，不代表吞吐上限。
 
 ### 并发注册期间随机强杀
 

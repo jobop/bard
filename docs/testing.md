@@ -2,7 +2,7 @@
 
 每次修改后的验证要求见 [AGENTS.md](../AGENTS.md)。
 
-在一次性 Linux 环境中从仓库根目录执行。准备 Go 1.23+、Node.js 22+、npm、Bash、Python 3、OpenSSL 3 和 jq。先运行 `(cd plugins && npm ci)`。套件使用临时目录、测试证书和固定的本机端口，同一套件应串行运行。
+在一次性 Linux 环境中从仓库根目录执行。准备 Go 1.23+、Node.js 22+、npm、Bash、Python 3、OpenSSL 3 和 jq。先运行 `(cd plugins && npm ci)`。套件使用临时目录和固定的本机端口，同一套件应串行运行。
 
 ## SDK 重入与独立过期
 
@@ -16,9 +16,9 @@
 | --- | --- | --- |
 | `native-ubuntu-24.04`、`native-macos-15`、`native-windows-2025` | Go 静态检查、编译和全部常规 Go 测试。先用 YAML 分别和组合启动注册中心、Web 与 Store，检查端口冲突退出、Web 断线恢复及只读边界。另用本机二进制启动本地 Daemon、独立 Server 和两个 Daemon，核对下载的 Session 原文并验证强杀消费端后重启命中缓存。用 Python 3.12 和 Node.js 24 验证直连 SDK 及混合接入 | [原生测试命令](../AGENTS.md#原生测试) |
 | `regression` | 两轮乱序竞态测试、插件安装、盲审环境隔离、离线缓存、过期清理、断线补同步、11 种拓扑、跨 Trace 隔离、HITL 消息交接和 300 份会话恢复 | `bash scripts/regression-test.sh` |
-| `mysql-outage` | MySQL 中断 48 秒后仍可发现上游，离线写入、崩溃重启、只读恢复和积压补写后两副本收敛。两个 Namespace 在不同副本注册同名会话后，分别核对目录与归档隔离 | `BARD_CLUSTER_AUTH=none BARD_TEST_LONG_OUTAGE=1 bash scripts/cluster-test.sh` |
+| `mysql-outage` | MySQL 中断 48 秒后仍可发现上游，离线写入、崩溃重启、只读恢复和积压补写后两副本收敛。两个 Namespace 在不同副本注册同名会话后，分别核对目录与归档隔离 | `BARD_TEST_LONG_OUTAGE=1 bash scripts/cluster-test.sh` |
 | `mysql-sdk-direct` | 先验证默认 TLS、显式 TLS、明文和不受信任证书拒绝，再用 YAML 单独启动注册中心并检查 MySQL 同步状态。随后在无 Daemon 环境验证双 Server 切换、回执幂等、断库期间继续派工和发布、强杀重启、恢复后另一副本的调用关系及正文哈希 | `bash scripts/mysql-tcp-test.sh`，然后 `bash scripts/cluster-test.sh --sdk-direct` |
-| `mysql-compact` | 双向 TLS、删除标记回收、失联副本全量补同步、归档容量和策略代次校验 | `BARD_TEST_COMPACT=1 bash scripts/cluster-test.sh` |
+| `mysql-compact` | 删除标记回收、失联副本全量补同步、归档容量和策略冲突检查 | `BARD_TEST_COMPACT=1 bash scripts/cluster-test.sh` |
 | `registration-chaos` | 32 路并发注册期间随机强杀并重启 Server 共 8 轮，逐条核对已确认的注册、两份 SQLite 和 MySQL。另跑 8 类请求，检查错误数和落盘一致性 | `bash scripts/server-load.sh --chaos`，然后 `WORKERS=8 NODES=64 DURATION=2s bash scripts/server-load.sh` |
 | `scale` | 62,000 份会话的目录订阅、增量与重启，1,000 份会话的 Daemon 强杀恢复 | 见下表“大目录”和“端侧规模和进程故障” |
 | `storage` | 使用临时 MySQL 8 和三个 Store 进程竞争写入同一 Session。另用本地 Moto 模拟 S3，验证直传、HTTP 转存、自动归档和冷启动读取，另跑开发小队离线单元测试 | 见下方命令 |
@@ -96,7 +96,7 @@ python -B -m unittest discover -s samples/dev-squad -v
 
 跨 Harness 真实模型用例另需 zstd，开发小队可选用 ripgrep。真实模型套件使用[本机网关](../samples/full/README.md)，需要设置 `BARD_TEST_MODEL_URL` 和 `BARD_TEST_MODEL`。网关负责凭据、并发限速和 429 退避。仅在隔离的环境中运行可调用 Shell 的模型。常规回归不产生模型费用。数据库套件启动独立的临时 MySQL，依赖与配置见[集群说明](04-cluster.md)。
 
-**真实模型测试的文件权限**。Shell 可读取进程有权访问的文件，包括测试用 TLS 私钥。请将网关密钥留在沙箱之外。运行 `--live` 时，使用仅包含合成材料和一次性证书的独立测试环境，并限制 Agent 对 Daemon 配置、私钥和其他任务目录的访问。即使网关拒绝包含密钥的请求，工具结果也可能已经保存在本机原生 Session 中。不要公开原始日志。
+**真实模型测试的文件权限**。Shell 可读取进程有权访问的文件。请将网关密钥留在沙箱之外。运行 `--live` 时，使用仅包含合成材料的独立测试环境，并限制 Agent 对 Daemon 配置、私钥和其他任务目录的访问。即使网关拒绝包含密钥的请求，工具结果也可能已经保存在本机原生 Session 中。不要公开原始日志。
 
 ## 如何测量读取上游后下游 Session 的大小
 
@@ -164,7 +164,7 @@ EFFECTS="moved shared" ROUNDS=2 bash scripts/memory-test.sh --effects --live
 
 隔离测试中，所有任务共用一个 Namespace、一个 Server、两个 Daemon 和相同的读取策略。每个任务从独立根调用产生 Trace ID，重复使用相同的角色名和工具调用名。测试程序掌握预期映射，Agent 只收到自己的调用环境和问题。Bard 未预置任务图。
 
-1. 测试用 mTLS 转发器在临时目录记录 Server 接受的注册请求。独立重放全量和增量，检查每个节点的会话、字节数、哈希和 Harness，再核对根、派工和接收事件。注册不得包含随机签核码。
+1. 测试用 HTTP 转发器在临时目录记录 Server 接受的注册请求。独立重放全量和增量，检查每个节点的会话、字节数、哈希和 Harness，再核对根、派工和接收事件。注册不得包含随机签核码。
 2. 按 Trace ID 与 Span ID 核对每次调用的上游集合。复用的下游不带调用键时必须报歧义。相同节点上的其他会话不能因为共用 Daemon 自动成为上游。
 3. 真实消费者通过原始 CLI 执行命令。观察程序在 Shell 管道过滤前记录返回的会话 ID、版本和实际文件哈希。核对所读文件、工具结果、答案及其他任务的随机码。冷启动时只保留 Archive 和目录归档记录，消费者使用空缓存，按相同调用键逐项比对，不再调用模型。
 4. SDK 负对照让同一个上游原生 Session 在新 Trace 中追加一条记录。原调用关系保持独立，但读取最新正文会看到两轮历史。已固定的本地文件须保持原字节，旧哈希请求不能被替换成新正文。
@@ -190,7 +190,7 @@ EFFECTS="moved shared" ROUNDS=2 bash scripts/memory-test.sh --effects --live
 
 ## SDK 直连与容灾
 
-按上方 storage 步骤安装依赖后，可执行 `python scripts/s3-test.py --sdk-only`。先只启动 Server 和本地 Moto，验证 Python 与 TypeScript 直接读写同一桶、追加接管、乱序写入和上游隔离。随后加入 Daemon 验证双向互读、正文损坏、mTLS 和撤销访问。SDK 打包作业以 `BARD_TEST_SDK_S3=1` 复用该用例，检查安装包。
+按上方 storage 步骤安装依赖后，可执行 `python scripts/s3-test.py --sdk-only`。先只启动 Server 和本地 Moto，验证 Python 与 TypeScript 直接读写同一桶、追加接管、乱序写入和上游隔离。随后加入 Daemon 验证双向互读、正文损坏和摘要校验。SDK 打包作业以 `BARD_TEST_SDK_S3=1` 复用该用例，检查安装包。
 
 三平台的 [SDK 端到端用例](../scripts/sdk-direct-test.py)先在找不到 CLI 的环境中由 Python 派工、TypeScript 处理、Python 验收。检查回执前后的上游可见性、跨 Trace 续接、命名空间隔离和下载文件。再验证 Python、Node.js、Python 两次接管同一调用，覆盖并发派工、重复回执和结束后拒绝派工。随后接入一个 Daemon，验证退出后仍能回读它发布的内容。
 
@@ -234,7 +234,7 @@ go build -o bard ./cmd/bard
 python3 -B scripts/store-auth-test.py ./bard
 ```
 
-脚本在回环地址启动独立的 Server、Store 和两个 Daemon，使用临时证书及随机凭证，覆盖 [HTTP Store 的五种认证配置](reference.zh-CN.md#http-store-认证)。逐项验证原生会话上传、`finalize` 确认、SDK 事件追加、发布端退出后回读和缓存复核。三种请求头认证还会检查凭证缺失、错误、重复、冒充写入、越权读取和轮换后旧凭证访问缓存。此脚本已纳入常规回归，不需要模型或云存储。
+脚本在回环地址启动独立的 Server、Store 和两个 Daemon，使用随机凭证，覆盖 [HTTP Store 的四种认证配置](reference.zh-CN.md#http-store-认证)。逐项验证原生会话上传、`finalize` 确认、SDK 事件追加、发布端退出后回读和缓存复核。三种请求头认证还会检查凭证缺失、错误、重复、冒充写入、越权读取和轮换后旧凭证访问缓存。此脚本已纳入常规回归，不需要模型或云存储。
 
 ### 派工端换实例与外部 Store
 

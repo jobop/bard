@@ -26,7 +26,7 @@ func TestAppendStore(t *testing.T) {
 			}
 			srv := httptest.NewServer(registry)
 			defer srv.Close()
-			d, err := New(api.Config{Node: "app", Namespace: "test", Auth: auth, Server: strings.TrimPrefix(srv.URL, "http://"), Storage: storage}, nil)
+			d, err := New(api.Config{Node: "app", Namespace: "test", Auth: auth, Server: strings.TrimPrefix(srv.URL, "http://"), Storage: storage})
 			if err != nil {
 				t.Fatal(err)
 			}

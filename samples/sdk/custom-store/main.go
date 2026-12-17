@@ -62,15 +62,14 @@ func main() {
 		log.Fatal(err)
 	}
 	var c store.Config
-	if err = json.Unmarshal(raw, &c); err != nil {
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.DisallowUnknownFields()
+	if err = d.Decode(&c); err != nil {
 		log.Fatal(err)
 	}
 	srv, err := store.NewServer(c, &backend{rows: map[string]row{}})
 	if err != nil {
 		log.Fatal(err)
 	}
-	if srv.TLSConfig == nil {
-		log.Fatal(srv.ListenAndServe())
-	}
-	log.Fatal(srv.ListenAndServeTLS("", ""))
+	log.Fatal(srv.ListenAndServe())
 }

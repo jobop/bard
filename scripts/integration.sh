@@ -22,10 +22,10 @@ cleanup(){
 trap cleanup EXIT
 export BARD_SOCKET=$PWD/bob.sock BARD_SESSION=bob/check
 export GORACE="atexit_sleep_ms=0 halt_on_error=1"
-# An mTLS daemon must fail closed before registering in the wrong namespace.
-jq '.namespace="other"' alice.json > mismatch.json
+# Invalid labels must fail before any registration.
+jq '.namespace="../other"' alice.json > mismatch.json
 if timeout 5 ../bard --socket mismatch.sock daemon mismatch.json --no-install > mismatch.log 2>&1; then exit 1; fi
-grep -Fq 'certificate must identify alice.other.bard' mismatch.log
+grep -Fq 'invalid namespace' mismatch.log
 ../bard server server.json & srv=$!
 ../bard store archive.json & store=$!
 pids="$srv $store"
@@ -40,11 +40,11 @@ poll(){
   done
   exit 1
 }
-poll '.sessions["alice/fix"].readable and (.sessions["alice/review"].readable==false)'
+poll '.sessions["alice/fix"].readable and .sessions["alice/review"].readable'
 ../bard topology | jq -e '.sessions["alice/fix"].harness=="dsh" and .sessions["alice/review"].harness=="opencode"'
 ../bard local | jq -e '.["bob/check"].harness=="pi"'
 deny=$(../bard topology | jq -r '.sessions["alice/review"].version')
-if ../bard fetch alice/review --version "$deny"; then exit 1; fi
+if ../bard fetch alice/fix --version "$deny"; then exit 1; fi
 file=$(../bard fetch alice/fix | jq -er 'select(.harness=="dsh" and .provider==.harness and .harnessVersion=="0.3.0-rc.2" and .format=="native-jsonl" and .cached==false) | .path')
 cmp "$file" dsh.jsonl
 ../bard fetch alice/fix | jq -e '.cached==true'

@@ -38,7 +38,7 @@ sql -e "CREATE DATABASE bard; CREATE USER 'bard'@'localhost'; GRANT SELECT,INSER
 sql bard < "$root/deploy/mysql.sql"
 pids=()
 for port in 28600 28604;do
- jq -n --arg addr "127.0.0.1:$port" --arg sock "$socket" '{listen:$addr,archives:{chaos:"127.0.0.1:28608"},auth:{mode:"none"},mysql:{cluster:"bench",generation:1,socket:$sock,database:"bard",user:"bard"}}' > "$port.json"
+ jq -n --arg addr "127.0.0.1:$port" --arg sock "$socket" '{listen:$addr,archives:{chaos:"127.0.0.1:28608"},auth:{mode:"none"},mysql:{socket:$sock,database:"bard",user:"bard"}}' > "$port.json"
  if [[ ${1:-} == --chaos ]]; then continue; fi
  ./bard server "$port.json" >"$port.log" 2>&1 & pid=$!
  pids+=("$pid")
@@ -46,7 +46,7 @@ for port in 28600 28604;do
  kill -0 "$pid"
 done
 if [[ ${1:-} == --chaos ]]; then
- ./bard store --auth none --namespace chaos --listen 127.0.0.1:28608 --storage memory >store.log 2>&1 &
+ ./bard store --namespace chaos --listen 127.0.0.1:28608 --storage memory >store.log 2>&1 &
  pid=$!
  wait_for curl --noproxy '*' -sS "http://127.0.0.1:28608/"
  kill -0 "$pid"
@@ -63,7 +63,7 @@ else
  for pid in "${pids[@]}"; do wait "$pid" 2>/dev/null || true; done
 fi
 sql bard -N -B -e "SELECT entry_key,revision,SHA2(payload,256),TIMESTAMPDIFF(MICROSECOND,'1970-01-01',expires_at)
- FROM bard_directory WHERE cluster_id='bench' AND payload IS NOT NULL ORDER BY entry_key" >expected.tsv
+ FROM bard_entries WHERE payload IS NOT NULL ORDER BY entry_key" >expected.tsv
 python3 - "${NODES:-128}" <<'PY'
 import glob,hashlib,json,os,sqlite3,sys
 with open("expected.tsv") as f:

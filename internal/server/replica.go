@@ -33,7 +33,7 @@ func (s *Registry) openReplica() (bool, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return false, err
 	}
-	scope, _ := json.Marshal([]any{cfg.Address, cfg.Socket, cfg.Database, cfg.Cluster, cfg.Generation, c.policy, s.cfg.Listen})
+	scope, _ := json.Marshal([]any{cfg.Address, cfg.Socket, cfg.Database, c.policy, s.cfg.Listen})
 	path, err := filepath.Abs(filepath.Join(dir, api.Digest(scope)+".sqlite"))
 	if err != nil {
 		return false, err
@@ -265,7 +265,7 @@ func (s *Registry) mergeDirectory(full bool, delta []rowChange) error {
 			if err := json.Unmarshal(r.data, &a); err != nil {
 				return err
 			}
-			if a.Open != s.cfg.Auth.None() {
+			if !a.Open {
 				return errors.New("archive auth mode mismatch")
 			}
 		}

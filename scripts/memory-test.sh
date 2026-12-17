@@ -57,7 +57,8 @@ run_trial() {
   printf '%s\n' "$sample" | python3 "$root/scripts/memory-trial.py" generate "$effect"
   mkdir -p "$HOME/work"
   cd "$trial"
-  sh "$root/scripts/demo.sh" 2>cert.log
+  sh "$root/scripts/demo.sh"
+  source "$root/scripts/demo-readers.sh"
   cd .demo
   printf '%s\n' "$sample" | python3 "$root/scripts/memory-trial.py" configure "$mode" "$effect"
   start server server.cfg

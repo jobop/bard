@@ -51,7 +51,7 @@ func quick(mode string, args []string) (api.Config, error) {
 	var c api.Config
 	var store string
 	f := flag.NewFlagSet(mode, flag.ContinueOnError)
-	f.StringVar(&c.Auth.Mode, "auth", "none", "none for trusted networks")
+	c.Auth.Mode = "none"
 	f.StringVar(&c.Namespace, "namespace", api.DefaultNamespace, "collaboration namespace")
 	if mode == "server" || mode == "daemon" {
 		f.StringVar(&store, "store", "", "Session Store host:port (daemon also accepts HTTP(S) origins, server may use s3)")
@@ -88,9 +88,7 @@ func quick(mode string, args []string) (api.Config, error) {
 	if f.NArg() != 0 {
 		return c, fmt.Errorf("unexpected startup arguments")
 	}
-	if !c.Auth.None() {
-		return c, fmt.Errorf("use a config file to enable authentication")
-	}
+
 	if mode == "server" && store != "" {
 		c.Archives = map[string]string{c.Namespace: store}
 	}

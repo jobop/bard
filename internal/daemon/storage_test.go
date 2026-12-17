@@ -34,7 +34,7 @@ func TestStorageConfig(t *testing.T) {
 	httpStore := api.Storage{Type: "http", Endpoint: "localhost:8081"}
 	bucket := api.Storage{Type: "s3", Endpoint: "s3.us-east-1.amazonaws.com", Bucket: "bard-test", Region: "us-east-1"}
 	for _, bad := range []api.Config{
-		{Storage: api.Storage{Type: "http", Endpoint: "https://untrusted:123"}},
+		{Storage: api.Storage{Type: "http", Endpoint: "https://untrusted:123/path"}},
 		{Storage: api.Storage{Type: "http", Endpoint: "localhost:123", Bucket: "test"}},
 		{Storage: api.Storage{Type: "memory"}},
 		{Storage: api.Storage{Type: "s3", Endpoint: "example.com:9000", Bucket: "test", Insecure: true}},
@@ -58,7 +58,7 @@ func TestStorageConfig(t *testing.T) {
 		t.Fatal("different buckets share a binding", err)
 	}
 	t.Setenv("AWS_ACCESS_KEY_ID", "")
-	if _, err := New(api.Config{Storage: bucket}, nil); err == nil {
+	if _, err := New(api.Config{Storage: bucket}); err == nil {
 		t.Fatal("missing credentials")
 	}
 }

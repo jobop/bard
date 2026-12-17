@@ -39,8 +39,8 @@ poll '(.sessions|keys)==["alice/fix"] and .sessions["alice/fix"].readable' --ses
 ../bard upstream bob/check | jq -e '(.edges|length)==0'
 node "$root/plugins/fixture.js"
 poll '(.calls|length)==1 and ([.calls[].prior[]?]==["alice/fix"])'
-../bard upstream bob/check | jq -e '.sessions["alice/fix"].readable and (.sessions["alice/review"].readable==false) and (.sessions["alice/review"].description==null) and (.edges|length)==2'
-if ../bard fetch alice/review; then exit 1; fi
+../bard upstream bob/check | jq -e '.sessions["alice/fix"].readable and .sessions["alice/review"].readable and (.edges|length)==2'
+../bard fetch alice/review | jq -e .path
 file=$(../bard fetch alice/fix | jq -er .path)
 cmp "$file" dsh.jsonl
 # Use the same sessions under a new invocation, this time without a prior result.
@@ -53,7 +53,7 @@ BARD_INVOCATION="$call" ../bard topology | jq -e '(.sessions|keys)==["alice/revi
 if BARD_INVOCATION="$call" ../bard fetch alice/fix 2>err; then exit 1; fi
 grep -q 'outside current upstream' err
 grep -q 'type' "$file"
-echo "OTLP discovery, scoped upstream, ACL and direct fetch passed"
+echo "OTLP discovery, scoped upstream, and direct fetch passed"
 
 # No CLI baggage here. The invocation must retain its own decision in the directory.
 branches=$(node "$root/plugins/baggage-fixture.js")
@@ -98,17 +98,16 @@ restart_source(){
   pids="$pids $source_pid"
 }
 before=$(../bard topology | jq -Sc .calls)
-jq '.sessions.new={harness:"pi",nativeId:"added",native:true,path:"pi.jsonl",readers:["bob"]} |
+jq '.sessions.new={harness:"pi",nativeId:"added",native:true,path:"pi.jsonl"} |
     .sessions.fix.description="after expansion"' a.cfg >expanded.cfg
 restart_source expanded.cfg
 poll '.sessions["alice/fix"].description=="after expansion"'
 [ "$(../bard topology | jq -Sc .calls)" = "$before" ]
 BARD_INVOCATION="$c" ../bard upstream | jq -e '.sessions["alice/fix"].readable'
 BARD_INVOCATION="$b" ../bard upstream | jq -e '.upstream_status=="disabled"'
-jq '.sessions.fix.readers=[] | del(.sessions.new)' expanded.cfg >revoked.cfg
-restart_source revoked.cfg
-poll '.sessions["alice/fix"].readable==false'
+jq 'del(.sessions.new) | .sessions.fix.description="after removal"' expanded.cfg >reduced.cfg
+restart_source reduced.cfg
+poll '.sessions["alice/fix"].description=="after removal"'
 [ "$(../bard topology | jq -Sc .calls)" = "$before" ]
-if BARD_INVOCATION="$c" ../bard fetch alice/fix 2>err; then exit 1; fi
-grep -q 'access denied' err
-echo "Source expansion preserved invocations and revocation denied cached reads"
+BARD_INVOCATION="$c" ../bard fetch alice/fix | jq -e .path
+echo "Source expansion and removal preserved invocations"

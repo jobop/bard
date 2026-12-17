@@ -2,7 +2,6 @@ package identity
 
 import (
 	"context"
-	"crypto/tls"
 	"fmt"
 	"net"
 	"net/http"
@@ -11,12 +10,8 @@ import (
 	"github.com/jobop/bard/internal/api"
 )
 
-// None deliberately treats both labels as untrusted routing information.
-// A TLS listener never accepts these headers as a fallback identity.
-func PeerFor(auth api.Auth, r *http.Request) (string, string) {
-	if !auth.None() {
-		return Peer(r)
-	}
+// Peer returns routing labels. Only deploy on a trusted network.
+func Peer(r *http.Request) (string, string) {
 	if len(r.Header.Values("Bard-Namespace")) != 1 || len(r.Header.Values("Bard-Node")) != 1 {
 		return "", ""
 	}
@@ -46,17 +41,10 @@ func Validate(c api.Config) error {
 			}
 		}
 	}
-	switch c.Auth.Mode {
-	case "", "mtls":
-		return nil
-	case "none":
-		if c.Cert != "" || c.Key != "" || c.CA != "" || len(c.Nodes) > 0 {
-			return fmt.Errorf("auth.mode none cannot enforce TLS credentials or a node allowlist")
-		}
-		return nil
-	default:
+	if !c.Auth.None() {
 		return fmt.Errorf("unsupported auth.mode %q", c.Auth.Mode)
 	}
+	return nil
 }
 
 type labels struct {
@@ -71,10 +59,7 @@ func (l labels) RoundTrip(r *http.Request) (*http.Response, error) {
 	return l.Transport.RoundTrip(req)
 }
 
-func ClientFor(c api.Config, t *tls.Config, id string) *http.Client {
-	if !c.Auth.None() {
-		return Client(t, id)
-	}
+func ClientFor(c api.Config) *http.Client {
 	return client(labels{&http.Transport{IdleConnTimeout: 30 * time.Second}, c.Node, c.Namespace})
 }
 
@@ -83,4 +68,9 @@ func LocalClient(c api.Config, socket string) *http.Client {
 	return client(labels{&http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", socket)
 	}}, c.Node, c.Namespace})
+}
+
+func client(rt http.RoundTripper) *http.Client {
+	return &http.Client{Transport: rt, Timeout: 7 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }

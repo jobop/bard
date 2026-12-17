@@ -22,7 +22,7 @@ func ValidateServers(c api.Config) error {
 		return fmt.Errorf("choose server or servers")
 	}
 	for _, a := range addresses(c) {
-		if c.Auth.None() && strings.Contains(a, "://") {
+		if strings.Contains(a, "://") {
 			u, err := url.Parse(c.Auth.RegistryURL(a))
 			if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" ||
 				strings.ContainsAny(u.Host, "%") || strings.HasSuffix(u.Host, ":") || u.Scheme+"://"+u.Host != c.Auth.RegistryURL(a) {
@@ -134,7 +134,7 @@ func (d *Daemon) registry(path string, in, out any) error {
 
 // NewLocal keeps both registry and session traffic on the same machine.
 func NewLocal(c api.Config, socket string) (*Daemon, error) {
-	d, err := New(c, nil)
+	d, err := New(c)
 	if err != nil {
 		return nil, err
 	}

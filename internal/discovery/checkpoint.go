@@ -34,7 +34,8 @@ type pendingShell struct {
 
 func (b *Buffer) Recover(path string) error {
 	c := b.cfg
-	scope, err := json.Marshal([]any{2, c.Node, c.Namespace, c.Auth, c.Server, c.Servers, c.CA, c.Cert})
+	// Preserve the v2 scope digest for existing anonymous discovery checkpoints.
+	scope, err := json.Marshal([]any{2, c.Node, c.Namespace, c.Auth, c.Server, c.Servers, "", ""})
 	if err != nil {
 		return err
 	}

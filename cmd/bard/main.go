@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -61,7 +60,9 @@ func decodeConfig(mode string, raw []byte, c *api.Config) error {
 	if auth != nil {
 		c.Auth = *auth
 	}
-	c.DefaultAuth()
+	if auth == nil {
+		c.Auth.Mode = "none"
+	}
 	if dec.Decode(new(any)) != io.EOF {
 		return errors.New("invalid trailing config data")
 	}
@@ -137,19 +138,11 @@ func serveConfig(parent context.Context, mode string, c api.Config, socket, setu
 	if c.Storage.Auth != nil && (mode != "daemon" || c.Storage.Type != "http") {
 		return errors.New("storage.auth belongs on a daemon HTTP Store client")
 	}
-	var t *tls.Config
 	var e error
 	if mode != "store" {
-		t, e = identity.Load(c)
-		if e == nil && t != nil && mode == "daemon" {
-			e = identity.CheckNamespace(t, c.Node, c.Namespace)
+		if err := identity.Validate(c); err != nil {
+			return err
 		}
-	}
-	if e != nil {
-		return e
-	}
-	if mode == "daemon" && !c.Auth.None() && c.StoreAuth().None() {
-		log.Print("WARNING: storage.auth.mode=none uses an unauthenticated cleartext Store")
 	}
 	network, addr := "tcp", c.Listen
 	if mode == "daemon" {
@@ -199,12 +192,7 @@ func serveConfig(parent context.Context, mode string, c api.Config, socket, setu
 		if !api.Name.MatchString(c.Node) {
 			return errors.New("invalid web publisher")
 		}
-		if t != nil {
-			if err := identity.CheckNamespace(t, c.Node, c.Namespace); err != nil {
-				return err
-			}
-		}
-		client := identity.ClientFor(c, t, "registry")
+		client := identity.ClientFor(c)
 		defer client.CloseIdleConnections()
 		handler = server.RemoteWeb(c, client)
 	} else if mode == "store" {
@@ -223,7 +211,7 @@ func serveConfig(parent context.Context, mode string, c api.Config, socket, setu
 		if err := daemon.ValidateServers(c); err != nil {
 			return err
 		}
-		if (c.Node != "" || !c.Auth.None()) && !api.Name.MatchString(c.Node) || c.SyncSeconds < 0 || c.SyncSeconds > 3600 {
+		if c.Node != "" && !api.Name.MatchString(c.Node) || c.SyncSeconds < 0 || c.SyncSeconds > 3600 {
 			return fmt.Errorf("invalid daemon configuration")
 		}
 		if err := provider.ValidateSources(c); err != nil {
@@ -247,12 +235,10 @@ func serveConfig(parent context.Context, mode string, c api.Config, socket, setu
 			return e
 		}
 		defer local.Close()
-		if c.Auth.None() {
-			if c.Node == "" {
-				c.Node, e = nodeID(socket + ".node")
-				if e != nil {
-					return e
-				}
+		if c.Node == "" {
+			c.Node, e = nodeID(socket + ".node")
+			if e != nil {
+				return e
 			}
 		}
 		if !standalone && c.Publishes() && (len(c.Sessions) > 0 || len(c.AutoPublish) > 0) && c.Storage.Type == "" {
@@ -282,7 +268,7 @@ func serveConfig(parent context.Context, mode string, c api.Config, socket, setu
 			if c.Storage.Type == "embedded" {
 				return errors.New("embedded storage is for standalone use only")
 			}
-			d, e = daemon.New(c, t)
+			d, e = daemon.New(c)
 		}
 		if e != nil {
 			return e
@@ -337,9 +323,6 @@ func serveConfig(parent context.Context, mode string, c api.Config, socket, setu
 	}
 	if srv == nil {
 		srv = api.HTTP(handler)
-		if t != nil && (mode == "server" || mode == "web") {
-			srv.TLSConfig = t.Clone()
-		}
 	}
 	if mode == "daemon" {
 		srv.WriteTimeout = 110 * time.Second
@@ -348,12 +331,8 @@ func serveConfig(parent context.Context, mode string, c api.Config, socket, setu
 	ctx, stop := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() { <-ctx.Done(); srv.Close() }()
-	if c.Auth.None() || mode == "daemon" {
-		log.Printf("%s listening on %s", mode, listener.Addr())
-		e = srv.Serve(listener)
-	} else {
-		e = srv.ServeTLS(listener, "", "")
-	}
+	log.Printf("%s listening on %s", mode, listener.Addr())
+	e = srv.Serve(listener)
 	if e == http.ErrServerClosed {
 		return nil
 	}

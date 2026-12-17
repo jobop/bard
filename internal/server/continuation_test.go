@@ -202,7 +202,7 @@ func TestCrossTraceHandoffCycle(t *testing.T) {
 // A receipt carried into a new trace must resolve inside the current namespace.
 // The controller and worker names are deliberately reused across namespaces.
 func TestNamespaceIsolationOfSpanLinks(t *testing.T) {
-	s := testDirectory(t, "none")
+	s := testDirectory(t)
 	rows := continuationRows()
 	now := time.Now()
 	put := func(space string, events []api.Observation) {

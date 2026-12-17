@@ -68,7 +68,7 @@ func (c *cluster) commitBatch(ctx context.Context, batch []rowChange) (map[strin
 	}
 	defer tx.Rollback()
 	var rev int64
-	err = tx.QueryRowContext(ctx, `SELECT revision FROM bard_clusters WHERE cluster_id=? AND policy_generation=? AND policy_hash=? FOR UPDATE`, c.name, c.generation, c.policy).Scan(&rev)
+	err = tx.QueryRowContext(ctx, `SELECT revision FROM bard_registry WHERE id=1 AND policy_hash=? FOR UPDATE`, c.policy).Scan(&rev)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, mismatch
 	}
@@ -97,12 +97,12 @@ func (c *cluster) commitBatch(ctx context.Context, batch []rowChange) (map[strin
 		return winners, tx.Commit()
 	}
 	batch = registrations
-	keys := []any{c.name}
+	keys := []any{}
 	for _, row := range batch {
 		keys = append(keys, row.key)
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT entry_key,revision,payload,`+deadlineSQL+` FROM bard_directory
-      WHERE cluster_id=? AND entry_key IN (?`+strings.Repeat(",?", len(batch)-1)+")", keys...)
+	rows, err := tx.QueryContext(ctx, `SELECT entry_key,revision,payload,`+deadlineSQL+` FROM bard_entries
+      WHERE entry_key IN (?`+strings.Repeat(",?", len(batch)-1)+")", keys...)
 	if err != nil {
 		return nil, err
 	}
@@ -134,15 +134,15 @@ func (c *cluster) commitBatch(ctx context.Context, batch []rowChange) (map[strin
 		}
 		row.rev = rev
 		winners[row.key] = row
-		values = append(values, "(?,?,?,?,?)")
-		params = append(params, c.name, row.key, rev, row.data, time.UnixMicro(row.until).UTC())
+		values = append(values, "(?,?,?,?)")
+		params = append(params, row.key, rev, row.data, time.UnixMicro(row.until).UTC())
 	}
 	if len(values) > 0 {
-		if _, err = tx.ExecContext(ctx, `INSERT INTO bard_directory(cluster_id,entry_key,revision,payload,expires_at) VALUES `+strings.Join(values, ",")+`
+		if _, err = tx.ExecContext(ctx, `INSERT INTO bard_entries(entry_key,revision,payload,expires_at) VALUES `+strings.Join(values, ",")+`
             ON DUPLICATE KEY UPDATE revision=VALUES(revision),payload=VALUES(payload),expires_at=VALUES(expires_at),lease_revision=0`, params...); err != nil {
 			return nil, err
 		}
-		if _, err = tx.ExecContext(ctx, "UPDATE bard_clusters SET revision=? WHERE cluster_id=?", rev, c.name); err != nil {
+		if _, err = tx.ExecContext(ctx, "UPDATE bard_registry SET revision=? WHERE id=1", rev); err != nil {
 			return nil, err
 		}
 	}
@@ -173,7 +173,7 @@ func (s *Registry) ackBatch(batch []rowChange, winners map[string]rowChange) err
 // Only keys, base revisions and absolute deadlines travel on the heartbeat path.
 func (c *cluster) commitBeats(ctx context.Context, tx *sql.Tx, beats []rowChange, winners map[string]rowChange) error {
 	var seq int64
-	if err := tx.QueryRowContext(ctx, "SELECT lease_revision FROM bard_clusters WHERE cluster_id=?", c.name).Scan(&seq); err != nil {
+	if err := tx.QueryRowContext(ctx, "SELECT lease_revision FROM bard_registry WHERE id=1").Scan(&seq); err != nil {
 		return err
 	}
 	var values []string
@@ -182,11 +182,11 @@ func (c *cluster) commitBeats(ctx context.Context, tx *sql.Tx, beats []rowChange
 		values = append(values, "SELECT CAST(? AS BINARY) k, CAST(? AS SIGNED) rev, CAST(? AS DATETIME(6)) deadline")
 		params = append(params, r.key, r.rev, time.UnixMicro(r.until).UTC())
 	}
-	params = append(params, seq+1, c.name)
-	result, err := tx.ExecContext(ctx, `UPDATE bard_directory d JOIN (`+strings.Join(values, " UNION ALL ")+`) b
+	params = append(params, seq+1)
+	result, err := tx.ExecContext(ctx, `UPDATE bard_entries d JOIN (`+strings.Join(values, " UNION ALL ")+`) b
       ON d.entry_key=b.k AND d.revision=b.rev
       SET d.expires_at=GREATEST(d.expires_at,b.deadline),d.lease_revision=?
-      WHERE d.cluster_id=? AND d.payload IS NOT NULL`, params...)
+      WHERE d.payload IS NOT NULL`, params...)
 	if err != nil {
 		return err
 	}
@@ -195,7 +195,7 @@ func (c *cluster) commitBeats(ctx context.Context, tx *sql.Tx, beats []rowChange
 		return err
 	}
 	if n > 0 {
-		if _, err = tx.ExecContext(ctx, "UPDATE bard_clusters SET lease_revision=? WHERE cluster_id=?", seq+1, c.name); err != nil {
+		if _, err = tx.ExecContext(ctx, "UPDATE bard_registry SET lease_revision=? WHERE id=1", seq+1); err != nil {
 			return err
 		}
 	}
@@ -210,7 +210,7 @@ func (c *cluster) commitBeats(ctx context.Context, tx *sql.Tx, beats []rowChange
 	for _, r := range beats {
 		var current rowChange
 		current.key = r.key
-		err = tx.QueryRowContext(ctx, "SELECT revision,payload,"+deadlineSQL+" FROM bard_directory WHERE cluster_id=? AND entry_key=?", c.name, r.key).Scan(&current.rev, &current.data, &current.until)
+		err = tx.QueryRowContext(ctx, "SELECT revision,payload,"+deadlineSQL+" FROM bard_entries WHERE entry_key=?", r.key).Scan(&current.rev, &current.data, &current.until)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}

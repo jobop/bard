@@ -65,7 +65,7 @@ func (s *Registry) loadStreams() error {
 			return err
 		}
 		parts := strings.Split(id, "/")
-		if open != s.cfg.Auth.None() || len(parts) < 2 || len(parts) > 3 || len(parts) == 3 && !api.Version.MatchString(parts[2]) && !isEventKey(id) {
+		if !open || len(parts) < 2 || len(parts) > 3 || len(parts) == 3 && !api.Version.MatchString(parts[2]) && !isEventKey(id) {
 			return errors.New("invalid stream identity or catalog trust mode")
 		}
 		if !s.accepts(parts[1], parts[0]) {
@@ -111,6 +111,6 @@ func (s *Registry) saveStream(id string, l lease) error {
 	if err != nil || len(data) > api.MaxRegistration {
 		return errors.New("invalid stream payload")
 	}
-	_, err = s.streams.Exec(`INSERT OR REPLACE INTO streams(id,open,until_us,payload) VALUES(?,?,?,?)`, id, s.cfg.Auth.None(), l.until.UnixMicro(), data)
+	_, err = s.streams.Exec(`INSERT OR REPLACE INTO streams(id,open,until_us,payload) VALUES(?,?,?,?)`, id, true, l.until.UnixMicro(), data)
 	return err
 }

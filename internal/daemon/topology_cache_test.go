@@ -11,7 +11,7 @@ import (
 func TestRecoverTopologyIdentityAndAge(t *testing.T) {
 	path := t.TempDir() + "/d.sock.topology"
 	build := func(namespace string) *Daemon {
-		d, err := New(api.Config{Auth: api.Auth{Mode: "none"}, Node: "n", Server: "localhost:90", Namespace: namespace}, nil)
+		d, err := New(api.Config{Auth: api.Auth{Mode: "none"}, Node: "n", Server: "localhost:90", Namespace: namespace})
 		if err != nil {
 			t.Fatal(err)
 		}

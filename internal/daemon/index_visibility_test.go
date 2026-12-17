@@ -15,7 +15,7 @@ func TestIndexVisibilityAndTransactions(t *testing.T) {
 			{Name: "filter", Options: json.RawMessage(`{"mode":"exclude","match":{"hidden":"yes"}}`)},
 			{Name: "set", Options: json.RawMessage(`{"values":{"local":"yes"}}`)},
 		}}
-	d, err := New(cfg, nil)
+	d, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestIndexRejectsIncompleteCommitAndNamespaceChange(t *testing.T) {
 	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Namespace: "demo"}
 	path := t.TempDir() + "/view"
 	open := func() *Daemon {
-		d, err := New(cfg, nil)
+		d, err := New(cfg)
 		if err != nil {
 			t.Fatal(err)
 		}

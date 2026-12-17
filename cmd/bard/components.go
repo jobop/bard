@@ -42,7 +42,7 @@ func components(raw []byte) (map[string]api.Config, error) {
 		}
 		for key := range fields {
 			switch key {
-			case "listen", "namespace", "auth", "ca", "cert", "key":
+			case "listen", "namespace", "auth":
 			default:
 				if !slices.Contains(options[name], key) {
 					return nil, fmt.Errorf("unsupported %s field %q", name, key)

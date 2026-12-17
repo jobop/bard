@@ -1,4 +1,4 @@
-"""Run the HTTP Store authentication matrix with isolated processes and certificates."""
+"""Run the HTTP Store authentication matrix with isolated processes."""
 import base64
 from contextlib import ExitStack
 import http.client
@@ -7,7 +7,6 @@ import os
 from pathlib import Path
 import secrets
 import socket
-import ssl
 import subprocess
 import sys
 import tempfile
@@ -47,7 +46,6 @@ def exercise(directory, mode):
     registry = address()
     while endpoint == registry:
         registry = address()
-    tls_registry = mode in ("basic", "apiKey")
     header = "X-Company-Key" if mode == "apiKey" else "Authorization"
     names = ("alice", "bob")
     variables = {p: "BARD_TEST_" + p.upper() for p in names}
@@ -60,30 +58,17 @@ def exercise(directory, mode):
             return dict(username="service-" + p, passwordEnv=key)
         return {"valueEnv" if mode == "apiKey" else "tokenEnv": key}
 
-    def mtls(name):
-        return dict(cert=name + ".pem", key=name + ".key", ca="ca.pem")
-
     def cli(who, *args):
         return subprocess.run([BINARY, "--socket", work / who, *args], cwd=work, env=env,
                               capture_output=True, text=True, timeout=15)
 
     server = dict(listen=registry, archives={"demo": endpoint}, catalog="catalog.json")
-    if tls_registry:
-        server.update(mtls("registry"), nodes={p: "demo" for p in names})
-    else:
-        server.update(auth=dict(mode="none"))
     auth = dict(mode=mode)
     store = dict(namespace="demo", listen=endpoint, auth=auth,
                  storage=dict(type="file", path="data"))
-    if mode == "mtls":
-        store.update(mtls("archive.demo"))
+    if CUSTOM_STORE:
+        del store["storage"]
     if mode in HEADERS:
-        # Ordinary HTTPS uses the endpoint hostname, independent of registry mTLS.
-        (work / "ip.ext").write_text("subjectAltName=IP:127.0.0.1\n")
-        subprocess.run(["openssl", "x509", "-req", "-in", "archive.demo.csr", "-CA", "ca.pem",
-                        "-CAkey", "ca.key", "-CAcreateserial", "-days", "2", "-extfile", "ip.ext",
-                        "-out", "ip.pem"], check=True, cwd=work, capture_output=True)
-        store.update(cert="ip.pem", key="archive.demo.key")
         auth.update(clients=[dict(publisher=p, **credential(p)) for p in names])
         if mode == "apiKey":
             auth.update(header=header)
@@ -116,20 +101,14 @@ def exercise(directory, mode):
         for name in names:
             store_auth = dict(mode=mode)
             local = {}
-            if mode == "mtls":
-                store_auth.update(mtls(name + ".demo"))
             if mode in HEADERS:
-                store_auth.update(credential(name), ca="ca.pem")
+                store_auth.update(credential(name))
                 if mode == "apiKey":
                     store_auth.update(header=header)
                 local = {variables[name]: values[variables[name]]}
-            url = ("http://" if mode == "none" else "https://") + endpoint
+            url = "http://" + endpoint
             cfg = dict(namespace="demo", publisher=name, server=registry, syncSeconds=1,
                        storage=dict(type="http", endpoint=url, auth=store_auth))
-            if tls_registry:
-                cfg.update(mtls(name + ".demo"))
-            else:
-                cfg.update(auth=dict(mode="none"))
             if name == "alice":
                 cfg.update(sdkReaders=readers, sessions=dict(
                     fix=dict(harness="dsh", native=True, path="dsh.jsonl", readers=readers),
@@ -146,21 +125,15 @@ def exercise(directory, mode):
 
         # Direct SDKs use the same identity and ACLs, without a local socket.
         def direct(who):
-            def files(name):
-                return {k: str(work / v) for k, v in mtls(name + ".demo").items()}
-            options = dict(server=("https://" if tls_registry else "http://") + registry,
-                           store=url, namespace="demo", publisher=who, readers=readers if who == "alice" else [])
-            if tls_registry:
-                options.update(tls=files(who))
-            if mode == "mtls":
-                options.update(store_tls=files(who))
+            options = dict(server="http://" + registry, store=url, namespace="demo",
+                           publisher=who, readers=readers if who == "alice" else [])
             if mode in HEADERS:
                 raw = values[variables[who]]
                 if mode == "basic":
                     raw = "Basic " + base64.b64encode(("service-" + who + ":" + raw).encode()).decode()
                 elif mode == "bearer":
                     raw = "Bearer " + raw
-                options.update(store_tls=dict(ca=str(work / "ca.pem")), store_auth=(header, raw))
+                options.update(store_auth=(header, raw))
             client = Bard("x-orders", **options)
             stack.callback(client.close)
             return client
@@ -198,10 +171,9 @@ def exercise(directory, mode):
         if mode != "none":
             assert not fetch("private")
         if mode in HEADERS:
-            context = ssl.create_default_context(cafile=str(work / "ca.pem"))
 
             def request(method, alias, *credentials):
-                conn = http.client.HTTPSConnection(endpoint, context=context, timeout=5)
+                conn = http.client.HTTPConnection(endpoint, timeout=5)
                 try:
                     conn.putrequest(method, "/v2/sessions/alice/" + alias)
                     conn.putheader("Bard-Node", "alice")
@@ -240,9 +212,9 @@ def exercise(directory, mode):
             wait(rotated)
             rejected = cli("bob", "fetch", "alice/fix")
             assert rejected.returncode and "401" in rejected.stderr, rejected
-        print(f"Store {mode}, registry {'mtls' if tls_registry else 'none'} passed", flush=True)
+        print(f"Store {mode}, registry HTTP passed", flush=True)
 
 
 with tempfile.TemporaryDirectory(prefix="bard-auth-") as tmp:
-    for method in ("none", "mtls", *HEADERS):
+    for method in ("none", *HEADERS):
         exercise(Path(tmp), method)

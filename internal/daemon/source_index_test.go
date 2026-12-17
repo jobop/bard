@@ -2,7 +2,6 @@ package daemon
 
 import (
 	"bytes"
-	"crypto/tls"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -26,7 +25,7 @@ func TestSourceIndexReadAndRotation(t *testing.T) {
 		}
 	}
 	start := func() *Daemon {
-		d, err := New(cfg, &tls.Config{})
+		d, err := New(cfg)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -124,7 +123,7 @@ func TestIncrementalRegistrationRecovery(t *testing.T) {
 	}))
 	defer srv.Close()
 	cfg := api.Config{Node: "a", Namespace: "t", Auth: api.Auth{Mode: "none"}, Server: strings.TrimPrefix(srv.URL, "http://")}
-	d, err := New(cfg, nil)
+	d, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

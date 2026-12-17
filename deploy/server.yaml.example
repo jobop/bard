@@ -3,20 +3,16 @@
 # Loopback only. No authentication or certificates are needed by default.
 registry:
   listen: 127.0.0.1:8080
-  catalog: ./catalog.json
+  # catalog: ./catalog.json  # Optional local persistence without MySQL.
   # Daemons and direct SDKs publish their own Store addresses.
-  # For a shared registry, remove catalog and uncomment mysql.
+  # For MySQL, use this block on each server.
   # Initialize the database with deploy/mysql.sql first.
   # mysql:
-  #   cluster: production
-  #   generation: 1
   #   address: mysql.internal:3306
   #   database: bard
   #   user: bard
   #   passwordEnv: BARD_MYSQL_PASSWORD
-  #   stateDir: ./registry-state
   #   tls: true
-  #   ca: /etc/bard/mysql-ca.pem
 
 web:
   listen: 127.0.0.1:8082
@@ -39,14 +35,12 @@ store:
   #   address: redis.internal:6379
   #   passwordEnv: BARD_STORE_REDIS_PASSWORD
   #   tls: false  # Native Redis 5 on a trusted network. Use true for TLS.
-  #   stateDir: ./store-state
   #   maxPending: 1000
   # For independent object keys instead, initialize deploy/store-mysql.sql.
   # mysql:
   #   address: index.internal:3306
   #   database: bard_index
   #   user: bard_store
-  #   stateDir: ./store-state  # private persistent volume per replica
   #   maxPending: 1000
   #   passwordEnv: BARD_STORE_MYSQL_PASSWORD
   #   tls: true

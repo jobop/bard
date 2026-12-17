@@ -14,12 +14,9 @@ import (
 	"github.com/jobop/bard/internal/api"
 )
 
-func testDirectory(t *testing.T, auth string) *Registry {
+func testDirectory(t *testing.T) *Registry {
 	t.Helper()
-	cfg := api.Config{Auth: api.Auth{Mode: auth}}
-	if !cfg.Auth.None() {
-		cfg.Nodes = map[string]string{"a": "test", "b": "test", "c": "test"}
-	}
+	cfg := api.Config{}
 	s, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +40,7 @@ func readTopology(t *testing.T, s *Registry, n, since string) api.Graph {
 }
 
 func TestCachedViewsRespectACLAndRevocation(t *testing.T) {
-	s := testDirectory(t, "mtls")
+	s := testDirectory(t)
 	publish := func(readers []string) {
 		m := api.Meta{Harness: "pi", Provider: "pi", Readers: readers, Description: "private", Metadata: api.Metadata{"project": "hidden"}}
 		s.nodes["test/a"] = lease{until: time.Now().Add(time.Hour), Registration: api.Registration{Sessions: map[string]api.Meta{"a/job": m}}}
@@ -63,15 +60,33 @@ func TestCachedViewsRespectACLAndRevocation(t *testing.T) {
 	}
 	denied("c")
 	denied("c")
-	publish(nil)
+	publish([]string{"a"})
 	denied("b")
 	if len(s.responses.views) != 2 {
 		t.Fatal("expected a bounded entry per viewer")
 	}
 }
 
+func TestCachedViewsRefreshMetadata(t *testing.T) {
+	s := testDirectory(t)
+	publish := func(description string) {
+		m := api.Meta{Harness: "pi", Provider: "pi", Description: description}
+		s.nodes["test/a"] = lease{until: time.Now().Add(time.Hour), Registration: api.Registration{Sessions: map[string]api.Meta{"a/job": m}}}
+		s.revisions["test"]++
+	}
+	publish("first")
+	b := readTopology(t, s, "b", "")
+	if !b.Sessions["a/job"].Readable || !readTopology(t, s, "b", b.Version).Unchanged {
+		t.Fatal(b)
+	}
+	publish("second")
+	if g := readTopology(t, s, "c", b.Version); g.Unchanged || g.Sessions["a/job"].Description != "second" {
+		t.Fatal(g)
+	}
+}
+
 func TestCachedParentHintsArePrivateEvenWithoutAuth(t *testing.T) {
-	s := testDirectory(t, "none")
+	s := testDirectory(t)
 	a := s.nodes["test/a"]
 	a.Observations = []api.Observation{
 		{Kind: "open", Trace: "t", Span: "root", Session: "a/root", Harness: "pi", RecordedAt: time.Now().Unix()},
@@ -89,7 +104,7 @@ func TestCachedParentHintsArePrivateEvenWithoutAuth(t *testing.T) {
 }
 
 func TestCacheExpiryAndDelayedBuilder(t *testing.T) {
-	s := testDirectory(t, "none")
+	s := testDirectory(t)
 	localRequest(t, s, "a", "/register", firstReport, 200)
 	old := s.liveRows("test")
 	flight := viewBuild{base: s.directoryVersion("test"), viewKey: viewKey{namespace: "test"}}
@@ -111,7 +126,7 @@ func TestCacheExpiryAndDelayedBuilder(t *testing.T) {
 }
 
 func TestCacheArchiveDeadlines(t *testing.T) {
-	s := testDirectory(t, "none")
+	s := testDirectory(t)
 	s.cfg.Archives = map[string]string{"test": "archive:1234"}
 	m := api.Meta{Harness: "pi", Provider: "pi", ExpiresAt: 100}
 	live := []liveInput{{owner: "a", reg: api.Registration{Sessions: map[string]api.Meta{"a/job": m}}}}
@@ -171,7 +186,7 @@ func TestTopologyCacheEviction(t *testing.T) {
 }
 
 func TestParallelTopologyRefresh(t *testing.T) {
-	s := testDirectory(t, "none")
+	s := testDirectory(t)
 	var wg sync.WaitGroup
 	start := make(chan struct{})
 	for i := range 32 {
@@ -233,7 +248,7 @@ func TestCacheFilterNamespaceAndWebProjection(t *testing.T) {
 }
 
 func TestCacheCoalescesColdReaders(t *testing.T) {
-	s := testDirectory(t, "none")
+	s := testDirectory(t)
 	key := viewBuild{viewKey: viewKey{namespace: "test"}, base: s.directoryVersion("test")}
 	done, leader := s.responses.begin(key)
 	if !leader {

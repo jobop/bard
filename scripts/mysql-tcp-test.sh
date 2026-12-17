@@ -101,25 +101,26 @@ fi
 cat > "$tmp/server.yaml" <<YAML
 registry:
   listen: 127.0.0.1:0
-  auth: {mode: none}
   mysql:
-    cluster: yamltest
-    generation: 1
     address: 127.0.0.1:$port
     database: bard
     user: bard
     passwordEnv: BARD_TEST_DB_PASSWORD
-    stateDir: "$tmp/replica"
     tls: false
 YAML
-BARD_TEST_DB_PASSWORD="$BARD_TEST_DB_PASSWORD" "$tmp/bard" server "$tmp/server.yaml" >"$tmp/registry.log" 2>&1 &
+(cd "$tmp" && BARD_TEST_DB_PASSWORD="$BARD_TEST_DB_PASSWORD" exec ./bard server server.yaml) >"$tmp/registry.log" 2>&1 &
 registry=$!
 for _ in {1..100}; do
   kill -0 "$registry"
   addr=$(awk '/server listening on/ {print $NF}' "$tmp/registry.log")
   if [[ -n $addr ]] && curl -fsS --max-time 2 "http://$addr/syncz" | grep -q '"directory_revision"'; then
+    [[ $(sql -N bard -e "SELECT COUNT(*) FROM bard_registry WHERE id=1 AND policy_hash IS NOT NULL") == 1 ]]
     echo "YAML registry synchronized with MySQL"
     if [[ ${1:-} == --store ]]; then
+      # The combined YAML test restarts the same registry in this directory.
+      kill "$registry"
+      wait "$registry" || true
+      registry=
       BARD_TEST_DB_PASSWORD="$BARD_TEST_DB_PASSWORD" python3 -B scripts/store/mysql.py "$tmp" "$port"
     fi
     exit 0

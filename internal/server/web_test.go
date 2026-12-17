@@ -1,8 +1,6 @@
 package server
 
 import (
-	"crypto/tls"
-	"crypto/x509"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,7 +11,7 @@ import (
 )
 
 func TestNamespaceWebVisibility(t *testing.T) {
-	s, err := New(api.Config{Nodes: map[string]string{"a": "demo", "b": "demo", "z": "elsewhere"},
+	s, err := New(api.Config{Namespace: "demo",
 		TopologyFilters: []api.Plugin{{Name: "filter", Options: []byte(`{"node":"b","mode":"exclude","match":{"project":"excluded"}}`)}}})
 	if err != nil {
 		t.Fatal(err)
@@ -26,10 +24,9 @@ func TestNamespaceWebVisibility(t *testing.T) {
 	s.nodes["elsewhere/z"] = lease{until: time.Now().Add(time.Hour), Registration: api.Registration{Sessions: map[string]api.Meta{"z/other": {Harness: "pi"}}}}
 	get := func(h http.Handler, node, method, path string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, path, nil)
-		r.Header.Set("Bard-Node", "a")
-		if node != "" {
-			r.TLS = &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{{DNSNames: []string{node + ".demo.bard"}}}}}
-		}
+		q := r.URL.Query()
+		q.Set("node", node)
+		r.URL.RawQuery = q.Encode()
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		return w
@@ -38,12 +35,12 @@ func TestNamespaceWebVisibility(t *testing.T) {
 		t.Fatal("web enabled by default")
 	}
 	web := s.WithWeb()
-	if get(web, "", "GET", "/web/data").Code != 403 || get(web, "b", "POST", "/web/data").Code != 405 {
-		t.Fatal("accepted unauthenticated or write request")
+	if get(web, "", "GET", "/web/data").Code != 200 || get(web, "b", "POST", "/web/data").Code != 405 {
+		t.Fatal("unexpected read-only web behavior")
 	}
 	w := get(web, "b", "GET", "/web/data?node=a")
 	body := w.Body.String()
-	if w.Code != 200 || !strings.Contains(body, `"namespace":"demo"`) || !strings.Contains(body, `"node":"b"`) || !strings.Contains(body, `"a/public"`) || !strings.Contains(body, `"readable":false`) || !strings.Contains(body, `"recovered":true`) {
+	if w.Code != 200 || !strings.Contains(body, `"namespace":"demo"`) || !strings.Contains(body, `"node":"b"`) || !strings.Contains(body, `"a/public"`) || !strings.Contains(body, `"readable":true`) || !strings.Contains(body, `"recovered":true`) {
 		t.Fatal(body)
 	}
 	for _, word := range []string{"secret", "private:1234", "internal", "readers", "z/other", "a/excluded"} {
@@ -60,20 +57,6 @@ func TestNamespaceWebVisibility(t *testing.T) {
 
 func TestRemoteWeb(t *testing.T) {
 	c := api.Config{Node: "web", Namespace: "demo"}
-	web := RemoteWeb(c, nil)
-	for _, identity := range []string{"", "other.demo.bard", "web.other.bard"} {
-		r := httptest.NewRequest(http.MethodGet, "/web/data", nil)
-		r.Header.Set("Bard-Node", "web")
-		r.Header.Set("Bard-Namespace", "demo")
-		if identity != "" {
-			r.TLS = &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{{DNSNames: []string{identity}}}}}
-		}
-		w := httptest.NewRecorder()
-		web.ServeHTTP(w, r)
-		if w.Code != 403 {
-			t.Fatal(identity, w.Code)
-		}
-	}
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" || r.URL.RequestURI() != "/topology?since=old" || r.Header.Get("Authorization") != "" {
 			t.Errorf("unexpected upstream request %s %s", r.Method, r.URL)

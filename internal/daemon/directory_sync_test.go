@@ -58,7 +58,7 @@ func TestLargeDirectorySync(t *testing.T) {
 	}))
 	defer srv.Close()
 	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "node0", Namespace: "demo", SubscriptionMode: "full", Server: strings.TrimPrefix(srv.URL, "http://")}
-	d, err := New(cfg, nil)
+	d, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestLargeDirectorySync(t *testing.T) {
 	publish := func(i, count int) {
 		c := cfg
 		c.Node = fmt.Sprintf("node%d", i)
-		cl := identity.ClientFor(c, nil, "registry")
+		cl := identity.ClientFor(c)
 		defer cl.CloseIdleConnections()
 		reg := api.Registration{Sessions: map[string]api.Meta{}}
 		for j := range count {
@@ -99,7 +99,7 @@ func TestLargeDirectorySync(t *testing.T) {
 	}
 	localCfg := cfg
 	localCfg.SubscriptionMode = ""
-	local, err := New(localCfg, nil)
+	local, err := New(localCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestLargeDirectorySync(t *testing.T) {
 	if full < 9<<20 || d.index.manifest == nil || len(d.pages) > 0 {
 		t.Fatal(full, len(d.pages))
 	}
-	copy, err := New(cfg, nil)
+	copy, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestRegistrationPagesWithoutHeartbeat(t *testing.T) {
 		s.ServeHTTP(w, r)
 	}))
 	defer srv.Close()
-	d, err := New(api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Namespace: "demo", Server: strings.TrimPrefix(srv.URL, "http://")}, nil)
+	d, err := New(api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Namespace: "demo", Server: strings.TrimPrefix(srv.URL, "http://")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +269,7 @@ func TestDirectoryConsumer(t *testing.T) {
 	}
 
 	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "node0", Namespace: "demo", SubscriptionMode: "full", Server: endpoint}
-	d, err := New(cfg, nil)
+	d, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -359,13 +359,13 @@ func TestSubscriptionSwitchAndKnownID(t *testing.T) {
 	srv := httptest.NewServer(s)
 	defer srv.Close()
 	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Namespace: "demo", Server: strings.TrimPrefix(srv.URL, "http://"), CacheDir: t.TempDir() + "/cache", StoreAddress: endpoint}
-	if _, err := New(api.Config{SubscriptionMode: "typo"}, nil); err == nil {
+	if _, err := New(api.Config{SubscriptionMode: "typo"}); err == nil {
 		t.Fatal("invalid subscription mode accepted")
 	}
 	publish := func(name string, hasSession bool) {
 		c := cfg
 		c.Node = name
-		client := identity.ClientFor(c, nil, "registry")
+		client := identity.ClientFor(c)
 		defer client.CloseIdleConnections()
 		reg := api.Registration{Sessions: map[string]api.Meta{}}
 		if hasSession {
@@ -381,7 +381,7 @@ func TestSubscriptionSwitchAndKnownID(t *testing.T) {
 	path := t.TempDir() + "/view"
 	open := func(mode string, recover bool) *Daemon {
 		cfg.SubscriptionMode = mode
-		d, err := New(cfg, nil)
+		d, err := New(cfg)
 		if err != nil {
 			t.Fatal(err)
 		}

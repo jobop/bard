@@ -33,7 +33,7 @@ func TestComponents(t *testing.T) {
 func TestBadComponents(t *testing.T) {
 	for _, input := range []string{
 		"{}", "web:", "registry:", "server: {listen: localhost:8080}", "web: {listen: localhost:8082}",
-		"registry: {mysql.tls: false}", "registry: {mysql: {tll: false}}", "registry: {mysql: {tls: 'false'}}",
+		"registry: {mysql: {cluster: old}}", "registry: {mysql: {generation: 3}}", "registry: {mysql.tls: false}", "registry: {mysql: {tll: false}}", "registry: {mysql: {tls: 'false'}}",
 		"store: {mysql: null, storage: {type: s3}}",
 		"store: {redis: null, storage: {type: s3}}",
 		"store: {redis: {address: localhost:6379}, storage: {type: file}}",
@@ -104,7 +104,7 @@ func TestAuthenticationDefaults(t *testing.T) {
 			if err := decodeConfig(mode, []byte(raw), &c); err != nil {
 				continue
 			}
-			if _, err := identity.Load(c); err == nil {
+			if err := identity.Validate(c); err == nil {
 				t.Fatalf("%s: accepted %s", mode, raw)
 			}
 		}

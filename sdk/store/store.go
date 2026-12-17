@@ -24,8 +24,7 @@ var (
 	ErrConflict = archive.ErrConflict
 )
 
-// Handler requires a TLS listener that verifies client certificates. It owns
-// request validation, reader authorization, envelopes and conditional reads.
+// Handler exposes the Store over a trusted network. Use NewServer for header authentication.
 func Handler(namespace string, backend SessionStore) http.Handler {
 	return archive.Service{Namespace: namespace, Store: backend}
 }
@@ -33,19 +32,17 @@ func Handler(namespace string, backend SessionStore) http.Handler {
 // Config contains HTTP listener options only. Storage and credential material
 // stay outside the public SDK. Environment references follow bard store.
 type Config struct {
-	Listen, Namespace, Cert, Key, CA string
-	Auth                             Auth
+	Listen, Namespace string
+	Auth              Auth
 }
 type Auth = api.Auth
 type Client = api.StorePrincipal
 type Credential = api.StoreCredential
 
-// NewServer exposes an application-supplied SessionStore with the same five
-// authentication modes as bard store. When TLSConfig is nil, use ListenAndServe
-// on a trusted network. Otherwise use ListenAndServeTLS("", "").
+// NewServer serves HTTP. Terminate HTTPS at a trusted gateway.
 func NewServer(c Config, backend SessionStore) (*http.Server, error) {
-	cfg := api.Config{Listen: c.Listen, Namespace: c.Namespace, Cert: c.Cert, Key: c.Key, CA: c.CA, Auth: c.Auth}
-	cfg.DefaultAuth()
+	cfg := api.Config{Listen: c.Listen, Namespace: c.Namespace, Auth: c.Auth}
+
 	if cfg.Listen == "" && cfg.Auth.None() {
 		cfg.Listen = "127.0.0.1:8081"
 	}

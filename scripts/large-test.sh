@@ -41,7 +41,7 @@ cfg["sessions"]["review"]["nativeId"]="review"
 roles=["payments","shipping","billing","inventory","returns"] if int(sys.argv[1])==5 else ["inventory"]
 for i,role in enumerate(roles):
     name="s"+str(i)
-    cfg["sessions"][name]=dict(harness="dsh",native=True,nativeId=name,path=name+".jsonl",readers=["bob"],description=role+" release approval owner")
+    cfg["sessions"][name]=dict(harness="dsh",native=True,nativeId=name,path=name+".jsonl",description=role+" release approval owner")
     def row(s):
         return (json.dumps(dict(type="user/message",data=dict(role="user",content=s)))+"\n").encode()
     data=bytearray(b'{"type":"session","version":4,"id":"'+name.encode()+b'"}\n')

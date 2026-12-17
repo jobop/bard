@@ -21,7 +21,7 @@ class _TLS(http.client.HTTPSConnection):
 
 
 class _Endpoint:
-    def __init__(self, url, publisher, namespace, timeout, tls, identity, auth=None):
+    def __init__(self, url, publisher, namespace, timeout, tls, auth=None):
         u = urlsplit(url)
         if (u.scheme not in ("http", "https") or not u.hostname or u.port == 0
                 or u.path not in ("", "/") or u.username is not None or u.query or u.fragment):
@@ -32,11 +32,11 @@ class _Endpoint:
         self.context = None
         if u.scheme == "https":
             tls = tls or {}
+            if set(tls) - {"ca", "server_name"}:
+                raise ValueError("unsupported TLS option")
             self.context = ssl.create_default_context(cafile=tls.get("ca"))
-            if tls.get("cert") or tls.get("key"):
-                self.context.load_cert_chain(tls["cert"], tls["key"])
-            self.identity = tls.get("server_name", identity if tls.get("cert") else u.hostname)
-        elif tls or auth:
+            self.identity = tls.get("server_name", u.hostname)
+        elif tls or (auth and u.hostname not in ("127.0.0.1", "::1")):
             raise ValueError("TLS is required for credentials")
         if auth:
             name, value = auth
@@ -77,23 +77,21 @@ class Direct:
         if not all(_NAME.fullmatch(x or "") for x in (publisher, namespace)):
             raise ValueError("invalid publisher or namespace")
         self.publisher = publisher
-        self.server = _Endpoint(server, publisher, namespace, timeout, tls, "registry.bard")
+        self.server = _Endpoint(server, publisher, namespace, timeout, tls)
         self.clock = Lifecycle(self.server, publisher)
-        self.readers = list(readers)
+        self.readers = list(readers) or ([publisher] if store_auth else [])
         self.s3 = isinstance(store, dict)
         if self.s3:
             from bard_s3 import S3
             if store_auth or store_tls:
                 raise ValueError("Store TLS and HTTP credentials cannot be used with S3")
-            self.store = S3(store, namespace, publisher, timeout)
-            secure = self.server.context
+            self.store = S3(store, namespace, timeout)
         else:
             self.store = _Endpoint(store, publisher, namespace, timeout,
                                    tls if store_tls is None else store_tls,
-                                   f"archive.{namespace}.bard", store_auth)
-            secure = self.store.context
-        if self.readers and not secure:
-            raise ValueError("reader restrictions require HTTPS")
+                                   store_auth)
+        if self.readers and not store_auth:
+            raise ValueError("reader restrictions require Store authentication")
         self.publish_sessions, self.load_upstream = publish_sessions, load_upstream
         self.cache = None
         self.hints = Hints(topology_cache_seconds)
@@ -189,7 +187,7 @@ class Direct:
                 or len(session.split("/")) != 2 or not all(_NAME.fullmatch(x) for x in session.split("/"))):
             raise RuntimeError("untrusted Store or invalid descriptor")
         if self.s3:
-            body = self.store.read(session, meta, view["s3_open"])
+            body = self.store.read(session, meta)
         else:
             body = self.store.request(f"/v2/sessions/{session}?version={version}", method="GET", size=meta["size"])
         if hashlib.sha256(body).hexdigest() != version:

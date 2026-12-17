@@ -39,7 +39,7 @@ func TestPostprocessSync(t *testing.T) {
 	defer srv.Close()
 	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Server: strings.TrimPrefix(srv.URL, "http://"), Node: "n", Namespace: "demo",
 		TopologyPostprocessors: []api.Plugin{{Name: "set", Options: json.RawMessage(`{"values":{"extra":"ok"}}`)}}}
-	d, err := New(cfg, nil)
+	d, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -22,7 +22,7 @@ cmp skills/bard/SKILL.md "$lab/package/SKILL.md"
 cd "$lab"
 export HOME=$lab
 unset BARD_INVOCATION BARD_SESSION BARD_TRACEPARENT DSH_BARD_TRACEPARENT DSH_BARD_INVOCATION BARD_SOCKET BARD_OTLP_PORT BARD_SOURCE_CONTEXTS BARD_WEB_ENABLED
-sh "$root/scripts/demo.sh" 2>cert.log
+sh "$root/scripts/demo.sh"
 cd .demo
 sed 's/:1740/:2460/g' server.json >server.cfg
 for node in alice bob; do
@@ -31,7 +31,7 @@ for node in alice bob; do
   mkdir "$node"
   sed 's/:1740/:2460/g' "$node.json" | jq --arg dir "$PWD/$node" --arg port "$port" '
     .sessions={} | .syncSeconds=1 | .otlpListen=("127.0.0.1:"+$port) |
-    .autoPublish={pi:{path:$dir,native:true,readers:(if .publisher=="alice" then ["bob"] else [] end)}}' >"$node.cfg"
+    .autoPublish={pi:{path:$dir,native:true}}' >"$node.cfg"
 done
 start() {
   ../bard "$@" >>services.log 2>&1 &

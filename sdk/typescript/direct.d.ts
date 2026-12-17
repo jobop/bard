@@ -1,6 +1,6 @@
 import type { Delivery, Options, Publication, Snapshot, View } from './index.js'
 
-export type DirectTLS = { ca?: string, cert?: string, key?: string, serverName?: string }
+export type DirectTLS = { ca?: string, serverName?: string }
 export type S3Store = { type: 's3', endpoint: string, bucket: string, region?: string, insecure?: boolean }
 export type DirectConfig = {
   server: string, store: string | S3Store, publisher: string, namespace?: string, harness: string,

@@ -21,7 +21,7 @@ func TestCompetingPublishers(t *testing.T) {
 			if db, ok := backend.(*fileStore); ok {
 				defer db.Close()
 			}
-			service := Service{Store: backend, Namespace: "team"}
+			service := Service{Auth: api.Auth{Mode: "bearer"}, Store: backend, Namespace: "team"}
 			const id = "app/work"
 			ctx := context.Background()
 			send := func(revision int64, body string) error {
@@ -71,7 +71,7 @@ func TestSDKReplay(t *testing.T) {
 			if db, ok := backend.(*fileStore); ok {
 				defer db.Close()
 			}
-			service := Service{Store: backend, Namespace: "test"}
+			service := Service{Auth: api.Auth{Mode: "bearer"}, Store: backend, Namespace: "test"}
 			ctx := context.Background()
 			const id = "app/replay"
 			now := time.Now().Unix()

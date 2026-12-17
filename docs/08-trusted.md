@@ -46,17 +46,17 @@ bard daemon --server 192.168.1.100:8080 --store 192.168.1.100:8081 \
 
 **默认直接用 HTTP，不需要证书。** 网络隔离由部署方通过回环监听、防火墙或网关实现。 Bard-Node 与 Bard-Namespace 只是路由标签，任何可达方都能伪造，可以冒名登记、读取或覆盖归档。Namespace 用于分组，无法隔离恶意请求。上游筛选只约束发现结果。知道 ID 的调用方可以直接请求其他已发布会话。不要向公网开放。可见文本也可能包含凭据。
 
-## 与已有部署共存
+## 网关和升级
 
-YAML 和 JSON 省略 `auth`、顶层证书和 `nodes` 时默认免认证。使用 HTTPS 网关时，Daemon 可直接指定 `--server https://registry.example.com --store https://store.example.com`，客户端仍验证网关身份。
+使用 HTTPS 网关时，Daemon 可直接指定 `--server https://registry.example.com --store https://store.example.com`。客户端验证网关身份。Bard 本身只监听 HTTP。
 
-已有证书配置或 `nodes` 时，省略 `auth` 仍使用双向 TLS。若要切换到免认证，删除顶层 cert、key、ca、nodes 和非空 readers，并检查独立配置的 storage.auth。连接失败不会自动降级。模式切换应使用独立的 catalog、MySQL cluster ID 和存储空间。对象键前缀分别为 bard/v1/ 与 bard/none/v1/。
+升级前请先看[注册中心升级说明](reference.zh-CN.md#server-yaml)。默认 Store 不检查读取者，请移除 `readers` 和 `sdkReaders`，或为 HTTP Store 配置[请求头认证](reference.zh-CN.md#http-store-认证)。
 
 无认证模式仍执行会话格式、摘要、上传大小和归档地址检查。单机 Server 加 `--catalog PATH`，发布端和消费端 Daemon 加 `--store HOST:PORT`，再独立运行 `bard store --listen HOST:PORT`。快速启动使用内存，重启归档进程会丢失正文。持久化和自动上传使用 [JSON 配置](06-auto-publish.md)。
 
 ```sh
 bash samples/trusted.sh
-BARD_CLUSTER_AUTH=none bash scripts/cluster-test.sh
+bash scripts/cluster-test.sh
 ```
 
 前者不使用证书或模型。后者在临时 MySQL 上测试双副本和恢复，复用测试配置生成脚本，依赖见[集群说明](04-cluster.md)。

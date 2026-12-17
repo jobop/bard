@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"slices"
+
 	"strings"
 	"time"
 
@@ -61,12 +61,9 @@ func (s *Registry) buildView(n, t, base string, degraded bool, now int64, live [
 	for _, l := range live {
 		observations = append(observations, l.reg.Observations...)
 		for id, m := range l.reg.Sessions {
-			m.Readable = s.cfg.Auth.None() || l.owner == n || slices.Contains(m.Readers, n)
+			m.Readable = true
 			if m.Retrieval == "" {
 				m.Retrieval = "http"
-			}
-			if !m.Readable {
-				m.Address = ""
 			}
 			g.Sessions[id] = m
 		}
@@ -78,17 +75,13 @@ func (s *Registry) buildView(n, t, base string, degraded bool, now int64, live [
 		next = fallback
 	}
 	hints, private := unmatchedParents(observations, n)
-	window := ageWindow{base: base, version: g.Version, next: next, private: private || !s.cfg.Auth.None() || len(s.cfg.TopologyFilters) > 0}
+	for id, m := range g.Sessions {
+		private = private || len(m.Readers) > 0
+		g.Sessions[id] = sessionView(n, id, m)
+	}
+	window := ageWindow{base: base, version: g.Version, next: next, private: private || len(s.cfg.TopologyFilters) > 0}
 	g.Version = s.viewVersion(n, t, window)
 	g.PendingParents = hints
-	for id, m := range g.Sessions {
-		if !m.Readable {
-			m.Description = ""
-			m.Metadata = nil
-		}
-		m.Readers = nil
-		g.Sessions[id] = m
-	}
 	view, err := s.filters.Apply(n, t, g)
 	return view, window, err
 }
@@ -140,7 +133,7 @@ func (s *Registry) topology(w http.ResponseWriter, r *http.Request, n, t string,
 		base := s.directoryVersion(t)
 		window := s.ages[t]
 		key := viewKey{namespace: t, degraded: degraded}
-		if window.private || !s.cfg.Auth.None() || len(s.cfg.TopologyFilters) > 0 {
+		if window.private || len(s.cfg.TopologyFilters) > 0 {
 			key.viewer = n
 		}
 		if window.valid(base, now.Unix()) {

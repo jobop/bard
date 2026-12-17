@@ -74,7 +74,7 @@ func New(c api.Config) (*Registry, error) {
 	return &Registry{ages: map[string]ageWindow{}, filters: filters, uploadLimit: limit, cfg: c, nodes: map[string]lease{}, revisions: map[string]uint64{}}, nil
 }
 func (s *Registry) accepts(n, t string) bool {
-	return api.Name.MatchString(n) && api.Name.MatchString(t) && (s.cfg.Auth.None() || s.cfg.Nodes[n] == t)
+	return api.Name.MatchString(n) && api.Name.MatchString(t)
 }
 func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "GET" && r.URL.Path == "/livez" {
@@ -107,7 +107,7 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		api.Reply(w, true)
 		return
 	}
-	n, t := identity.PeerFor(s.cfg.Auth, r)
+	n, t := identity.Peer(r)
 	if !s.accepts(n, t) || r.Method != "POST" {
 		http.Error(w, "denied", 403)
 		return
