@@ -2,6 +2,12 @@
 
 [接入指南 · Guide](README.md) · [发布历史 · Releases](https://github.com/jobop/bard/releases) · [发布记录 · Registry jobs](https://github.com/jobop/bard/actions/workflows/sdk.yml)
 
+## [v0.1.4](https://github.com/jobop/bard/releases/tag/v0.1.4)
+
+[Server YAML](../docs/reference.zh-CN.md#server-yaml) 支持按需启动注册中心、只读 Web 和 Session Store。使用 `bard server server.yaml` 启动文件中配置的服务。Python 和 TypeScript SDK 接口保持不变。
+
+[Server YAML](../docs/reference.md#server-yaml) lets you run the registry, read-only Web UI and Session Store independently or together. Run `bard server server.yaml` to start the configured services. The Python and TypeScript SDK APIs are unchanged.
+
 ## [v0.1.3](https://github.com/jobop/bard/releases/tag/v0.1.3)
 
 新增 [MySQL TCP 连接配置](../docs/reference.zh-CN.md#多副本-server-接入-mysql)。默认继续校验证书，只有显式设置 `mysql.tls=false` 才会使用明文 TCP。Python 与 TypeScript SDK 接口保持不变。

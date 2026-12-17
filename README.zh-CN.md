@@ -66,8 +66,8 @@ bard daemon
 
 | 语言 | 安装与示例 |
 | --- | --- |
-| Python 3.9+ | `python3 -m pip install bard-session-sdk==0.1.3` · [交接示例](sdk/python/README.md) |
-| TypeScript / Node.js 22.13+ | `npm install --save-exact @jobop/bard-sdk@0.1.3` · [交接示例](sdk/typescript/README.md) |
+| Python 3.9+ | `python3 -m pip install bard-session-sdk==0.1.4` · [交接示例](sdk/python/README.md) |
+| TypeScript / Node.js 22.13+ | `npm install --save-exact @jobop/bard-sdk@0.1.4` · [交接示例](sdk/typescript/README.md) |
 
 两个示例都让接收方回读上游的重试规则。使用其他版本时，按[版本记录](sdk/CHANGELOG.md)选择对应的 SDK。
 

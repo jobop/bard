@@ -9,8 +9,8 @@ Python 和 TypeScript 的 `namespace` 都默认为 `default`。Server 和 Store 
 **从 v0.1.1 升级时，请同步升级 Server、SDK 及参与协作的 Daemon 和 HTTP Store。** 旧客户端缺少更新已有会话所需的写入条件。按语言选择一条安装命令。
 
 ```sh
-python3 -m pip install bard-session-sdk==0.1.3
-npm install --save-exact @jobop/bard-sdk@0.1.3
+python3 -m pip install bard-session-sdk==0.1.4
+npm install --save-exact @jobop/bard-sdk@0.1.4
 ```
 
 如需从源码联调，请从同一提交构建 Server 和 SDK。使用 HTTP Store 时一并构建 Store。在仓库根目录执行以下命令。使用空输出目录、Python 虚拟环境、setuptools、wheel 和 Node.js 22.13+。
