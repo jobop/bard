@@ -1,5 +1,9 @@
 # Adding a Harness adapter · 接入新 Harness
 
+For runtime integrations use an [SDK module or JSONL mapping](../../docs/reference.md#add-a-harness) with an `x-` name. No rebuild is required for these sources. The instructions below cover built-in adapters.
+
+外部 Harness 可先通过 [SDK 模块或 JSONL 字段映射](../../docs/reference.zh-CN.md#扩展-harness)接入，不需要重新编译。下文介绍内置适配器。
+
 Bard compiles trusted adapters into its executable. Registration happens at build time and process initialization. A running daemon never downloads or loads third-party Go libraries. Deploy a compatible build to the directory and archive services as well as the participating daemons before using a new harness name.
 
 Bard 在构建时打包适配器，启动时完成注册。用户仍然安装一个二进制。新增 Harness 后需要重新构建，并在启用新名称前升级参与协作的 Server、Archive 和 Daemon。运行中的 Daemon 不加载任意第三方 Go 代码。

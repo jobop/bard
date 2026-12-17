@@ -120,6 +120,9 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		publisher += "/" + stream
 	}
 	switch r.URL.Path {
+	case "/sdk/recover":
+		s.recoverSDK(w, r, n, t)
+		return
 	case "/archive-check":
 		if s.shared != nil && !s.shared.synced() {
 			http.Error(w, "archive confirmation requires synchronization", 503)

@@ -3,12 +3,27 @@ import base64
 import importlib
 import json
 import subprocess
-from typing import Protocol
+from typing import Callable, Optional, Protocol, TypedDict
 
 
 class SessionSource(Protocol):
     def get(self, alias: str) -> tuple[int, object]:
         """Return the business revision and a JSON-serializable snapshot."""
+        ...
+
+
+class SourcePage(TypedDict):
+    aliases: list[str]
+    next: Optional[str]
+
+
+class PagedSource(SessionSource, Protocol):
+    def list(self, cursor: Optional[str]) -> SourcePage:
+        ...
+
+
+class ObservableSource(SessionSource, Protocol):
+    def watch(self, on_change: Callable[[str], dict]) -> Callable[[], None]:
         ...
 
 
@@ -70,6 +85,10 @@ class Bard:
         return self._request("dispatch", alias=alias, headers=activation["headers"],
                              after=after, resume=resume)
 
+    def recover(self, alias, delivery):
+        """Restore one registered activation after fencing the previous writer."""
+        return self._request("recover", alias=alias, invocation=delivery["span"])
+
     def receive(self, alias, dispatch):
         return self._request("receive", alias=alias, headers=dispatch["headers"])
 
@@ -91,6 +110,21 @@ class Bard:
     def publish_from(self, alias, source: SessionSource, **options):
         revision, snapshot = source.get(alias)
         return self.publish(alias, revision, snapshot, **options)
+
+    def publish_page(self, source: PagedSource, cursor=None, **options):
+        """Advance the source cursor only after every publication succeeds."""
+        page = source.list(cursor)
+        aliases, following = page["aliases"], page.get("next")
+        if not isinstance(aliases, list) or any(not isinstance(a, str) or not a for a in aliases):
+            raise ValueError("invalid source page")
+        if following is not None and (not isinstance(following, str) or not following or following == cursor):
+            raise ValueError("invalid source cursor")
+        return {"publications": [self.publish_from(a, source, **options) for a in aliases],
+                "next": following}
+
+    def watch(self, source: ObservableSource, **options):
+        """The host owns scheduling, retries and the unsubscribe handle."""
+        return source.watch(lambda alias: self.publish_from(alias, source, **options))
 
     def upstream(self, activation):
         return self._request("upstream", invocation=activation["invocation"], headers=activation["headers"])

@@ -71,6 +71,19 @@ func (d *Daemon) sdk(w http.ResponseWriter, r *http.Request) {
 		} else {
 			result, err = d.Publish(r.Context(), Session{ID: id, Data: in.Data, Meta: m})
 		}
+	case "recover":
+		id := d.Discovery.SDKSession(in.Harness, in.Alias)
+		q := api.Recovery{Session: id, Harness: in.Harness, Anchor: in.Invocation}
+		var rows []api.Observation
+		if !q.Valid(c.Node) {
+			err = fmt.Errorf("invalid recovery anchor")
+		} else if err = d.registry("/sdk/recover", q, &rows); err == nil {
+			err = d.Discovery.ImportActivation(q, rows)
+			if err == nil {
+				err = d.Discovery.Flush()
+			}
+			result = true
+		}
 	case "open", "dispatch", "receive", "finish":
 		result, err = d.Discovery.Lifecycle(in.Lifecycle)
 		if err == nil {

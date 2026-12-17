@@ -2,14 +2,39 @@ package archive
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jobop/bard/internal/api"
 	"github.com/jobop/bard/internal/identity"
 )
+
+// NewServer serves the same wire protocol for built-in and application backends.
+func NewServer(c api.Config, backend Store) (*http.Server, error) {
+	if backend == nil {
+		return nil, fmt.Errorf("missing Session Store backend")
+	}
+	if c.Namespace == "" {
+		c.Namespace = api.DefaultNamespace
+	}
+	if !api.Name.MatchString(c.Namespace) {
+		return nil, fmt.Errorf("invalid Store namespace")
+	}
+	cfg, verify, err := identity.StoreServer(c)
+	if err != nil {
+		return nil, err
+	}
+	srv := api.HTTP(Service{Verify: verify, Auth: c.Auth, Namespace: c.Namespace, Store: backend})
+	srv.Addr = c.Listen
+	srv.TLSConfig = cfg
+	srv.ReadTimeout = 95 * time.Second
+	srv.WriteTimeout = 110 * time.Second
+	return srv, nil
+}
 
 type Service struct {
 	Verify    identity.StoreVerifier

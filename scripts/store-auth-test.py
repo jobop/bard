@@ -17,6 +17,11 @@ sys.path.insert(0, str(ROOT / "samples/sdk"))
 from team import Bard, wait
 
 BINARY = Path(sys.argv[1]).resolve(strict=True)
+CUSTOM_STORE = Path(sys.argv[2]).resolve(strict=True) if len(sys.argv) == 3 else None
+
+def store_command(file):
+    return [CUSTOM_STORE, file] if CUSTOM_STORE else [BINARY, "store", file]
+
 HEADERS = ("bearer", "apiKey", "basic")
 
 
@@ -87,7 +92,7 @@ def exercise(directory, mode):
         invalid = json.loads(json.dumps(store))
         invalid["auth"]["clients"][1] = dict(invalid["auth"]["clients"][0], publisher="bob")
         (work / "invalid.json").write_text(json.dumps(invalid))
-        result = subprocess.run([BINARY, "store", "invalid.json"], cwd=work, env={**env, **values},
+        result = subprocess.run(store_command("invalid.json"), cwd=work, env={**env, **values},
                                 timeout=5, capture_output=True, text=True)
         assert result.returncode and "duplicate Store credential" in result.stderr
         assert all(v not in result.stderr for v in values.values())
@@ -100,7 +105,8 @@ def exercise(directory, mode):
             args.extend([command, file])
             if publisher:
                 args.append("--no-install")
-            proc = subprocess.Popen([BINARY, *args], cwd=work, env={**env, **(secrets_env or {})})
+            argv = store_command(file) if command == "store" else [BINARY, *args]
+            proc = subprocess.Popen(argv, cwd=work, env={**env, **(secrets_env or {})})
             stack.callback(stop, proc)
             return proc
 
@@ -142,7 +148,14 @@ def exercise(directory, mode):
         assert not result.returncode and json.loads(result.stdout)["confirmed"], result.stderr
         sdk = Bard("x-orders", binary=BINARY, socket=work / "alice")
         sdk.append("log", 1, "first")
-        sdk.append("log", 2, "second")
+        saved = sdk.append("log", 2, "second")
+        assert sdk.append("log", 2, "second") == saved
+        try:
+            sdk.append("log", 2, "conflicting event")
+        except RuntimeError as error:
+            assert "409" in str(error)
+        else:
+            raise AssertionError("backend failed to reject conflicting revision")
         wait(lambda: cli("alice", "upload", "alice/private").returncode == 0)
         stop(publisher)
 

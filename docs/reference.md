@@ -572,6 +572,12 @@ On Bob's node, run `bard topology --session alice/ALIAS` with the actual session
 
 Built-ins ship in the binary. Custom Go extensions require registration and a rebuild. See the [developer guide](../internal/extension/README.md).
 
+## SDK failover and external Stores
+
+- [Caller takeover](../sdk/README.md#caller-failover-runtime-sources-and-custom-stores) uses `recover(alias, job)` with the original delivery after stopping the old writer. Record actual results separately with `receive`.
+- Runtime sources can provide `get`, cursor-based `list` and change subscription `watch`. Publications still go through the local daemon.
+- Implement `Get` and `Put` on `store.SessionStore` and use [store.NewServer](../sdk/store/store.go) for all five authentication modes. The [standalone example](../samples/sdk/custom-store/main.go) uses volatile storage.
+
 ## Add a harness
 
 ### Runtime JSONL mapping

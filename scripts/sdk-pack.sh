@@ -8,8 +8,8 @@ trap 'rm -rf "$lab"' EXIT
 mkdir "$lab/ts" "$lab/py" "$lab/consumer"
 cp sdk/typescript/{package.json,index.ts} "$lab/ts/"
 cp sdk/python/{pyproject.toml,bard_sdk.py} "$lab/py/"
-cp sdk/README.md "$lab/ts/README.md"
-cp sdk/README.md "$lab/py/README.md"
+cp sdk/typescript/README.md "$lab/ts/README.md"
+cp sdk/python/README.md "$lab/py/README.md"
 (cd "$lab/ts" && npm pack --pack-destination "$out")
 python3 -m pip wheel --no-deps --no-build-isolation --wheel-dir "$out" "$lab/py"
 cd "$lab/consumer"
@@ -19,12 +19,15 @@ import {Bard, extractHeaders, kafkaHeaders} from '@jobop/bard-sdk'
 import assert from 'node:assert/strict'
 const headers = {traceparent: 'test'}
 assert.deepEqual(extractHeaders(kafkaHeaders({headers})), headers)
-assert.equal(typeof Bard.prototype.append, 'function')
+for (const method of ['append', 'recover', 'publishPage', 'watch', 'install']) {
+  assert.equal(typeof Bard.prototype[method], 'function')
+}
 JS
 python3 -m pip install --no-deps --no-index --target "$lab/consumer" "$out"/bard_session_sdk-*.whl
 python3 -B - <<'END'
 from bard_sdk import Bard, extract_headers, kafka_headers
 headers = {"traceparent":"test"}
 assert extract_headers(kafka_headers({"headers":headers})) == headers
-assert callable(Bard.append)
+for method in ('append', 'recover', 'publish_page', 'watch', 'install'):
+    assert callable(getattr(Bard, method))
 END

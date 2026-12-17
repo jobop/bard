@@ -181,3 +181,8 @@ func TrimObservations(rows []Observation, cutoff int64) []Observation {
 		return e.RecordedAt > 0 && e.RecordedAt <= cutoff && !(e.Kind == "open" && roots[e.Trace+"/"+e.Span])
 	})
 }
+
+// SameEvent compares payloads after matching the trace and span.
+func (old Observation) SameEvent(e Observation) bool {
+	return old.Resume == e.Resume && old.After == e.After && old.UpstreamDisabled == e.UpstreamDisabled && slices.Equal(old.Sources, e.Sources) && old.Sequence == e.Sequence && old.Session == e.Session && old.Kind == e.Kind && old.Parent == e.Parent && old.Harness == e.Harness && slices.Equal(old.Links, e.Links)
+}

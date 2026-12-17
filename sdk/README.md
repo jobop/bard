@@ -77,6 +77,29 @@ export async function worker(headers: Record<string, string>, revision: number, 
 
 [实际 gRPC 与 Kafka 示例](../samples/sdk/transports.py)中，gRPC 只确认接单。调用方保存派工对象，在收到 Kafka 结果后用原派工对象调用 `receive`。调用方 Daemon 要保留或恢复对应的本地派工记录。跨 Trace 续接仍需显式选择回执。
 
+## 派工端跨实例接续
+
+当异步回执被路由到全新实例，原调用方的本地文件可能已经随沙箱一起销毁。[两次接管样例](../samples/sdk/takeover.py)演示从已登记的调用恢复。业务系统保存原来的 `root` 和 `job`，停止旧实例对该次调用的写入，再在新实例执行以下操作。
+
+```python
+client.recover("ticket42", job)
+receipt = client.receive("ticket42", job)
+next_job = client.dispatch("ticket42", root)
+```
+
+```ts
+await client.recover("ticket42", job)
+const receipt = await client.receive("ticket42", job)
+const nextJob = await client.dispatch("ticket42", root)
+```
+
+`recover` 只恢复本次调用的生命周期记录。它不代表已收到业务结果。收到真实结果后才调用 `receive`。应用保存的调用对象可能带有业务 baggage，应安全保存。
+
+- 需要相同的命名空间、发布身份、Harness 和别名，并传入保存过的调用对象。Daemon 用其 `span` 找到原始入口。复用 Session 或 Trace 不会自动恢复。
+- Server 只返回该入口在有效期内的派工、回执和结束记录。重复接管不会延长 TTL。记录过期、尚未登记或存在冲突时恢复失败。
+- 生命周期登记是异步的。计划销毁沙箱前，建议在最后一次状态变更后用更高修订号发布调用方快照并等待确认，确保调用记录随目录引用保存。突然退出可能丢失尚未送达的事件。
+- 应用负责保证一个调用只有一个活跃写入方。接管不提供分布式锁或业务恰好一次执行保证。不同 Trace 仍通过显式 Span Link 关联。
+
 ## 事件追加
 
 ```python
@@ -88,6 +111,18 @@ SDK 每次只传一条 JSON 事件。Daemon 从 Store 读取已有事件，生�
 
 **容量按完整快照计算**，默认 1 MiB。每次追加都会重写快照。高频长日志宜由业务存储保留，向 Bard 发布筛选后的快照或分段记录。
 
+## 对接业务数据源
+
+| 数据源接口 | Python | TypeScript | 行为 |
+| --- | --- | --- | --- |
+| `get(alias)` | `publish_from` | `publishFrom` | 取得业务修订号和快照后交给 Daemon |
+| `list(cursor)` | `publish_page` | `publishPage` | 返回 `aliases` 和 `next`。整页发布成功后再保存下一页游标。`null` 表示结束 |
+| `watch(callback)` | `watch` | `watch` | 变更时通知具体别名，返回取消订阅函数。TypeScript 数据源应等待回调返回的 Promise |
+
+按需实现对应接口。应用负责排序、断点续读和重试。补扫和订阅并用时，业务源需要保留变更以覆盖切换期间的写入。重复提交同一修订时请保持字节及元数据一致。
+
+参考[运行时 Python 模块](../samples/sdk/runtime_source.py)、[TypeScript 模块](../samples/sdk/worker.mjs)和[宿主适配器](../samples/sdk/worker-host.mjs)。模块由可信宿主选择和加载，Daemon 不执行来源提供的代码。
+
 ## SDK 安装包
 
 运行 `bash scripts/sdk-pack.sh dist` 生成并试装 npm 包和 Python wheel。需要 npm、pip、setuptools 和 wheel。[SDK 流水线](../.github/workflows/sdk.yml)在接入相关改动推送时上传 `sdk-packages`。公开发布需在目标平台为 `jobop/bard` 的 `sdk.yml` 配置可信发布，确认包名和版本可用，再从 `main` 手动选择 `npm`、`pypi` 或 `both`。默认 `none` 只验证和打包。
@@ -98,7 +133,7 @@ SDK 每次只传一条 JSON 事件。Daemon 从 Store 读取已有事件，生�
 | --- | --- |
 | 从业务数据库取得快照 | Python 的 `publish_from` 或 TS 的 `publishFrom` 接受 `SessionSource.get(alias)`。业务决定何时读取或监听变更。数据仍提交给 Daemon |
 | 接入新的运行环境 | 使用 `x-` 前缀，例如 `x-worker`。在应用中调用 `client.install(module, host)`。Python 通过模块名加载，TS 用可信模块 URL。模块导出 `install(host, client)`，见[示例](../samples/sdk/worker.mjs)。不要根据入站消息动态加载代码 |
-| 自建存储服务 | 实现 [HTTP 协议](../docs/02-transfer.md)，或在独立 Go 服务中用 [store.Handler](store/store.go) 包装自己的 Get/Put 后端，配置验证客户端证书的 TLS 监听器。原子比较修订号、保存元数据和正文、清理过期对象由后端负责 |
+| 自建存储服务 | 实现 [HTTP 协议](../docs/02-transfer.md)，或使用 [store.NewServer](store/store.go) 包装自己的 Get/Put 后端，复用五种认证和同一份 HTTP 协议。参见[独立 Store](../samples/sdk/custom-store/main.go)。原子比较修订号、保存元数据和正文、清理过期对象由后端负责 |
 | 使用现成存储 | 运行 `bard store`，或为 Daemon 配置 S3。通过 `sdkReaders` 指定 mTLS 读者，发布开关沿用 `publishSessions` |
 
 运行时模块由业务宿主加载。对于结构固定的 JSONL，Daemon 也支持[运行时字段映射](../docs/reference.zh-CN.md#扩展-harness)。内置客户端的自动探测、插件安装和专用原生格式解析仍使用[编译期适配器](../internal/harness/README.md)。跨服务调用需要应用或中间件传递 headers。当前 SDK 不会自动拦截任意消息总线。
@@ -112,6 +147,14 @@ When a new invocation relies on an older session, publish a higher revision befo
 Open an activation, dispatch with its W3C headers, forward those headers in the actual transport and record a receipt only after the caller receives the result. A worker finishing does not establish a receipt. Save the receipt span for explicit cross-trace continuation. The SDK exposes upstream discovery and scoped fetch by invocation. Event visibility is asynchronous. The default subprocess timeout is 15 seconds. Catch integration errors at the application boundary.
 
 Load a trusted `install(host, client)` module at runtime to adapt business events using an `x-` harness name. For custom storage implement the HTTP protocol or use [store.Handler](store/store.go) behind a mutually authenticated TLS listener. Storage plugins run in a separate service. Keep storage credentials out of agents. See the [reference](../docs/reference.md) and [two-language example](../samples/sdk/team.py).
+
+### Caller failover, runtime sources and custom Stores
+
+Save the original activation and dispatch handles securely. Fence the old writer before calling `recover(alias, job)` on a fresh daemon with the same namespace, publisher, harness and alias. Use the original job for `receive` only after the actual result arrives. Reuse the original activation for the next dispatch. See [two takeovers](../samples/sdk/takeover.py). Recovery selects one activation by span and preserves the original deadlines. It fails when the anchor is missing, expired or ambiguous. Before planned shutdown, publish the latest caller state at a higher revision and await confirmation. An abrupt exit can lose unsent events. Applications enforce single-writer ownership and business idempotency.
+
+For a trusted runtime source implement `get(alias)`. Optional `list(cursor)` returns `{aliases, next}` for `publishPage` or `publish_page`. Persist the next cursor only after success. Optional `watch(callback)` invokes the callback with an alias, waits for completion and returns an unsubscribe function. The host manages retry and ordering. See [Python](../samples/sdk/runtime_source.py) and [TypeScript](../samples/sdk/worker-host.mjs).
+
+Implement `store.SessionStore` and call `store.NewServer` to share the built-in authentication and HTTP protocol. The [example](../samples/sdk/custom-store/main.go) uses volatile storage. A durable backend must atomically compare revisions and replace the complete envelope, preserving the previous value on conflict.
 
 ### Transports and event ingestion
 

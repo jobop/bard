@@ -7,5 +7,12 @@ name = "bard-session-sdk"
 version = "0.1.0"
 requires-python = ">=3.9"
 
+readme = "README.md"
+description = "Bard daemon SDK for agent lifecycle, causal discovery and session publication"
+
+[project.urls]
+Repository = "https://github.com/jobop/bard"
+Documentation = "https://github.com/jobop/bard/tree/main/sdk"
+
 [tool.setuptools]
 py-modules = ["bard_sdk"]

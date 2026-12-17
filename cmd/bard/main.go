@@ -115,10 +115,7 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 	}
 	var t *tls.Config
 	var e error
-	var verify identity.StoreVerifier
-	if mode == "store" {
-		t, verify, e = identity.StoreServer(c)
-	} else {
+	if mode != "store" {
 		t, e = identity.Load(c)
 		if e == nil && t != nil && mode == "daemon" {
 			e = identity.CheckNamespace(t, c.Node, c.Namespace)
@@ -150,6 +147,7 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		defer listener.Close()
 	}
 	var handler http.Handler
+	var srv *http.Server
 	if mode == "server" {
 		registry, err := server.New(c)
 		if err != nil {
@@ -176,7 +174,10 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		if closer, ok := store.(io.Closer); ok {
 			defer closer.Close()
 		}
-		handler = archive.Service{Verify: verify, Auth: c.Auth, Namespace: c.Namespace, Store: store}
+		srv, e = archive.NewServer(c, store)
+		if e != nil {
+			return e
+		}
 	} else {
 		if err := daemon.ValidateServers(c); err != nil {
 			return err
@@ -293,11 +294,13 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 			}()
 		}
 	}
-	srv := api.HTTP(handler)
-	if !c.Auth.None() && mode != "daemon" {
-		srv.TLSConfig = t.Clone()
+	if srv == nil {
+		srv = api.HTTP(handler)
+		if t != nil && mode == "server" {
+			srv.TLSConfig = t.Clone()
+		}
 	}
-	if mode == "store" || mode == "daemon" {
+	if mode == "daemon" {
 		srv.WriteTimeout = 110 * time.Second
 		srv.ReadTimeout = 95 * time.Second
 	}

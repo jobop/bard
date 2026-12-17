@@ -577,6 +577,12 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 
 内置插件随二进制分发。自定义 Go 扩展需注册并重新构建，参见[开发指南](../internal/extension/README.md)。
 
+## SDK 接管与外部存储
+
+- [调用方接管](../sdk/README.md#派工端跨实例接续)使用 `recover(alias, job)` 恢复同一调用尚有效的派工与回执。应用须停止旧写入方并保留原调用对象。`receive` 仍以真实回执为准。
+- [业务数据源](../sdk/README.md#对接业务数据源)支持 `get`、游标分页 `list` 及变更订阅 `watch`。所有正文经本地 Daemon 发布。
+- 自建 Go 后端实现 `store.SessionStore` 的 `Get` 和 `Put`，调用 [store.NewServer](../sdk/store/store.go) 复用五种认证。示例见[独立服务](../samples/sdk/custom-store/main.go)。示例使用临时内存，不持久化。
+
 ## 扩展 Harness
 
 ### 从 JSONL 接入自定义 Harness

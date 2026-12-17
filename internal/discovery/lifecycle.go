@@ -49,11 +49,10 @@ func (b *Buffer) Lifecycle(req Lifecycle) (Delivery, error) {
 	req.Headers = carrier
 	tc := propagation.TraceContext{}
 	sc := trace.SpanContextFromContext(tc.Extract(context.Background(), req.Headers))
-	e := api.Observation{Kind: req.Op, Harness: req.Harness, Session: b.cfg.Node + "/" + req.Alias, Span: randomID(8), After: req.After, Resume: req.Resume, RecordedAt: time.Now().Unix()}
+	e := api.Observation{Kind: req.Op, Harness: req.Harness, Session: b.SDKSession(req.Harness, req.Alias), Span: randomID(8), After: req.After, Resume: req.Resume, RecordedAt: time.Now().Unix()}
 	native := ""
 	if b.cfg.AutoPublish[req.Harness].JSONL != nil {
 		native = req.Alias
-		e.Session = b.cfg.Node + "/" + nativeAlias(req.Harness, native)
 	}
 	if sc.IsValid() {
 		e.Trace = sc.TraceID().String()
@@ -150,4 +149,61 @@ func delivery(e api.Observation, sc trace.SpanContext, bag string) Delivery {
 		result.Invocation = e.Trace + "/" + e.Parent
 	}
 	return result
+}
+
+func (b *Buffer) SDKSession(h, alias string) string {
+	if b.cfg.AutoPublish[h].JSONL != nil {
+		alias = nativeAlias(h, alias)
+	}
+	return b.cfg.Node + "/" + alias
+}
+
+// ImportActivation only installs verified directory events, never arbitrary
+// observations supplied by a caller. Validate the full merge before mutating.
+func (b *Buffer) ImportActivation(q api.Recovery, rows []api.Observation) error {
+	if !q.Valid(b.cfg.Node) || len(rows) == 0 || len(rows) > api.MaxObservations {
+		return fmt.Errorf("invalid activation recovery")
+	}
+	for _, e := range rows {
+		if !e.Valid(b.cfg.Node) {
+			return fmt.Errorf("invalid recovery event")
+		}
+	}
+	if selected, err := q.Select(rows, 0); err != nil || len(selected) != len(rows) {
+		return fmt.Errorf("unexpected activation scope")
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	trace, _, _ := strings.Cut(q.Anchor, "/")
+	local := map[string]api.Observation{}
+	for _, e := range b.events {
+		if e.Trace == trace {
+			local[e.Span] = e
+			rows = append(rows, e)
+		}
+	}
+	merged, err := q.Select(rows, 0)
+	if err != nil {
+		return err
+	}
+	var missing []api.Observation
+	for _, e := range merged {
+		if old, ok := local[e.Span]; ok {
+			if !old.SameEvent(e) {
+				return fmt.Errorf("local activation conflict")
+			}
+		} else {
+			missing = append(missing, e)
+		}
+	}
+	if len(b.events)+len(missing) > api.MaxObservations {
+		return fmt.Errorf("insufficient activation history capacity")
+	}
+	for _, e := range missing {
+		b.record(e, "")
+	}
+	if len(missing) > 0 {
+		b.notify()
+	}
+	return nil
 }

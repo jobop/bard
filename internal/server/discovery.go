@@ -15,7 +15,7 @@ func discover(g *api.Graph, observations []api.Observation) {
 // Both values already have the same trace/span key. Ignore reception
 // timestamps when identifying a replay.
 func sameObservation(old, e api.Observation) bool {
-	return old.Resume == e.Resume && old.After == e.After && old.UpstreamDisabled == e.UpstreamDisabled && slices.Equal(old.Sources, e.Sources) && old.Sequence == e.Sequence && old.Session == e.Session && old.Kind == e.Kind && old.Parent == e.Parent && old.Harness == e.Harness && slices.Equal(old.Links, e.Links)
+	return old.SameEvent(e)
 }
 
 // Archive confirmation uses a zero retention window to check all historical evidence.

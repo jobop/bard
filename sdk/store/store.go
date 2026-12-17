@@ -28,3 +28,20 @@ var (
 func Handler(namespace string, backend SessionStore) http.Handler {
 	return archive.Service{Namespace: namespace, Store: backend}
 }
+
+// Config contains HTTP listener options only. Storage and credential material
+// stay outside the public SDK. Environment references follow bard store.
+type Config struct {
+	Listen, Namespace, Cert, Key, CA string
+	Auth                             Auth
+}
+type Auth = api.Auth
+type Client = api.StorePrincipal
+type Credential = api.StoreCredential
+
+// NewServer exposes an application-supplied SessionStore with the same five
+// authentication modes as bard store. Use ListenAndServeTLS("", "") except
+// for explicit mode none, which uses ListenAndServe on an isolated network.
+func NewServer(c Config, backend SessionStore) (*http.Server, error) {
+	return archive.NewServer(api.Config{Listen: c.Listen, Namespace: c.Namespace, Cert: c.Cert, Key: c.Key, CA: c.CA, Auth: c.Auth}, backend)
+}

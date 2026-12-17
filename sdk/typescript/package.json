@@ -1,6 +1,9 @@
 {
   "name": "@jobop/bard-sdk",
   "version": "0.1.0",
+  "description": "Bard daemon SDK for agent lifecycle, causal discovery and session publication",
+  "repository": {"type":"git","url":"git+https://github.com/jobop/bard.git","directory":"sdk/typescript"},
+  "homepage": "https://github.com/jobop/bard/tree/main/sdk",
   "type": "module",
   "exports": { "types": "./index.ts", "default": "./index.js" },
   "files": ["index.ts","index.js"],

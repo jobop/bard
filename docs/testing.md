@@ -177,6 +177,18 @@ python3 -B scripts/store-auth-test.py ./bard
 
 脚本在回环地址启动独立的 Server、Store 和两个 Daemon，使用临时证书及随机凭证，覆盖 [HTTP Store 的五种认证配置](reference.zh-CN.md#http-store-认证)。逐项验证原生会话上传、`finalize` 确认、SDK 事件追加、发布端退出后回读和缓存复核。三种请求头认证还会检查凭证缺失、错误、重复、冒充写入、越权读取和轮换后旧凭证访问缓存。此脚本已纳入常规回归，不需要模型或云存储。
 
+### 派工端换实例与外部 Store
+
+`scripts/sdk-test.py` 同时运行[两次接管](../samples/sdk/takeover.py)和[运行时数据源](../samples/sdk/runtime_source.py)。三个 Daemon 复用同一发布身份，使用不同 socket 和空的本地目录。分别在收到结果前后结束旧进程，核对回执幂等、并发分支隔离、跨 Harness 误用和新调用可见性。`go test ./internal/server -run TestNamespaceSDKRecovery` 单独检查仅保留目录记录时的恢复、跨命名空间拒绝、过期与冲突。
+
+用相同的五组 HTTP Store 认证测试独立 Go 后端。示例只使用公开 SDK，测试数据不持久化。
+
+```sh
+go build -o bard ./cmd/bard
+go build -o custom-store ./samples/sdk/custom-store
+python3 -B scripts/store-auth-test.py ./bard ./custom-store
+```
+
 ### SDK 传输和打包
 
 普通 `python3 -B scripts/sdk-test.py ./bard` 覆盖 Python 到 TypeScript 的 HTTP 派工、重复投递、跨实例追加、缓存复核和进程退出后回读。若需验证真实消息传输，准备一个仅用于测试的本机 Kafka Broker，再在独立 Python 环境执行以下命令。

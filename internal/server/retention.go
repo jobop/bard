@@ -138,6 +138,19 @@ func related(id string, rows []api.Observation) []api.Observation {
 			}
 		}
 	}
+	// A caller may publish before a worker opens, or before registration
+	// reaches the server. Keep its own ordered dispatches for late receipts.
+	for k, e := range byID {
+		if e.Session != id {
+			continue
+		}
+		if e.Kind == "dispatch" && e.Sequence > 0 {
+			mark(k)
+		}
+		if e.Kind == "finish" && byID[key{e.Trace, e.Parent}].Session == id {
+			keep[k] = true
+		}
+	}
 	index := receiptIndex{}
 	for _, r := range rows {
 		if r.Kind == "receive" {

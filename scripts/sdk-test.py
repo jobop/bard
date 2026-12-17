@@ -11,6 +11,7 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'samples/sdk'))
 from team import Bard, run, wait
 from distributed import exercise
+from takeover import takeover
 import time
 
 
@@ -68,6 +69,9 @@ with tempfile.TemporaryDirectory(prefix='bard-sdk-') as tmp, ExitStack() as stac
     run(binary, caller, worker, replica, lambda: stop(proc))
 
     exercise(binary, caller, replica, launch, stop, base)
+    takeover(binary, launch, stop, replica)
+    adapter = Bard("x-embedded", binary=binary, socket=caller)
+    adapter.install("runtime_source", Bard("x-consumer", binary=binary, socket=replica))
 
     if os.environ.get("BARD_TEST_KAFKA"):
         from transports import exercise_transports

@@ -3,6 +3,13 @@ import { execFile } from 'node:child_process'
 export type Headers = Record<string, string>
 export type Delivery = { session: string, span: string, invocation?: string, headers: Headers }
 export type SessionSource = { get(alias: string): Promise<{ revision: number, snapshot: unknown }> }
+export type SourcePage = { aliases: string[], next?: string | null }
+export type PagedSource = SessionSource & {
+  list(cursor?: string): Promise<SourcePage>
+}
+export type ObservableSource = SessionSource & {
+  watch(onChange: (alias: string) => Promise<Publication>): () => void
+}
 export type Options = { description?: string, metadata?: Record<string, string> }
 export type View = { upstream_status: string, sessions?: Record<string, unknown>, recall?: {session:string, depth:number}[] }
 export type Snapshot = { session: string, version: string, path: string, cached: boolean }
@@ -75,6 +82,11 @@ export class Bard {
     return this.request<Delivery>('dispatch', {...links, alias, headers: activation.headers})
   }
 
+  // Recover a registered caller activation after stopping its previous writer.
+  recover(alias: string, delivery: Delivery) {
+    return this.request<boolean>('recover', {alias, invocation: delivery.span})
+  }
+
   receive(alias: string, dispatch: Delivery) {
     return this.request<Delivery>('receive', {alias, headers: dispatch.headers})
   }
@@ -100,6 +112,22 @@ export class Bard {
   async publishFrom(alias: string, source: SessionSource, options: Options = {}) {
     const {revision, snapshot} = await source.get(alias)
     return this.publish(alias, revision, snapshot, options)
+  }
+
+  // Return the cursor only after every publication was acknowledged.
+  async publishPage(source: PagedSource, cursor?: string, options: Options = {}) {
+    const {aliases, next} = await source.list(cursor)
+    if (!Array.isArray(aliases) || aliases.some(alias => typeof alias !== 'string' || !alias) ||
+        (next != null && (typeof next !== 'string' || !next || next === cursor))) {
+      throw new Error('invalid source page')
+    }
+    const publications: Publication[] = []
+    for (const alias of aliases) publications.push(await this.publishFrom(alias, source, options))
+    return {publications, next: next ?? null}
+  }
+
+  watch(source: ObservableSource, options: Options = {}) {
+    return source.watch(alias => this.publishFrom(alias, source, options))
   }
 
   upstream(activation: Delivery) {
