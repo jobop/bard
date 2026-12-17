@@ -67,6 +67,11 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
     for endpoint in (server, store):
         wait(lambda: socket.create_connection(("127.0.0.1", int(endpoint.split(":")[1])), timeout=1)).close()
 
+    # Windows may search the current directory for bard.exe before PATH.
+    if not INSTALLED:
+        stack.callback(os.chdir, Path.cwd())
+        os.chdir(lab)
+    original_path = os.environ["PATH"]
     os.environ["PATH"] = str(Path(lab) / "no-executables")
     assert shutil.which("bard") is None
     origins = dict(server="http://" + server, store="http://" + store)
@@ -94,8 +99,8 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
     worker = [NODE, "--experimental-strip-types", ROOT / "samples/sdk/direct-worker.mjs"]
     if INSTALLED:
         worker.append((Path.cwd() / "node_modules/@jobop/bard-sdk/index.js").as_uri())
-    pub = json.loads(subprocess.check_output(worker, text=True, timeout=30, cwd=lab,
-                                            input=json.dumps(dict(origins, headers=task["headers"]))))
+    pub = json.loads(subprocess.check_output(
+        worker, encoding="utf-8", timeout=30, cwd=lab, input=json.dumps(dict(origins, headers=task["headers"]))))
     assert pub["session"] == "team/job"
 
     def delegate(alias, active=root, **links):
@@ -137,6 +142,7 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
     print("Direct SDK: no CLI or Daemon, Python to Node, HB, recovery, HITL, isolation, TTL policy and events passed")
 
     # Only the legacy participant gets a Daemon and an absolute binary path.
+    os.environ["PATH"] = original_path
     local = Path(lab) / "local"
     cfg = dict(auth=dict(mode="none"), server=server, publisher="legacy", syncSeconds=1,
                storage=dict(type="http", endpoint=store))

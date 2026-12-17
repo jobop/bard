@@ -16,7 +16,7 @@ jobs:
       # Each runner owns its ports, processes, database and temporary files.
       fail-fast: false
       matrix:
-        suite: [regression, mysql-outage, mysql-compact, registration-chaos, scale, storage]
+        suite: [regression, mysql-outage, mysql-compact, mysql-sdk-direct, registration-chaos, scale, storage]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -25,13 +25,13 @@ jobs:
         with:
           go-version: '1.25.x'
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        if: matrix.suite != 'registration-chaos' && matrix.suite != 'scale'
+        if: matrix.suite != 'registration-chaos' && matrix.suite != 'scale' && matrix.suite != 'mysql-sdk-direct'
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: plugins/package-lock.json
       - name: Install plugin dependencies
-        if: matrix.suite != 'registration-chaos' && matrix.suite != 'scale'
+        if: matrix.suite != 'registration-chaos' && matrix.suite != 'scale' && matrix.suite != 'mysql-sdk-direct'
         run: npm ci --prefix plugins --no-audit --no-fund
       - name: Check MySQL tools for private socket-only instances
         if: startsWith(matrix.suite, 'mysql-') || matrix.suite == 'registration-chaos'
@@ -49,6 +49,9 @@ jobs:
           BARD_CLUSTER_AUTH: none
           BARD_TEST_LONG_OUTAGE: '1'
         run: bash scripts/cluster-test.sh
+      - name: Direct SDK takeover, disconnected writes and cold recovery
+        if: matrix.suite == 'mysql-sdk-direct'
+        run: bash scripts/cluster-test.sh --sdk-direct
       - name: mTLS, tombstone compaction and disconnected replica recovery
         if: matrix.suite == 'mysql-compact'
         env:
@@ -106,6 +109,12 @@ jobs:
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version: '1.25.x'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
       - name: Use short private paths for local sockets
         if: runner.os != 'Windows'
         run: echo "TMPDIR=$(mktemp -d /tmp/bard.XXXXXXXX)" >> "$GITHUB_ENV"
@@ -132,3 +141,6 @@ jobs:
       - name: Launch native server, daemons and CLI on Windows
         if: "!cancelled() && runner.os == 'Windows'"
         run: python scripts/platform-test.py ./bard.exe
+      - name: Direct Python and TypeScript SDKs and mixed daemon handoff
+        shell: bash
+        run: python -B -X utf8 scripts/sdk-direct-test.py "./bard$(go env GOEXE)"

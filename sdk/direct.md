@@ -103,3 +103,7 @@ python3 -B scripts/sdk-direct-test.py ./bard
 ```
 
 [Python 调用方](../scripts/sdk-direct-test.py)和 [Node.js 接收方](../samples/sdk/direct-worker.mjs)先在找不到 CLI 且未启动 Daemon 的环境中交接，再启动一个 Daemon 验证混合接入。The test first removes the CLI from PATH and uses only the two services. It then adds a daemon participant and verifies retrieval after that daemon exits.
+
+每次 push 都在 Linux、macOS 和 Windows 上执行上述测试。Linux 另有[双 Server 直连容灾用例](../docs/testing.md#sdk-直连与容灾)，可用 `bash scripts/cluster-test.sh --sdk-direct` 单独复现。
+
+Each push runs the cross-language test on Linux, macOS and Windows. The Linux `mysql-sdk-direct` job also tests explicit caller takeover, writes during a database outage, a crash before replay and retrieval on the other replica after recovery. Run `bash scripts/cluster-test.sh --sdk-direct` with the [MySQL test prerequisites](../docs/testing.md).

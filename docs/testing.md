@@ -10,13 +10,14 @@
 
 ## 每次 push 自动验证
 
-[GitHub Actions CI](https://github.com/jobop/bard/actions/workflows/ci.yml) 在所有分支和标签收到 push 时启动，也可手动运行。每次推送在三种系统上运行原生测试，另有六组 Linux 专项测试。各作业使用独立的 GitHub 托管运行器。某组失败时，其他组继续执行。同一台机器上复现时请串行运行，部分用例共用本地端口。
+[GitHub Actions CI](https://github.com/jobop/bard/actions/workflows/ci.yml) 在所有分支和标签收到 push 时启动，也可手动运行。每次推送在三种系统上运行原生测试，另有七组 Linux 专项测试。各作业使用独立的 GitHub 托管运行器。某组失败时，其他组继续执行。同一台机器上复现时请串行运行，部分用例共用本地端口。
 
 | 作业 | 主要验收条件 | 本地入口 |
 | --- | --- | --- |
-| `native-ubuntu-24.04`、`native-macos-15`、`native-windows-2025` | Go 静态检查、编译和全部常规 Go 测试。另用本机二进制启动本地 Daemon、独立 Server 和两个 Daemon，核对下载的 Session 原文并验证强杀消费端后重启命中缓存 | [原生测试命令](../AGENTS.md#原生测试) |
+| `native-ubuntu-24.04`、`native-macos-15`、`native-windows-2025` | Go 静态检查、编译和全部常规 Go 测试。另用本机二进制启动本地 Daemon、独立 Server 和两个 Daemon，核对下载的 Session 原文并验证强杀消费端后重启命中缓存。用 Python 3.12 和 Node.js 24 验证直连 SDK 及混合接入 | [原生测试命令](../AGENTS.md#原生测试) |
 | `regression` | 两轮乱序竞态测试、插件安装、盲审环境隔离、离线缓存、过期清理、断线补同步、11 种拓扑、跨 Trace 隔离、HITL 消息交接和 300 份会话恢复 | `bash scripts/regression-test.sh` |
 | `mysql-outage` | MySQL 中断 48 秒后仍可发现上游，离线写入、崩溃重启、只读恢复和积压补写后两副本收敛。两个 Namespace 在不同副本注册同名会话后，分别核对目录与归档隔离 | `BARD_CLUSTER_AUTH=none BARD_TEST_LONG_OUTAGE=1 bash scripts/cluster-test.sh` |
+| `mysql-sdk-direct` | 不启动 Daemon，验证双 Server 切换、回执幂等、断库期间继续派工和发布、强杀重启、恢复后另一副本的调用关系及正文哈希 | `bash scripts/cluster-test.sh --sdk-direct` |
 | `mysql-compact` | 双向 TLS、删除标记回收、失联副本全量补同步、归档容量和策略代次校验 | `BARD_TEST_COMPACT=1 bash scripts/cluster-test.sh` |
 | `registration-chaos` | 32 路并发注册期间随机强杀并重启 Server 共 8 轮，逐条核对已确认的注册、两份 SQLite 和 MySQL。另跑 8 类请求，检查错误数和落盘一致性 | `bash scripts/server-load.sh --chaos`，然后 `WORKERS=8 NODES=64 DURATION=2s bash scripts/server-load.sh` |
 | `scale` | 62,000 份会话的目录订阅、增量与重启，1,000 份会话的 Daemon 强杀恢复 | 见下表“大目录”和“端侧规模和进程故障” |
@@ -156,6 +157,16 @@ EFFECTS="moved shared" ROUNDS=2 bash scripts/memory-test.sh --effects --live
 
 **调用关系的隔离范围和正文的隔离范围不同。** 有严格隔离需求时，为各任务使用独立原生 Session 并配置读取权限。Trace ID 不能充当访问凭据。如果需要按交付时刻恢复历史，还需保存当时的不可变快照。单机回环的故障注入也不能代表跨机网络分区或跨区延迟。
 
+
+## SDK 直连与容灾
+
+三平台的 [SDK 端到端用例](../scripts/sdk-direct-test.py)先在找不到 CLI 的环境中由 Python 派工、TypeScript 处理、Python 验收。检查回执前后的上游可见性、跨 Trace 续接、命名空间隔离和下载文件。随后接入一个 Daemon，验证退出后仍能回读它发布的内容。
+
+Linux 的 [双副本用例](../scripts/sdk-cluster-test.py)使用临时 MySQL、两个独立 Server 和一个持续在线的 HTTP Store。运行 `bash scripts/cluster-test.sh --sdk-direct`，或用 `bash scripts/regression-test.sh --mysql` 连同其他 MySQL 测试一起运行。
+
+1. 两个副本分别接收派工和执行事件。确认回执已经传播，再强杀第一个副本。应用显式切换到第二个副本并调用 `recover`，重复回执的标识必须保持不变。
+2. 停止 MySQL，等待第二个副本报告降级。继续派工、回读和发布，确认存在待补写记录。在断库状态下强杀并重启第二个副本，再核对调用关系、正文和哈希。
+3. 恢复 MySQL，等待待写队列清空。关掉第二个副本，重启第一个副本，用全新的 SDK 客户端回读断库期间发布的内容。各阶段都检查早于回执派出的分支，确保它始终看不到并行任务的结果。
 
 ## SDK、发布冲突与过期
 

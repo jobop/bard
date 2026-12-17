@@ -1,5 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if (( $# > 1 )) || [[ $# == 1 && $1 != --sdk-direct ]]; then
+  echo "usage: bash scripts/cluster-test.sh [--sdk-direct]" >&2
+  exit 2
+fi
+if [[ ${1:-} == --sdk-direct ]]; then
+  BARD_CLUSTER_AUTH=none
+  BARD_TEST_COMPACT=0
+fi
 root=$PWD
 tmp=$(mktemp -d)
 go build -race -buildvcs=false -o "$tmp/bard" ./cmd/bard
@@ -56,12 +64,47 @@ rpc(){
  fi
  curl -fsS --max-time 5 --noproxy '*' --resolve "registry.bard:$1:127.0.0.1" --cacert ca.pem --cert bob.demo.pem --key bob.demo.key "https://registry.bard:$1/$2" "${@:3}"
 }
+degraded(){ [[ $(rpc "$1" syncz -o /dev/null -w '%{http_code}' || true) == 503 ]]; }
+drained(){ rpc "$1" syncz | jq -e '.synchronized and .pending==0'; }
 graph(){ rpc "$1" topology -d null | jq -e "$2" >/dev/null; }
 cache(){ ../bard --socket bob.sock topology | jq -e "$1" >/dev/null; }
 ../bard server one.json >one.log 2>&1 & one=$!
 ../bard server two.json >two.log 2>&1 & two=$!
 until_ok rpc 18400 readyz
 until_ok rpc 18404 readyz
+if [[ ${1:-} == --sdk-direct ]]; then
+  ../bard store archive.json &
+  store_up(){ curl -sS --max-time 2 --noproxy '*' http://127.0.0.1:18403/ -o /dev/null; }
+  until_ok store_up
+  sdk(){ python3 -B "$root/scripts/sdk-cluster-test.py" "$1"; }
+  sdk seed
+  until_ok drained 18400
+  until_ok drained 18404
+  kill -KILL "$one"
+  wait "$one" || true
+  sdk takeover
+  kill "$dbpid"
+  wait "$dbpid"
+  until_ok degraded 18404
+  sdk offline
+  rpc 18404 syncz --no-fail | jq -e '.synchronized == false and .pending > 0'
+  # The surviving replica must recover unflushed SDK events from its own WAL.
+  kill -KILL "$two"
+  wait "$two" || true
+  ../bard server two.json >offline-restart.log 2>&1 & two=$!
+  until_ok rpc 18404 readyz
+  until_ok degraded 18404
+  sdk restart
+  start_database
+  until_ok drained 18404
+  # Leave only the original replica online. It never saw the offline writes.
+  kill -KILL "$two"
+  wait "$two" || true
+  ../bard server one.json >restarted.log 2>&1 & one=$!
+  until_ok drained 18400
+  sdk verify
+  exit 0
+fi
 jq '.maxSessionUploadBytes=100|.listen="127.0.0.1:18405"' two.json > conflict.json
 if timeout 10 ../bard server conflict.json >conflict.log 2>&1;then exit 1;fi
 grep -q 'cluster policy mismatch' conflict.log
@@ -181,7 +224,6 @@ until_ok same_version
 echo "Both replicas invalidated the repaired archive view"
 kill "$dbpid"
 wait "$dbpid"
-degraded(){ [[ $(rpc "$1" syncz -o /dev/null -w '%{http_code}' || true) == 503 ]]; }
 for port in 18400 18404; do
  until_ok degraded "$port"
  rpc "$port" livez
@@ -225,7 +267,6 @@ until_ok rpc 18404 readyz
 alice_rpc 18404 topology null | jq -e '.degraded and .sessions["alice/offline"].count==2 and .sessions["alice/fix"].retrieval=="http"'
 
 start_database
-drained(){ rpc "$1" syncz | jq -e '.synchronized and .pending==0'; }
 for port in 18400 18404; do
  until_ok drained "$port"
  until_ok graph "$port" '(.degraded!=true) and .sessions["alice/offline"].count==2'

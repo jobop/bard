@@ -19,7 +19,7 @@
 | 平台、文件、锁、本地通信或启动流程 | 运行下方原生测试，并检查三种系统的 CI | 在对应系统上实际启动进程，核对注册、下载内容和强杀重启后的缓存命中。交叉编译不能代替运行 |
 | Namespace、身份、发现、缓存或访问策略 | `go test -race -shuffle=on -count=20 -run '^TestNamespace' ./...`，加上 `mysql-outage` 和 `storage` | 省略时使用 `default`。不同空间复用节点、Session、Trace 和 Span ID，检查拓扑、Span Link、按 ID 读取、缓存及归档均不串数据 |
 | 调用链、回执、上游召回或 Harness | 常规回归中的 `bash samples/run.sh`、`bash samples/run.sh --isolation`、`bash samples/trusted.sh --hitl` | 并发分支互不可见，串行回执可追溯，重入按调用区分，跨 Trace 需要显式关联 |
-| Server、租约、复制或持久化 | `mysql-outage`、`mysql-compact`、`registration-chaos`，本地命令见 [测试矩阵](docs/testing.md) | 断库、只读、恢复补写、两个副本收敛、并发随机强杀后逐条核对已确认写入 |
+| Server、租约、复制或持久化 | `mysql-outage`、`mysql-compact`、`mysql-sdk-direct`、`registration-chaos`，本地命令见 [测试矩阵](docs/testing.md) | 断库、只读、恢复补写、两个副本收敛、并发随机强杀后逐条核对已确认写入 |
 | 拓扑同步、索引、内存或性能 | `scale`，服务端请求路径另跑 `WORKERS=8 NODES=64 DURATION=2s bash scripts/server-load.sh` | 62,000 份会话的增量同步与重启、1,000 份会话的进程故障恢复。记录错误数、吞吐和延迟 |
 | S3、HTTP 归档、上传、下载或外部存储 | 按测试文档准备独立 Python 环境后运行 `python scripts/s3-test.py` | 核对自动归档、冷启动、字节一致性、错误摘要拒绝和共享桶隔离 |
 | 真实模型工作流或验收断言 | `node --test samples/consumer.test.mjs`、`python3 -B scripts/live_e2e_test.py`、`actionlint .github/workflows/live-e2e.yml` | [手动工作流](.github/workflows/live-e2e.yml) 默认关闭付费请求。只有明确授权时才能启用 `live`，离线验证不可写成真实模型成功 |
@@ -27,4 +27,4 @@
 
 ## 原生测试
 
-在仓库根目录执行 `go vet ./...`、`go test -count=1 -timeout=8m ./...`、`go build -o bard ./cmd/bard` 和 `python3 scripts/platform-test.py ./bard`。Windows 使用 `bard.exe` 和 `python`。使用当前用户的私有临时目录，保持 socket 路径简短。CI 的 Ubuntu、macOS 和 Windows 作业独立执行，原有六组专项测试在 Linux 上执行。
+在仓库根目录执行 `go vet ./...`、`go test -count=1 -timeout=8m ./...`、`go build -o bard ./cmd/bard`、`python3 scripts/platform-test.py ./bard` 和 `python3 -B -X utf8 scripts/sdk-direct-test.py ./bard`。直连用例需要 Python 3.9+ 和 Node.js 22.13+。Windows 使用 `bard.exe` 和 `python`。使用当前用户的私有临时目录，保持 socket 路径简短。CI 的 Ubuntu、macOS 和 Windows 作业独立执行，七组专项测试在 Linux 上执行。
