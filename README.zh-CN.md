@@ -60,14 +60,14 @@ bard daemon
 
 ### 在自己的应用里接入 SDK
 
-**业务环境无法部署 Daemon 时，使用 [SDK 直连模式](sdk/direct.md)。** 应用连接 Server，正文可经 HTTP Session Store（v0.1.1 起）或[直连 S3](sdk/direct.md#sdk-直连-s3)（需新版源码构建）。
+**业务环境无法部署 Daemon 时，使用 [SDK 直连模式](sdk/direct.md)。** 应用连接 Server，正文可经 HTTP Session Store（v0.1.1 起）或[直连 S3](sdk/direct.md#sdk-直连-s3)（v0.1.2 起）。
 
 希望由 Daemon 管理凭证和本地来源时，在一个终端运行 `bard daemon --no-install`，在另一个终端运行示例。无需模型密钥。
 
 | 语言 | 安装与示例 |
 | --- | --- |
-| Python 3.9+ | `python3 -m pip install bard-session-sdk==0.1.1` · [交接示例](sdk/python/README.md) |
-| TypeScript / Node.js 22.13+ | `npm install --save-exact @jobop/bard-sdk@0.1.1` · [交接示例](sdk/typescript/README.md) |
+| Python 3.9+ | `python3 -m pip install bard-session-sdk==0.1.2` · [交接示例](sdk/python/README.md) |
+| TypeScript / Node.js 22.13+ | `npm install --save-exact @jobop/bard-sdk@0.1.2` · [交接示例](sdk/typescript/README.md) |
 
 两个示例都让接收方回读上游的重试规则。使用其他版本时，按[版本记录](sdk/CHANGELOG.md)选择对应的 SDK。
 

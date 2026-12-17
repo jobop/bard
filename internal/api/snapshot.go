@@ -83,9 +83,17 @@ func (m Meta) StoreReceipt() StoreReceipt {
 	return StoreReceipt{Version: m.Version, Revision: m.Revision, StartedAt: m.StartedAt, ExpiresAt: m.ExpiresAt}
 }
 
+type StoreBase struct {
+	Revision int64
+	Version  string
+}
+
 // StoreConflict requires an atomic compare before replacing an unexpired row.
 // Matching SDK revisions are examined by the service without rewriting the row.
 // Native files can participate in a new invocation without changing their mtime.
 func (m Meta) StoreConflict(old Meta) bool {
+	if b := m.StoreBase; b != nil && (b.Version != old.Version || b.Revision != old.Revision) {
+		return true
+	}
 	return m.ConflictsWith(old) || (m.Format == "session-json" && m.Revision > 0 && m.Revision == old.Revision)
 }

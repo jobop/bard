@@ -45,6 +45,7 @@ type Service struct {
 
 // Body and ACL are replaced together, including when only readers change.
 type stored struct {
+	Previous *stored `json:"previous,omitempty"`
 	api.Publication
 	Data    []byte          `json:"data,omitempty"`
 	Records json.RawMessage `json:"records,omitempty"` // Legacy v1 text snapshots.
@@ -101,14 +102,14 @@ func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			s.appendSDK(w, r, n, id, m, b)
 			return
 		}
-		receipt, err := s.Save(r.Context(), n, id, m, b)
+		receipt, err := s.saveHTTP(r, n, id, m, b)
 		if err != nil {
 			writeFailure(w, err)
 			return
 		}
 		api.Reply(w, receipt)
 	case "GET":
-		doc, err := s.load(r.Context(), n, id)
+		doc, err := s.loadVersion(r.Context(), n, id, r.URL.Query().Get("version"))
 		if err != nil {
 			writeFailure(w, err)
 			return

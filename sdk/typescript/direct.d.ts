@@ -6,6 +6,7 @@ export type DirectConfig = {
   server: string, store: string | S3Store, publisher: string, namespace?: string, harness: string,
   readers?: string[], timeout?: number, tls?: DirectTLS, storeTLS?: DirectTLS,
   storeAuth?: [string, string], publishSessions?: boolean, loadUpstream?: boolean,
+  topologyCacheSeconds?: number, outboxDir?: string,
   socket?: never, binary?: never
 }
 export class Direct {
@@ -14,5 +15,6 @@ export class Direct {
   write(op: string, alias: string, revision: number, data: Buffer, options: Options): Promise<Publication>
   upstream(active: Delivery): Promise<View>
   fetch(active: Delivery, session: string): Promise<Snapshot>
+  flush(): Promise<number>
   close(): void
 }

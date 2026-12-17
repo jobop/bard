@@ -32,7 +32,7 @@ func TestConfirmationRequiresReadBackAndStableSource(t *testing.T) {
 			write(`{"type":"session","id":"x"}`)
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Path {
-				case "/topology/related":
+				case "/topology/related", "/topology/lookup":
 					api.Reply(w, api.Graph{Version: "1", MaxSessionUploadBytes: 1024, SessionTTLSeconds: 60, CallTTLSeconds: 60})
 				case "/publish", "/archive-check":
 					if test.want == "invalid or expired store receipt" {

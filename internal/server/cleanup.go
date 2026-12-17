@@ -112,8 +112,17 @@ func (s *Registry) reclaim(now time.Time) {
 		s.mu.Unlock()
 		return
 	}
+	sweep := s.streams != nil && now.Unix() > s.lastGC
+	if sweep {
+		s.lastGC = now.Unix()
+	}
 	due := s.catalogDue > 0 && s.catalogDue <= now.Unix()
 	s.mu.Unlock()
+	if sweep {
+		if _, err := s.streams.Exec("DELETE FROM streams WHERE until_us<=?", now.UnixMicro()); err != nil {
+			log.Printf("stream cleanup: %v", err)
+		}
+	}
 	if due {
 		if err := s.collect(now.Unix()); err != nil {
 			log.Printf("catalog cleanup: %v", err)

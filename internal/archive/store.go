@@ -3,6 +3,7 @@ package archive
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -27,7 +28,13 @@ type Store interface {
 	Put(context.Context, string, []byte, api.Meta) error
 	Get(context.Context, string) ([]byte, error)
 }
+type pinned struct {
+	data    []byte
+	version string
+	expires int64
+}
 type memory struct {
+	previous       map[string]pinned
 	mu             sync.RWMutex
 	revisions      map[string]api.Meta
 	expires        map[string]int64
@@ -37,6 +44,16 @@ type memory struct {
 }
 
 func (m *memory) Put(_ context.Context, k string, b []byte, meta api.Meta) error {
+	return m.write(k, b, meta, false)
+}
+func (m *memory) putVersion(ctx context.Context, k string, doc stored) error {
+	b, err := json.Marshal(doc)
+	if err != nil || len(b) > maxBody {
+		return failure(413, "snapshot too large")
+	}
+	return m.write(k, b, doc.Meta, true)
+}
+func (m *memory) write(k string, b []byte, meta api.Meta, keep bool) error {
 	until := meta.ExpiresAt
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -45,14 +62,28 @@ func (m *memory) Put(_ context.Context, k string, b []byte, meta api.Meta) error
 		return ErrConflict
 	}
 	old, exists := m.entries[k]
-	next := m.used - int64(len(old)) + int64(len(b))
+	var pin pinned
+	if keep && exists && m.revisions[k].Version != meta.Version {
+		pin = pinned{old, m.revisions[k].Version, m.expires[k]}
+	}
+	next := m.used - int64(len(old)+len(m.previous[k].data)) + int64(len(b)+len(pin.data))
 	if m.maxBytes > 0 && next > m.maxBytes || !exists && m.maxSessions > 0 && len(m.entries) >= m.maxSessions {
 		return quotaExceeded
 	}
 	if m.revisions == nil {
 		m.revisions = map[string]api.Meta{}
 	}
-	m.revisions[k] = api.Meta{Revision: meta.Revision, Version: meta.Version}
+	if pin.data != nil {
+		if m.previous == nil {
+			m.previous = make(map[string]pinned)
+		}
+		m.previous[k] = pin
+	} else {
+		delete(m.previous, k)
+	}
+	meta.StoreBase = nil
+	meta.Readers = append([]string(nil), meta.Readers...)
+	m.revisions[k] = meta
 	m.used = next
 	m.entries[k] = b
 	if until > 0 {
@@ -73,6 +104,36 @@ func (m *memory) Get(_ context.Context, k string) ([]byte, error) {
 		return nil, ErrMissing
 	}
 	return b, nil
+}
+
+func (m *memory) getVersion(ctx context.Context, k, version string) (stored, api.Meta, error) {
+	m.mu.Lock()
+	now := time.Now().Unix()
+	if m.expires[k] > 0 && m.expires[k] <= now {
+		m.sweep(now)
+	}
+	b, ok := m.entries[k]
+	head := m.revisions[k]
+	if ok && version != "" && version != head.Version {
+		pin := m.previous[k]
+		if pin.version == version {
+			b = pin.data
+		} else {
+			b = nil
+		}
+	}
+	m.mu.Unlock()
+	var doc stored
+	if !ok {
+		return doc, head, ErrMissing
+	}
+	if b == nil {
+		return doc, head, nil
+	}
+	if json.Unmarshal(b, &doc) != nil {
+		return doc, head, failure(422, "invalid archive object")
+	}
+	return doc, head, nil
 }
 
 type objectStore struct {
@@ -133,9 +194,16 @@ func Open(c api.Storage) (Store, error) {
 
 // Called under the write lock. Admission immediately reclaims expired slots.
 func (m *memory) sweep(now int64) {
+	for key, pin := range m.previous {
+		if pin.expires > 0 && pin.expires <= now {
+			m.used -= int64(len(pin.data))
+			delete(m.previous, key)
+		}
+	}
 	for key, at := range m.expires {
 		if at <= now {
-			m.used -= int64(len(m.entries[key]))
+			m.used -= int64(len(m.entries[key]) + len(m.previous[key].data))
+			delete(m.previous, key)
 			delete(m.entries, key)
 			delete(m.revisions, key)
 			delete(m.expires, key)

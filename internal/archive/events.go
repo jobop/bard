@@ -34,7 +34,7 @@ func (s Service) appendSDK(w http.ResponseWriter, r *http.Request, n, id string,
 		return
 	}
 	m.Version, m.Count, m.Size = api.Digest(body), int(m.Revision), len(body)
-	receipt, err := s.Save(r.Context(), n, id, m, body)
+	receipt, err := s.saveHTTP(r, n, id, m, body)
 	if err != nil {
 		writeFailure(w, err)
 		return

@@ -28,6 +28,8 @@ def main():
         os.environ["BARD_TEST_S3"] = f"{host}:{port}"
         client = boto3.client("s3", endpoint_url=f"http://{host}:{port}")
         client.create_bucket(Bucket="bard-test")
+        # The HTTP deployment starts with its own empty directory.
+        client.create_bucket(Bucket="bard-test-http")
         if "--installed" in sys.argv:
             subprocess.run([sys.executable, "-B", root / "scripts/sdk-direct-test.py",
                             root / "bard", "--s3", "--installed"], check=True)
@@ -38,7 +40,7 @@ def main():
                 subprocess.run([sys.executable, "-B", "scripts/sdk-direct-test.py", binary, "--s3"], cwd=root, check=True)
         if "--sdk-only" in sys.argv:
             return
-        subprocess.run(["go", "test", "./internal/archive", "-run", "^TestSDKReplay$/s3", "-count=1", "-v"], cwd=root, check=True)
+        subprocess.run(["go", "test", "./internal/archive", "-run", "^Test(SDKReplay|PreviousConfirmedBody)$/s3", "-count=1", "-v"], cwd=root, check=True)
         subprocess.run(["go", "test", "./internal/daemon", "-run", "^TestAppendStore$/s3", "-count=1", "-v"], cwd=root, check=True)
         for case in (
             ["scripts/archive-test.sh", "--direct-s3"],

@@ -2,7 +2,15 @@
 
 [接入指南 · Guide](README.md) · [发布历史 · Releases](https://github.com/jobop/bard/releases) · [发布记录 · Registry jobs](https://github.com/jobop/bard/actions/workflows/sdk.yml)
 
-## 开发中 · Unreleased
+## [v0.1.2](https://github.com/jobop/bard/releases/tag/v0.1.2)
+
+HTTP Store 按 Session 原子校验旧修订号和摘要。请一起升级 SDK、Daemon、Server 和 Store。旧客户端没有写入条件，无法修改已有正文。收到 409 时先确认上一笔发布是否完成，再处理冲突。
+
+HTTP Store updates now compare the expected session revision and SHA-256 atomically. Upgrade all components together. Older clients can create or replay identical publications only. Resolve conflicts before retrying a rejected update.
+
+新增[调用恢复和离线补报](direct.md#直连故障恢复)。单机 Server 需持久化 `catalog` 及其配套数据库。升级 HTTP Store 后再开启 SDK 的缓存与补报选项。
+
+[Direct client recovery](direct.md#direct-client-recovery) adds optional discovery hints and a durable publication queue. Upgrade the HTTP Store and persist the standalone Server catalog and stream database before enabling these options.
 
 Python 和 TypeScript 可[直接读写 S3](direct.md#sdk-直连-s3)。先升级 Server 和参与回读的 Daemon，再升级 SDK。已有 HTTP Store 配置继续生效。
 

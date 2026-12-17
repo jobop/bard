@@ -36,18 +36,18 @@ func (s Service) Save(ctx context.Context, node, id string, m api.Meta, data []b
 	if m.StartedAt < 0 || m.StartedAt >= m.ExpiresAt || m.Expired(now) || m.ExpiresAt > now+31536000 {
 		return empty, failure(410, "invalid or expired session")
 	}
-	body, err := json.Marshal(stored{Publication: api.Publication{Session: id, Meta: m}, Data: data})
-	if err != nil || len(body) > maxBody {
-		return empty, failure(413, "snapshot too large")
-	}
-	key := s.objectKey(s.Namespace, id)
-	err = s.Store.Put(ctx, key, body, m)
+	doc := stored{Publication: api.Publication{Session: id, Meta: m}, Data: data}
+	err := s.putDocument(ctx, node, s.objectKey(s.Namespace, id), doc)
 	if errors.Is(err, ErrConflict) {
 		// Only the owner can reach this path. A replay must preserve the
 		// stored bytes, readers and metadata, including the original deadline.
-		if m.Format == "session-json" {
+		if m.Format == "session-json" || m.StoreBase != nil {
 			doc, readErr := s.load(ctx, node, id)
 			if readErr != nil {
+				var e *api.HTTPError
+				if errors.As(readErr, &e) && (e.Status == 404 || e.Status == 410) {
+					return empty, failure(409, "base snapshot unavailable")
+				}
 				return empty, readErr
 			}
 			if doc.Meta.Revision == m.Revision && doc.Meta.Version == m.Version {
@@ -94,15 +94,14 @@ func (s Service) authorize(node, id string, m api.Meta) error {
 }
 
 func (s Service) load(ctx context.Context, node, id string) (stored, error) {
-	b, err := s.Store.Get(ctx, s.objectKey(s.Namespace, id))
-	if err != nil {
-		return stored{}, storageError(err, "storage read failed")
-	}
-	var doc stored
-	if json.Unmarshal(b, &doc) != nil || doc.Session != id || !doc.Meta.Valid() {
+	return s.loadVersion(ctx, node, id, "")
+}
+
+func (s Service) checkDocument(node, id string, doc stored) (stored, error) {
+	if doc.Session != id || !doc.Meta.Valid() {
 		return stored{}, failure(422, "invalid archive object")
 	}
-	if err = s.authorize(node, id, doc.Meta); err != nil {
+	if err := s.authorize(node, id, doc.Meta); err != nil {
 		return stored{}, err
 	}
 	if doc.Meta.Format == "" {

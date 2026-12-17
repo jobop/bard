@@ -35,6 +35,14 @@ source /tmp/bard-ci-venv/bin/activate
 python -m pip install -r scripts/ci-requirements.txt
 npm install --no-save --ignore-scripts @aws-sdk/client-s3@3.1192.0
 python scripts/s3-test.py
+go build -o bard ./cmd/bard
+python -B scripts/store/fault.py
+python -B scripts/store/cas.py
+python -B scripts/store/namespace.py
+python -B scripts/store/cache.py
+python -B scripts/store/offline.py
+WORKERS=8 DURATION=2 python -B scripts/store/raw.py
+WORKERS=8 DURATION=2 python -B scripts/store/load.py
 python -B -m unittest discover -s samples/dev-squad -v
 ```
 
@@ -158,6 +166,22 @@ EFFECTS="moved shared" ROUNDS=2 bash scripts/memory-test.sh --effects --live
 
 **调用关系的隔离范围和正文的隔离范围不同。** 有严格隔离需求时，为各任务使用独立原生 Session 并配置读取权限。Trace ID 不能充当访问凭据。如果需要按交付时刻恢复历史，还需保存当时的不可变快照。单机回环的故障注入也不能代表跨机网络分区或跨区延迟。
 
+
+## Session Store 压测与故障注入
+
+从仓库根目录执行上方 storage 命令。所有服务监听回环地址，故障只注入测试启动的进程。S3 使用 Moto，结果不能代表实际云桶性能。
+
+| 脚本 | 验收条件 |
+| --- | --- |
+| [namespace.py](../scripts/store/namespace.py) | 两个 Namespace 共用 SQLite 或模拟 S3 桶，交错发布同名会话。重启 Server 前后逐一核对修订号、调用链和正文，检查同空间写入冲突及跨空间摘要拒绝 |
+| [cas.py](../scripts/store/cas.py) | 三个独立 SDK 进程共用同一个 HTTP Store，12 轮竞争同一 Session，4 轮目录补报。校验每轮唯一胜者、最多两份正文，以及内容改回原样后旧修订仍被拒绝 |
+| [fault.py](../scripts/store/fault.py) | 目录重启后复用原调用，丢失登记请求仍读到旧版，原样重试恢复，5 轮并发写入强杀后逐份比对已确认正文并检查 SQLite |
+| [cache.py](../scripts/store/cache.py) | 分别停止目录与正文服务。HTTP Store 在线时可重新授权，SDK 写入的 S3 正文需在线目录核权 |
+| [offline.py](../scripts/store/offline.py) | 两种 SDK 分别验证调用隔离、陈旧提示不授权、持久队列、冲突和恢复补发 |
+| [raw.py](../scripts/store/raw.py) | 登记初始化后停掉目录，仅压测 HTTP Store 的 PUT 和 GET |
+| [load.py](../scripts/store/load.py) | 直连 SDK 在 HTTP 和 S3 上分别压测发布与回读，逐次核验正文 |
+
+压测默认 8 路、每阶段 10 秒，分别使用 16 KiB 和 256 KiB 正文。CI 每阶段 2 秒，只断言正确性。JSON 数组按 P50、P95、P99 毫秒排列。`ops_s` 为成功操作数除以实际时间。
 
 ## SDK 直连与容灾
 

@@ -68,19 +68,25 @@ def kafka_headers(dispatch, base=()):
 class Bard:
     def __init__(self, harness, *, socket=None, binary="bard", timeout=15,
                  server=None, store=None, publisher=None, namespace="default", readers=(),
-                 tls=None, store_tls=None, store_auth=None, publish_sessions=True, load_upstream=True):
+                 tls=None, store_tls=None, store_auth=None, publish_sessions=True, load_upstream=True,
+                 topology_cache_seconds=0, outbox_dir=None):
         self.direct = None
         if server is not None or store is not None:
             if not server or not store or socket is not None:
                 raise ValueError("direct mode requires server and store without socket")
             from bard_direct import Direct
             self.direct = Direct(server, store, publisher, namespace, timeout, readers, tls,
-                                 store_tls, store_auth, publish_sessions, load_upstream)
-        elif publisher or tls or store_tls or store_auth or readers or namespace != "default" or not publish_sessions or not load_upstream:
+                                 store_tls, store_auth, publish_sessions, load_upstream,
+                                 harness, topology_cache_seconds, outbox_dir)
+        elif outbox_dir or topology_cache_seconds or publisher or tls or store_tls or store_auth or readers or namespace != "default" or not publish_sessions or not load_upstream:
             raise ValueError("configure daemon settings on the daemon or specify server and store")
         self.harness = harness
         self.command = [binary] + (["--socket", str(socket)] if socket else []) + ["sdk"]
         self.timeout = timeout
+
+    def flush(self):
+        """Replay pending direct publications and return the confirmed count."""
+        return self.direct.flush() if self.direct else 0
 
     def close(self):
         if self.direct:

@@ -28,7 +28,7 @@ func (s *Registry) LoadCatalog() error {
 	}
 	data, e := os.ReadFile(s.cfg.Catalog)
 	if errors.Is(e, os.ErrNotExist) {
-		return nil
+		return s.loadStreams()
 	}
 	if e != nil {
 		return e
@@ -45,7 +45,7 @@ func (s *Registry) LoadCatalog() error {
 			return fmt.Errorf("archive catalog auth mode mismatch")
 		}
 	}
-	return nil
+	return s.loadStreams()
 }
 func save(path string, rows map[string]archived) error {
 	f, e := os.CreateTemp(filepath.Dir(path), ".catalog-*")

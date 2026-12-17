@@ -29,6 +29,7 @@ func TestUploadPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(s.Close)
 	if err = s.LoadCatalog(); err != nil {
 		t.Fatal(err)
 	}

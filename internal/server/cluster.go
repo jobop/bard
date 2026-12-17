@@ -179,6 +179,9 @@ func (s *Registry) startCluster() error {
 	return nil
 }
 func (s *Registry) Close() {
+	if s.streams != nil {
+		s.streams.Close()
+	}
 	if c := s.shared; c != nil {
 		c.cancel()
 		c.workers.Wait()

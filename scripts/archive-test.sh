@@ -22,7 +22,7 @@ if [ "${1:-}" = "--direct-s3" ]; then
   . "$root/scripts/direct-s3-fixture.sh"
 fi
 if [ -n "${BARD_TEST_S3:-}" ] && [ "$method" = http ]; then
-  jq --arg endpoint "$BARD_TEST_S3" '.storage={type:"s3",endpoint:$endpoint,insecure:true,region:"us-east-1",bucket:"bard-test"}' archive.json > s3.json
+  jq --arg endpoint "$BARD_TEST_S3" '.storage={type:"s3",endpoint:$endpoint,insecure:true,region:"us-east-1",bucket:"bard-test-http"}' archive.json > s3.json
   mv s3.json archive.json
 fi
 start(){

@@ -35,3 +35,7 @@ __pycache__/
 *.sock.store/
 *.sock.catalog
 *.sock.node
+
+*.streams.sqlite*
+node-*.sqlite*
+python-*.sqlite*

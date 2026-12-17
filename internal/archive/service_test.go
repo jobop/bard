@@ -20,15 +20,23 @@ func TestArchivePolicy(t *testing.T) {
 	s := Service{Namespace: "demo", Store: store}
 	raw := []byte("{\"role\":\"assistant\"}\n")
 	m := api.Meta{Provider: "pi", Readers: []string{"bob"}, Count: 1, Version: api.Digest(raw), Format: "native-jsonl", Size: len(raw)}
+	var base string
 	check := func(peer, method, etag string, status int) {
 		t.Helper()
 		r := httptest.NewRequest(method, api.Files+"alice/fix", bytes.NewReader(raw))
 		r.TLS = &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{{DNSNames: []string{peer + ".bard"}}}}}
 		header, _ := json.Marshal(m)
 		r.Header.Set("Bard-Meta", string(header))
+		if method == "PUT" && base != "" {
+			r.Header.Set("Bard-Base-Version", base)
+			r.Header.Set("Bard-Base-Revision", "0")
+		}
 		r.Header.Set("If-None-Match", etag)
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, r)
+		if method == "PUT" && w.Code == 200 {
+			base = m.Version
+		}
 		if w.Code != status {
 			t.Fatalf("%v %v: got %v want %v", peer, method, w.Code, status)
 		}

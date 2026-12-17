@@ -18,4 +18,4 @@ Repository = "https://github.com/jobop/bard"
 Documentation = "https://github.com/jobop/bard/tree/main/sdk"
 
 [tool.setuptools]
-py-modules = ["bard_sdk", "bard_direct", "bard_s3"]
+py-modules = ["bard_sdk", "bard_direct", "bard_s3", "bard_resilience"]

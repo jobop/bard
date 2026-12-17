@@ -17,6 +17,8 @@ Set `--publisher team` or `"publisher":"team"` to register `team/design` indepen
 
 ## Namespace
 
+**A namespace isolates both the graph and session content.** The session key is `(namespace, publisher/alias)`. Both `red` and `blue` can publish `source/work` starting at revision 1. Updating one leaves the other’s body, cache and revision unchanged. Writers sharing the same key across machines must coordinate revisions. The HTTP Store compares the revision and digest for that key and rejects stale writes with HTTP 409.
+
 A daemon joins one collaboration space. The default is `default`. Use 1–48 lowercase letters, digits, underscores or hyphens, starting with a letter or digit. Reusing a node name, session ID, trace ID or span ID in another namespace does not merge histories. Span links resolve receipts only within the current namespace. Within a namespace, causal history and read permissions still apply.
 
 ```sh
@@ -358,6 +360,8 @@ Run `bard store store.json` with a server certificate valid for `store.internal`
 
 Implement `PUT /v2/sessions/NODE/ALIAS`, versioned GET and conditional GET. Use a host and port, or a URL as described under HTTP Store authentication. The default is mTLS with the certificate identity `archive.demo.bard`. Plain HTTP requires `auth.mode=none` on a trusted isolated network.
 
+**HTTP Store uses compare-and-swap per session.** Writers sharing a backend and trust domain compete on `namespace + publisher/alias`, regardless of host or trace. Send the directory revision and SHA-256 in `Bard-Base-Revision` and `Bard-Base-Version`. Omitting both permits creation or exact replay only. A stale update receives 409. After a lost directory commit, retry the original publication before advancing. At most two bodies remain accessible. Independent local databases cannot coordinate writers. S3 behind HTTP requires conditional copies and writes. Direct SDK S3 uses its own bucket lifecycle.
+
 **A successful PUT returns a JSON receipt.** Include the stored SHA-256 digest, revision and Unix timestamps. A bare digest is rejected. For a live SDK snapshot, an identical retry returns the original timestamps even when another daemon retries after directory failure. Changing the body, reader list or other metadata at the same SDK revision returns HTTP 409. Use a higher revision for changes. A custom Go backend must use `incoming.StoreConflict(current)` under the write lock and return `store.ErrConflict` without overwriting the row. The handler verifies retries.
 
 ```json
@@ -507,7 +511,7 @@ Use actual invocation keys from `bard topology`. Repeat `--call` for every requi
 
 `finalize` reads and publishes the latest snapshot. The server reconstructs the requested invocations and their known upstreams from archived evidence alone. The daemon verifies the digest via HTTP conditional GET or full S3 read-back and checks the source again. Require exit code 0 and `confirmed: true`. Unobserved events cannot be verified. Finalize each required session separately. In-memory storage still loses data on restart.
 
-Check the upload exit code, confirm `retrieval` is `http`, compare the directory's `version` with the upload result and verify the required calls are present. On an authorized consumer, run `bard fetch NODE/ALIAS` and inspect the returned file. Use a fresh cache and confirm `cached` is `false` when testing remote storage. Only the latest successful snapshot is served for an ID. Revocation cannot recall downloaded copies.
+Check the upload exit code, confirm `retrieval` is `http`, compare the directory's `version` with the upload result and verify the required calls are present. On an authorized consumer, run `bard fetch NODE/ALIAS` and inspect the returned file. Use a fresh cache and confirm `cached` is `false` when testing remote storage. The directory selects one revision per ID. The HTTP Store can also satisfy an outstanding request for the previous confirmed digest during an interrupted upload. Revocation cannot recall downloaded copies.
 
 [Automatic publication](06-auto-publish.md) · [Archive protocol](02-transfer.md) · [Network and authentication](08-trusted.md) · [MySQL failover](04-cluster.md)
 
@@ -574,7 +578,7 @@ Built-ins ship in the binary. Custom Go extensions require registration and a re
 
 ## Direct SDK
 
-Use [Python or TypeScript without a local daemon](../sdk/direct.md#direct-integration). Build the Server and SDK from the same revision on main. Choose HTTP Store or S3 for session data. Without direct settings, the SDK keeps its local daemon transport. v0.1.0 only supports daemon mode.
+Use [Python or TypeScript without a local daemon](../sdk/direct.md#direct-integration). Use matching Server and SDK versions. Direct S3 requires v0.1.2 or later. Choose HTTP Store or S3 for session data. Without direct settings, the SDK keeps its local daemon transport. v0.1.0 only supports daemon mode.
 
 | Python / TypeScript | Setting |
 | --- | --- |
@@ -591,9 +595,16 @@ The Server processes events via `/sdk/lifecycle` and accepts metadata only at `/
 
 **Direct S3** accepts `{"type":"s3","endpoint":"s3.us-east-1.amazonaws.com","bucket":"your-private-bucket","region":"us-east-1"}` as `store`. Install `boto3>=1.36,<2` for Python or `@aws-sdk/client-s3@^3.750.0` for TypeScript. Applications use the AWS credential chain directly without a separate HTTP Store. Omit HTTP Store TLS and auth settings. Restrict bucket access and set [lifecycle expiration](../sdk/direct.md#direct-s3). The v0.1.1 direct client supports only HTTP Store.
 
-`/sdk/upstream` scopes discovery to the invocation and publisher, with the same Happens-Before logic and directory filters. Each fetch queries the Server and downloads a verified copy. Call `close()` to remove temporary downloads. Direct mode has no daemon offline cache, replay queue or local plugins. Handle errors and retries in the application. If registration fails after upload, retry identical bytes and metadata with the same revision.
+`/sdk/upstream` scopes discovery to the invocation and publisher, with the same Happens-Before logic and directory filters. Each fetch queries the Server and downloads a verified copy. Call `close()` to remove temporary downloads. Direct clients do not run daemon plugins. The two [recovery options](../sdk/direct.md#direct-client-recovery) default to off.
 
-Keep lifecycle traffic for one namespace, publisher, session, harness and trace on one Server replica. Wait for replication to converge before switching. Fence old writers, preserve the dispatch handle and use `recover` when needed. A standalone Server restart can lose live events that have not been archived with a publication. Before a planned shutdown publish a higher revision after the last state change and await confirmation.
+| Option | Behavior |
+| --- | --- |
+| `topology_cache_seconds` / `topologyCacheSeconds` | Set 1–3600 seconds for bounded discovery hints on transient failures. A stale response never authorizes a download |
+| `outbox_dir` / `outboxDir` | Private SQLite directory for pending `publish` and `append` operations. Retry the same alias or call `flush()` on recovery. Protect this directory as session data |
+
+An unconfirmed operation still raises an error. Handle it in the application before continuing other work.
+
+Keep lifecycle traffic for one namespace, publisher, session, harness and trace on one Server replica. Wait for replication to converge before switching. Fence old writers, preserve the dispatch handle and use `recover` when needed. A standalone Server with `catalog` persists acknowledged registrations in `<catalog>.streams.sqlite`. Keep both files and any SQLite WAL on a persistent volume. A restart preserves the original deadlines. Without a catalog or MySQL, registrations exist only in memory.
 
 ## SDK failover and external Stores
 

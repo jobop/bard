@@ -399,14 +399,13 @@ acquire:
 		}
 		view.Degraded = degraded
 		view.MaxSessionUploadBytes = s.uploadLimit
-		if s.cfg.Archives[t] == "s3" {
-			api.Reply(w, struct {
-				api.Graph
-				Open bool `json:"s3_open"`
-			}{view.WithStatus(), s.cfg.Auth.None()})
-			return
-		}
-		api.Reply(w, view.WithStatus())
+		// A stale discovery hint must not outlive any witness in this projection.
+		_, until := g.Active(now.Unix())
+		api.Reply(w, struct {
+			api.Graph
+			Open       bool  `json:"s3_open"`
+			CacheUntil int64 `json:"cache_until"`
+		}{view.WithStatus(), s.cfg.Auth.None(), until})
 		return
 	}
 	if q.Session == "" {

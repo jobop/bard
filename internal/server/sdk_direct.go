@@ -123,6 +123,7 @@ func (s *Registry) sdkLifecycle(w http.ResponseWriter, r *http.Request, n, t str
 func (s *Registry) sdkPrepare(w http.ResponseWriter, r *http.Request, n, t string) {
 	var in struct {
 		Alias, Harness, Description, Version, S3 string
+		QueuedAt                                 int64 `json:"queued_at"`
 		Revision                                 int64
 		Size                                     int
 		Metadata                                 api.Metadata
@@ -147,12 +148,28 @@ func (s *Registry) sdkPrepare(w http.ResponseWriter, r *http.Request, n, t strin
 		Description: in.Description, Metadata: in.Metadata, Readers: in.Readers,
 		StartedAt: now, ExpiresAt: now + s.cfg.SessionTTLSeconds,
 	}
+	// Offline time counts toward the original Session retention limit.
+	if in.QueuedAt != 0 {
+		if in.QueuedAt <= now-s.cfg.SessionTTLSeconds {
+			http.Error(w, "queued session expired", 410)
+			return
+		}
+		m.StartedAt = min(now, in.QueuedAt)
+		m.ExpiresAt = m.StartedAt + s.cfg.SessionTTLSeconds
+	}
 	if !api.Name.MatchString(in.Alias) || strings.HasPrefix(in.Alias, "otel-") || in.Revision < 1 || in.Revision > 1<<53-1 || !m.Valid() {
 		http.Error(w, "invalid SDK metadata", 400)
 		return
 	}
 	id := n + "/" + in.Alias
 	ticket := map[string]any{"session": id, "meta": m, "store": addr, "max_bytes": s.uploadLimit}
+	s.mu.Lock()
+	old, ok := s.saved[t+"/"+id]
+	s.mu.Unlock()
+	if addr != "s3" && ok && !old.Meta.Expired(now) && old.Meta.Address == addr {
+		ticket["base_version"] = old.Meta.Version
+		ticket["base_revision"] = old.Meta.Revision
+	}
 	if addr == "s3" {
 		m.Retrieval, m.Address, m.S3Blob = "s3", in.S3, true
 		if !s.acceptsArchive(t, m) || (s.cfg.Auth.None() && len(m.Readers) > 0) {
@@ -160,9 +177,6 @@ func (s *Registry) sdkPrepare(w http.ResponseWriter, r *http.Request, n, t strin
 			return
 		}
 		// Only the publisher can look up its own previous revision for append or retry.
-		s.mu.Lock()
-		old, ok := s.saved[t+"/"+id]
-		s.mu.Unlock()
 		if ok && !old.Meta.Expired(now) {
 			if old.Meta.Address != in.S3 || old.Meta.Retrieval != "s3" || old.Meta.Revision > m.Revision {
 				http.Error(w, "untrusted S3 location or stale revision", 409)

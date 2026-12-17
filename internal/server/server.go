@@ -2,6 +2,7 @@
 package server
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"github.com/jobop/bard/internal/api"
@@ -19,6 +20,8 @@ type lease struct {
 	until time.Time
 }
 type Registry struct {
+	streams     *sql.DB
+	streamWrite sync.Mutex
 	sdkLocks    [128]sync.Mutex
 	routes      map[string]*routingIndex
 	ages        map[string]ageWindow
@@ -221,6 +224,10 @@ func (s *Registry) registerStream(w http.ResponseWriter, r *http.Request, publis
 		s.updateLocal(w, r, publisher, t, reg, base, result)
 		return
 	}
+	if s.streams != nil {
+		s.streamWrite.Lock()
+		defer s.streamWrite.Unlock()
+	}
 	s.mu.Lock()
 	now := time.Now()
 	l := s.nodes[t+"/"+publisher]
@@ -240,8 +247,16 @@ func (s *Registry) registerStream(w http.ResponseWriter, r *http.Request, publis
 		return
 	}
 	l.Registration = reg
-	s.bump(t)
 	l.until = streamExpiry(reg, now, s.cfg.CallTTLSeconds, s.cfg.SessionTTLSeconds)
+	if s.streams != nil {
+		s.mu.Unlock()
+		if err := s.saveStream(t+"/"+publisher, l); err != nil {
+			http.Error(w, "stream persistence failed", 503)
+			return
+		}
+		s.mu.Lock()
+	}
+	s.bump(t)
 	s.nodes[t+"/"+publisher] = l
 	s.trackLease(l.until)
 	s.mu.Unlock()

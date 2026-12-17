@@ -90,7 +90,16 @@ jobs:
           npm install --no-save --ignore-scripts --no-audit --no-fund @aws-sdk/client-s3@3.1192.0
       - name: Direct S3, automatic uploads and HTTP archive recovery on loopback
         if: matrix.suite == 'storage'
-        run: python scripts/s3-test.py
+        run: |
+          python scripts/s3-test.py
+          go build -o bard ./cmd/bard
+          python -B scripts/store/fault.py
+          python -B scripts/store/cas.py
+          python -B scripts/store/namespace.py
+          python -B scripts/store/cache.py
+          python -B scripts/store/offline.py
+          WORKERS=8 DURATION=2 python -B scripts/store/raw.py
+          WORKERS=8 DURATION=2 python -B scripts/store/load.py
       - name: Development squad offline unit tests
         if: matrix.suite == 'storage'
         run: python -B -m unittest discover -s samples/dev-squad -v

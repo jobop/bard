@@ -1,3 +1,4 @@
+import { Hints, Outbox } from './resilience.js'
 import { S3 } from './s3.js'
 import http from 'node:http'
 import https from 'node:https'
@@ -57,7 +58,7 @@ class Endpoint {
       chunks.push(part)
     }
     const body = Buffer.concat(chunks)
-    if (res.statusCode !== 200) throw Error(path + ': HTTP ' + res.statusCode + ': ' + body.toString().slice(0, 512))
+    if (res.statusCode !== 200) throw Object.assign(Error(path + ': HTTP ' + res.statusCode + ': ' + body.toString().slice(0, 512)), { status: res.statusCode })
     if (size === undefined) return JSON.parse(body.toString())
     if (body.length !== size || res.headers.etag !== '"' + digest(body) + '"') throw Error('invalid snapshot size or ETag')
     return body
@@ -77,9 +78,18 @@ export class Direct {
     if (config.readers?.length && new URL(this.s3 ? server : store).protocol !== 'https:') {
       throw Error('reader restrictions require an authenticated Store over HTTPS')
     }
-    this.config = { ...config }
+    this.config = { ...config, readers: config.readers?.slice() }
     this.server = new Endpoint(server, publisher, namespace, timeout, tls, 'registry.bard')
     this.store = this.s3 ? new S3(store, namespace, publisher, timeout) : new Endpoint(store, publisher, namespace, timeout, storeTLS, 'archive.' + namespace + '.bard', storeAuth)
+    this.hints = new Hints(config.topologyCacheSeconds)
+    if (config.outboxDir && config.publishSessions !== false) {
+      this.outbox = new Outbox(config.outboxDir, [server, this.store.address, this.s3 ? 's3' : store,
+        namespace, publisher, config.harness, this.config.readers ?? []])
+    }
+  }
+
+  flush() {
+    return this.outbox ? this.outbox.schedule(() => this.outbox.drain(this.send.bind(this))) : Promise.resolve(0)
   }
 
   lifecycle(op, params) {
@@ -88,20 +98,31 @@ export class Direct {
 
   async write(op, alias, revision, body, { description, metadata }) {
     if (this.config.publishSessions === false) throw Error('session publication disabled')
+    if (!validName(alias)) throw Error('invalid alias')
+    const options = { description, metadata }
+    if (this.outbox) return this.outbox.schedule(() =>
+      this.outbox.enqueue(this.send.bind(this), op, alias, revision, body, options))
+    return this.send(op, alias, revision, body, options)
+  }
+
+  async send(op, alias, revision, body, { description, metadata }, cap, created) {
     const version = digest(body)
     const { harness, publisher, readers } = this.config
     const ticket = await this.server.post('/sdk/prepare', {
       alias, harness, revision, size: body.length, version, description, metadata, readers,
-      s3: this.s3 ? this.store.address : undefined
+      queued_at: created, s3: this.s3 ? this.store.address : undefined
     })
     const { session, meta } = ticket
     if (ticket.store !== (this.s3 ? 's3' : this.store.address) || session !== publisher + '/' + alias ||
         !validName(alias) || meta.version !== version || meta.revision !== revision) {
       throw Error('untrusted Store or invalid upload descriptor')
     }
+    cap?.(meta.expires_at)
     const append = op === 'append'
     const receipt = this.s3 ? await this.store.write(ticket, body, append) : await this.store.request('/v2/sessions/' + session, append ? 'POST' : 'PUT', body, {
       'Content-Type': 'application/octet-stream', 'Bard-Max-Bytes': ticket.max_bytes,
+      'Bard-Base-Version': ticket.base_version ?? '',
+      'Bard-Base-Revision': String(ticket.base_revision ?? ''),
       'Bard-Meta': JSON.stringify(meta).replace(/[^\x00-\x7f]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
     })
     if (append) Object.assign(meta, { version: receipt.version, count: revision, size: receipt.size })
@@ -120,12 +141,14 @@ export class Direct {
   async upstream(active) {
     if (this.config.loadUpstream === false) return { upstream_status: 'disabled' }
     if (!active.invocation) throw Error('expected a dispatched activation')
-    return this.server.post('/sdk/upstream', { harness: this.config.harness, session: active.session,
-      invocation: active.invocation, baggage: active.headers.baggage })
+    const params = { harness: this.config.harness, session: active.session,
+      invocation: active.invocation, baggage: active.headers.baggage }
+    return this.hints.lookup(params, () => this.server.post('/sdk/upstream', params))
   }
 
   async fetch(active, session) {
     const view = await this.upstream(active)
+    if (view.stale) throw Error('stale topology cannot authorize fetch')
     const meta = view.sessions?.[session]
     if (!meta?.readable) throw Error('session outside readable upstream')
     const { version, size } = meta
@@ -141,6 +164,7 @@ export class Direct {
   }
 
   close() {
+    this.outbox?.close()
     if (this.s3) this.store.close()
     if (this.cache) rmSync(this.cache, { recursive: true, force: true })
     this.cache = undefined

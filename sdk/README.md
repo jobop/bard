@@ -2,31 +2,31 @@
 
 [English](#application-integration) · [版本与升级 · SDK versions](CHANGELOG.md) · [配置参考](../docs/reference.zh-CN.md) · [跨语言用例](../samples/sdk/team.py)
 
-**不能部署本机 Daemon 时，可以用 [Python 或 TypeScript 直连](direct.md)。** 业务服务向 Server 登记调用和快照引用，直接访问 HTTP Session Store 或 [S3](direct.md#sdk-直连-s3)。应用侧无需安装 Bard 可执行文件。v0.1.1 只支持前一种直连方式。
+**不能部署本机 Daemon 时，可以用 [Python 或 TypeScript 直连](direct.md)。** 业务服务向 Server 登记调用和快照引用，直接访问 HTTP Session Store 或 [S3](direct.md#sdk-直连-s3)。应用侧无需安装 Bard 可执行文件。直连 S3 从 v0.1.2 开始支持。
 
 已有 Daemon 的应用继续用默认接入方式。Daemon 管理发布身份、存储凭证、本机来源和目录缓存。两种模式可以在同一次协作中混用。
 
-## v0.1.1
+## v0.1.2
 
-下面用 [Bard v0.1.1](https://github.com/jobop/bard/releases/tag/v0.1.1) 演示。把同一版本的 `bard` 放入 PATH，在项目目录启动 Daemon，保持终端运行。另开终端进入同一目录，按语言任选一种安装。
+下面用 [Bard v0.1.2](https://github.com/jobop/bard/releases/tag/v0.1.2) 演示。把同一版本的 `bard` 放入 PATH，在项目目录启动 Daemon，保持终端运行。另开终端进入同一目录，按语言任选一种安装。
 
-Use [Bard v0.1.1](https://github.com/jobop/bard/releases/tag/v0.1.1) for this example. Put `bard` on PATH and start the daemon. In another terminal in the same directory, choose one SDK below.
+Use [Bard v0.1.2](https://github.com/jobop/bard/releases/tag/v0.1.2) for this example. Put `bard` on PATH and start the daemon. In another terminal in the same directory, choose one SDK below.
 
 ```sh
 bard version
 bard daemon --no-install
 ```
 
-**Python 3.9+** · [PyPI](https://pypi.org/project/bard-session-sdk/0.1.1/) · [运行示例 · Run the example](python/README.md)
+**Python 3.9+** · [PyPI](https://pypi.org/project/bard-session-sdk/0.1.2/) · [运行示例 · Run the example](python/README.md)
 
 ```sh
-python3 -m pip install bard-session-sdk==0.1.1
+python3 -m pip install bard-session-sdk==0.1.2
 ```
 
-**TypeScript / Node.js 22.13+** · [npm](https://www.npmjs.com/package/@jobop/bard-sdk/v/0.1.1) · [运行示例 · Run the example](typescript/README.md)
+**TypeScript / Node.js 22.13+** · [npm](https://www.npmjs.com/package/@jobop/bard-sdk/v/0.1.2) · [运行示例 · Run the example](typescript/README.md)
 
 ```sh
-npm install --save-exact @jobop/bard-sdk@0.1.1
+npm install --save-exact @jobop/bard-sdk@0.1.2
 ```
 
 两个示例都用一个进程模拟派工和接收，依次执行 `open → publish → dispatch → open → upstream → fetch`。接收方只读取发现的上游记录，输出 `False` 或 `false`，表示 HTTP 503 不重试。跨服务时由业务传递 headers，调用方收到实际结果后才调用 `receive`。
@@ -180,7 +180,7 @@ gh workflow run sdk.yml -R jobop/bard --ref main -f publish=npm -f npm_run=50029
 
 ## Application integration
 
-For services without a local daemon use [direct HTTP integration](direct.md#direct-integration) from v0.1.1 or [direct S3](direct.md#direct-s3) with a matching new build. In the default mode the Python and TypeScript bindings call the local daemon through `bard sdk` over a private socket. See [installation](#v011), [Python](python/README.md), [TypeScript](typescript/README.md) and [version history](CHANGELOG.md). Configure the daemon with a stable publisher, namespace, readers and storage. The application supplies a session alias and a monotonically increasing revision. A publication succeeds after the Store confirms the digest and the directory acknowledges the reference. Preserve the source on failure. A lower revision or any change to the bytes, readers or metadata at the same SDK revision is rejected. If registration fails after storage succeeds, another daemon sharing the publisher can retry the exact input and receive the original deadline while the stored snapshot remains valid. Use a shared source sequence across replicas.
+For services without a local daemon use [direct HTTP integration](direct.md#direct-integration) from v0.1.1 or [direct S3](direct.md#direct-s3) from v0.1.2. In the default mode the Python and TypeScript bindings call the local daemon through `bard sdk` over a private socket. See [installation](#v012), [Python](python/README.md), [TypeScript](typescript/README.md) and [version history](CHANGELOG.md). Configure the daemon with a stable publisher, namespace, readers and storage. The application supplies a session alias and a monotonically increasing revision. A publication succeeds after the Store confirms the digest and the directory acknowledges the reference. Preserve the source on failure. A lower revision or any change to the bytes, readers or metadata at the same SDK revision is rejected. If registration fails after storage succeeds, another daemon sharing the publisher can retry the exact input and receive the original deadline while the stored snapshot remains valid. Use a shared source sequence across replicas.
 
 When a new invocation relies on an older session, publish a higher revision before dispatch and wait for confirmation, even if the bytes are unchanged. Retrying the same revision, reading and reconnecting preserve the existing deadline. A new publication cannot reactivate an expired invocation.
 

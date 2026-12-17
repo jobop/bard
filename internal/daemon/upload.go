@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -226,6 +227,18 @@ func (d *Daemon) storeSnapshot(parent context.Context, id string, meta api.Meta,
 	}
 	header, _ := json.Marshal(meta)
 	req.Header.Set("Bard-Meta", string(header))
+	// Do not rotate away a directory-confirmed body using a stale local view.
+	g, err := d.registryView(id, false)
+	if err != nil {
+		return receipt, err
+	}
+	base := g.Sessions[id]
+	if base.Address == c.StoreAddress && base.Retrieval == "http" {
+		req.Header.Set("Bard-Base-Version", base.Version)
+		req.Header.Set("Bard-Base-Revision", strconv.FormatInt(base.Revision, 10))
+	} else {
+		req.Header.Set("Bard-Base-Version", "")
+	}
 	req.Header.Set("Content-Type", "application/octet-stream")
 	resp, err := cl.Do(req)
 	if err != nil {

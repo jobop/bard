@@ -38,12 +38,17 @@ func (b *backend) Get(_ context.Context, key string) ([]byte, error) {
 func (b *backend) Put(_ context.Context, key string, body []byte, meta store.Meta) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if old, ok := b.rows[key]; ok && !old.meta.Expired(time.Now().Unix()) && meta.StoreConflict(old.meta) {
+	old := b.rows[key].meta
+	if old.Expired(time.Now().Unix()) {
+		old = store.Meta{}
+	}
+	if meta.StoreConflict(old) {
 		return store.ErrConflict
 	}
 	if _, ok := b.rows[key]; !ok && len(b.rows) >= 32 {
 		return errors.New("fixture capacity reached")
 	}
+	meta.StoreBase = nil
 	b.rows[key] = row{meta, bytes.Clone(body)}
 	return nil
 }

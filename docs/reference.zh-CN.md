@@ -17,6 +17,8 @@
 
 ## Namespace
 
+**Namespace 同时隔离拓扑和会话正文。** 会话的唯一键是 `(namespace, publisher/alias)`。例如 `red` 和 `blue` 都可以发布 `source/work`，各自从修订号 1 开始。更新一边不会改动另一边的正文、缓存或修订号。多台机器在同一空间更新同一个 ID 时，必须共用修订序列。HTTP Store 在该键上比较修订号和摘要，过时写入返回 409。
+
 每个 Daemon 加入一个协作空间。省略 `namespace` 时使用 `default`。名称长 1–48 个字符，首字符为小写英文字母或数字，其余还允许 `_` 和 `-`。同一空间内仍按调用关系和读取权限选择上游。不同空间即使复用节点名、Session ID、Trace ID 和 Span ID，也不会合并调用链。跨 Trace 的 Span Link 只能关联当前空间的回执。
 
 ```sh
@@ -363,6 +365,8 @@ Server 的 `archives` 填 `{"demo":"store.internal:7401"}`，在 `nodes` 中把 
 
 HTTP 服务须支持 `PUT /v2/sessions/NODE/ALIAS`、带版本的 GET 和条件 GET。默认使用双向 TLS，证书名称为 `archive.demo.bard`。使用 `host:port`，或按上面的 HTTP Store 认证规则填写 URL。只有可信隔离网络的 `auth.mode=none` 使用明文 HTTP。
 
+**HTTP Store 按 Session 执行 CAS。** 同一个共享后端和认证域中，键为 `Namespace + 发布身份/别名`。Daemon 和直连 SDK 以目录的旧修订号及 SHA-256 为写入条件。不同的新正文竞争同一个版本时只有一份成功，其他请求收到 409。若 Store 写入后目录登记失败，原样重试补报。每个 Session 最多保留两份正文，见[协议与恢复边界](02-transfer.md#按-session-比较并交换cas)。独立的本地库不能跨机协调。新旧客户端混用时，缺少写入条件的请求只能创建或原样重试。
+
 **PUT 成功时须返回 JSON 回执。** 回执包含已存正文的 SHA-256、修订号和 Unix 秒级时间戳。仅返回摘要字符串会被拒绝。在 SDK 快照有效期内，即使目录登记失败且另一台 Daemon 接手，相同请求也须返回首次写入的时间。相同修订更改正文、读者名单或其他元数据会返回 409，修改时请提高修订号。自建 Go 后端在原子写入时检查 `incoming.StoreConflict(current)`，命中后保留原记录并返回 `store.ErrConflict`，由 Handler 核对重试。
 
 ```json
@@ -512,7 +516,7 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 
 `finalize` 重新读取本地快照，上传并登记，再由 Server 仅用归档记录重建指定调用及当前已知的上游。最后 Daemon 通过 HTTP 条件 GET 或 S3 完整回读核对摘要，并检查源内容是否变化。只有退出码为 0 且 `confirmed` 为 true 才表示本次核对成功。未观测到的事件无法核对。对每份必需的上游正文分别执行。内存归档重启后仍会丢失数据。
 
-确认上传成功，目录里该会话的 `retrieval` 为 `http`，`version` 与上传结果匹配，接续依赖的调用关系也已登记。在授权消费端执行 `bard fetch NODE/ALIAS`，核对返回路径中的内容。验证外部存储时使用空缓存，检查 `cached` 为 `false`。同一标识只提供最近一次成功上传的快照。归档也无法追回已被下载的材料。
+确认上传成功，目录里该会话的 `retrieval` 为 `http`，`version` 与上传结果匹配，接续依赖的调用关系也已登记。在授权消费端执行 `bard fetch NODE/ALIAS`，核对返回路径中的内容。验证外部存储时使用空缓存，检查 `cached` 为 `false`。目录只登记当前修订。HTTP Store 还能在登记中断时按摘要返回上一份已确认正文。归档也无法追回已被下载的材料。
 
 [自动发布](06-auto-publish.md) · [归档协议](02-transfer.md) · [网络与认证](08-trusted.md) · [MySQL 故障切换](04-cluster.md)
 
@@ -579,7 +583,7 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 
 ## SDK 直连
 
-适合不能部署 Daemon 的业务服务。使用同一主干提交的 SDK 和 Server，正文可选择 HTTP Store 或 S3，见[可运行的 Python 和 TypeScript 示例](../sdk/direct.md)。省略直连参数时仍通过本机 Daemon。v0.1.0 仅提供 Daemon 模式。
+适合不能部署 Daemon 的业务服务。请使用相同版本的 SDK 和 Server。正文可选择 HTTP Store 或 S3（v0.1.2 起），见[可运行的 Python 和 TypeScript 示例](../sdk/direct.md)。省略直连参数时仍通过本机 Daemon。v0.1.0 仅提供 Daemon 模式。
 
 | Python / TypeScript | 配置含义 |
 | --- | --- |
@@ -596,9 +600,16 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 
 **直连 S3** 时配置 `store` 为 `{"type":"s3","endpoint":"s3.us-east-1.amazonaws.com","bucket":"your-private-bucket","region":"us-east-1"}`。Python 安装 `boto3>=1.36,<2`，TypeScript 安装 `@aws-sdk/client-s3@^3.750.0`。应用通过 AWS 凭证链读写桶，无需部署 HTTP Store。不要传入 HTTP Store 的 TLS 或认证参数。请限制应用的桶权限，配置[对象生命周期](../sdk/direct.md#sdk-直连-s3)。v0.1.1 仅支持直连 HTTP Store。
 
-`/sdk/upstream` 以本次调用和发布身份为边界，使用同一套 Happens-Before 和目录过滤逻辑。每次 `fetch` 都重新发现并下载。任务结束后调用 `close()` 清理临时文件。业务侧没有 Daemon 的离线缓存、补报队列或本地插件。服务不可用时调用抛错，宿主负责降级和重试。存储成功而登记失败时，保留原始数据并以同一修订号原样重试。
+`/sdk/upstream` 以本次调用和发布身份为边界，使用同一套 Happens-Before 和目录过滤逻辑。每次 `fetch` 都重新发现并下载。任务结束后调用 `close()` 清理临时文件。直连不运行 Daemon 插件。默认不缓存、不排队，服务不可用时仍抛错。
 
-多副本部署时，同一命名空间、发布身份、Session、Harness 和 Trace 的调用事件应固定路由到同一 Server。副本异步同步，切换前应等待数据收敛。业务保证一个调用只有一个活跃写入方，保存派工句柄，必要时使用 `recover`。单机 Server 重启可能丢失未随快照归档的调用事件。计划退出前在最后一次状态变更后发布更高修订并等待确认。
+| 可选配置 | 行为 |
+| --- | --- |
+| `topology_cache_seconds` / `topologyCacheSeconds` | 0 关闭，1–3600 秒启用。只在临时网络故障或可重试状态码时返回 `stale: true` 的上游提示，禁止据此回读正文 |
+| `outbox_dir` / `outboxDir` | 私有本地目录。先把 `publish`、`append` 持久化到 SQLite，临时故障保留待发项。重新提交同一别名时按序回放，也可在恢复后调用 `flush()` 补发全部 |
+
+见[离线恢复示例](../sdk/direct.md#直连故障恢复)。队列中含原始正文，按敏感数据保护。排队后仍会报告未确认，宿主应捕获错误并处理降级。
+
+多副本部署时，同一命名空间、发布身份、Session、Harness 和 Trace 的调用事件应固定路由到同一 Server。副本异步同步，切换前应等待数据收敛。业务保证一个调用只有一个活跃写入方，保存派工句柄，必要时使用 `recover`。单机 Server 配置 `catalog` 后使用相邻的 `<catalog>.streams.sqlite` 保存已确认的调用流，重启时恢复原调用和到期时间。目录及 SQLite 文件需在同一持久卷，停服备份时一并保留 WAL 文件。省略 `catalog` 且未配置 MySQL 时只使用内存。
 
 ## SDK 接管与外部存储
 

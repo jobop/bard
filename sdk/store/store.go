@@ -13,7 +13,8 @@ import (
 type Meta = api.Meta
 
 // SessionStore persists opaque envelopes. Put must atomically return ErrConflict
-// without replacing a live row if incoming.StoreConflict(current) is true.
+// if incoming.StoreConflict(current) is true. Compare against Meta{} for
+// absent or expired rows. StoreBase is transient and must not be persisted.
 // Handler verifies SDK replays and returns the original receipt. Get returns
 // ErrMissing for absent keys. Do not expose the backend directly to agents.
 type SessionStore = archive.Store

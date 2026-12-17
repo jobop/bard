@@ -51,6 +51,7 @@ func TestCatalogCollectionKeepsNewerSessions(t *testing.T) {
 	if r.revisions["test"] != 1 {
 		t.Fatal(r.revisions)
 	}
+	t.Cleanup(r.Close)
 	if err = r.LoadCatalog(); err != nil || len(r.saved) != 1 || r.saved["test/a/new"].Meta.Version != "new" {
 		t.Fatal(r.saved, err)
 	}

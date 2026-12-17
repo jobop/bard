@@ -1,4 +1,5 @@
 """HTTP transport for hosts without a Bard executable or daemon."""
+from bard_resilience import Hints, HTTPFailure, Outbox
 import hashlib
 import http.client
 import json
@@ -52,7 +53,7 @@ class _Endpoint:
             conn.request(method, path, data, {**self.headers, **(headers or {})})
             res = conn.getresponse()
             if res.status != 200:
-                raise RuntimeError(f"{path}: HTTP {res.status}: {res.read(512).decode(errors='replace')}")
+                raise HTTPFailure(res.status, f"{path}: HTTP {res.status}: {res.read(512).decode(errors='replace')}")
             limit = size if size is not None else _MAX
             body = res.read(limit + 1)
             if len(body) > limit:
@@ -71,7 +72,7 @@ class _Endpoint:
 
 class Direct:
     def __init__(self, server, store, publisher, namespace, timeout, readers,
-                 tls, store_tls, store_auth, publish_sessions, load_upstream):
+                 tls, store_tls, store_auth, publish_sessions, load_upstream, harness, topology_cache_seconds, outbox_dir):
         if not all(_NAME.fullmatch(x or "") for x in (publisher, namespace)):
             raise ValueError("invalid publisher or namespace")
         self.publisher = publisher
@@ -93,8 +94,16 @@ class Direct:
             raise ValueError("reader restrictions require HTTPS")
         self.publish_sessions, self.load_upstream = publish_sessions, load_upstream
         self.cache = None
+        self.hints = Hints(topology_cache_seconds)
+        scope = [server, self.store.address, "s3" if self.s3 else store, namespace, publisher, harness, self.readers]
+        self.outbox = Outbox(outbox_dir, scope) if outbox_dir and publish_sessions else None
+
+    def flush(self):
+        return self.outbox.flush(self._send) if self.outbox else 0
 
     def close(self):
+        if self.outbox:
+            self.outbox.close()
         if self.s3:
             self.store.close()
         if self.cache:
@@ -107,10 +116,19 @@ class Direct:
     def write(self, op, harness, alias, revision, body, description, metadata):
         if not self.publish_sessions:
             raise RuntimeError("session publication disabled")
+        if self.outbox:
+            if not _NAME.fullmatch(alias):
+                raise ValueError("invalid alias")
+            return self.outbox.enqueue(self._send, op, harness, alias, revision, body, description, metadata)
+        return self._send(op, harness, alias, revision, body, description, metadata)
+
+    def _send(self, op, harness, alias, revision, body, description, metadata, cap=None, created=None):
         digest = hashlib.sha256(body).hexdigest()
         descriptor = dict(
             harness=harness, alias=alias, revision=revision, version=digest,
             size=len(body), description=description, metadata=metadata, readers=self.readers)
+        if created:
+            descriptor["queued_at"] = created
         if self.s3:
             descriptor["s3"] = self.store.address
         ticket = self.server.post("/sdk/prepare", descriptor)
@@ -118,6 +136,8 @@ class Direct:
         if (ticket["store"] != ("s3" if self.s3 else self.store.address) or session != f"{self.publisher}/{alias}"
                 or not _NAME.fullmatch(alias) or meta["version"] != digest or meta["revision"] != revision):
             raise RuntimeError("untrusted Store or invalid upload descriptor")
+        if cap:
+            cap(meta["expires_at"])
         append = op == "append"
         if self.s3:
             receipt = self.store.write(ticket, body, append)
@@ -125,6 +145,8 @@ class Direct:
             receipt = self.store.request("/v2/sessions/" + session, body, method="POST" if append else "PUT",
                                          headers={"Content-Type": "application/octet-stream",
                                                   "Bard-Meta": json.dumps(meta, separators=(",", ":")),
+                                                  "Bard-Base-Version": ticket.get("base_version", ""),
+                                                  "Bard-Base-Revision": str(ticket.get("base_revision", "")),
                                                   "Bard-Max-Bytes": str(ticket["max_bytes"])})
         if append:
             meta.update(version=receipt["version"], count=revision, size=receipt["size"])
@@ -146,12 +168,14 @@ class Direct:
             return {"upstream_status": "disabled"}
         if not active.get("invocation"):
             raise ValueError("expected a dispatched activation")
-        return self.server.post("/sdk/upstream", dict(
-            harness=harness, session=active["session"], invocation=active["invocation"],
-            baggage=active["headers"].get("baggage", "")))
+        params = dict(harness=harness, session=active["session"], invocation=active["invocation"],
+                      baggage=active["headers"].get("baggage", ""))
+        return self.hints.lookup(params, lambda: self.server.post("/sdk/upstream", params))
 
     def fetch(self, harness, active, session):
         view = self.upstream(harness, active)
+        if view.get("stale"):
+            raise RuntimeError("stale topology cannot authorize fetch")
         meta = (view.get("sessions") or {}).get(session)
         if not meta or not meta.get("readable"):
             raise RuntimeError("session outside readable upstream")

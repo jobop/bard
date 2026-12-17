@@ -57,6 +57,7 @@ func TestCatalogSeparatesTrustModes(t *testing.T) {
 	if err = save(path, s.saved); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(s.Close)
 	if err = s.LoadCatalog(); err != nil {
 		t.Fatal(err)
 	}

@@ -13,7 +13,7 @@ export type ObservableSource = SessionSource & {
   watch(onChange: (alias: string) => Promise<Publication>): () => void
 }
 export type Options = { description?: string, metadata?: Record<string, string> }
-export type View = { upstream_status: string, sessions?: Record<string, unknown>, recall?: {session:string, depth:number}[] }
+export type View = { stale?: boolean, upstream_status: string, sessions?: Record<string, unknown>, recall?: {session:string, depth:number}[] }
 export type Snapshot = { session: string, version: string, path: string, cached: boolean }
 export type Publication = { session: string, meta: { version: string, size: number, revision: number, started_at: number, expires_at: number, count: number } }
 
@@ -77,6 +77,8 @@ export class Bard {
       this.direct = new Direct(config)
     }
   }
+
+  flush() { return this.direct?.flush() ?? Promise.resolve(0) }
 
   close() { this.direct?.close() }
 

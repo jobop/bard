@@ -4,11 +4,13 @@
 
 **适用于不能运行 Daemon 的业务服务和临时沙箱。** 应用只安装语言包。平台提供 Bard Server。应用通过 HTTP Session Store 或[直连 S3](#sdk-直连-s3)传输正文，Server 只处理目录元数据和调用事件。应用自己负责把派工上下文传给接收方。
 
-**v0.1.1 支持直连 HTTP Store。** 部署同版本的 Server 和 HTTP Store，应用按语言任选一条安装命令。
+Python 和 TypeScript 的 `namespace` 都默认为 `default`。Server 和 Store 按空间区分同名 Session。切换空间后，发布方在新空间独立维护修订号，已有正文不会随之复制。
+
+**使用 v0.1.2 时，请同步升级 Server、SDK 及参与协作的 Daemon 和 HTTP Store。** 旧客户端缺少更新已有会话所需的写入条件。按语言选择一条安装命令。
 
 ```sh
-python3 -m pip install bard-session-sdk==0.1.1
-npm install --save-exact @jobop/bard-sdk@0.1.1
+python3 -m pip install bard-session-sdk==0.1.2
+npm install --save-exact @jobop/bard-sdk@0.1.2
 ```
 
 如需从源码联调，请从同一提交构建 Server 和 SDK。使用 HTTP Store 时一并构建 Store。在仓库根目录执行以下命令。使用空输出目录、Python 虚拟环境、setuptools、wheel 和 Node.js 22.13+。
@@ -27,7 +29,7 @@ npm install dist-direct/*.tgz
 
 ## SDK 直连 S3
 
-此功能需要包含本次改动的 Server 和 SDK。v0.1.1 的直连 SDK 只支持 HTTP Store。先按上文从源码构建并安装，按语言安装可选依赖。
+v0.1.2 起支持直连 S3。安装上文的 SDK 后，按语言安装可选依赖。
 
 ```sh
 python3 -m pip install 'boto3>=1.36,<2'
@@ -66,6 +68,37 @@ const client = await Bard.create({
 - `publish`、`append`、`upstream` 和 `fetch` 调用方式不变。追加先读取已有事件，再上传完整记录，整体受 Server 大小限制。SDK 在每次回读前查询当前调用的上游，校验位置指纹、长度与 SHA-256。
 - 直连 SDK 以 `bard/v2/NAMESPACE/PUBLISHER/ALIAS/REVISION-SHA256.json` 写入正文，读取 Daemon 记录时还需要相应的 `bard/v1/` 权限。无认证环境前缀分别为 `bard/none/v2/` 和 `bard/none/v1/`。混合接入请同步升级 Daemon。
 - 目录只指向当前修订。延迟上传不会覆盖其他修订的正文。旧对象和未登记的上传由桶生命周期清理，保留期要覆盖最长 Session TTL 并留出余量。同一 Session 仍须由业务统一分配修订号，跨副本接管前等待目录收敛。
+
+## 直连故障恢复
+
+单机 Server 启用 `catalog` 后，调用流写入相邻的 `.streams.sqlite` 文件，写入成功才确认。用同一个目录和身份配置重启，可继续使用未过期的调用句柄。持久卷需同时保留目录文件、SQLite 数据库和 WAL。没有 `catalog` 或 MySQL 的内存部署无法跨重启恢复。
+
+两种 SDK 可独立开启上游提示缓存和发布队列。下例的 `services` 沿用下文的 HTTP 地址或上文的 S3 配置。
+
+```py
+client = Bard("x-orders", publisher="orders", topology_cache_seconds=30,
+              outbox_dir="./.private/bard-orders", **services)
+confirmed = client.flush()
+```
+
+```ts
+const client = await Bard.create({
+  ...services, harness: 'x-orders', publisher: 'orders',
+  topologyCacheSeconds: 30, outboxDir: './.private/bard-orders'
+})
+const confirmed = await client.flush()
+```
+
+| 故障 | 客户端行为 |
+| --- | --- |
+| 目录超时、断连或临时服务错误 | `upstream` 可返回同一调用的 `stale: true` 提示。只保留来源、层级和路径信息，`readable` 为 false。没有可用提示时请求失败 |
+| 权限拒绝、调用不存在、读取关闭 | 不使用旧提示。每次 `fetch` 都要求在线确认 |
+| 目录或存储暂时不可写 | 开启队列后，`publish` 和 `append` 在发送前落盘。网络错误会抛出带 `queued` 的异常。业务要捕获并区分未确认和成功 |
+| 连接恢复、业务进程重启 | 使用相同目录和配置调用 `flush()`，返回本次确认数。写同一别名也会先补报该别名。遇到错误停止，临时失败保留，永久拒绝或过期项移出队列并报错 |
+
+缓存仅在本进程持有，最多 128 个调用，每份最多 64 KiB，受服务端证据到期时间和客户端配置的共同限制。队列按客户端语言、服务地址、存储位置、命名空间、发布身份、Harness 和读者配置隔离。每个队列最多 256 项、64 MiB 有效载荷，最长等待 24 小时，离线时间计入 Session TTL。共享同一队列的发布方应只有一个活动写入者。
+
+**队列保存明文正文。** 使用专属持久目录，POSIX 目录权限为 0700，Windows 使用当前用户私有 ACL。保护备份，勿将目录提交到 Git。关闭客户端保留未确认项。队列不代发 `open`、`dispatch` 等生命周期操作，也不生成虚假的业务回执。应用应在重连时主动调用 `flush()`，SDK 没有后台常驻线程。
 
 ## HTTP Store 本机验证
 
@@ -141,17 +174,27 @@ try {
 
 ## Direct integration
 
-**HTTP Store support starts with v0.1.1.** Install the matching SDK from npm or PyPI using the commands above. Only the platform needs the Go binary for the Server and HTTP Session Store. Launch the two loopback services for a trusted local test. Run either example with Python 3.9+ or Node.js 22.13+ (save as `.mjs`). Both print `{"retry_503":false}`.
+Both SDKs default to `namespace="default"`. Each namespace maintains its own revision sequence for a given session ID. Changing namespaces does not copy session data.
+
+**Upgrade the Server, SDK, HTTP Store and participating daemons together for v0.1.2.** Older clients lack the preconditions required to update existing sessions. Install the matching SDK from npm or PyPI using the commands above. Only the platform needs the Go binary for the Server and HTTP Session Store. Launch the two loopback services for a trusted local test. Run either example with Python 3.9+ or Node.js 22.13+ (save as `.mjs`). Both print `{"retry_503":false}`.
 
 Forward the dispatch headers in your application transport. Record a receipt only after the result arrives. The Server manages causal order and discovery. The application sends bytes directly to the configured Store. Each fetch checks the active invocation again and verifies size, ETag and SHA-256 before writing a private temporary file. Keep the client alive until the file has been consumed. Call `close()` at the end of the task to remove downloads. See [direct SDK settings](../docs/reference.md#direct-sdk) for credentials, retry semantics and operational limits.
 
 ### Direct S3
 
-Use a matching build of Server and both SDKs from this change. The v0.1.1 SDK cannot use S3 directly. Configure `archives.default` as `s3`. The [Python and TypeScript examples](#sdk-直连-s3) show the optional dependencies and the `store` object. Run only Bard Server alongside your existing bucket. The application reads and writes S3 directly through the AWS SDK credential chain. Use a path-style S3 endpoint with a host and optional port, no URL scheme. Only loopback IPs accept plaintext. Use mTLS for the Server in production.
+Direct S3 requires the v0.1.2 Server and a matching SDK. Configure `archives.default` as `s3`. The [Python and TypeScript examples](#sdk-直连-s3) show the optional dependencies and the `store` object. Run only Bard Server alongside your existing bucket. The application reads and writes S3 directly through the AWS SDK credential chain. Use a path-style S3 endpoint with a host and optional port, no URL scheme. Only loopback IPs accept plaintext. Use mTLS for the Server in production.
 
 Grant publishers GetObject and PutObject on their own `bard/v2/NAMESPACE/PUBLISHER/` prefix and consumers GetObject only on permitted sources. Daemon records use `bard/v1/`. Unauthenticated tests insert `none/` after `bard/`. Upgrade participating daemons together. Bucket permissions are independent of Bard's reader checks. Use an HTTP Store if applications cannot hold bucket credentials.
 
 Each revision and digest maps to a separate key, so a late PUT cannot overwrite different data. The directory selects the current reference. Set bucket lifecycle expiration beyond the longest session TTL to collect superseded and unregistered objects. Use one revision sequence per session and wait for convergence before failover. Appends read the prefix and write the full bounded log. Fetch verifies current upstream access, location, length and SHA-256.
+
+### Direct client recovery
+
+Use the [Python and TypeScript recovery examples](#直连故障恢复) with matching builds. A standalone Server with `catalog` saves acknowledged streams alongside it in `.streams.sqlite`. Keep the catalog, database and WAL on persistent storage. Retain the original invocation handles.
+
+Both options default to off. A positive `topology_cache_seconds` or `topologyCacheSeconds` enables memory-only hints for 1–3600 seconds, capped by the earliest evidence expiry. At most 128 entries of 64 KiB each are retained. A transient failure can return `stale: true` with unreadable sources for the same invocation. A denied or disabled request never uses that fallback. Fetch always requires live authorization.
+
+Set `outbox_dir` or `outboxDir` to a private persistent directory. The SDK writes the original payload to SQLite before sending. A transient error raises a queued exception. Call `flush()` after reconnecting or restarting to replay pending publications. Writing the same alias also drains its backlog. Replay stops on error. Permanent rejections and expired items are removed and reported. There is no background retry loop. Lifecycle events are never synthesized. Each language and publisher configuration has a separate queue. Use a single active writer per queue. The limit is 256 items or 64 MiB of payloads, with a maximum age of 24 hours and no extension of the session lifetime. The directory contains plaintext session data. Use mode 0700 on POSIX or a private ACL on Windows.
 
 ## 回归验证 · Regression
 
