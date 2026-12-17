@@ -40,9 +40,9 @@ bard daemon --server 192.168.1.100:8080 \
   --opencode-db "$HOME/.local/share/opencode/opencode.db"
 ```
 
-默认 Topic 为 default。Node ID 随机生成并保存在 socket 旁的 .node 文件中。复用相同目录可恢复节点标签，制作沙箱镜像时不要复制此文件。租约以 Topic 和节点名共同索引。默认每两秒同步目录，出站路由决定监听网卡，系统分配端口。跨网段需保证 Daemon 之间可达，必要时指定 --listen 和 --advertise。没有自动穿透 NAT。网络模式的插件端口默认为 4318，可通过 --otlp 修改。
+默认 Scope 为 `default`。可以给同组的 Daemon 都加上 `--scope payments`。参见 [Scope 与升级说明](reference.zh-CN.md#scope)。Node ID 随机生成并保存在 socket 旁的 .node 文件中。复用相同目录可恢复节点标签，制作沙箱镜像时不要复制此文件。租约以 Scope 和节点名共同索引。默认每两秒同步目录，出站路由决定监听网卡，系统分配端口。跨网段需保证 Daemon 之间可达，必要时指定 --listen 和 --advertise。没有自动穿透 NAT。网络模式的插件端口默认为 4318，可通过 --otlp 修改。
 
-**无认证模式使用明文 HTTP。** Bard-Node 与 Bard-Topic 只是路由标签，任何可达方都能伪造，可以冒名登记、读取或覆盖归档。Topic 用于分组，无法隔离恶意请求。上游筛选只约束发现结果。知道 ID 的调用方可以直接请求其他已发布会话。不要向公网开放。可见文本也可能包含凭据。
+**无认证模式使用明文 HTTP。** Bard-Node 与 Bard-Scope 只是路由标签，任何可达方都能伪造，可以冒名登记、读取或覆盖归档。Scope 用于分组，无法隔离恶意请求。上游筛选只约束发现结果。知道 ID 的调用方可以直接请求其他已发布会话。不要向公网开放。可见文本也可能包含凭据。
 
 ## 与已有部署共存
 

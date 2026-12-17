@@ -15,15 +15,48 @@ The Server tracks session metadata and calls. Daemons can [store snapshots in S3
 
 A single Server needs no database. Online daemons register again after a restart. A local `catalog` preserves archive references and their recorded call evidence, excluding transient live state. OpenCode's SQLite database is a source for the daemon.
 
+## Scope
+
+A daemon joins one collaboration space. The default is `default`. Use 1–48 lowercase letters, digits, underscores or hyphens, starting with a letter or digit. Reusing a node name, session ID, trace ID or span ID in another scope does not merge histories. Span links resolve receipts only within the current scope. Within a scope, causal history and read permissions still apply.
+
+```sh
+# Embedded local directory
+bard daemon --scope payments
+
+# Or connect to a shared registry and add the desired source flags
+bard daemon --server 127.0.0.1:8080 --scope payments
+```
+
+| Process | Configuration | Effect |
+| --- | --- | --- |
+| Daemon | `"scope": "payments"` | Selects the namespace for registration, discovery, direct lookups, caches and archives. A metadata field named scope cannot change routing |
+| Daemon | `"subscriptionMode": "related"` | Syncs records related to this node by default. Use `full` for the visible directory within this scope. Read permissions still apply |
+| Server | `"nodes": {"alice":"payments"}` | mTLS maps a node name to one scope. The client certificate must identify `alice.payments.bard` |
+| Server | `"archives": {"payments":"s3"}` | Maps each scope to S3 or an HTTP archive. In quick mode, `--scope` selects the unauthenticated Web view and the mapping for a single `--archive` |
+| HTTP Archive | `"scope": "payments"` | One scope per instance. The mTLS certificate must identify `archive.payments.bard` |
+
+**Trust boundary.** With `--auth none`, the registry routes by `Bard-Scope` and `Bard-Node` without provisioning. Any reachable client can claim these labels. Use mTLS across trust boundaries and restrict S3 credentials and native file access. Switching scopes rebuilds the local directory. Old files may remain until cache expiry. Keep native sources separate when isolation matters.
+
+### Upgrading from v0.0.2
+
+| Previous setting or protocol | Replacement |
+| --- | --- |
+| `--topic`, `topic` (including plugin rules) | `--scope`, `scope` with the same value |
+| `--topology-scope topic`, `"topologyScope":"topic"` | `--subscription-mode full`, `"subscriptionMode":"full"` |
+| `"topologyScope":"related"` | Omit or set `"subscriptionMode":"related"` |
+| HTTP header `Bard-Topic`, Web response field `topic` | `Bard-Scope`, `scope` |
+
+Upgrade servers, daemons, archives and custom clients together. Old startup flags and configuration keys fail validation. The unauthenticated wire headers are incompatible. Keeping the same scope name preserves existing MySQL directory keys, object paths and matching certificates.
+
 ## Web, recovery and topology retention
 
 The read-only UI is off by default. Put `BARD_WEB_ENABLED=true` in `.env` in the working directory of `bard server` and restart it. A process environment value takes precedence. The Server embeds the UI on its existing listener. The in-process directory in a standalone daemon has no Web listener.
 
 Open [http://127.0.0.1:8080/web/](http://127.0.0.1:8080/web/) for the loopback example below. Search by session or invocation ID and select a call to inspect its upstreams and expiry. The UI checks the revision every three seconds, labels a disconnected view and supports pausing refresh. A recovered node loaded a local checkpoint at startup.
 
-With mTLS, use a node client certificate in the browser. The UI honors the certificate topic, visibility filters and reader flags. It omits bodies, addresses, custom metadata and reader lists. With `--auth none`, anyone with network access can see the configured Server topic (default `default`). Use only on a trusted isolated network. The default viewer is `web`. The query parameter `?node=alice` selects a viewer only in unauthenticated mode.
+With mTLS, use a node client certificate in the browser. The UI honors the certificate scope, visibility filters and reader flags. It omits bodies, addresses, custom metadata and reader lists. With `--auth none`, anyone with network access can see the configured Server scope (default `default`). Use only on a trusted isolated network. The default viewer is `web`. The query parameter `?node=alice` selects a viewer only in unauthenticated mode.
 
-An OTLP-enabled daemon atomically checkpoints its bounded events, native ID mappings and pending shells to a private `.state` file (0600) next to the socket before acknowledging batches. Keep the directory private and out of machine images. Reuse the same socket. Changes to the node, topic, authentication configuration or registry list skip recovery. Corrupt checkpoints stop startup. Preserve a copy for diagnosis. An exclusive lock prevents overlapping socket owners. During a disconnect the cache is marked stale. On recovery the daemon requests changes since its last committed view. Events never received, evicted from the 16,384-event window or lost with ephemeral storage cannot be recovered this way. Archive and run `bard finalize` before teardown.
+An OTLP-enabled daemon atomically checkpoints its bounded events, native ID mappings and pending shells to a private `.state` file (0600) next to the socket before acknowledging batches. Keep the directory private and out of machine images. Reuse the same socket. Changes to the node, scope, authentication configuration or registry list skip recovery. Corrupt checkpoints stop startup. Preserve a copy for diagnosis. An exclusive lock prevents overlapping socket owners. During a disconnect the cache is marked stale. On recovery the daemon requests changes since its last committed view. Events never received, evicted from the 16,384-event window or lost with ephemeral storage cannot be recovered this way. Archive and run `bard finalize` before teardown.
 
 **Changing sources on restart.** Adding static sessions preserves existing calls and their original deadlines. The daemon applies the current readers, descriptions and metadata. Removing a source or changing its native ID, harness or path drops its local discovery records. Other sources in the same trace can still recover. When static sessions need more slots, the oldest automatic bindings are evicted first.
 
@@ -35,14 +68,14 @@ A publisher caches file paths, signatures, hashes, sizes and deadlines in a rebu
 
 After a full registration, the daemon sends changes against the last acknowledged stamp via `/register/delta`. The Server verifies the merged digest and base before commit. Small reports, missing bases and patches over 1 MiB can use full registration. Upgrade the Server before the daemons. Registrations above 1 MiB travel in verified blocks with a 6 MiB total limit. A rejected replacement leaves the last accepted registration on an independent 15-second renewal schedule. The limits of 8,192 sessions and 16,384 observations per node still apply.
 
-**Automatic node subscriptions** include local sessions, calls involving the node, the causal ancestors of local consumers and the descriptors referenced by those calls. The registry retains receipt history, explicit sources and pending parent hints. A change elsewhere in the topic leaves the local version unchanged. Periodic probes continue. The Web UI keeps its authorized topic view.
+**Automatic node subscriptions** include local sessions, calls involving the node, the causal ancestors of local consumers and the descriptors referenced by those calls. The registry retains receipt history, explicit sources and pending parent hints. A change elsewhere in the scope leaves the local version unchanged. Periodic probes continue. The Web UI keeps its authorized scope view.
 
 | Goal | Command or setting |
 | --- | --- |
 | Inspect the local subscription | `bard topology` |
 | Select upstream candidates for this invocation | `bard upstream` |
 | Inspect one more hop online | `bard topology --session NODE/ALIAS` lists incoming activations separately without expanding the subscription |
-| Audit a whole topic | Set `"topologyScope": "topic"` in daemon JSON or pass `--topology-scope topic` at quick startup |
+| Audit a whole scope | Set `"subscriptionMode": "full"` in daemon JSON or pass `--subscription-mode full` at quick startup |
 
 With an active invocation key, the CLI scopes `bard topology` to the same candidates as `bard upstream` and rejects fetches outside this set. Run node inventory and directory diagnostics from an operator shell without the invocation context. This guard reduces accidental reads. It cannot isolate processes sharing OS credentials or replace reader policies.
 
@@ -56,11 +89,11 @@ Calls share a flat cache on each daemon. Run `bard upstream` and use native file
 
 **Cache access boundary**. Bard leaves existing directory permissions untouched and does not intercept native file tools. The Skill guides agents to use only paths returned for the current call. Processes running as the same OS user can still list the cache and read files directly. Disabling upstream loading or revoking access blocks new unauthorized Bard requests. Previously delivered files may remain accessible. Use separate caches and execution environments across trust boundaries.
 
-The default is `related`. Changing scope invalidates the checkpoint. Upgrade all registries first. An old registry requires explicit `topic` mode. In related mode, a cache miss for `fetch` can resolve a known ID directly. Point lookups require row-local daemon processors. Use `topic` for processors that depend on the whole topic. Read permissions still apply.
+The default subscription mode is `related`. Changing the mode invalidates the checkpoint. In related mode, a cache miss for `fetch` can resolve a known ID directly. Point lookups require row-local daemon processors. Use `full` for processors that depend on the whole scope. Read permissions still apply.
 
-Remote daemons store the authorized directory and its hashes in a private SQLite `.topology.db` beside the socket. Each update transfers only changed buckets and writes only changed rows in a WAL transaction. Interrupted transfers leave the previous view readable. Restart with the same scope to resume. A different identity, topic or postprocessor configuration requires a fresh view.
+Remote daemons store the authorized directory and its hashes in a private SQLite `.topology.db` beside the socket. Each update transfers only changed buckets and writes only changed rows in a WAL transaction. Interrupted transfers leave the previous view readable. Restart with the same scope to resume. A different identity, scope or postprocessor configuration requires a fresh view.
 
-`upstream` follows exact predecessor keys from the active invocation in the local index. Explicit `topology` exports stream JSON. The indexed protocol limits each line to less than 16 MiB without a total directory byte cap. Reserve disk for the database, indexes and WAL. Older servers and custom whole-graph processors use the legacy 128 MiB path. Built-in `set` and `filter` support indexed sync. Empty topics release cached state during cleanup.
+`upstream` follows exact predecessor keys from the active invocation in the local index. Explicit `topology` exports stream JSON. The indexed protocol limits each line to less than 16 MiB without a total directory byte cap. Reserve disk for the database, indexes and WAL. Older servers and custom whole-graph processors use the legacy 128 MiB path. Built-in `set` and `filter` support indexed sync. Empty scopes release cached state during cleanup.
 
 
 ### One retention policy for calls and sessions
@@ -138,7 +171,7 @@ async function onMessage({ controller, requestId, replyTo, text }, inbox, askAge
 }
 ```
 
-1. Assign a stable opaque `controller` to the conversation and a unique `requestId` to each dispatch. Keep the dispatcher's Bard node identity, topic and `script` harness stable. The empty carrier `{}` starts a fresh trace per request.
+1. Assign a stable opaque `controller` to the conversation and a unique `requestId` to each dispatch. Keep the dispatcher's Bard node identity, scope and `script` harness stable. The empty carrier `{}` starts a fresh trace per request.
 2. Store each result and its receipt by tenant, thread and message ID. Check the user's access to that exact message before returning its receipt. Use the W3C `traceparent` returned by `receive`, which contains the trace and span IDs. A Span Link has no ID of its own. Never trust a client-supplied receipt or default to the latest message in a thread.
 3. Forward the **new dispatch's** `traceparent` and optional `baggage` through `askAgent` to the worker. See [harness carriers](05-otel.md#启用). Call `receive` only after receiving an actual result. A launch or queue acknowledgment is insufficient. The SDK attaches the old receipt to the new dispatch span as a link tagged `bard.link=after`.
 4. The server checks the original dispatch, child activation, receipt and dispatcher. Missing or expired evidence produces no cross-trace edge. The application can continue and ask the user for details. Read permissions and recall switches still apply. The reference identifies an invocation. Fetching returns the currently available snapshot, which may have changed since delivery.
@@ -156,7 +189,7 @@ Merge these **example values** into the respective JSON configurations. Each new
 | Daemon | `cacheMaxBytes` | 1073741824 | 1 GiB of committed snapshot files |
 | Daemon | `cacheMaxFiles` | 4096 | Latest and pinned files combined |
 | Daemon | `cacheIdleSeconds` | 86400 | Eligible for cleanup 1 day after the last successful fetch |
-| Server | `maxArchivedSessions` | 1000 | Catalog entries across all topics |
+| Server | `maxArchivedSessions` | 1000 | Catalog entries across all scopes |
 | Server | `maxArchiveEvidence` | 512 | Observations per entry after merging and deduplication |
 | Server | `mysql.tombstoneRevisions` | 10000 | Revision window for node deletion markers |
 | Archive | `storage.maxBytes` | 268435456 | 256 MiB of serialized records in the memory store |
@@ -172,7 +205,7 @@ Keep Server limits identical across MySQL replicas and increment `generation` wh
 
 ## Try a separate archive on one machine
 
-Use three terminals under the same account. Stop any other daemon using the default socket first. This example uses loopback and the default topic. Use `--auth none` only on a trusted single-user machine. Any process with access to these plaintext HTTP endpoints can impersonate a node.
+Use three terminals under the same account. Stop any other daemon using the default socket first. This example uses loopback and the default scope. Use `--auth none` only on a trusted single-user machine. Any process with access to these plaintext HTTP endpoints can impersonate a node.
 
 **Terminal 1 · Archive**
 
@@ -201,7 +234,7 @@ Alternatively, use `--dsh-dir "$HOME/.dsh/sessions"` or `--opencode-db "$HOME/.l
 ## Connect Server replicas to MySQL
 
 1. Create a MySQL 8 database called `bard`. From the repository root, run `mysql bard < deploy/mysql.sql` as an administrator. Give the application user SELECT, INSERT and UPDATE on `bard_clusters` and `bard_directory`.
-2. Copy the [complete server example](../deploy/server.json.example). Set the certificates, nodes and topics. Remove `archives` if unused. Remove `catalog` when setting `mysql`. The following fragment belongs in the Server configuration.
+2. Copy the [complete server example](../deploy/server.json.example). Set the certificates, nodes and scopes. Remove `archives` if unused. Remove `catalog` when setting `mysql`. The following fragment belongs in the Server configuration.
 3. Supply `BARD_MYSQL_PASSWORD` to each Server process and start it with `bard server /etc/bard/server.json`. Use the same writer, cluster name and policy on all replicas. Increase `generation` for policy changes and follow the [rolling upgrade guide](04-cluster.md).
 
 ```json
@@ -230,12 +263,12 @@ Networked daemons store their subscription in `.topology.db` beside the socket, 
 
 Choose one `storage` backend in each publishing and consuming daemon's JSON configuration. Omitting storage keeps live peer reads available. Use `bard upload` or enable `autoArchive` on selected sources. Agents continue to use `bard upstream` and `bard fetch`.
 
-| Backend | Server topic policy | Session data path |
+| Backend | Server scope policy | Session data path |
 | --- | --- | --- |
 | Direct S3 | `"archives":{"demo":"s3"}` | Daemons read and write objects directly. No Archive process is required. |
 | HTTP archive | `"archives":{"demo":"archive.internal:7401"}` | Daemons call `bard archive` or a service implementing the [Bard v2 protocol](02-transfer.md). |
 
-The server keeps directory metadata and call evidence only. Set `"catalog":"/var/lib/bard/catalog.json"` on a single server and make the directory writable. Replicas use MySQL. Select one backend per topic. Upgrade the server before both daemons. Switching policies requires republishing archive references and does not migrate objects.
+The server keeps directory metadata and call evidence only. Set `"catalog":"/var/lib/bard/catalog.json"` on a single server and make the directory writable. Replicas use MySQL. Select one backend per scope. Upgrade the server before both daemons. Switching policies requires republishing archive references and does not migrate objects.
 
 ### Direct S3
 
@@ -243,7 +276,7 @@ Merge these fields into both daemon configurations. Replace the bucket, region a
 
 ```json
 {
-  "topic": "demo",
+  "scope": "demo",
   "storage": {
     "type": "s3",
     "endpoint": "s3.us-east-1.amazonaws.com",
@@ -263,7 +296,7 @@ Provide `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and optionally `AWS_SESSION
 
 ```json
 {
-  "topic": "demo",
+  "scope": "demo",
   "storage": {"type": "http", "endpoint": "archive.internal:7401"}
 }
 ```
@@ -273,11 +306,11 @@ The legacy `"archive":"archive.internal:7401"` setting still works. Use only one
 ### S3 behind the standalone Archive service
 
 
-Create a private bucket. Only Archive needs `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and optionally `AWS_SESSION_TOKEN`. For the mTLS topic below grant GetObject and PutObject on `bard/v1/demo/*`. Adapt the bucket, region, endpoint and certificate paths in this complete `archive.json` example.
+Create a private bucket. Only Archive needs `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and optionally `AWS_SESSION_TOKEN`. For the mTLS scope below grant GetObject and PutObject on `bard/v1/demo/*`. Adapt the bucket, region, endpoint and certificate paths in this complete `archive.json` example.
 
 ```json
 {
-  "topic": "demo",
+  "scope": "demo",
   "listen": "0.0.0.0:7401",
   "ca": "/etc/bard/bard-ca.pem",
   "cert": "/etc/bard/archive.demo.pem",
@@ -296,14 +329,14 @@ Run `bard archive /etc/bard/archive.json`. Supply the S3 hostname and optional p
 | Process | Matching settings |
 | --- | --- |
 | Server | `"archives": {"demo": "archive.internal:7401"}`, plus a writable `catalog` file for a standalone directory or `mysql` for replicas |
-| Source and consumer daemons | `"topic": "demo"` and `"archive": "archive.internal:7401"`. Both must be able to reach Archive |
-| Archive | Use the same topic and a certificate covering `archive.demo.bard`. Only Archive accesses the bucket |
+| Source and consumer daemons | `"scope": "demo"` and `"archive": "archive.internal:7401"`. Both must be able to reach Archive |
+| Archive | Use the same scope and a certificate covering `archive.demo.bard`. Only Archive accesses the bucket |
 
-JSON configurations default to mTLS. Certificate names are `registry.bard`, `archive.TOPIC.bard` and `NODE.TOPIC.bard`. Use the same authentication mode across the deployment. When moving from the unauthenticated loopback example to mTLS, switch all processes together and use separate storage. The [certificate fixture](../scripts/demo.sh) is for isolated tests.
+JSON configurations default to mTLS. Certificate names are `registry.bard`, `archive.SCOPE.bard` and `NODE.SCOPE.bard`. Use the same authentication mode across the deployment. When moving from the unauthenticated loopback example to mTLS, switch all processes together and use separate storage. The [certificate fixture](../scripts/demo.sh) is for isolated tests.
 
 ## Automatic uploads and size limits
 
-Merge this fragment into the publishing daemon's mTLS configuration. When a plugin reports a new session, the daemon locates it by native ID. This example grants bob in the same topic access to the published Pi sessions.
+Merge this fragment into the publishing daemon's mTLS configuration. When a plugin reports a new session, the daemon locates it by native ID. This example grants bob in the same scope access to the published Pi sessions.
 
 ```json
 {
@@ -420,9 +453,9 @@ Check the upload exit code, confirm `retrieval` is `http`, compare the directory
 
 ## Topology query cache
 
-Related subscriptions share a topic index with one visible revision per node. For the legacy endpoint, each Server caches filtered JSON for full and unchanged responses in memory. The cache holds up to 1,024 views and 32 MiB of response buffers per process. It evicts the least recently used views and serves oversized responses without caching them. It requires no database migration or Daemon changes.
+Related subscriptions share a scope index with one visible revision per node. For the legacy endpoint, each Server caches filtered JSON for full and unchanged responses in memory. The cache holds up to 1,024 views and 32 MiB of response buffers per process. It evicts the least recently used views and serves oversized responses without caching them. It requires no database migration or Daemon changes.
 
-Every request still checks identity and lease validity. Views are scoped to the requesting node when mTLS, server filters or unresolved parent hints apply. Use a revision only with the same identity and Topic. Filters must produce deterministic results since cache hits skip filter execution. Directory updates and expiry invalidate reuse. Heartbeat renewal alone preserves the view. A replica can still lag behind another replica during synchronization.
+Every request still checks identity and lease validity. Views are scoped to the requesting node when mTLS, server filters or unresolved parent hints apply. Use a revision only with the same identity and Scope. Filters must produce deterministic results since cache hits skip filter execution. Directory updates and expiry invalidate reuse. Heartbeat renewal alone preserves the view. A replica can still lag behind another replica during synchronization.
 
 ## Session metadata and topology plugins
 
@@ -455,7 +488,7 @@ For local use, try `bard daemon --metadata project=red --metadata role=research`
 {
   "topologyFilters": [
     {"name":"filter","options":{"node":"bob","mode":"include","match":{"project":"red"},"keepLocal":true}},
-    {"name":"set","options":{"node":"bob","match":{"role":"research"},"values":{"scope":"team"}}}
+    {"name":"set","options":{"node":"bob","match":{"role":"research"},"values":{"audience":"team"}}}
   ]
 }
 ```
@@ -465,14 +498,14 @@ For local use, try `bard daemon --metadata project=red --metadata role=research`
 ```json
 {
   "topologyPostprocessors": [
-    {"name":"set","options":{"match":{"scope":"team"},"values":{"local":"yes"}}}
+    {"name":"set","options":{"match":{"audience":"team"},"values":{"local":"yes"}}}
   ]
 }
 ```
 
-On Bob's node, run `bard topology --session alice/ALIAS` with the actual session ID. Alice's Pi session should show `project`, `role`, `issue`, `scope` and `local`. The first three fields follow the descriptor through the existing directory leases and archive retention rules. The last two exist only in the respective views. Metadata edits leave the snapshot hash unchanged.
+On Bob's node, run `bard topology --session alice/ALIAS` with the actual session ID. Alice's Pi session should show `project`, `role`, `issue`, `audience` and `local`. The first three fields follow the descriptor through the existing directory leases and archive retention rules. The last two exist only in the respective views. Metadata edits leave the snapshot hash unchanged.
 
-- `node` selects the reporting or requesting node and `topic` selects the collaboration scope. A mismatch skips that step. `match` requires exact equality on every specified field and combines with `harness`. The `set` plugin merges `values` into reports or readable sessions.
+- `node` selects the reporting or requesting node and `scope` selects the collaboration scope. A mismatch skips that step. `match` requires exact equality on every specified field and combines with `harness`. The `set` plugin merges `values` into reports or readable sessions.
 - Topology stages also support `filter`. Choose `include` or `exclude` and provide at least one of nonempty `match`, `harness` or boolean `readable`. Removing a session prunes related references. Keep read authorization separate from filtering. Never grant access based on self-reported metadata.
 - Each session allows up to 32 string pairs and 2048 bytes of encoded JSON. Keys match `^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,63}$`. Values allow up to 256 bytes of UTF-8 without control characters. Keep secrets out of metadata.
 - Upgrade Server, Archive and all Daemons before enabling the fields. Keep filters identical across MySQL replicas and increment `mysql.generation` for policy changes. Processing errors block unfiltered responses. The Daemon marks the last good cache stale until a successful sync.

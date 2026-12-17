@@ -42,7 +42,7 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 	}
 	c := d.lib.cfg
 	// Serialize selection and replacement for a session without retaining a lock per ID.
-	key := sha256.Sum256([]byte(c.Topic + "/" + c.Node + "/" + q.Session))
+	key := sha256.Sum256([]byte(c.Scope + "/" + c.Node + "/" + q.Session))
 	lock := &d.fetchLocks[int(key[0])%len(d.fetchLocks)]
 	lock.Lock()
 	defer lock.Unlock()
@@ -67,7 +67,7 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 		if readErr != nil {
 			return out, readErr
 		}
-		if !ok && c.TopologyScope == "related" && d.control != nil && (c.Server != "" || len(c.Servers) > 0) {
+		if !ok && c.SubscriptionMode == "related" && d.control != nil && (c.Server != "" || len(c.Servers) > 0) {
 			view, err := d.lookupRemote(q.Session, false)
 			if err != nil {
 				return out, err
@@ -274,7 +274,7 @@ func (d *Daemon) download(peer, id string, m api.Meta, cached bool) (io.ReadClos
 	get := func(peer, addr string, timeout time.Duration) (*http.Response, error) {
 		cl, ok := d.peers.Load(peer)
 		if !ok {
-			cl, _ = d.peers.LoadOrStore(peer, identity.ClientFor(c, d.tls, peer+"."+c.Topic))
+			cl, _ = d.peers.LoadOrStore(peer, identity.ClientFor(c, d.tls, peer+"."+c.Scope))
 		}
 		req, err := http.NewRequest("GET", c.Auth.Scheme()+addr+api.Files+id+"?version="+m.Version, nil)
 		if err != nil {

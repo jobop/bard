@@ -34,7 +34,7 @@ func TestPinnedPathSurvivesNewDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := &Daemon{}
-	d.lib.cfg = api.Config{Node: "a", Topic: "t", CacheDir: dir}
+	d.lib.cfg = api.Config{Node: "a", Scope: "t", CacheDir: dir}
 	const id = "a/source"
 	publish := func(text string) string {
 		data := []byte(text)

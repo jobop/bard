@@ -12,16 +12,16 @@ func removeExpired(rows map[string]archived, now int64) {
 	maps.DeleteFunc(rows, func(_ string, row archived) bool { return row.Meta.Expired(now) })
 }
 
-// Use a process-wide sequence per registry so that deleting a topic cannot
+// Use a process-wide sequence per registry so that deleting a scope cannot
 // make an old conditional request match a new incarnation of the same name.
-func (s *Registry) bump(topic string) {
-	delete(s.routes, topic)
+func (s *Registry) bump(scope string) {
+	delete(s.routes, scope)
 	s.serial++
-	s.revisions[topic] = s.serial
+	s.revisions[scope] = s.serial
 }
 
 // The caller holds mu. A builder in flight checks the generation before caching.
-func (s *Registry) pruneTopics() {
+func (s *Registry) pruneScopes() {
 	active := make(map[string]bool)
 	for id := range s.nodes {
 		t, _, _ := strings.Cut(id, "/")
@@ -54,7 +54,7 @@ func (s *Registry) pruneTopics() {
 		}
 	}
 	for k, e := range s.responses.views {
-		if !active[k.topic] {
+		if !active[k.scope] {
 			s.responses.remove(e)
 		}
 	}
@@ -63,8 +63,8 @@ func (s *Registry) pruneTopics() {
 func (s *Registry) invalidateRemoved(before, after map[string]archived) {
 	for id := range before {
 		if _, ok := after[id]; !ok {
-			topic, _, _ := strings.Cut(id, "/")
-			s.bump(topic)
+			scope, _, _ := strings.Cut(id, "/")
+			s.bump(scope)
 		}
 	}
 }
@@ -82,7 +82,7 @@ func (s *Registry) SweepCatalog(ctx context.Context) {
 		}
 		s.mu.Lock()
 		s.expireLeases(time.Now())
-		s.pruneTopics()
+		s.pruneScopes()
 		s.mu.Unlock()
 		select {
 		case <-ctx.Done():
@@ -106,6 +106,6 @@ func (s *Registry) collect(now int64) error {
 	defer s.mu.Unlock()
 	s.invalidateRemoved(s.saved, next)
 	s.saved = next
-	s.pruneTopics()
+	s.pruneScopes()
 	return nil
 }

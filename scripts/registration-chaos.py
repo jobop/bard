@@ -23,7 +23,7 @@ DISCONNECT = (ConnectionError, http.client.IncompleteRead)
 def request(port, path, node=None, body=None, sent=None):
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=4)
     try:
-        headers = {"Bard-Topic": "chaos", "Bard-Node": node} if node else {}
+        headers = {"Bard-Scope": "chaos", "Bard-Node": node} if node else {}
         conn.request("POST" if node else "GET", path, body, headers)
         if sent:
             sent()

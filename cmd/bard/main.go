@@ -29,6 +29,43 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
+func decodeConfig(mode string, raw []byte, c *api.Config) error {
+	if mode == "daemon" {
+		// Distinguish an omitted switch (enabled) from explicit JSON null.
+		load, publish := true, true
+		c.LoadUpstream, c.PublishSessions = &load, &publish
+	}
+	// Reject retired routing keys even when other unknown fields are allowed.
+	// An ignored key could silently publish a private workspace to default.
+	scope := api.DefaultScope
+	input := struct {
+		*api.Config
+		Scope                *string `json:"scope"`
+		Topic, TopologyScope json.RawMessage
+	}{Config: c, Scope: &scope}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if mode == "server" {
+		dec.DisallowUnknownFields()
+	}
+	if e := dec.Decode(&input); e != nil {
+		return e
+	}
+	if input.Topic != nil || input.TopologyScope != nil {
+		return errors.New("replace topic with scope and topologyScope with subscriptionMode (related or full)")
+	}
+	if input.Scope == nil || !api.Name.MatchString(*input.Scope) {
+		return errors.New("invalid scope name")
+	}
+	c.Scope = *input.Scope
+	if dec.Decode(new(any)) != io.EOF {
+		return errors.New("invalid trailing config data")
+	}
+	if mode == "daemon" && (c.LoadUpstream == nil || c.PublishSessions == nil) {
+		return errors.New("loadUpstream and publishSessions must be true or false")
+	}
+	return nil
+}
+
 func serve(mode, file, socket string, args []string, setupMode string, metadata api.Metadata) error {
 	var c api.Config
 	var standalone bool
@@ -49,30 +86,15 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		if e != nil {
 			return e
 		}
-		if mode == "daemon" {
-			// Distinguish an omitted switch (enabled) from explicit JSON null.
-			load, publish := true, true
-			c.LoadUpstream, c.PublishSessions = &load, &publish
-		}
-		dec := json.NewDecoder(bytes.NewReader(raw))
-		if mode == "server" {
-			dec.DisallowUnknownFields()
-		}
-		if e = dec.Decode(&c); e != nil {
-			return e
-		}
-		if dec.Decode(new(any)) != io.EOF {
-			return errors.New("invalid trailing config data")
-		}
-		if mode == "daemon" && (c.LoadUpstream == nil || c.PublishSessions == nil) {
-			return errors.New("loadUpstream and publishSessions must be true or false")
+		if err := decodeConfig(mode, raw, &c); err != nil {
+			return err
 		}
 	}
 	if mode != "daemon" && (c.LoadUpstream != nil || c.PublishSessions != nil) {
 		return errors.New("loadUpstream and publishSessions belong on the daemon")
 	}
-	if mode != "daemon" && c.TopologyScope != "" {
-		return errors.New("topologyScope belongs on the daemon")
+	if mode != "daemon" && c.SubscriptionMode != "" {
+		return errors.New("subscriptionMode belongs on the daemon")
 	}
 	if mode != "server" && len(c.TopologyFilters) > 0 {
 		return errors.New("topologyFilters belong on the server")
@@ -86,9 +108,6 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		maps.Copy(c.Metadata, metadata)
 	}
 	if c.Auth.None() {
-		if c.Topic == "" {
-			c.Topic = "default"
-		}
 		if c.Listen == "" {
 			c.Listen = map[string]string{"daemon": "127.0.0.1:0", "server": "127.0.0.1:8080", "archive": "127.0.0.1:8081"}[mode]
 		}
@@ -99,6 +118,15 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 	t, e := identity.Load(c)
 	if e != nil {
 		return e
+	}
+	if t != nil && mode != "server" {
+		node := c.Node
+		if mode == "archive" {
+			node = "archive"
+		}
+		if err := identity.CheckScope(t, node, c.Scope); err != nil {
+			return err
+		}
 	}
 	network, addr := "tcp", c.Listen
 	if mode == "daemon" {
@@ -139,9 +167,6 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 			log.Print("read-only topology UI enabled at /web/")
 		}
 	} else if mode == "archive" {
-		if !api.Name.MatchString(c.Topic) {
-			return fmt.Errorf("invalid archive topic")
-		}
 		store, err := archive.Open(c.Storage)
 		if err != nil {
 			return err
@@ -149,12 +174,12 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		gc, stop := context.WithCancel(context.Background())
 		defer stop()
 		go archive.SweepMemory(gc, store)
-		handler = archive.Service{Auth: c.Auth, Topic: c.Topic, Store: store}
+		handler = archive.Service{Auth: c.Auth, Scope: c.Scope, Store: store}
 	} else {
 		if err := daemon.ValidateServers(c); err != nil {
 			return err
 		}
-		if (c.Node != "" || !c.Auth.None()) && !api.Name.MatchString(c.Node) || !api.Name.MatchString(c.Topic) || c.SyncSeconds < 0 || c.SyncSeconds > 3600 {
+		if (c.Node != "" || !c.Auth.None()) && !api.Name.MatchString(c.Node) || c.SyncSeconds < 0 || c.SyncSeconds > 3600 {
 			return fmt.Errorf("invalid daemon configuration")
 		}
 		if err := provider.ValidateSources(c); err != nil {
@@ -192,7 +217,7 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 				if listener.Addr().(*net.TCPAddr).IP.IsUnspecified() && c.Advertise == listener.Addr().String() {
 					return fmt.Errorf("specify --advertise for a wildcard daemon listener")
 				}
-				log.Printf("node=%s topic=%s advertise=%s", c.Node, c.Topic, c.Advertise)
+				log.Printf("node=%s scope=%s advertise=%s", c.Node, c.Scope, c.Advertise)
 			}
 		}
 		if c.CacheDir == "" {

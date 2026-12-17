@@ -17,7 +17,7 @@ func TestArchivePolicy(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	s := Service{Topic: "demo", Store: store}
+	s := Service{Scope: "demo", Store: store}
 	raw := []byte("{\"role\":\"assistant\"}\n")
 	m := api.Meta{Provider: "pi", Readers: []string{"bob"}, Count: 1, Version: api.Digest(raw), Format: "native-jsonl", Size: len(raw)}
 	check := func(peer, method, etag string, status int) {

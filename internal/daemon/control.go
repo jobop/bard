@@ -51,7 +51,7 @@ func (d *Daemon) lookupRemote(id string, history bool) (api.Graph, error) {
 	if g.Version == "" {
 		return api.Graph{}, fmt.Errorf("invalid lookup response")
 	}
-	return d.post.Apply(c.Node, c.Topic, g)
+	return d.post.Apply(c.Node, c.Scope, g)
 }
 
 // Each control operation is a read, a lease refresh or a replace by stable key.

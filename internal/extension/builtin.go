@@ -12,13 +12,13 @@ import (
 
 type rule struct {
 	Node    string       `json:"node"`
-	Topic   string       `json:"topic"`
+	Scope   string       `json:"scope"`
 	Harness string       `json:"harness"`
 	Match   api.Metadata `json:"match"`
 }
 
 func (r rule) applies(c Context) bool {
-	return (r.Node == "" || r.Node == c.Node) && (r.Topic == "" || r.Topic == c.Topic)
+	return (r.Node == "" || r.Node == c.Node) && (r.Scope == "" || r.Scope == c.Scope)
 }
 
 func (r rule) matches(h string, fields api.Metadata) bool {

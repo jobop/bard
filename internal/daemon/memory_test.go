@@ -63,7 +63,7 @@ func TestMixedPublication(t *testing.T) {
 
 func TestPublishOptOut(t *testing.T) {
 	off := false
-	d, err := New(api.Config{Node: "a", Topic: "demo", Auth: api.Auth{Mode: "none"}, PublishSessions: &off}, nil)
+	d, err := New(api.Config{Node: "a", Scope: "demo", Auth: api.Auth{Mode: "none"}, PublishSessions: &off}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestPublishOptOut(t *testing.T) {
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, api.Files+"a/doc", nil)
 	r.Header.Set("Bard-Node", "b")
-	r.Header.Set("Bard-Topic", "demo")
+	r.Header.Set("Bard-Scope", "demo")
 	d.Remote(w, r)
 	if w.Code != http.StatusForbidden {
 		t.Fatal(w.Code)
@@ -95,7 +95,7 @@ func TestPublishOptOut(t *testing.T) {
 }
 
 func TestInvocationReadPolicyAfterRestart(t *testing.T) {
-	c := api.Config{Node: "b", Topic: "test", Auth: api.Auth{Mode: "none"}}
+	c := api.Config{Node: "b", Scope: "test", Auth: api.Auth{Mode: "none"}}
 	path := filepath.Join(t.TempDir(), "view")
 	disabled := "11111111111111111111111111111111/1111111111111111"
 	enabled := "11111111111111111111111111111111/2222222222222222"

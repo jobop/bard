@@ -19,7 +19,7 @@ import (
 func TestSourceIndexReadAndRotation(t *testing.T) {
 	dir := t.TempDir()
 	path := dir + "/session"
-	cfg := api.Config{Node: "a", Topic: "t", Sessions: map[string]api.Spec{"work": {Harness: "pi", Native: true, Path: path, Readers: []string{"b"}}}}
+	cfg := api.Config{Node: "a", Scope: "t", Sessions: map[string]api.Spec{"work": {Harness: "pi", Native: true, Path: path, Readers: []string{"b"}}}}
 	write := func(name string) {
 		if err := os.WriteFile(path, []byte(fmt.Sprintf("{\"type\":\"session\",\"id\":%q}\n", name)), 0600); err != nil {
 			t.Fatal(err)
@@ -123,7 +123,7 @@ func TestIncrementalRegistrationRecovery(t *testing.T) {
 		current.Load().ServeHTTP(w, r)
 	}))
 	defer srv.Close()
-	cfg := api.Config{Node: "a", Topic: "t", Auth: api.Auth{Mode: "none"}, Server: strings.TrimPrefix(srv.URL, "http://")}
+	cfg := api.Config{Node: "a", Scope: "t", Auth: api.Auth{Mode: "none"}, Server: strings.TrimPrefix(srv.URL, "http://")}
 	d, err := New(cfg, nil)
 	if err != nil {
 		t.Fatal(err)

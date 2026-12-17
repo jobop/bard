@@ -1,4 +1,4 @@
-// Package identity binds each private CA certificate to one node and topic.
+// Package identity binds each private CA certificate to one node and scope.
 package identity
 
 import (
@@ -33,6 +33,20 @@ func Load(c api.Config) (*tls.Config, error) {
 	}
 	return &tls.Config{Certificates: []tls.Certificate{cert}, RootCAs: roots, ClientCAs: roots, ClientAuth: tls.RequireAndVerifyClientCert, MinVersion: tls.VersionTLS13}, nil
 }
+
+// CheckScope keeps the peer identity used by the registry consistent with
+// the local discovery, snapshot and cache keys.
+func CheckScope(t *tls.Config, node, scope string) error {
+	cert, err := x509.ParseCertificate(t.Certificates[0].Certificate[0])
+	if err != nil {
+		return err
+	}
+	if len(cert.DNSNames) != 1 || cert.DNSNames[0] != node+"."+scope+".bard" {
+		return fmt.Errorf("certificate must identify %s.%s.bard (check node and scope)", node, scope)
+	}
+	return nil
+}
+
 func Client(t *tls.Config, id string) *http.Client {
 	c := t.Clone()
 	c.ServerName = id + ".bard"

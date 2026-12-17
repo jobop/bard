@@ -18,7 +18,7 @@ import (
 
 func testCache(t *testing.T, c api.Config) *Daemon {
 	t.Helper()
-	c.Node, c.Topic, c.Auth.Mode, c.CacheDir = "node", "test", "none", t.TempDir()
+	c.Node, c.Scope, c.Auth.Mode, c.CacheDir = "node", "test", "none", t.TempDir()
 	if err := os.Chmod(c.CacheDir, 0700); err != nil {
 		t.Fatal(err)
 	}

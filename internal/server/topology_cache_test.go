@@ -92,7 +92,7 @@ func TestCacheExpiryAndDelayedBuilder(t *testing.T) {
 	s := testDirectory(t, "none")
 	localRequest(t, s, "a", "/register", firstReport, 200)
 	old := s.liveRows("test")
-	flight := viewBuild{base: s.directoryVersion("test"), viewKey: viewKey{topic: "test"}}
+	flight := viewBuild{base: s.directoryVersion("test"), viewKey: viewKey{scope: "test"}}
 	s.responses.begin(flight)
 	localRequest(t, s, "a", "/register", `{"address":"localhost:9001","sessions":{"a/job":{"harness":"pi","provider":"pi","count":1,"version":"`+api.Digest(nil)+`"}}}`, 200)
 	current := readTopology(t, s, "b", "")
@@ -155,17 +155,17 @@ func TestCacheDegradedAndRecovery(t *testing.T) {
 func TestTopologyCacheEviction(t *testing.T) {
 	var c topologyCache
 	for i := range maxTopologyViews + 1 {
-		c.put(&cachedView{key: viewKey{topic: fmt.Sprint(i)}, base: "v", body: []byte("abc")})
+		c.put(&cachedView{key: viewKey{scope: fmt.Sprint(i)}, base: "v", body: []byte("abc")})
 	}
-	if len(c.views) != maxTopologyViews || c.get(viewKey{topic: "0"}, "v") != nil || c.bytes != maxTopologyViews*3 {
+	if len(c.views) != maxTopologyViews || c.get(viewKey{scope: "0"}, "v") != nil || c.bytes != maxTopologyViews*3 {
 		t.Fatal(len(c.views), c.bytes)
 	}
 	// Use a shared backing array to exercise the byte budget without a large heap.
 	buf := make([]byte, 1<<20)
 	for i := range 40 {
-		c.put(&cachedView{key: viewKey{topic: fmt.Sprint(i)}, base: "v", body: buf})
+		c.put(&cachedView{key: viewKey{scope: fmt.Sprint(i)}, base: "v", body: buf})
 	}
-	if c.bytes != maxTopologyBytes || len(c.views) != 32 || c.get(viewKey{topic: "39"}, "old") != nil {
+	if c.bytes != maxTopologyBytes || len(c.views) != 32 || c.get(viewKey{scope: "39"}, "old") != nil {
 		t.Fatal(c.bytes, len(c.views))
 	}
 }
@@ -185,7 +185,7 @@ func TestParallelTopologyRefresh(t *testing.T) {
 					path, body = "/register", firstReport
 				}
 				r := httptest.NewRequest("POST", path, bytes.NewBufferString(body))
-				r.Header.Set("Bard-Topic", "test")
+				r.Header.Set("Bard-Scope", "test")
 				r.Header.Set("Bard-Node", "a")
 				w := httptest.NewRecorder()
 				s.ServeHTTP(w, r)
@@ -205,7 +205,7 @@ func TestParallelTopologyRefresh(t *testing.T) {
 
 func TestCacheFilterScopeAndWebProjection(t *testing.T) {
 	s, err := New(api.Config{
-		Auth: api.Auth{Mode: "none"}, Topic: "test",
+		Auth: api.Auth{Mode: "none"}, Scope: "test",
 		TopologyFilters: []api.Plugin{{Name: "set", Options: json.RawMessage(`{"node":"b","values":{"view":"b"}}`)}},
 	})
 	if err != nil {
@@ -235,7 +235,7 @@ func TestCacheFilterScopeAndWebProjection(t *testing.T) {
 
 func TestCacheCoalescesColdReaders(t *testing.T) {
 	s := testDirectory(t, "none")
-	key := viewBuild{viewKey: viewKey{topic: "test"}, base: s.directoryVersion("test")}
+	key := viewBuild{viewKey: viewKey{scope: "test"}, base: s.directoryVersion("test")}
 	done, leader := s.responses.begin(key)
 	if !leader {
 		t.Fatal("missing cold builder")

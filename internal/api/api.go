@@ -60,39 +60,41 @@ func (a Auth) Scheme() string {
 	return "https://"
 }
 
+const DefaultScope = "default"
 const DefaultRetention int64 = 3 * 24 * 60 * 60
 
 type Config struct {
-	LoadUpstream                                          *bool             `json:"loadUpstream,omitempty"`
-	PublishSessions                                       *bool             `json:"publishSessions,omitempty"`
-	RetentionSeconds                                      int64             `json:"retentionSeconds,omitempty"`
-	MaxArchiveEvidence                                    int               `json:"maxArchiveEvidence,omitempty"`
-	MaxArchivedSessions                                   int               `json:"maxArchivedSessions,omitempty"`
-	CacheMaxBytes                                         int64             `json:"cacheMaxBytes,omitempty"`
-	CacheMaxFiles                                         int               `json:"cacheMaxFiles,omitempty"`
-	CacheIdleSeconds                                      int64             `json:"cacheIdleSeconds,omitempty"`
-	CallTTLSeconds                                        int64             `json:"callTTLSeconds,omitempty"`
-	CallIdleSeconds                                       int64             `json:"callIdleSeconds,omitempty"`
-	ReportPlugins                                         []Plugin          `json:"reportPlugins,omitempty"`
-	TopologyScope                                         string            `json:"topologyScope,omitempty"`
-	TopologyFilters                                       []Plugin          `json:"topologyFilters,omitempty"`
-	TopologyPostprocessors                                []Plugin          `json:"topologyPostprocessors,omitempty"`
-	Metadata                                              Metadata          `json:"metadata,omitempty"`
-	Auth                                                  Auth              `json:"auth"`
-	AutoPublish                                           map[string]Source `json:"autoPublish,omitempty"`
-	OTLPListen                                            string            `json:"otlpListen,omitempty"`
-	MySQL                                                 *MySQL
-	Servers                                               []string
-	MaxSessionUploadBytes                                 *int `json:"maxSessionUploadBytes,omitempty"`
-	CacheDir                                              string
-	Archive                                               string
-	Archives                                              map[string]string
-	Catalog                                               string
-	Storage                                               Storage
-	SyncSeconds                                           int
-	Node, Topic, Listen, Advertise, Server, Cert, Key, CA string
-	Sessions                                              map[string]Spec
-	Nodes                                                 map[string]string
+	LoadUpstream                                   *bool             `json:"loadUpstream,omitempty"`
+	PublishSessions                                *bool             `json:"publishSessions,omitempty"`
+	RetentionSeconds                               int64             `json:"retentionSeconds,omitempty"`
+	MaxArchiveEvidence                             int               `json:"maxArchiveEvidence,omitempty"`
+	MaxArchivedSessions                            int               `json:"maxArchivedSessions,omitempty"`
+	CacheMaxBytes                                  int64             `json:"cacheMaxBytes,omitempty"`
+	CacheMaxFiles                                  int               `json:"cacheMaxFiles,omitempty"`
+	CacheIdleSeconds                               int64             `json:"cacheIdleSeconds,omitempty"`
+	CallTTLSeconds                                 int64             `json:"callTTLSeconds,omitempty"`
+	CallIdleSeconds                                int64             `json:"callIdleSeconds,omitempty"`
+	ReportPlugins                                  []Plugin          `json:"reportPlugins,omitempty"`
+	SubscriptionMode                               string            `json:"subscriptionMode,omitempty"`
+	TopologyFilters                                []Plugin          `json:"topologyFilters,omitempty"`
+	TopologyPostprocessors                         []Plugin          `json:"topologyPostprocessors,omitempty"`
+	Metadata                                       Metadata          `json:"metadata,omitempty"`
+	Auth                                           Auth              `json:"auth"`
+	AutoPublish                                    map[string]Source `json:"autoPublish,omitempty"`
+	OTLPListen                                     string            `json:"otlpListen,omitempty"`
+	MySQL                                          *MySQL
+	Servers                                        []string
+	MaxSessionUploadBytes                          *int `json:"maxSessionUploadBytes,omitempty"`
+	CacheDir                                       string
+	Archive                                        string
+	Archives                                       map[string]string
+	Catalog                                        string
+	Storage                                        Storage
+	SyncSeconds                                    int
+	Scope                                          string `json:"scope,omitempty"`
+	Node, Listen, Advertise, Server, Cert, Key, CA string
+	Sessions                                       map[string]Spec
+	Nodes                                          map[string]string
 }
 type Meta struct {
 	LiveAddress    string   `json:"live_address,omitempty"`

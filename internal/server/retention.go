@@ -32,7 +32,7 @@ func (a *archived) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-func (s *Registry) retain(p api.Publication, node, topic string) (archived, bool) {
+func (s *Registry) retain(p api.Publication, node, scope string) (archived, bool) {
 	if len(p.Evidence) > api.MaxObservations {
 		return archived{}, false
 	}
@@ -54,7 +54,7 @@ func (s *Registry) retain(p api.Publication, node, topic string) (archived, bool
 	defer s.mu.Unlock()
 	record := archived{Meta: p.Meta, Open: s.cfg.Auth.None()}
 	// Cover an explicit upload racing the publisher's first registration.
-	for _, e := range s.nodes[topic+"/"+node].Observations {
+	for _, e := range s.nodes[scope+"/"+node].Observations {
 		if e.Session == p.Session && e.Kind == "open" && e.Harness == p.Meta.Harness {
 			traces[e.Trace] = true
 		}
@@ -78,11 +78,11 @@ func (s *Registry) retain(p api.Publication, node, topic string) (archived, bool
 	}
 	add(p.Evidence)
 	for n, l := range s.nodes {
-		if strings.HasPrefix(n, topic+"/") {
+		if strings.HasPrefix(n, scope+"/") {
 			add(l.Observations)
 		}
 	}
-	if old, ok := s.saved[topic+"/"+p.Session]; ok && !old.Meta.Expired(time.Now().Unix()) && old.Meta.Harness == p.Meta.Harness && old.Meta.Address == p.Meta.Address {
+	if old, ok := s.saved[scope+"/"+p.Session]; ok && !old.Meta.Expired(time.Now().Unix()) && old.Meta.Harness == p.Meta.Harness && old.Meta.Address == p.Meta.Address {
 		if len(traces) == 0 && old.Meta.Version == p.Meta.Version {
 			record.Evidence = slices.Clone(old.Evidence)
 		} else {
@@ -96,10 +96,10 @@ func (s *Registry) retain(p api.Publication, node, topic string) (archived, bool
 	return record, true
 }
 
-func (s *Registry) restore(topic string, record archived, events *[]api.Observation) {
+func (s *Registry) restore(scope string, record archived, events *[]api.Observation) {
 	for _, e := range record.Evidence {
 		owner, _, _ := strings.Cut(e.Session, "/")
-		if s.accepts(owner, topic) && e.Valid(owner) {
+		if s.accepts(owner, scope) && e.Valid(owner) {
 			*events = append(*events, e)
 		}
 	}

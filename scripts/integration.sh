@@ -7,7 +7,7 @@ cd "$tmp"
 sh "$root/scripts/demo.sh"
 cd .demo
 # This fixture intentionally audits unrelated sessions without dispatching work.
-jq '.topologyScope="topic"' bob.json >audit.json
+jq '.subscriptionMode="full"' bob.json >audit.json
 mv audit.json bob.json
 jq '.sessions.fix.harnessVersion="0.3.0-rc.2"' alice.json > new.json
 mv new.json alice.json
@@ -22,6 +22,10 @@ cleanup(){
 trap cleanup EXIT
 export BARD_SOCKET=$PWD/bob.sock BARD_SESSION=bob/check
 export GORACE="atexit_sleep_ms=0 halt_on_error=1"
+# An mTLS daemon must fail closed before registering in the wrong scope.
+jq '.scope="other"' alice.json > mismatch.json
+if timeout 5 ../bard --socket mismatch.sock daemon mismatch.json --no-install > mismatch.log 2>&1; then exit 1; fi
+grep -Fq 'certificate must identify alice.other.bard' mismatch.log
 ../bard server server.json & srv=$!
 pids="$srv"
 ../bard --socket alice.sock daemon alice.json & alice=$!

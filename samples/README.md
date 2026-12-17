@@ -31,7 +31,7 @@ bash samples/开发小队效果验证.sh --git-repo OWNER/REPO
 
 后三种需要下文的模型网关。逐节点运行的依赖、机制和限制见[全链路测试说明](full/README.md)。
 
-## 同一 Topic 并发执行多个任务
+## 同一 Scope 并发执行多个任务
 
 - `bash samples/run.sh --isolation` 同时验证四个 Trace 和同一 Session 重入，额外检查复用上游时的正文边界。
 - `bash samples/run.sh --full --isolation` 用真实模型执行四份同名签核任务。
@@ -60,7 +60,7 @@ direct feedback bob/feedback-author <- alice/feedback-lead
 direct feedback bob/feedback-author <- alice/feedback-lead, alice/feedback-review
 ```
 
-[场景代码](cases.mjs)逐步产生操作。[运行器](runner.mjs)使用三个不同层面的信息，分别是本地会话和读者配置、真实 OTel SDK 发出的事件以及独立的预期结果。预期结果只用于断言，Server 不读取场景定义。所有场景共用一个 Topic，以检测无关工作之间的串扰。
+[场景代码](cases.mjs)逐步产生操作。[运行器](runner.mjs)使用三个不同层面的信息，分别是本地会话和读者配置、真实 OTel SDK 发出的事件以及独立的预期结果。预期结果只用于断言，Server 不读取场景定义。所有场景共用一个 Scope，以检测无关工作之间的串扰。
 
 | 样例 | 运行路径 | 应验证的边界 |
 |---|---|---|
@@ -163,7 +163,7 @@ OpenCode
 
 ### 双节点逐角色实测
 
-在同一台 Linux 主机上，使用 Go 1.25.5、Node.js 24.22.3、Pi 0.73.1 和硅基流动 `deepseek-ai/DeepSeek-V4.1-Flash` 运行 `bash samples/run.sh --full`。同一 Topic 中 11 组均通过。38 次上游签核各有真实模型工具调用，11 个末端各自通过 Skill 找回了要求的签核码。
+在同一台 Linux 主机上，使用 Go 1.25.5、Node.js 24.22.3、Pi 0.73.1 和硅基流动 `deepseek-ai/DeepSeek-V4.1-Flash` 运行 `bash samples/run.sh --full`。同一 Scope 中 11 组均通过。38 次上游签核各有真实模型工具调用，11 个末端各自通过 Skill 找回了要求的签核码。
 
 | 场景 | 上游签核次数 | 末端取证对象 | 直连核对调用数 | 空缓存恢复核对调用数 |
 |---|---:|---|---:|---:|

@@ -10,7 +10,7 @@ func TestArchiveBackendPolicy(t *testing.T) {
 	reg := Registry{cfg: api.Config{Archives: map[string]string{"a": "s3", "b": "archive.test:123"}}}
 	ref := "s3:" + api.Digest([]byte("storage"))
 	for _, tc := range []struct {
-		topic, method, address string
+		scope, method, address string
 		want                   bool
 	}{
 		{"a", "s3", ref, true},
@@ -23,7 +23,7 @@ func TestArchiveBackendPolicy(t *testing.T) {
 		{"b", "http", "other:123", false},
 		{"c", "s3", ref, false},
 	} {
-		if reg.acceptsArchive(tc.topic, api.Meta{Retrieval: tc.method, Address: tc.address}) != tc.want {
+		if reg.acceptsArchive(tc.scope, api.Meta{Retrieval: tc.method, Address: tc.address}) != tc.want {
 			t.Fatal(tc)
 		}
 	}

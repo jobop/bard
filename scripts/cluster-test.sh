@@ -51,7 +51,7 @@ if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]];then
 fi
 rpc(){
  if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]];then
-   curl -fsS --max-time 5 --noproxy '*' -H 'Bard-Node: bob' -H 'Bard-Topic: demo' "http://127.0.0.1:$1/$2" "${@:3}"
+   curl -fsS --max-time 5 --noproxy '*' -H 'Bard-Node: bob' -H 'Bard-Scope: demo' "http://127.0.0.1:$1/$2" "${@:3}"
    return
  fi
  curl -fsS --max-time 5 --noproxy '*' --resolve "registry.bard:$1:127.0.0.1" --cacert ca.pem --cert bob.demo.pem --key bob.demo.key "https://registry.bard:$1/$2" "${@:3}"
@@ -135,7 +135,7 @@ if [[ ${BARD_TEST_COMPACT:-0} == 1 ]]; then
   row=$(sql bard -N -B --raw -e "SELECT payload FROM bard_directory WHERE entry_key='archives/demo/alice/fix'")
   pub=$(jq -c '{session:"alice/fix",meta:.meta}' <<<"$row")
   if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]];then
-    post(){ curl -sS -H 'Bard-Node: alice' -H 'Bard-Topic: demo' http://127.0.0.1:18404/publish -d "$1" -o /dev/null -w '%{http_code}'; }
+    post(){ curl -sS -H 'Bard-Node: alice' -H 'Bard-Scope: demo' http://127.0.0.1:18404/publish -d "$1" -o /dev/null -w '%{http_code}'; }
   else
     post(){ curl -sS --noproxy '*' --resolve registry.bard:18404:127.0.0.1 --cacert ca.pem --cert alice.demo.pem --key alice.demo.key https://registry.bard:18404/publish -d "$1" -o /dev/null -w '%{http_code}'; }
   fi
@@ -208,7 +208,7 @@ if [[ ${BARD_TEST_LONG_OUTAGE:-0} == 1 ]]; then
 fi
 alice_rpc(){
  if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]];then
-  curl -fsS --max-time 2 --noproxy '*' -H 'Bard-Node: alice' -H 'Bard-Topic: demo' "http://127.0.0.1:$1/$2" -d "$3"
+  curl -fsS --max-time 2 --noproxy '*' -H 'Bard-Node: alice' -H 'Bard-Scope: demo' "http://127.0.0.1:$1/$2" -d "$3"
  else
   curl -fsS --max-time 2 --noproxy '*' --resolve "registry.bard:$1:127.0.0.1" --cacert ca.pem --cert alice.demo.pem --key alice.demo.key "https://registry.bard:$1/$2" -d "$3"
  fi
@@ -313,7 +313,7 @@ if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]]; then
  sql -e "SET GLOBAL read_only=ON"
  until_ok degraded 18400
  for i in {1..130}; do
-   curl -fsS --noproxy '*' --max-time 2 -H "Bard-Node: burst$i" -H 'Bard-Topic: demo' \
+   curl -fsS --noproxy '*' --max-time 2 -H "Bard-Node: burst$i" -H 'Bard-Scope: demo' \
      http://127.0.0.1:18400/register -d '{"address":"127.0.0.1:1","sessions":{}}' >/dev/null
  done
  rpc 18400 syncz -o /dev/null 2>/dev/null && exit 1
@@ -323,7 +323,7 @@ if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]]; then
  summary=$(sql bard -N -e "SELECT COUNT(*),COUNT(DISTINCT revision) FROM bard_directory WHERE entry_key LIKE 'nodes/demo/burst%' AND payload IS NOT NULL")
  read -r count batches <<<"$summary"
  [[ $count == 130 && $batches == 3 ]]
- recovered(){ curl -fsS --noproxy '*' --max-time 2 -H 'Bard-Node: burst130' -H 'Bard-Topic: demo' http://127.0.0.1:18404/topology -d null >/dev/null; }
+ recovered(){ curl -fsS --noproxy '*' --max-time 2 -H 'Bard-Node: burst130' -H 'Bard-Scope: demo' http://127.0.0.1:18404/topology -d null >/dev/null; }
  until_ok recovered
  echo "Recovered $count offline registrations in $batches MySQL batches"
 fi
@@ -339,6 +339,25 @@ until_ok restored_bob
 until_ok graph 18400 '.sessions["bob/check"].count==2'
 until_ok graph 18404 '.sessions["bob/check"].count==2'
 echo "Live Daemon automatically re-registered after loss of its directory entry"
+
+if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]]; then
+ # Reuse Bob's ID on the other replica, with a different value in a new scope.
+ other_scope(){
+  curl -fsS --noproxy '*' --max-time 2 -H 'Bard-Node: bob' -H 'Bard-Scope: other' "http://127.0.0.1:$1/$2" -d "$3"
+ }
+ other_scope 18404 register "$(jq -nc '{address:"127.0.0.1:1",sessions:{"bob/check":{harness:"pi",provider:"pi",version:("b"*64),count:77}}}')"
+ isolated(){
+  other_scope "$1" topology null | jq -e '(.sessions|keys)==["bob/check"] and .sessions["bob/check"].count==77' >/dev/null
+ }
+ for port in 18400 18404; do
+  until_ok isolated "$port"
+  graph "$port" '.sessions["bob/check"].count==2'
+  if [[ ${BARD_TEST_COMPACT:-0} != 1 ]]; then
+   graph "$port" '.sessions["alice/fix"].retrieval=="http"'
+  fi
+ done
+ echo "Both replicas kept same-name sessions and archive views isolated by scope"
+fi
 
 # A known newer policy still fences the old replicas.
 sql bard -e "UPDATE bard_clusters SET policy_generation=policy_generation+1"

@@ -47,7 +47,7 @@ func TestS3PolicyOnCacheHit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Service{Topic: "demo", Store: store}
+	s := Service{Scope: "demo", Store: store}
 	check := func(p readPolicy, want int) {
 		t.Helper()
 		b, _ := json.Marshal(p)
@@ -72,5 +72,34 @@ func TestS3PolicyOnCacheHit(t *testing.T) {
 	data, err := s.Read(context.Background(), "bob", id, meta.Version, false)
 	if err != nil || !bytes.Equal(data, raw) || gets.Load() != 2 {
 		t.Fatal("full read-back failed", err)
+	}
+}
+
+// HTTP archives and native S3 share the same object key layout.
+func TestScopeIsolationInSharedStore(t *testing.T) {
+	store, err := Open(api.Storage{Type: "memory"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const id = "alice/work"
+	for _, auth := range []api.Auth{{Mode: "none"}, {Mode: "mtls"}} {
+		for _, scope := range []string{"default", "red", "blue"} {
+			service := Service{Auth: auth, Scope: scope, Store: store}
+			data := []byte(auth.Mode + "-" + scope)
+			m := api.Meta{Provider: "pi", Count: 1, Readers: []string{"bob"}, Format: "native-jsonl", Size: len(data), Version: api.Digest(data)}
+			if err := service.Save(context.Background(), "alice", id, m, data); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, auth := range []api.Auth{{Mode: "none"}, {Mode: "mtls"}} {
+		for _, scope := range []string{"default", "red", "blue"} {
+			service := Service{Auth: auth, Scope: scope, Store: store}
+			want := auth.Mode + "-" + scope
+			got, err := service.Read(context.Background(), "bob", id, api.Digest([]byte(want)), false)
+			if err != nil || string(got) != want {
+				t.Fatal(want, string(got), err)
+			}
+		}
 	}
 }

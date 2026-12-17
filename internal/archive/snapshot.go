@@ -15,7 +15,7 @@ import (
 // Both the HTTP service and native S3 clients use the same object envelope.
 // An object replacement updates the policy and the body atomically.
 func (s Service) Save(ctx context.Context, node, id string, m api.Meta, data []byte) error {
-	if !api.Name.MatchString(s.Topic) || !api.ValidID(id) || !strings.HasPrefix(id, node+"/") {
+	if !api.Name.MatchString(s.Scope) || !api.ValidID(id) || !strings.HasPrefix(id, node+"/") {
 		return failure(403, "access denied")
 	}
 	if !m.Valid() || m.Size == 0 || m.Format == "" || len(data) != m.Size || api.Digest(data) != m.Version {
@@ -32,7 +32,7 @@ func (s Service) Save(ctx context.Context, node, id string, m api.Meta, data []b
 	if err != nil || len(body) > maxBody {
 		return failure(413, "snapshot too large")
 	}
-	key := s.objectKey(s.Topic, id)
+	key := s.objectKey(s.Scope, id)
 	switch store := s.Store.(type) {
 	case *memory:
 		err = store.put(key, body, m.ExpiresAt)
@@ -65,7 +65,7 @@ func (s Service) authorize(node, id string, m api.Meta) error {
 }
 
 func (s Service) load(ctx context.Context, node, id string) (stored, error) {
-	b, err := s.Store.Get(ctx, s.objectKey(s.Topic, id))
+	b, err := s.Store.Get(ctx, s.objectKey(s.Scope, id))
 	if err != nil {
 		return stored{}, storageError(err, "storage read failed")
 	}
@@ -88,11 +88,11 @@ func (s Service) load(ctx context.Context, node, id string) (stored, error) {
 // Read returns nil bytes only when a verified local copy can be reused.
 // Finalization always requests a full read-back, even after a successful PUT.
 func (s Service) Read(ctx context.Context, node, id, version string, cached bool) ([]byte, error) {
-	if !api.Name.MatchString(s.Topic) || !api.ValidID(id) || !api.Name.MatchString(node) || !api.Version.MatchString(version) {
+	if !api.Name.MatchString(s.Scope) || !api.ValidID(id) || !api.Name.MatchString(node) || !api.Version.MatchString(version) {
 		return nil, failure(400, "invalid snapshot request")
 	}
 	if store, ok := s.Store.(objectStore); ok && cached {
-		m, err := store.policy(ctx, s.objectKey(s.Topic, id))
+		m, err := store.policy(ctx, s.objectKey(s.Scope, id))
 		if err != nil {
 			return nil, storageError(err, "storage lookup failed")
 		}

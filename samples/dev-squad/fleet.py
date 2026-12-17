@@ -228,7 +228,7 @@ class Fleet:
             cfg = dict(
                 auth={"mode": "none"},
                 node=node,
-                topic="default",
+                scope="default",
                 listen=addr,
                 advertise=addr,
                 server="127.0.0.1:28700",

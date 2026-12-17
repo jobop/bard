@@ -8,10 +8,10 @@ import (
 	"github.com/jobop/bard/internal/api"
 )
 
-func TestRecoverTopologyScopeAndAge(t *testing.T) {
+func TestRecoverTopologyIdentityAndAge(t *testing.T) {
 	path := t.TempDir() + "/d.sock.topology"
-	build := func(topic string) *Daemon {
-		d, err := New(api.Config{Auth: api.Auth{Mode: "none"}, Node: "n", Server: "localhost:90", Topic: topic}, nil)
+	build := func(scope string) *Daemon {
+		d, err := New(api.Config{Auth: api.Auth{Mode: "none"}, Node: "n", Server: "localhost:90", Scope: scope}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

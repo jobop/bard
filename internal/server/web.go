@@ -34,9 +34,9 @@ func (s *Registry) WithWeb() http.Handler {
 		}
 		n, t := identity.PeerFor(s.cfg.Auth, r)
 		if s.cfg.Auth.None() {
-			t = s.cfg.Topic
+			t = s.cfg.Scope
 			if t == "" {
-				t = "default"
+				t = api.DefaultScope
 			}
 			n = r.URL.Query().Get("node")
 			if n == "" {
@@ -84,5 +84,5 @@ func (s *Registry) webView(w http.ResponseWriter, g api.Graph, n, t string) {
 		sessions[id] = webSession{m.Harness, m.Readable, m.Retrieval, s.nodes[t+"/"+owner].Recovered}
 	}
 	s.mu.Unlock()
-	api.Reply(w, map[string]any{"degraded": g.Degraded, "topic": t, "node": n, "sessions": sessions, "calls": g.Calls, "now": time.Now().Unix(), "version": g.Version})
+	api.Reply(w, map[string]any{"degraded": g.Degraded, "scope": t, "node": n, "sessions": sessions, "calls": g.Calls, "now": time.Now().Unix(), "version": g.Version})
 }

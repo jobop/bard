@@ -8,11 +8,11 @@ Daemon 可以[直连 S3 或配置 HTTP 服务](reference.zh-CN.md#daemon-外部�
 
 发布端和消费端使用本地配置的 S3 客户端。目录中的位置指纹为 `s3:` 加 SHA-256，输入依次为小写布尔值 insecure、小写 endpoint 和 bucket，字段之间以一个 NUL 字节分隔。目录不下发 S3 凭证或可跳转的 URL。
 
-对象格式与独立 Archive 的 S3 后端一致。每个对象包含 session、meta 和 Base64 编码的 data。对象键为 `bard/v1/TOPIC/NODE/ALIAS.json`，无认证模式使用 `bard/none/v1/` 前缀。上传时按单个对象覆盖正文和读者列表。缓存命中可用 HEAD 获取 Bard-Policy 用户元数据，缺少可解析策略时执行 GET。读取时核对过期时间、读者和 SHA-256。S3 自身的 ETag 不作为正文版本。
+对象格式与独立 Archive 的 S3 后端一致。每个对象包含 session、meta 和 Base64 编码的 data。对象键为 `bard/v1/SCOPE/NODE/ALIAS.json`，无认证模式使用 `bard/none/v1/` 前缀。上传时按单个对象覆盖正文和读者列表。缓存命中可用 HEAD 获取 Bard-Policy 用户元数据，缺少可解析策略时执行 GET。读取时核对过期时间、读者和 SHA-256。S3 自身的 ETag 不作为正文版本。
 
 ## HTTP 服务
 
-Daemon 与归档服务采用相同的 HTTPS GET。只有归档服务接受 PUT。所有请求使用 TLS 1.3 双向认证，证书名分别为 NODE.TOPIC.bard 和 archive.TOPIC.bard。archive 为保留节点名。消费端只接受本地允许的归档地址。Server 只接收目录元数据。
+Daemon 与归档服务采用相同的 HTTPS GET。只有归档服务接受 PUT。所有请求使用 TLS 1.3 双向认证，证书名分别为 NODE.SCOPE.bard 和 archive.SCOPE.bard。archive 为保留节点名。消费端只接受本地允许的归档地址。Server 只接收目录元数据。
 
 ## PUT /v2/sessions/NODE/ALIAS
 
@@ -24,13 +24,13 @@ Daemon 与归档服务采用相同的 HTTPS GET。只有归档服务接受 PUT�
 
 - 原生模式按文件字节计算版本。dsh 压缩日志先解压。JSONL 完整记录保留原字节，未换行且无法解析的最后一行视为写入中，暂不发布。销毁沙箱前应结束写入并检查上传结果。OpenCode 可读取 messages 导出 JSON。[自动发布](06-auto-publish.md)通过只读 SQLite 查询生成该会话的消息和部件快照，哈希针对生成的 JSON。不会收集外部附件。
 - 显式共享默认使用 visible-json。本机独立模式默认使用 evidence-json，额外包含筛选后的工具文本（role 为 tool）。两者都是 JSON 数组，包含 role、text、index、offset。旧 v1 对象直接取 records 数组。每个文件最多 64 MiB。
-- 仅允许证书所属节点发布自身会话。服务端校验 size 和 SHA-256，成功返回 200 与版本字符串。按 Topic 和 Session 覆盖最近一份正文及 ACL。重复 PUT 同一版本可以更新 readers。成功后另行登记 [拓扑](01-topology.md)。两步不具备事务性，登记失败须重试。
+- 仅允许证书所属节点发布自身会话。服务端校验 size 和 SHA-256，成功返回 200 与版本字符串。按 Scope 和 Session 覆盖最近一份正文及 ACL。重复 PUT 同一版本可以更新 readers。成功后另行登记 [拓扑](01-topology.md)。两步不具备事务性，登记失败须重试。
 
 ## GET /v2/sessions/NODE/ALIAS?version=HASH
 
-服务端复核证书、所属 Topic 和 readers。版本不符返回 409。成功返回 200、带双引号的 ETag、Content-Length 和二进制文件。消费端校验已有缓存后可发送 If-None-Match，源端鉴权通过且版本匹配才返回 304。错误包括 400 格式错误、403 拒绝、404 无归档、410 已过期、422 对象损坏、502 存储失败。旧版分页端点已移除。
+服务端复核证书、所属 Scope 和 readers。版本不符返回 409。成功返回 200、带双引号的 ETag、Content-Length 和二进制文件。消费端校验已有缓存后可发送 If-None-Match，源端鉴权通过且版本匹配才返回 304。错误包括 400 格式错误、403 拒绝、404 无归档、410 已过期、422 对象损坏、502 存储失败。旧版分页端点已移除。
 
-下载写入本机私有目录中的临时文件。大小和摘要验证成功后才原子重命名。普通读取按 Topic、本机节点和 Session ID 确定可覆盖的 .snapshot 路径。显式指定 `--version HASH` 时，消费端按摘要分配独立路径，后续读取其他摘要不会覆盖它。单个 Daemon 串行处理同一会话的读取。拓扑刷新不触发正文下载。校验失败保留已有文件。已登记归档遇到连接错误、404 或 5xx 时，可回退到目录提供的同版本在线副本，源端复核权限。拒绝访问、过期或校验错误不回退。新发布的副本带有绝对截止时间，详见[保留策略](reference.zh-CN.md)。
+下载写入本机私有目录中的临时文件。大小和摘要验证成功后才原子重命名。普通读取按 Scope、本机节点和 Session ID 确定可覆盖的 .snapshot 路径。显式指定 `--version HASH` 时，消费端按摘要分配独立路径，后续读取其他摘要不会覆盖它。单个 Daemon 串行处理同一会话的读取。拓扑刷新不触发正文下载。校验失败保留已有文件。已登记归档遇到连接错误、404 或 5xx 时，可回退到目录提供的同版本在线副本，源端复核权限。拒绝访问、过期或校验错误不回退。新发布的副本带有绝对截止时间，详见[保留策略](reference.zh-CN.md)。
 
 ## 参考实现
 
@@ -52,7 +52,7 @@ sleep 3
 ../bard --socket bob.sock fetch alice/fix
 ```
 
-Server 配置 archives（Topic 到 host:port 的映射），单机模式配置 catalog，集群模式配置 mysql，发布和消费节点配置 archive（对应 host:port）。示例见 [demo.sh](../scripts/demo.sh)。archive.json 中的 storage 可选以下两种。
+Server 配置 archives（Scope 到 host:port 的映射），单机模式配置 catalog，集群模式配置 mysql，发布和消费节点配置 archive（对应 host:port）。示例见 [demo.sh](../scripts/demo.sh)。archive.json 中的 storage 可选以下两种。
 
 ```json
 {"type":"memory"}
@@ -64,7 +64,7 @@ Server 配置 archives（Topic 到 host:port 的映射），单机模式配置 c
 {"type":"s3","endpoint":"s3.us-east-1.amazonaws.com","region":"us-east-1","bucket":"my-private-bucket"}
 ```
 
-预先创建私有桶。仅为 archive 进程设置 AWS_ACCESS_KEY_ID、AWS_SECRET_ACCESS_KEY 和可选的 AWS_SESSION_TOKEN。只需对应前缀的 GetObject、PutObject 权限。对象键为 bard/v1/TOPIC/NODE/ALIAS.json。默认 HTTPS，只有回环 IP 可配置 insecure=true。归档服务为校验 ACL 和版本仍会读取整个存储对象。304 省去归档到消费端的正文流量，S3 侧仍会产生读取。
+预先创建私有桶。仅为 archive 进程设置 AWS_ACCESS_KEY_ID、AWS_SECRET_ACCESS_KEY 和可选的 AWS_SESSION_TOKEN。只需对应前缀的 GetObject、PutObject 权限。对象键为 bard/v1/SCOPE/NODE/ALIAS.json。默认 HTTPS，只有回环 IP 可配置 insecure=true。归档服务为校验 ACL 和版本仍会读取整个存储对象。304 省去归档到消费端的正文流量，S3 侧仍会产生读取。
 
 ## 上传前检查
 

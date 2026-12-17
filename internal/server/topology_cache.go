@@ -10,7 +10,7 @@ const (
 )
 
 type viewKey struct {
-	topic, viewer string
+	scope, viewer string
 	degraded      bool
 }
 

@@ -25,7 +25,7 @@ Bard 目前支持 **DeepSeek Harness（dsh）、OpenCode 和 Pi**。每个 Agent
 
 从 [GitHub Releases](https://github.com/jobop/bard/releases) 下载 Linux 或 macOS 压缩包。Intel 和 AMD 处理器选 `amd64`，Apple 芯片和 ARM64 Linux 选 `arm64`。用 `SHA256SUMS` 核对文件，解压后将 `bard` 放到 Agent 能找到的 `PATH` 目录中，运行 `bard version` 查看版本。
 
-也可以用 Go 1.23+ 从源码构建。
+使用 `--scope` 需要从源码构建，已发布的 v0.0.2 仍使用 `--topic`。构建需要 Go 1.23+。
 
 ```sh
 git clone https://github.com/jobop/bard.git
@@ -84,6 +84,8 @@ bard daemon --server 127.0.0.1:8080 \
   --opencode-db "$HOME/.local/share/opencode/opencode.db" \
   --dsh-dir "$HOME/.dsh/sessions"
 ```
+
+多个团队共用 Server 时，可在同一团队的 Daemon 启动命令中加 `--scope payments`。省略时加入 `default`。不同 Scope 分开注册和发现会话。无认证时客户端可以自行选择空间，敏感环境请使用 mTLS。见 [Scope 与升级说明](docs/reference.zh-CN.md#scope)。
 
 ### 验证接入
 

@@ -57,7 +57,7 @@ func TestLargeDirectorySync(t *testing.T) {
 		s.ServeHTTP(w, r)
 	}))
 	defer srv.Close()
-	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "node0", Topic: "demo", TopologyScope: "topic", Server: strings.TrimPrefix(srv.URL, "http://")}
+	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "node0", Scope: "demo", SubscriptionMode: "full", Server: strings.TrimPrefix(srv.URL, "http://")}
 	d, err := New(cfg, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -127,7 +127,7 @@ func TestLargeDirectorySync(t *testing.T) {
 		online.Add(1)
 	}
 	localCfg := cfg
-	localCfg.TopologyScope = ""
+	localCfg.SubscriptionMode = ""
 	local, err := New(localCfg, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -145,7 +145,7 @@ func TestLargeDirectorySync(t *testing.T) {
 	if err = local.index.db.QueryRow("SELECT COUNT(*) FROM records WHERE kind='s'").Scan(&total); err != nil || total != 100 || size.Load() > 300000 {
 		t.Fatal(err, total, size.Load())
 	}
-	t.Logf("related: topic=%d sessions=%d bytes=%d sync=%s", nodes*100, total, size.Load(), time.Since(start))
+	t.Logf("related: scope=%d sessions=%d bytes=%d sync=%s", nodes*100, total, size.Load(), time.Since(start))
 	prev := local.remoteVersion
 	publish(41, 99)
 	start = time.Now()
@@ -256,7 +256,7 @@ func TestRegistrationPagesAndLeaseIsolation(t *testing.T) {
 		s.ServeHTTP(w, r)
 	}))
 	defer srv.Close()
-	d, err := New(api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Topic: "demo", Server: strings.TrimPrefix(srv.URL, "http://")}, nil)
+	d, err := New(api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Scope: "demo", Server: strings.TrimPrefix(srv.URL, "http://")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -300,7 +300,7 @@ func TestDirectoryConsumer(t *testing.T) {
 		t.Skip("started by TestLargeDirectorySync")
 	}
 
-	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "node0", Topic: "demo", TopologyScope: "topic", Server: endpoint}
+	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "node0", Scope: "demo", SubscriptionMode: "full", Server: endpoint}
 	d, err := New(cfg, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -381,9 +381,9 @@ func TestSubscriptionSwitchAndKnownID(t *testing.T) {
 	}
 	srv := httptest.NewServer(s)
 	defer srv.Close()
-	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Topic: "demo", Server: strings.TrimPrefix(srv.URL, "http://"), CacheDir: t.TempDir() + "/cache"}
-	if _, err := New(api.Config{TopologyScope: "typo"}, nil); err == nil {
-		t.Fatal("invalid scope accepted")
+	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Scope: "demo", Server: strings.TrimPrefix(srv.URL, "http://"), CacheDir: t.TempDir() + "/cache"}
+	if _, err := New(api.Config{SubscriptionMode: "typo"}, nil); err == nil {
+		t.Fatal("invalid subscription mode accepted")
 	}
 	data := []byte("evidence")
 	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -410,22 +410,22 @@ func TestSubscriptionSwitchAndKnownID(t *testing.T) {
 	publish("a", true)
 	publish("b", true)
 	path := t.TempDir() + "/view"
-	open := func(scope string, recover bool) *Daemon {
-		cfg.TopologyScope = scope
+	open := func(mode string, recover bool) *Daemon {
+		cfg.SubscriptionMode = mode
 		d, err := New(cfg, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if err = d.RecoverTopology(path); err != nil || d.indexed != recover {
-			t.Fatal("wrong checkpoint", scope, err, d.indexed)
+			t.Fatal("wrong checkpoint", mode, err, d.indexed)
 		}
 		d.syncGraph()
 		if d.failed || !d.indexed {
-			t.Fatal("sync failed", scope)
+			t.Fatal("sync failed", mode)
 		}
 		return d
 	}
-	full := open("topic", false)
+	full := open("full", false)
 	if _, ok, err := full.lookupSession("b/work"); err != nil || !ok {
 		t.Fatal(err)
 	}

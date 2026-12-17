@@ -4,6 +4,7 @@ import (
 	"math/rand"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jobop/bard/internal/api"
 )
@@ -196,4 +197,37 @@ func TestCrossTraceHandoffCycle(t *testing.T) {
 	if g.Calls["new/ask"].Callee != "" || g.Calls["old/dev"].Callee != "" || g.Calls["old/first"].Callee == "" {
 		t.Fatal(g.Calls)
 	}
+}
+
+// A receipt carried into a new trace must resolve inside the current scope.
+// The controller and worker names are deliberately reused across scopes.
+func TestScopeIsolationOfSpanLinks(t *testing.T) {
+	s := testDirectory(t, "none")
+	rows := continuationRows()
+	now := time.Now()
+	put := func(space string, events []api.Observation) {
+		for _, e := range events {
+			e.RecordedAt = now.Unix()
+			key := space + "/" + sessionOwner(e.Session)
+			l := s.nodes[key]
+			l.until = now.Add(time.Hour)
+			l.Observations = append(l.Observations, e)
+			s.nodes[key] = l
+		}
+		s.bump(space)
+	}
+	put("other", rows[:10])
+	put("test", rows[10:])
+	check := func(want bool) {
+		t.Helper()
+		for _, g := range []api.Graph{readTopology(t, s, "b", ""), subscribe(t, s, "b", "", api.Query{})} {
+			call, ok := g.Calls["new/ask"]
+			if !ok || (call.Resume == "old/dev") != want || slices.Contains(call.Sources, "c/verdict") != want {
+				t.Fatal("unexpected continuation", want, g)
+			}
+		}
+	}
+	check(false)
+	put("test", rows[:10])
+	check(true)
 }

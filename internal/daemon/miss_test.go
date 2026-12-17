@@ -71,7 +71,7 @@ func checkFreshInvocation(t *testing.T, delay time.Duration, wantRequests int32)
 	d.control = srv.Client()
 	path := filepath.Join(t.TempDir(), "checkpoint")
 	e := api.Observation{Kind: "open", Harness: "dsh", Session: "b/y", Trace: tr, Parent: parent, Span: "bbbbbbbbbbbbbbbb", RecordedAt: time.Now().Unix()}
-	scope, _ := json.Marshal([]any{1, cfg.Node, cfg.Topic, cfg.Auth, cfg.Server, cfg.Servers, cfg.CA, cfg.Cert, cfg.AutoPublish, cfg.Sessions})
+	scope, _ := json.Marshal([]any{1, cfg.Node, cfg.Scope, cfg.Auth, cfg.Server, cfg.Servers, cfg.CA, cfg.Cert, cfg.AutoPublish, cfg.Sessions})
 	data, _ := json.Marshal(map[string]any{"Scope": api.Digest(scope), "Events": []api.Observation{e}})
 	if err = os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)

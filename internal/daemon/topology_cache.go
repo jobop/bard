@@ -22,7 +22,7 @@ type topologyCache struct {
 
 func (d *Daemon) RecoverTopology(path string) error {
 	c := d.lib.cfg
-	scope := []any{"directory-v3-hb-parents", c.TopologyScope, c.Node, c.Topic, c.Auth, addresses(c), c.Archive, c.TopologyPostprocessors, c.AutoPublish, c.Sessions}
+	scope := []any{"directory-v3-hb-parents", c.SubscriptionMode, c.Node, c.Scope, c.Auth, addresses(c), c.Archive, c.TopologyPostprocessors, c.AutoPublish, c.Sessions}
 	for _, name := range []string{c.CA, c.Cert} {
 		if name != "" {
 			raw, err := os.ReadFile(name)
@@ -36,7 +36,7 @@ func (d *Daemon) RecoverTopology(path string) error {
 	if err != nil {
 		return err
 	}
-	d.topologyPath, d.topologyScope = path, api.Digest(encoded)
+	d.topologyPath, d.checkpointKey = path, api.Digest(encoded)
 	if d.post.RowLocal() {
 		if err := d.openIndex(path + ".db"); err != nil {
 			return err
@@ -63,7 +63,7 @@ func (d *Daemon) RecoverTopology(path string) error {
 	if err = json.Unmarshal(raw, &saved); err != nil {
 		return err
 	}
-	if saved.Scope != d.topologyScope {
+	if saved.Scope != d.checkpointKey {
 		return nil
 	}
 	g := saved.Graph
@@ -89,7 +89,7 @@ func (d *Daemon) saveTopology(g api.Graph, at time.Time) error {
 		return err
 	}
 	defer os.Remove(f.Name())
-	err = json.NewEncoder(f).Encode(topologyCache{d.topologyScope, at, g})
+	err = json.NewEncoder(f).Encode(topologyCache{d.checkpointKey, at, g})
 	if err == nil {
 		info, statErr := f.Stat()
 		if statErr != nil {

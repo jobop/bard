@@ -1,5 +1,5 @@
 // Command loadtest exercises an isolated pair of loopback Bard registries.
-// It owns the "load" topic and checks every last acknowledged node value.
+// It owns the "load" scope and checks every last acknowledged node value.
 package main
 
 import (
@@ -44,7 +44,7 @@ func request(base, id, path, body string) ([]byte, error) {
 		return nil, err
 	}
 	r.Header.Set("Bard-Node", id)
-	r.Header.Set("Bard-Topic", "load")
+	r.Header.Set("Bard-Scope", "load")
 	r.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(r)
 	if err != nil {

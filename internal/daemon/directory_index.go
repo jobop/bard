@@ -81,7 +81,7 @@ func (d *Daemon) openIndex(path string) error {
 	}
 	var c checkpoint
 	idx := &directoryIndex{db: db}
-	if len(raw) > 0 && json.Unmarshal(raw, &c) == nil && c.Scope == d.topologyScope && c.Remote != "" && c.Hashes != nil && c.Header.Version != "" && c.Header.RetentionSeconds > 0 && c.Header.RetentionSeconds <= 31536000 && !c.Fetched.After(time.Now()) && time.Since(c.Fetched) < time.Duration(c.Header.RetentionSeconds)*time.Second {
+	if len(raw) > 0 && json.Unmarshal(raw, &c) == nil && c.Scope == d.checkpointKey && c.Remote != "" && c.Hashes != nil && c.Header.Version != "" && c.Header.RetentionSeconds > 0 && c.Header.RetentionSeconds <= 31536000 && !c.Fetched.After(time.Now()) && time.Since(c.Fetched) < time.Duration(c.Header.RetentionSeconds)*time.Second {
 		d.graph, d.fetched, d.remoteVersion, d.failed, d.indexed = c.Header, c.Fetched, c.Remote, true, true
 		idx.manifest = c.Hashes
 	}
@@ -149,7 +149,7 @@ func (c *changes) Put(k api.RecordKey, data []byte) error {
 		}
 		expiry = m.ExpiresAt
 		if len(cfg.TopologyPostprocessors) > 0 {
-			g, err := c.d.post.Apply(cfg.Node, cfg.Topic, api.Graph{Sessions: map[string]api.Meta{k.ID: m}})
+			g, err := c.d.post.Apply(cfg.Node, cfg.Scope, api.Graph{Sessions: map[string]api.Meta{k.ID: m}})
 			if err != nil {
 				return err
 			}
@@ -216,13 +216,13 @@ func (d *Daemon) ingest(r io.Reader, prev *api.Manifest) error {
 		return err
 	}
 	remote := g.Version
-	g.Version = d.post.Version(d.lib.cfg.Node, d.lib.cfg.Topic, remote)
+	g.Version = d.post.Version(d.lib.cfg.Node, d.lib.cfg.Scope, remote)
 	calls, parents, err := confirmationKeys(tx)
 	if err != nil {
 		return err
 	}
 	now := time.Now()
-	raw, err := json.Marshal(checkpoint{d.topologyScope, remote, now, g, hashes})
+	raw, err := json.Marshal(checkpoint{d.checkpointKey, remote, now, g, hashes})
 	if err != nil {
 		return err
 	}

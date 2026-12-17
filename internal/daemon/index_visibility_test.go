@@ -10,7 +10,7 @@ import (
 )
 
 func TestIndexVisibilityAndTransactions(t *testing.T) {
-	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Topic: "team",
+	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Scope: "team",
 		TopologyPostprocessors: []api.Plugin{
 			{Name: "filter", Options: json.RawMessage(`{"mode":"exclude","match":{"hidden":"yes"}}`)},
 			{Name: "set", Options: json.RawMessage(`{"values":{"local":"yes"}}`)},
@@ -118,7 +118,7 @@ func TestIndexVisibilityAndTransactions(t *testing.T) {
 }
 
 func TestIndexRejectsIncompleteCommitAndScopeChange(t *testing.T) {
-	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Topic: "demo"}
+	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Scope: "demo"}
 	path := t.TempDir() + "/view"
 	open := func() *Daemon {
 		d, err := New(cfg, nil)
@@ -169,10 +169,10 @@ func TestIndexRejectsIncompleteCommitAndScopeChange(t *testing.T) {
 	if err := d.Close(); err != nil {
 		t.Fatal(err)
 	}
-	cfg.Topic = "other"
+	cfg.Scope = "other"
 	d = open()
 	defer d.Close()
 	if d.indexed || d.index.manifest != nil || !d.fetched.IsZero() {
-		t.Fatal("reused another topic's checkpoint")
+		t.Fatal("reused another scope's checkpoint")
 	}
 }

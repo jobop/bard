@@ -10,7 +10,7 @@ import (
 )
 
 // Context identifies the reporting node or the requesting consumer.
-type Context struct{ Node, Topic, Stage string }
+type Context struct{ Node, Scope, Stage string }
 
 type Report struct{ ID, Harness, Version, Description string }
 type Reporter func(Context, Report, api.Metadata) error
@@ -84,7 +84,7 @@ func NewReports(c api.Config) (Reports, error) {
 	if err != nil {
 		return Reports{}, err
 	}
-	r := Reports{Context{c.Node, c.Topic, "report"}, maps.Clone(c.Metadata), steps}
+	r := Reports{Context{c.Node, c.Scope, "report"}, maps.Clone(c.Metadata), steps}
 	if !c.Metadata.Valid() {
 		return Reports{}, fmt.Errorf("invalid default metadata")
 	}

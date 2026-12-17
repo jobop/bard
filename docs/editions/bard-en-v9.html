@@ -1286,7 +1286,7 @@ table:is(.sizes,.reads) :is(td,th){font-size:clamp(11px,3.2vw,14px);padding:.55e
 <p>A party that can read the history may lack authority to continue the original task.</p>
 <p>Bard supports mutual authentication and read policies.</p>
 <p>In trusted local environments or isolated internal test networks, operators can disable authentication to simplify setup.</p>
-<p>The boundary must then be explicit. Node identifiers and topics only organize data. They cannot prevent another reachable node from impersonating a reader.</p>
+<p>The boundary must then be explicit. Node identifiers and scopes only organize data. They cannot prevent another reachable node from impersonating a reader.</p>
 <div class="part">Part III · Experiments and validation</div><h1 id="c14">1. A development team hands off Light Vein across three agents</h1>
 <p>“QA has some suggestions. Take a look.” When the developer received this message in turn 4, the test run had stopped before the tester could give a verdict. Could the developer still find the failure?</p>
 <h2>1.1 Three roles and six messages</h2>
@@ -1485,7 +1485,7 @@ table:is(.sizes,.reads) :is(td,th){font-size:clamp(11px,3.2vw,14px);padding:.55e
 </ul>
 <h2>2.2 Design</h2>
 <p>Two daemons, one directory and a separate archive ran on a single Linux host.</p>
-<p>All scenarios shared one topic to expose interference between unrelated tasks.</p>
+<p>All scenarios shared one scope to expose interference between unrelated tasks.</p>
 <p>The Pi SDK created separate native upstream sessions. A live model called approval tools that triggered the corresponding business steps.</p>
 <p>Each scenario used a separate Pi process for its final agent.</p>
 <p>The model was deepseek-ai/DeepSeek-V4.1-Flash served by SiliconFlow.</p>

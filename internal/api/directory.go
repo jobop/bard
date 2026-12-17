@@ -18,7 +18,7 @@ import (
 const DirectoryMedia = "application/vnd.bard.directory.v2"
 const BucketCount = 1024
 
-// Bound a single record, independently of the number of records in a topic.
+// Bound a single record, independently of the number of records in a scope.
 const MaxDirectoryLine = 16 << 20
 
 type Manifest [BucketCount]string
@@ -47,7 +47,7 @@ func root(header []byte, hashes *Manifest) string {
 }
 
 // Only the sender's authorized projection is split. Buffer one bucket at a
-// time so a large topic never needs a second full JSON representation.
+// time so a large scope never needs a second full JSON representation.
 func WriteDirectory(dst io.Writer, g Graph, prev *Manifest) error {
 	var groups [BucketCount][]RecordKey
 	add := func(kind, id string) { i := Bucket(kind, id); groups[i] = append(groups[i], RecordKey{kind, id}) }

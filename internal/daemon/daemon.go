@@ -21,7 +21,7 @@ import (
 type Daemon struct {
 	objects                     *archive.Service
 	acknowledged                api.Registration // Owned by the single reporting loop.
-	topologyPath, topologyScope string
+	topologyPath, checkpointKey string
 	retention                   atomic.Int64
 	reports                     extension.Reports
 	post                        extension.Chain
@@ -49,12 +49,12 @@ type Daemon struct {
 }
 
 func New(c api.Config, t *tls.Config) (*Daemon, error) {
-	switch c.TopologyScope {
+	switch c.SubscriptionMode {
 	case "":
-		c.TopologyScope = "related"
-	case "related", "topic":
+		c.SubscriptionMode = "related"
+	case "related", "full":
 	default:
-		return nil, fmt.Errorf("topologyScope must be related or topic")
+		return nil, fmt.Errorf("subscriptionMode must be related or full")
 	}
 	if c.CacheMaxBytes < 0 || c.CacheMaxFiles < 0 || c.CacheIdleSeconds < 0 || c.CacheIdleSeconds > 31536000 {
 		return nil, fmt.Errorf("invalid cache limits")
@@ -242,7 +242,7 @@ func (d *Daemon) pullLoop(lease *atomic.Int64, refresh <-chan struct{}) {
 func (d *Daemon) Remote(w http.ResponseWriter, r *http.Request) {
 	n, t := identity.PeerFor(d.lib.cfg.Auth, r)
 	id := strings.TrimPrefix(r.URL.Path, api.Files)
-	if !d.lib.cfg.Publishes() || n == "" || t != d.lib.cfg.Topic || id == r.URL.Path || !api.ValidID(id) || r.Method != "GET" {
+	if !d.lib.cfg.Publishes() || n == "" || t != d.lib.cfg.Scope || id == r.URL.Path || !api.ValidID(id) || r.Method != "GET" {
 		http.Error(w, "denied", 403)
 		return
 	}
@@ -284,7 +284,7 @@ func (d *Daemon) syncLocked() bool {
 		input = pull
 	}
 	path := "/topology/related"
-	if d.lib.cfg.TopologyScope == "topic" {
+	if d.lib.cfg.SubscriptionMode == "full" {
 		path = "/topology"
 	}
 	err := d.registry(path+"?since="+url.QueryEscape(version), input, &g)
@@ -298,9 +298,9 @@ func (d *Daemon) syncLocked() bool {
 	}
 	if err == nil && !g.Unchanged {
 		c := d.lib.cfg
-		g, err = d.post.Apply(c.Node, c.Topic, g)
+		g, err = d.post.Apply(c.Node, c.Scope, g)
 		if err == nil {
-			g.Version = d.post.Version(c.Node, c.Topic, remote)
+			g.Version = d.post.Version(c.Node, c.Scope, remote)
 		}
 	}
 	d.mu.Lock()

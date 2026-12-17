@@ -14,7 +14,7 @@ trap cleanup EXIT
 sh "$root/scripts/demo.sh"
 cd .demo
 # This fixture intentionally audits unrelated sessions without dispatching work.
-jq '.topologyScope="topic"' bob.json >audit.json
+jq '.subscriptionMode="full"' bob.json >audit.json
 mv audit.json bob.json
 export GORACE="atexit_sleep_ms=0 halt_on_error=1"
 method=http

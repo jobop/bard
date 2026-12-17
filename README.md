@@ -25,7 +25,7 @@ Bard currently integrates with **DeepSeek Harness (dsh), OpenCode and Pi**. Each
 
 Download the archive for Linux or macOS from [GitHub Releases](https://github.com/jobop/bard/releases). Choose `amd64` for Intel or AMD processors and `arm64` for Apple silicon or ARM64 Linux. Verify the archive against `SHA256SUMS`, extract it and put `bard` on the PATH used by your agent. Run `bard version` to check the installed version.
 
-You can also build from source with Go 1.23+.
+Build from source with Go 1.23+ to use `--scope`. The v0.0.2 release still uses `--topic`.
 
 ```sh
 git clone https://github.com/jobop/bard.git
@@ -84,6 +84,8 @@ bard daemon --server 127.0.0.1:8080 \
   --opencode-db "$HOME/.local/share/opencode/opencode.db" \
   --dsh-dir "$HOME/.dsh/sessions"
 ```
+
+When teams share a server, add `--scope payments` to each participating daemon. The default is `default`. Scopes separate registration and discovery. Unauthenticated clients can choose their own scope, so use mTLS across trust boundaries. See [Scope and migration](docs/reference.md#scope).
 
 ### Verify the connection
 

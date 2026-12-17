@@ -21,7 +21,7 @@ function ticket(name) {
   }
 }
 
-// Identical role names, tool call IDs, topic, nodes and reader ACLs.
+// Identical role names, tool call IDs, scope, nodes and reader ACLs.
 // Each root creates two independent calls before either child returns.
 export async function isolate({ names, actors }, { ports, full }) {
   const pi = full && await import('./full/pi.mjs')

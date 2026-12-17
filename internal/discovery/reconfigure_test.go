@@ -24,7 +24,7 @@ func TestRestartWithMoreSessions(t *testing.T) {
 	for _, legacy := range []bool{false, true} {
 		t.Run(map[bool]string{true: "legacy", false: "current"}[legacy], func(t *testing.T) {
 			path := t.TempDir() + "/state"
-			c := api.Config{Node: "a", Topic: "t", Sessions: map[string]api.Spec{
+			c := api.Config{Node: "a", Scope: "t", Sessions: map[string]api.Spec{
 				"old": {Harness: "pi", NativeID: "n1", Path: "private-file", Readers: []string{"previous-reader"}},
 			}}
 			b := recoverAt(t, c, path)
@@ -36,7 +36,7 @@ func TestRestartWithMoreSessions(t *testing.T) {
 				t.Fatal(err)
 			}
 			if legacy {
-				raw, err := json.Marshal([]any{1, c.Node, c.Topic, c.Auth, c.Server, c.Servers, c.CA, c.Cert, c.AutoPublish, c.Sessions})
+				raw, err := json.Marshal([]any{1, c.Node, c.Scope, c.Auth, c.Server, c.Servers, c.CA, c.Cert, c.AutoPublish, c.Sessions})
 				if err != nil {
 					t.Fatal(err)
 				}

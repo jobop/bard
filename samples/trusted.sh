@@ -84,7 +84,7 @@ fi
 node "$root/plugins/fixture.js" 25431 25432
 poll b.sock '(.calls|length)==1 and ([.calls[].prior[]?]|length)==1 and ([.sessions[]|select(.readable)]|length)==2'
 node=$(cat b.sock.node)
-./bard --socket other.sock daemon --server 127.0.0.1:25400 --node "$node" --topic other --otlp= &
+./bard --socket other.sock daemon --server 127.0.0.1:25400 --node "$node" --scope other --otlp= &
 poll other.sock '(.sessions|length)==0'
 BARD_INVOCATION=$(./bard topology|jq -er '.calls|to_entries[]|select((.value.prior|length)==1)|.key')
 export BARD_INVOCATION
@@ -108,4 +108,4 @@ test "$(cat b.sock.node)" = "$node"
 export BARD_INVOCATION=$call
 ./bard upstream | jq -e --arg id "$id" '.sessions[$id].readable'
 cmp expected "$(./bard fetch "$id"|jq -er 'select(.cached==false)|.path')"
-echo 'Trusted discovery, topic isolation, cache and cold archive fetch passed'
+echo 'Trusted discovery, scope isolation, cache and cold archive fetch passed'

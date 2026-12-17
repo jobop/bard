@@ -9,7 +9,7 @@
 | 作业 | 主要验收条件 | 本地入口 |
 | --- | --- | --- |
 | `regression` | 两轮乱序竞态测试、插件安装、盲审环境隔离、离线缓存、过期清理、断线补同步、11 种拓扑、跨 Trace 隔离、HITL 消息交接和 300 份会话恢复 | `bash scripts/regression-test.sh` |
-| `mysql-outage` | MySQL 中断超过 45 秒租约后仍可发现上游，离线写入、崩溃重启、只读恢复和积压补写后两副本收敛 | `BARD_CLUSTER_AUTH=none BARD_TEST_LONG_OUTAGE=1 bash scripts/cluster-test.sh` |
+| `mysql-outage` | MySQL 中断超过 45 秒租约后仍可发现上游，离线写入、崩溃重启、只读恢复和积压补写后两副本收敛。两个 Scope 在不同副本注册同名会话后，分别核对目录与归档隔离 | `BARD_CLUSTER_AUTH=none BARD_TEST_LONG_OUTAGE=1 bash scripts/cluster-test.sh` |
 | `mysql-compact` | 双向 TLS、删除标记回收、失联副本全量补同步、归档容量和策略代次校验 | `BARD_TEST_COMPACT=1 bash scripts/cluster-test.sh` |
 | `registration-chaos` | 32 路并发注册期间随机强杀并重启 Server 共 8 轮，逐条核对已确认的注册、两份 SQLite 和 MySQL。另跑 8 类请求，检查错误数和落盘一致性 | `bash scripts/server-load.sh --chaos`，然后 `WORKERS=8 NODES=64 DURATION=2s bash scripts/server-load.sh` |
 | `scale` | 62,000 份会话的目录订阅、增量与重启，1,000 份会话的 Daemon 强杀恢复 | 见下表“大目录”和“端侧规模和进程故障” |
@@ -31,6 +31,7 @@ python -B -m unittest discover -s samples/dev-squad -v
 
 | 验证目标 | 命令 | 验收依据 |
 |---|---|---|
+| Scope 隔离 | `go test ./... -run TestScope -count=1` | 复用节点、Session、Trace 与 Span ID，检查两种订阅模式、直接读取、Span Link、缓存和共享对象键。运行上面的 S3 套件还会重启 Server，在同一 socket 依次读取 red、default、red 的同名归档 |
 | 常规回归 | `bash scripts/regression-test.sh` | Go 竞态检查、插件、打包、故障恢复、11 种拓扑、跨 Trace 隔离和 300 份会话 |
 | 拓扑与业务结果 | `bash samples/run.sh` | 从下载文件提取输入，计算每种拓扑的预期结果，在线和冷启动后各验一次。任务见 [tasks.mjs](../samples/tasks.mjs) |
 | 跨 Trace 重入 | `bash samples/run.sh --isolation` | 四路独立派工、共用下游、全量与增量上报、原生文件、旧版本和归档 |
@@ -46,7 +47,7 @@ python -B -m unittest discover -s samples/dev-squad -v
 | 下游 Session 增量 | `ROUNDS=3 bash scripts/memory-test.sh --live` | 同一批 5 × 1 MiB 原生记录，交替开关，另测一次不发布。真实 Pi 下游，逐次输出 JSON |
 | 大正文 | `bash scripts/large-test.sh` | 1 或 5 份合成的 1 MiB 上游，真实 Pi 下游。检查下载、工具、答案与模型用量 |
 | 端侧规模和进程故障 | `SESSIONS=1000 BODY_BYTES=16384 bash scripts/daemon-load.sh` | 合成原生文件经 OTLP 自动发布，核对文件变化，强杀重启和移除源文件后的可读性。输出 RSS 和耗时 |
-| 大目录 | `BARD_LARGE_DIRECTORY=1 go test ./internal/daemon -run '^TestLargeDirectorySync$' -count=1 -timeout=10m -v` | 对照节点关联订阅与整个 Topic，检查更新、重启、传输量和 Go 堆 |
+| 大目录 | `BARD_LARGE_DIRECTORY=1 go test ./internal/daemon -run '^TestLargeDirectorySync$' -count=1 -timeout=10m -v` | 对照节点关联订阅与整个 Scope，检查更新、重启、传输量和 Go 堆 |
 | 分层容灾 | `bash scripts/recovery-test.sh`、`bash scripts/integration.sh`、`bash scripts/retention-test.sh` | 断线补同步、过期、缓存降级、归档不可达等 |
 | 双副本混沌 | `bash scripts/regression-test.sh --mysql` | 额外执行[集群测试](04-cluster.md)，覆盖 MySQL 中断、只读、进程退出、失联副本补同步和并发注册期间随机强杀 |
 | [并发注册期间随机强杀](04-cluster.md#并发注册期间随机强杀) | `bash scripts/server-load.sh --chaos` | 每轮随机选择副本和强杀时机，核对故障期间存活副本继续接收注册、重启后两端拓扑与全部回执一致、SQLite 与 MySQL 逐行一致 |
@@ -120,7 +121,7 @@ EFFECTS="moved shared" ROUNDS=2 bash scripts/memory-test.sh --effects --live
 
 ## 如何判断串任务
 
-隔离测试中，所有任务共用一个 Topic、一个 Server、两个 Daemon 和相同的读取策略。每个任务从独立根调用产生 Trace ID，重复使用相同的角色名和工具调用名。测试程序掌握预期映射，Agent 只收到自己的调用环境和问题。Bard 未预置任务图。
+隔离测试中，所有任务共用一个 Scope、一个 Server、两个 Daemon 和相同的读取策略。每个任务从独立根调用产生 Trace ID，重复使用相同的角色名和工具调用名。测试程序掌握预期映射，Agent 只收到自己的调用环境和问题。Bard 未预置任务图。
 
 1. 测试用 mTLS 转发器在临时目录记录 Server 接受的注册请求。独立重放全量和增量，检查每个节点的会话、字节数、哈希和 Harness，再核对根、派工和接收事件。注册不得包含随机签核码。
 2. 按 Trace ID 与 Span ID 核对每次调用的上游集合。复用的下游不带调用键时必须报歧义。相同节点上的其他会话不能因为共用 Daemon 自动成为上游。

@@ -89,7 +89,7 @@ func (d *Daemon) openSources(socket string) error {
 		return err
 	}
 	c := d.lib.cfg
-	raw, err := json.Marshal([]any{"sources-v1", c.Node, c.Topic, c.Auth, c.Sessions, c.AutoPublish})
+	raw, err := json.Marshal([]any{"sources-v1", c.Node, c.Scope, c.Auth, c.Sessions, c.AutoPublish})
 	if err != nil {
 		return err
 	}
