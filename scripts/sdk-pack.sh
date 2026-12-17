@@ -7,8 +7,8 @@ out=$(mkdir -p "$1" && cd "$1" && pwd)
 lab=$(mktemp -d)
 trap 'rm -rf "$lab"' EXIT
 mkdir "$lab/ts" "$lab/py" "$lab/consumer"
-cp sdk/typescript/{package.json,index.ts,direct.js,direct.d.ts} "$lab/ts/"
-cp sdk/python/{pyproject.toml,bard_sdk.py,bard_direct.py} "$lab/py/"
+cp sdk/typescript/{package.json,index.ts,direct.js,direct.d.ts,s3.js} "$lab/ts/"
+cp sdk/python/{pyproject.toml,bard_sdk.py,bard_direct.py,bard_s3.py} "$lab/py/"
 cp sdk/typescript/README.md "$lab/ts/README.md"
 cp sdk/python/README.md "$lab/py/README.md"
 if [[ -n ${2:-} ]]; then
@@ -38,4 +38,8 @@ END
 if [[ -n ${BARD_TEST_SDK_DOCS:-} ]]; then
   python3 -B "$repo/scripts/sdk-direct-test.py" "$repo/bard" --installed
   PATH="$repo:$PATH" python3 -B "$repo/scripts/sdk-doc-test.py" "$lab/py/README.md"
+fi
+if [[ -n ${BARD_TEST_SDK_S3:-} ]]; then
+  npm install --no-audit --no-fund --ignore-scripts @aws-sdk/client-s3@3.1192.0
+  python3 -B "$repo/scripts/s3-test.py" --sdk-only --installed
 fi

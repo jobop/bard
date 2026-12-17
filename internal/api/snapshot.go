@@ -27,6 +27,9 @@ func ValidDescription(s string) bool {
 }
 
 func (m Meta) Valid() bool {
+	if m.S3Blob && (m.Retrieval != "s3" || m.Format != "session-json" || m.Revision < 1 || m.Revision > 1<<53-1) {
+		return false
+	}
 	if m.Revision < 0 || !ValidDescription(m.Description) || !m.Metadata.Valid() {
 		return false
 	}

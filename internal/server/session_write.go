@@ -17,7 +17,7 @@ func (s *Registry) commitSession(w http.ResponseWriter, r *http.Request, id stri
 	s.mu.Lock()
 	old, exists := s.saved[id]
 	s.mu.Unlock()
-	if exists && !old.Meta.Expired(time.Now().Unix()) && record.Meta.ConflictsWith(old.Meta) {
+	if exists && !old.Meta.Expired(time.Now().Unix()) && publicationConflict(record.Meta, old.Meta) {
 		http.Error(w, "stale publication", 409)
 		return
 	}

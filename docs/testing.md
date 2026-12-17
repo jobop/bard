@@ -33,6 +33,7 @@ MySQL 作业在临时目录创建独立实例，只开 Unix socket。运行前�
 python3 -m venv /tmp/bard-ci-venv
 source /tmp/bard-ci-venv/bin/activate
 python -m pip install -r scripts/ci-requirements.txt
+npm install --no-save --ignore-scripts @aws-sdk/client-s3@3.1192.0
 python scripts/s3-test.py
 python -B -m unittest discover -s samples/dev-squad -v
 ```
@@ -159,6 +160,8 @@ EFFECTS="moved shared" ROUNDS=2 bash scripts/memory-test.sh --effects --live
 
 
 ## SDK 直连与容灾
+
+按上方 storage 步骤安装依赖后，可执行 `python scripts/s3-test.py --sdk-only`。先只启动 Server 和本地 Moto，验证 Python 与 TypeScript 直接读写同一桶、追加接管、乱序写入和上游隔离。随后加入 Daemon 验证双向互读、正文损坏、mTLS 和撤销访问。SDK 打包作业以 `BARD_TEST_SDK_S3=1` 复用该用例，检查安装包。
 
 三平台的 [SDK 端到端用例](../scripts/sdk-direct-test.py)先在找不到 CLI 的环境中由 Python 派工、TypeScript 处理、Python 验收。检查回执前后的上游可见性、跨 Trace 续接、命名空间隔离和下载文件。随后接入一个 Daemon，验证退出后仍能回读它发布的内容。
 

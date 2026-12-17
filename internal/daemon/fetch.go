@@ -227,6 +227,28 @@ func (d *Daemon) cacheDeadline(path string, m api.Meta) error {
 
 // A cache hit still needs authorization by the configured Session Store.
 func (d *Daemon) download(id string, m api.Meta, cached bool) (io.ReadCloser, error) {
+	if d.objects != nil && m.S3Blob {
+		// Content-addressed blobs have no mutable ACL. Recheck even on a cache hit.
+		// The local view has already authorized m, including whole-graph filters.
+		g, err := d.registryView(id, false)
+		if err != nil {
+			return nil, err
+		}
+		current := g.Sessions[id]
+		if !current.Readable || !current.S3Blob || current.Address != m.Address || current.Version != m.Version || current.Revision != m.Revision || current.Expired(time.Now().Unix()) {
+			return nil, fmt.Errorf("stale or denied S3 publication")
+		}
+		if cached {
+			return nil, nil
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		data, err := d.readBlob(ctx, id, current)
+		if err != nil {
+			return nil, err
+		}
+		return io.NopCloser(bytes.NewReader(data)), nil
+	}
 	if d.objects != nil {
 		data, err := d.readObject(context.Background(), id, m.Version, cached, 8*time.Second)
 		if err != nil || data == nil {

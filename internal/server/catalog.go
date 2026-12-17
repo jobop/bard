@@ -80,6 +80,19 @@ func (s *Registry) acceptsArchive(namespace string, m api.Meta) bool {
 	return target != "" && (m.Retrieval == "" || m.Retrieval == "http") && m.Address == target
 }
 
+// A retry must not change an existing S3 SDK revision's permissions or metadata.
+func publicationConflict(m, old api.Meta) bool {
+	if m.ConflictsWith(old) {
+		return true
+	}
+	if m.Revision != old.Revision || (!m.S3Blob && !old.S3Blob) {
+		return false
+	}
+	return m.S3Blob != old.S3Blob || m.Address != old.Address || m.Harness != old.Harness ||
+		m.Description != old.Description || !maps.Equal(m.Metadata, old.Metadata) ||
+		!slices.Equal(m.Readers, old.Readers) || m.Count != old.Count || m.Size != old.Size
+}
+
 func (s *Registry) publish(w http.ResponseWriter, r *http.Request, n, t string) {
 	var p api.Publication
 	if !api.Decode(w, r, &p) {
@@ -133,7 +146,7 @@ func (s *Registry) publish(w http.ResponseWriter, r *http.Request, n, t string) 
 	}
 	key := t + "/" + p.Session
 	keepDeadline(&record, s.saved[key], now)
-	if old, ok := s.saved[key]; ok && !old.Meta.Expired(now) && record.Meta.ConflictsWith(old.Meta) {
+	if old, ok := s.saved[key]; ok && !old.Meta.Expired(now) && publicationConflict(record.Meta, old.Meta) {
 		http.Error(w, "stale publication", 409)
 		return
 	}

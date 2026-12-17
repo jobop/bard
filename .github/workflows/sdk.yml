@@ -53,7 +53,7 @@ jobs:
           python-version: '3.12'
       - if: inputs.npm_run == ''
         run: |
-          python3 -m pip install grpcio==1.76.0 kafka-python==2.2.15 setuptools wheel
+          python3 -m pip install grpcio==1.76.0 kafka-python==2.2.15 setuptools wheel 'moto[server]==5.2.7'
           npm ci --prefix plugins --no-audit --no-fund
           npm install --prefix "$RUNNER_TEMP/check" --ignore-scripts --no-audit --no-fund typescript@5.9.3 @types/node@22
           "$RUNNER_TEMP/check/node_modules/.bin/tsc" --strict --noEmit --module nodenext --target es2022 --typeRoots "$RUNNER_TEMP/check/node_modules/@types" --types node sdk/typescript/index.ts
@@ -64,6 +64,7 @@ jobs:
         if: inputs.npm_run == ''
         env:
           BARD_TEST_SDK_DOCS: '1'
+          BARD_TEST_SDK_S3: '1'
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: bash scripts/sdk-pack.sh dist "$TAG"
       - id: plan

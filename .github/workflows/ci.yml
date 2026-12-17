@@ -87,6 +87,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/ci-venv"
           "$RUNNER_TEMP/ci-venv/bin/python" -m pip install -r scripts/ci-requirements.txt
           echo "$RUNNER_TEMP/ci-venv/bin" >> "$GITHUB_PATH"
+          npm install --no-save --ignore-scripts --no-audit --no-fund @aws-sdk/client-s3@3.1192.0
       - name: Direct S3, automatic uploads and HTTP archive recovery on loopback
         if: matrix.suite == 'storage'
         run: python scripts/s3-test.py

@@ -579,11 +579,11 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 
 ## SDK 直连
 
-适合不能部署 Daemon 的业务服务。使用同一主干提交的 SDK、Server 和 HTTP Store，见[可运行的 Python 和 TypeScript 示例](../sdk/direct.md)。省略直连参数时仍通过本机 Daemon。v0.1.0 仅提供 Daemon 模式。
+适合不能部署 Daemon 的业务服务。使用同一主干提交的 SDK 和 Server，正文可选择 HTTP Store 或 S3，见[可运行的 Python 和 TypeScript 示例](../sdk/direct.md)。省略直连参数时仍通过本机 Daemon。v0.1.0 仅提供 Daemon 模式。
 
 | Python / TypeScript | 配置含义 |
 | --- | --- |
-| `server`、`store` | 两个 HTTP(S) 服务的根地址。Store 的主机和端口必须与 Server 在该命名空间的 `archives` 配置一致。客户端不跟随重定向。不能混用本机 socket |
+| `server`、`store` | Server 的 HTTP(S) 根地址。`store` 可传 HTTP(S) 根地址或 [S3 配置对象](../sdk/direct.md#sdk-直连-s3)。对应命名空间的 `archives` 分别为 Store 主机和端口或 `s3`。不能混用本机 socket |
 | `publisher`、`namespace`、`harness` | 稳定发布身份、命名空间（默认 `default`）、Harness 名。自定义名称可用 `x-worker`。Session 标识为 `publisher/alias` |
 | `tls` | Server 的 `ca`、`cert`、`key` 文件路径。mTLS 服务名默认 `registry.bard`，可通过 `server_name` / `serverName` 指定 |
 | `store_tls` / `storeTLS` | 默认沿用 `tls`。mTLS 服务名默认 `archive.NAMESPACE.bard`。独立 HTTPS 配置应单独提供 CA，避免将 Server 客户端证书发送给其他服务 |
@@ -592,7 +592,9 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 | `publish_sessions` / `publishSessions`、`load_upstream` / `loadUpstream` | 默认都为 true。可分别禁止正文发布或上游读取。流量携带的 `bard.load_upstream=false` 仍生效 |
 | `timeout` | 单次 HTTP 请求超时。Python 默认 15 秒，TypeScript 默认 15000 毫秒 |
 
-生命周期由 Server 的 `/sdk/lifecycle` 处理。`/sdk/prepare` 只接收描述、大小、修订号和摘要等元数据。SDK 向 Store 写入正文，收到回执后向 `/publish` 登记。直连追加需要 Store 支持 [POST 扩展](02-transfer.md#post-v2sessionsnodealias)。如使用 S3，可将其配置为 HTTP Store 后端。原生 S3 客户端仍由 Daemon 提供。
+生命周期由 Server 的 `/sdk/lifecycle` 处理。`/sdk/prepare` 只接收描述、大小、修订号和摘要等元数据。SDK 向 Store 写入正文，收到回执后向 `/publish` 登记。HTTP Store 追加需要 [POST 扩展](02-transfer.md#post-v2sessionsnodealias)。
+
+**直连 S3** 时配置 `store` 为 `{"type":"s3","endpoint":"s3.us-east-1.amazonaws.com","bucket":"your-private-bucket","region":"us-east-1"}`。Python 安装 `boto3>=1.36,<2`，TypeScript 安装 `@aws-sdk/client-s3@^3.750.0`。应用通过 AWS 凭证链读写桶，无需部署 HTTP Store。不要传入 HTTP Store 的 TLS 或认证参数。请限制应用的桶权限，配置[对象生命周期](../sdk/direct.md#sdk-直连-s3)。v0.1.1 仅支持直连 HTTP Store。
 
 `/sdk/upstream` 以本次调用和发布身份为边界，使用同一套 Happens-Before 和目录过滤逻辑。每次 `fetch` 都重新发现并下载。任务结束后调用 `close()` 清理临时文件。业务侧没有 Daemon 的离线缓存、补报队列或本地插件。服务不可用时调用抛错，宿主负责降级和重试。存储成功而登记失败时，保留原始数据并以同一修订号原样重试。
 

@@ -574,11 +574,11 @@ Built-ins ship in the binary. Custom Go extensions require registration and a re
 
 ## Direct SDK
 
-Use [Python or TypeScript without a local daemon](../sdk/direct.md#direct-integration). Build both services and the SDK from the same revision on main. Without direct settings, the SDK keeps its local daemon transport. v0.1.0 only supports daemon mode.
+Use [Python or TypeScript without a local daemon](../sdk/direct.md#direct-integration). Build the Server and SDK from the same revision on main. Choose HTTP Store or S3 for session data. Without direct settings, the SDK keeps its local daemon transport. v0.1.0 only supports daemon mode.
 
 | Python / TypeScript | Setting |
 | --- | --- |
-| `server`, `store` | HTTP(S) origins. Store host and port must match the namespace entry in the Server's `archives`. Redirects are never followed. Omit local socket options |
+| `server`, `store` | Server HTTP(S) origin and either an HTTP(S) Store origin or an [S3 object](../sdk/direct.md#direct-s3). Set the namespace entry in `archives` to the Store host and port or `s3`, respectively. Omit local socket options |
 | `publisher`, `namespace`, `harness` | Stable publishing identity, namespace (default `default`) and harness name such as `x-worker`. Session IDs are `publisher/alias` |
 | `tls` | Paths to Server `ca`, `cert`, `key`. With mTLS the expected name defaults to `registry.bard`. Override via `server_name` / `serverName` |
 | `store_tls` / `storeTLS` | Inherits `tls`. mTLS expects `archive.NAMESPACE.bard`. Supply a separate CA-only configuration for an independent HTTPS service to avoid forwarding the registry client certificate |
@@ -587,7 +587,9 @@ Use [Python or TypeScript without a local daemon](../sdk/direct.md#direct-integr
 | `publish_sessions` / `publishSessions`, `load_upstream` / `loadUpstream` | Both default to true. Disable publishing or reading independently. The incoming `bard.load_upstream=false` opt-out still applies |
 | `timeout` | Per HTTP request. Defaults to 15 seconds in Python and 15000 milliseconds in TypeScript |
 
-The Server processes events via `/sdk/lifecycle` and accepts metadata only at `/sdk/prepare`. The client writes directly to the Store and registers the confirmed reference at `/publish`. Direct append requires the [Store POST extension](02-transfer.md#post-v2sessionsnodealias). For S3, configure an HTTP Store backed by S3 or use the daemon's native S3 client.
+The Server processes events via `/sdk/lifecycle` and accepts metadata only at `/sdk/prepare`. The client writes directly to the Store and registers the confirmed reference at `/publish`. HTTP Store append requires the [Store POST extension](02-transfer.md#post-v2sessionsnodealias).
+
+**Direct S3** accepts `{"type":"s3","endpoint":"s3.us-east-1.amazonaws.com","bucket":"your-private-bucket","region":"us-east-1"}` as `store`. Install `boto3>=1.36,<2` for Python or `@aws-sdk/client-s3@^3.750.0` for TypeScript. Applications use the AWS credential chain directly without a separate HTTP Store. Omit HTTP Store TLS and auth settings. Restrict bucket access and set [lifecycle expiration](../sdk/direct.md#direct-s3). The v0.1.1 direct client supports only HTTP Store.
 
 `/sdk/upstream` scopes discovery to the invocation and publisher, with the same Happens-Before logic and directory filters. Each fetch queries the Server and downloads a verified copy. Call `close()` to remove temporary downloads. Direct mode has no daemon offline cache, replay queue or local plugins. Handle errors and retries in the application. If registration fails after upload, retry identical bytes and metadata with the same revision.
 

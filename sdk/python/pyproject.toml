@@ -10,9 +10,12 @@ requires-python = ">=3.9"
 readme = "README.md"
 description = "Bard SDK for agent lifecycle, causal discovery and session publication"
 
+[project.optional-dependencies]
+s3 = ["boto3>=1.36,<2"]
+
 [project.urls]
 Repository = "https://github.com/jobop/bard"
 Documentation = "https://github.com/jobop/bard/tree/main/sdk"
 
 [tool.setuptools]
-py-modules = ["bard_sdk", "bard_direct"]
+py-modules = ["bard_sdk", "bard_direct", "bard_s3"]

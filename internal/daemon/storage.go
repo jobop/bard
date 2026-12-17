@@ -89,3 +89,23 @@ func (d *Daemon) readObject(parent context.Context, id, version string, cached b
 	defer cancel()
 	return d.objects.Read(ctx, d.lib.cfg.Node, id, version, cached)
 }
+
+func (d *Daemon) readBlob(ctx context.Context, id string, m api.Meta) ([]byte, error) {
+	c := d.lib.cfg
+	if !api.ValidID(id) || !m.Valid() || !m.S3Blob || m.Address != c.StoreAddress || m.Expired(time.Now().Unix()) {
+		return nil, errors.New("invalid S3 blob descriptor")
+	}
+	prefix := "bard/v2/"
+	if c.Auth.None() {
+		prefix = "bard/none/v2/"
+	}
+	key := fmt.Sprintf("%s%s/%s/%d-%s.json", prefix, c.Namespace, id, m.Revision, m.Version)
+	data, err := d.objects.Store.Get(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	if len(data) != m.Size || api.Digest(data) != m.Version {
+		return nil, errors.New("corrupt S3 blob")
+	}
+	return data, nil
+}

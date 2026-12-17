@@ -1,5 +1,5 @@
 import { Direct, type DirectConfig } from './direct.js'
-export type { DirectConfig, DirectTLS } from './direct.js'
+export type { DirectConfig, DirectTLS, S3Store } from './direct.js'
 import { execFile } from 'node:child_process'
 
 export type Headers = Record<string, string>

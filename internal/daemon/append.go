@@ -58,6 +58,20 @@ func (d *Daemon) eventPrefix(parent context.Context, id string, limit int) ([]by
 	c := d.lib.cfg
 	ctx, cancel := context.WithTimeout(parent, 8*time.Second)
 	defer cancel()
+	if d.archiveMethod() == "s3" {
+		// This is the publisher's own event log, independent of consumer view filters.
+		current, err := d.registryView(id, false)
+		if err != nil {
+			return nil, 0, err
+		}
+		if head := current.Sessions[id]; head.S3Blob {
+			if !head.Readable || head.Size > limit {
+				return nil, 0, fmt.Errorf("denied or oversized S3 event prefix")
+			}
+			body, err := d.readBlob(ctx, id, head)
+			return body, head.Revision, err
+		}
+	}
 	if d.objects != nil {
 		data, rev, err := d.objects.EventPrefix(ctx, c.Node, id)
 		if len(data) > limit {

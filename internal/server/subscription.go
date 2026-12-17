@@ -399,6 +399,13 @@ acquire:
 		}
 		view.Degraded = degraded
 		view.MaxSessionUploadBytes = s.uploadLimit
+		if s.cfg.Archives[t] == "s3" {
+			api.Reply(w, struct {
+				api.Graph
+				Open bool `json:"s3_open"`
+			}{view.WithStatus(), s.cfg.Auth.None()})
+			return
+		}
 		api.Reply(w, view.WithStatus())
 		return
 	}

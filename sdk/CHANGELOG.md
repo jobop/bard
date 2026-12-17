@@ -2,6 +2,12 @@
 
 [接入指南 · Guide](README.md) · [发布历史 · Releases](https://github.com/jobop/bard/releases) · [发布记录 · Registry jobs](https://github.com/jobop/bard/actions/workflows/sdk.yml)
 
+## 开发中 · Unreleased
+
+Python 和 TypeScript 可[直接读写 S3](direct.md#sdk-直连-s3)。先升级 Server 和参与回读的 Daemon，再升级 SDK。已有 HTTP Store 配置继续生效。
+
+Both SDKs can [read and write S3 directly](direct.md#direct-s3). Upgrade the Server and participating daemons before deploying the new SDK. Existing HTTP Store configurations continue to work.
+
 ## [v0.1.1](https://github.com/jobop/bard/releases/tag/v0.1.1)
 
 | SDK | 安装 · Install |

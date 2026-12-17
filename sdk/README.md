@@ -2,7 +2,7 @@
 
 [English](#application-integration) · [版本与升级 · SDK versions](CHANGELOG.md) · [配置参考](../docs/reference.zh-CN.md) · [跨语言用例](../samples/sdk/team.py)
 
-**不能部署本机 Daemon 时，可以用 [Python 或 TypeScript 直连](direct.md)。** 业务服务向 Server 登记调用和快照引用，直接访问 HTTP Session Store。平台提供 Server 和 Store，应用侧无需安装 Bard 可执行文件。从 v0.1.1 起支持直连。
+**不能部署本机 Daemon 时，可以用 [Python 或 TypeScript 直连](direct.md)。** 业务服务向 Server 登记调用和快照引用，直接访问 HTTP Session Store 或 [S3](direct.md#sdk-直连-s3)。应用侧无需安装 Bard 可执行文件。v0.1.1 只支持前一种直连方式。
 
 已有 Daemon 的应用继续用默认接入方式。Daemon 管理发布身份、存储凭证、本机来源和目录缓存。两种模式可以在同一次协作中混用。
 
@@ -174,13 +174,13 @@ gh workflow run sdk.yml -R jobop/bard --ref main -f publish=npm -f npm_run=50029
 | 从业务数据库取得快照 | Python 的 `publish_from` 或 TS 的 `publishFrom` 接受 `SessionSource.get(alias)`。业务决定何时读取或监听变更。由当前 SDK 客户端发布 |
 | 接入新的运行环境 | 使用 `x-` 前缀，例如 `x-worker`。在应用中调用 `client.install(module, host)`。Python 通过模块名加载，TS 用可信模块 URL。模块导出 `install(host, client)`，见[示例](../samples/sdk/worker.mjs)。不要根据入站消息动态加载代码 |
 | 自建存储服务 | 实现 [HTTP 协议](../docs/02-transfer.md)，或使用 [store.NewServer](store/store.go) 包装自己的 Get/Put 后端，复用五种认证和同一份 HTTP 协议。参见[独立 Store](../samples/sdk/custom-store/main.go)。原子比较修订号、保存元数据和正文、清理过期对象由后端负责 |
-| 使用现成存储 | 运行 `bard store`，或为 Daemon 配置 S3。通过 `sdkReaders` 指定 mTLS 读者，发布开关沿用 `publishSessions` |
+| 使用现成存储 | 运行 `bard store`，或为 SDK、Daemon 配置 S3。通过 `sdkReaders` 指定 mTLS 读者，发布开关沿用 `publishSessions` |
 
 运行时模块由业务宿主加载。对于结构固定的 JSONL，Daemon 也支持[运行时字段映射](../docs/reference.zh-CN.md#扩展-harness)。内置客户端的自动探测、插件安装和专用原生格式解析仍使用[编译期适配器](../internal/harness/README.md)。跨服务调用需要应用或中间件传递 headers。当前 SDK 不会自动拦截任意消息总线。
 
 ## Application integration
 
-For services without a local daemon use [direct HTTP integration](direct.md#direct-integration) from v0.1.1. In the default mode the Python and TypeScript bindings call the local daemon through `bard sdk` over a private socket. See [installation](#v011), [Python](python/README.md), [TypeScript](typescript/README.md) and [version history](CHANGELOG.md). Configure the daemon with a stable publisher, namespace, readers and storage. The application supplies a session alias and a monotonically increasing revision. A publication succeeds after the Store confirms the digest and the directory acknowledges the reference. Preserve the source on failure. A lower revision or any change to the bytes, readers or metadata at the same SDK revision is rejected. If registration fails after storage succeeds, another daemon sharing the publisher can retry the exact input and receive the original deadline while the stored snapshot remains valid. Use a shared source sequence across replicas.
+For services without a local daemon use [direct HTTP integration](direct.md#direct-integration) from v0.1.1 or [direct S3](direct.md#direct-s3) with a matching new build. In the default mode the Python and TypeScript bindings call the local daemon through `bard sdk` over a private socket. See [installation](#v011), [Python](python/README.md), [TypeScript](typescript/README.md) and [version history](CHANGELOG.md). Configure the daemon with a stable publisher, namespace, readers and storage. The application supplies a session alias and a monotonically increasing revision. A publication succeeds after the Store confirms the digest and the directory acknowledges the reference. Preserve the source on failure. A lower revision or any change to the bytes, readers or metadata at the same SDK revision is rejected. If registration fails after storage succeeds, another daemon sharing the publisher can retry the exact input and receive the original deadline while the stored snapshot remains valid. Use a shared source sequence across replicas.
 
 When a new invocation relies on an older session, publish a higher revision before dispatch and wait for confirmation, even if the bytes are unchanged. Retrying the same revision, reading and reconnecting preserve the existing deadline. A new publication cannot reactivate an expired invocation.
 
@@ -202,7 +202,7 @@ Use `httpHeaders(job)`, `grpcMetadata(job)` or `kafkaHeaders(job)` in TypeScript
 
 Keep the dispatch object and correlate the result using the full dispatch traceparent or a business key. A trace can have multiple outstanding jobs. The caller daemon must retain or restore the dispatch history. See [gRPC with a Kafka reply](../samples/sdk/transports.py). Redelivery with the same carrier, publisher, harness and alias reuses the activation ID. Use a new dispatch for each branch or intentional retry. Applications handle business idempotency and broker acknowledgements.
 
-Use `append(alias, sequence, event)` with consecutive numbers starting at one, shared across replicas. Only an identical retry of the latest event is idempotent. Keep snapshot and append aliases separate. The daemon or, in direct mode, the HTTP Store reads the existing prefix and commits the complete `bard.events.v1` JSON snapshot, subject to the full upload limit (default 1 MiB). Keep long logs in your business store. Recover missing prefixes from your source.
+Use `append(alias, sequence, event)` with consecutive numbers starting at one, shared across replicas. Only an identical retry of the latest event is idempotent. Keep snapshot and append aliases separate. The daemon, HTTP Store or direct S3 client reads the existing prefix and commits the complete `bard.events.v1` JSON snapshot, subject to the full upload limit (default 1 MiB). Keep long logs in your business store. Recover missing prefixes from your source.
 
 ### Publishing and upgrades
 

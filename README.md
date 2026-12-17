@@ -60,7 +60,7 @@ Set `loadUpstream` and `publishSessions` in the [daemon configuration](docs/refe
 
 ### Integrate an application
 
-**Cannot deploy a local daemon?** Use [direct SDK mode](sdk/direct.md#direct-integration) to connect your application to a Server and HTTP Session Store. Direct mode is available from v0.1.1.
+**Cannot deploy a local daemon?** Use [direct SDK mode](sdk/direct.md#direct-integration) to connect to a Server and either an HTTP Session Store (v0.1.1+) or [S3](sdk/direct.md#direct-s3) (new source build).
 
 For daemon-managed credentials and native sources, start `bard daemon --no-install` in one terminal and run an example in another. The examples use the local daemon and require no model key.
 

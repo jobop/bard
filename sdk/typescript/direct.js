@@ -1,3 +1,4 @@
+import { S3 } from './s3.js'
 import http from 'node:http'
 import https from 'node:https'
 import { createHash, randomUUID } from 'node:crypto'
@@ -71,12 +72,14 @@ export class Direct {
   constructor(config) {
     const { publisher, namespace = 'default', server, store, timeout = 15000, tls, storeTLS = tls, storeAuth } = config
     if (!validName(publisher) || !validName(namespace)) throw Error('invalid publisher or namespace')
-    if (config.readers?.length && new URL(store).protocol !== 'https:') {
+    this.s3 = typeof store === 'object'
+    if (this.s3 && (config.storeTLS || storeAuth)) throw Error('HTTP credentials cannot be used with S3')
+    if (config.readers?.length && new URL(this.s3 ? server : store).protocol !== 'https:') {
       throw Error('reader restrictions require an authenticated Store over HTTPS')
     }
     this.config = { ...config }
     this.server = new Endpoint(server, publisher, namespace, timeout, tls, 'registry.bard')
-    this.store = new Endpoint(store, publisher, namespace, timeout, storeTLS, 'archive.' + namespace + '.bard', storeAuth)
+    this.store = this.s3 ? new S3(store, namespace, publisher, timeout) : new Endpoint(store, publisher, namespace, timeout, storeTLS, 'archive.' + namespace + '.bard', storeAuth)
   }
 
   lifecycle(op, params) {
@@ -88,15 +91,16 @@ export class Direct {
     const version = digest(body)
     const { harness, publisher, readers } = this.config
     const ticket = await this.server.post('/sdk/prepare', {
-      alias, harness, revision, size: body.length, version, description, metadata, readers
+      alias, harness, revision, size: body.length, version, description, metadata, readers,
+      s3: this.s3 ? this.store.address : undefined
     })
     const { session, meta } = ticket
-    if (ticket.store !== this.store.address || session !== publisher + '/' + alias ||
+    if (ticket.store !== (this.s3 ? 's3' : this.store.address) || session !== publisher + '/' + alias ||
         !validName(alias) || meta.version !== version || meta.revision !== revision) {
       throw Error('untrusted Store or invalid upload descriptor')
     }
     const append = op === 'append'
-    const receipt = await this.store.request('/v2/sessions/' + session, append ? 'POST' : 'PUT', body, {
+    const receipt = this.s3 ? await this.store.write(ticket, body, append) : await this.store.request('/v2/sessions/' + session, append ? 'POST' : 'PUT', body, {
       'Content-Type': 'application/octet-stream', 'Bard-Max-Bytes': ticket.max_bytes,
       'Bard-Meta': JSON.stringify(meta).replace(/[^\x00-\x7f]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
     })
@@ -107,7 +111,7 @@ export class Direct {
       throw Error('invalid Store receipt')
     }
     Object.assign(meta, { started_at: receipt.started_at, expires_at: Math.min(receipt.started_at + meta.expires_at - meta.started_at, receipt.expires_at),
-      retrieval: 'http', address: this.store.address })
+      retrieval: this.s3 ? 's3' : 'http', address: this.store.address })
     const pub = { session, meta }
     if (await this.server.post('/publish', pub) !== true) throw Error('publication not acknowledged')
     return pub
@@ -121,13 +125,14 @@ export class Direct {
   }
 
   async fetch(active, session) {
-    const meta = (await this.upstream(active)).sessions?.[session]
+    const view = await this.upstream(active)
+    const meta = view.sessions?.[session]
     if (!meta?.readable) throw Error('session outside readable upstream')
     const { version, size } = meta
-    if (meta.retrieval !== 'http' || meta.address !== this.store.address ||
+    if (meta.retrieval !== (this.s3 ? 's3' : 'http') || meta.address !== this.store.address ||
         !/^[0-9a-f]{64}$/.test(version) || !Number.isSafeInteger(size) || size < 1 || size > maxBytes ||
         session.split('/').length !== 2 || !session.split('/').every(validName)) throw Error('untrusted Store or invalid descriptor')
-    const body = await this.store.request('/v2/sessions/' + session + '?version=' + version, 'GET', null, {}, size)
+    const body = this.s3 ? await this.store.read(session, meta, view.s3_open) : await this.store.request('/v2/sessions/' + session + '?version=' + version, 'GET', null, {}, size)
     if (digest(body) !== version) throw Error('snapshot digest mismatch')
     this.cache ??= mkdtempSync(join(tmpdir(), 'bard-sdk-'))
     const path = join(this.cache, randomUUID() + '.json')
@@ -136,6 +141,7 @@ export class Direct {
   }
 
   close() {
+    if (this.s3) this.store.close()
     if (this.cache) rmSync(this.cache, { recursive: true, force: true })
     this.cache = undefined
   }

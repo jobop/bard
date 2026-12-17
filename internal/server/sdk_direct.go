@@ -122,18 +122,18 @@ func (s *Registry) sdkLifecycle(w http.ResponseWriter, r *http.Request, n, t str
 // returned Store to its own configuration before sending bytes or credentials.
 func (s *Registry) sdkPrepare(w http.ResponseWriter, r *http.Request, n, t string) {
 	var in struct {
-		Alias, Harness, Description, Version string
-		Revision                             int64
-		Size                                 int
-		Metadata                             api.Metadata
-		Readers                              []string
+		Alias, Harness, Description, Version, S3 string
+		Revision                                 int64
+		Size                                     int
+		Metadata                                 api.Metadata
+		Readers                                  []string
 	}
 	if !api.Decode(w, r, &in) {
 		return
 	}
 	addr := s.cfg.Archives[t]
-	if !s.cfg.Publishes() || addr == "" || addr == "s3" || addr == "embedded" {
-		http.Error(w, "HTTP Store publication not enabled", 403)
+	if !s.cfg.Publishes() || addr == "" || addr == "embedded" || (addr == "s3") != (in.S3 != "") {
+		http.Error(w, "requested Store publication not enabled", 403)
 		return
 	}
 	if in.Size < 1 || in.Size > s.uploadLimit {
@@ -151,5 +151,30 @@ func (s *Registry) sdkPrepare(w http.ResponseWriter, r *http.Request, n, t strin
 		http.Error(w, "invalid SDK metadata", 400)
 		return
 	}
-	api.Reply(w, map[string]any{"session": n + "/" + in.Alias, "meta": m, "store": addr, "max_bytes": s.uploadLimit})
+	id := n + "/" + in.Alias
+	ticket := map[string]any{"session": id, "meta": m, "store": addr, "max_bytes": s.uploadLimit}
+	if addr == "s3" {
+		m.Retrieval, m.Address, m.S3Blob = "s3", in.S3, true
+		if !s.acceptsArchive(t, m) || (s.cfg.Auth.None() && len(m.Readers) > 0) {
+			http.Error(w, "invalid S3 descriptor or readers", 400)
+			return
+		}
+		// Only the publisher can look up its own previous revision for append or retry.
+		s.mu.Lock()
+		old, ok := s.saved[t+"/"+id]
+		s.mu.Unlock()
+		if ok && !old.Meta.Expired(now) {
+			if old.Meta.Address != in.S3 || old.Meta.Retrieval != "s3" || old.Meta.Revision > m.Revision {
+				http.Error(w, "untrusted S3 location or stale revision", 409)
+				return
+			}
+			ticket["previous"] = old.Meta
+			if old.Meta.Revision == m.Revision {
+				m.StartedAt, m.ExpiresAt = old.Meta.StartedAt, old.Meta.ExpiresAt
+			}
+		}
+		ticket["meta"] = m
+		ticket["s3_open"] = s.cfg.Auth.None()
+	}
+	api.Reply(w, ticket)
 }

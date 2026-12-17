@@ -76,16 +76,27 @@ class Direct:
             raise ValueError("invalid publisher or namespace")
         self.publisher = publisher
         self.server = _Endpoint(server, publisher, namespace, timeout, tls, "registry.bard")
-        self.store = _Endpoint(store, publisher, namespace, timeout,
-                               tls if store_tls is None else store_tls,
-                               f"archive.{namespace}.bard", store_auth)
         self.readers = list(readers)
-        if self.readers and not self.store.context:
-            raise ValueError("reader restrictions require an authenticated Store over HTTPS")
+        self.s3 = isinstance(store, dict)
+        if self.s3:
+            from bard_s3 import S3
+            if store_auth or store_tls:
+                raise ValueError("Store TLS and HTTP credentials cannot be used with S3")
+            self.store = S3(store, namespace, publisher, timeout)
+            secure = self.server.context
+        else:
+            self.store = _Endpoint(store, publisher, namespace, timeout,
+                                   tls if store_tls is None else store_tls,
+                                   f"archive.{namespace}.bard", store_auth)
+            secure = self.store.context
+        if self.readers and not secure:
+            raise ValueError("reader restrictions require HTTPS")
         self.publish_sessions, self.load_upstream = publish_sessions, load_upstream
         self.cache = None
 
     def close(self):
+        if self.s3:
+            self.store.close()
         if self.cache:
             self.cache.cleanup()
             self.cache = None
@@ -97,18 +108,24 @@ class Direct:
         if not self.publish_sessions:
             raise RuntimeError("session publication disabled")
         digest = hashlib.sha256(body).hexdigest()
-        ticket = self.server.post("/sdk/prepare", dict(
+        descriptor = dict(
             harness=harness, alias=alias, revision=revision, version=digest,
-            size=len(body), description=description, metadata=metadata, readers=self.readers))
+            size=len(body), description=description, metadata=metadata, readers=self.readers)
+        if self.s3:
+            descriptor["s3"] = self.store.address
+        ticket = self.server.post("/sdk/prepare", descriptor)
         session, meta = ticket["session"], ticket["meta"]
-        if (ticket["store"] != self.store.address or session != f"{self.publisher}/{alias}"
+        if (ticket["store"] != ("s3" if self.s3 else self.store.address) or session != f"{self.publisher}/{alias}"
                 or not _NAME.fullmatch(alias) or meta["version"] != digest or meta["revision"] != revision):
             raise RuntimeError("untrusted Store or invalid upload descriptor")
         append = op == "append"
-        receipt = self.store.request("/v2/sessions/" + session, body, method="POST" if append else "PUT",
-                                     headers={"Content-Type": "application/octet-stream",
-                                              "Bard-Meta": json.dumps(meta, separators=(",", ":")),
-                                              "Bard-Max-Bytes": str(ticket["max_bytes"])})
+        if self.s3:
+            receipt = self.store.write(ticket, body, append)
+        else:
+            receipt = self.store.request("/v2/sessions/" + session, body, method="POST" if append else "PUT",
+                                         headers={"Content-Type": "application/octet-stream",
+                                                  "Bard-Meta": json.dumps(meta, separators=(",", ":")),
+                                                  "Bard-Max-Bytes": str(ticket["max_bytes"])})
         if append:
             meta.update(version=receipt["version"], count=revision, size=receipt["size"])
         if (not re.fullmatch("[0-9a-f]{64}", receipt["version"])
@@ -118,7 +135,7 @@ class Direct:
                 or receipt["expires_at"] <= receipt["started_at"]):
             raise RuntimeError("invalid Store receipt")
         meta.update(started_at=receipt["started_at"], expires_at=min(receipt["started_at"] + meta["expires_at"] - meta["started_at"], receipt["expires_at"]),
-                    retrieval="http", address=self.store.address)
+                    retrieval="s3" if self.s3 else "http", address=self.store.address)
         pub = dict(session=session, meta=meta)
         if self.server.post("/publish", pub) is not True:
             raise RuntimeError("publication not acknowledged")
@@ -139,11 +156,14 @@ class Direct:
         if not meta or not meta.get("readable"):
             raise RuntimeError("session outside readable upstream")
         version = meta["version"]
-        if (meta.get("retrieval") != "http" or meta.get("address") != self.store.address
+        if (meta.get("retrieval") != ("s3" if self.s3 else "http") or meta.get("address") != self.store.address
                 or not re.fullmatch("[0-9a-f]{64}", version) or not 0 < meta["size"] <= _MAX
                 or len(session.split("/")) != 2 or not all(_NAME.fullmatch(x) for x in session.split("/"))):
             raise RuntimeError("untrusted Store or invalid descriptor")
-        body = self.store.request(f"/v2/sessions/{session}?version={version}", method="GET", size=meta["size"])
+        if self.s3:
+            body = self.store.read(session, meta, view["s3_open"])
+        else:
+            body = self.store.request(f"/v2/sessions/{session}?version={version}", method="GET", size=meta["size"])
         if hashlib.sha256(body).hexdigest() != version:
             raise RuntimeError("snapshot digest mismatch")
         if self.cache is None:

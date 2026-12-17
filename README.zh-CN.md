@@ -60,7 +60,7 @@ bard daemon
 
 ### 在自己的应用里接入 SDK
 
-**业务环境无法部署 Daemon 时，使用 [SDK 直连模式](sdk/direct.md)。** 应用只安装语言包，直连 Server 和 HTTP Session Store。从 v0.1.1 起支持直连。
+**业务环境无法部署 Daemon 时，使用 [SDK 直连模式](sdk/direct.md)。** 应用连接 Server，正文可经 HTTP Session Store（v0.1.1 起）或[直连 S3](sdk/direct.md#sdk-直连-s3)（需新版源码构建）。
 
 希望由 Daemon 管理凭证和本地来源时，在一个终端运行 `bard daemon --no-install`，在另一个终端运行示例。无需模型密钥。
 

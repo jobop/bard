@@ -1,5 +1,7 @@
 """Prove cross-language HB, Store transfer and mixed-mode interoperability."""
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
+from threading import Event
 import json
 import os
 from pathlib import Path
@@ -11,6 +13,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+S3 = "--s3" in sys.argv
 INSTALLED = "--installed" in sys.argv
 sys.path.insert(0, str(Path.cwd() if INSTALLED else ROOT / "sdk/python"))
 from bard_sdk import Bard
@@ -62,9 +65,17 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
     server, store = address(), address()
     while server == store:
         store = address()
-    launch("store", "--auth", "none", "--listen", store, "--storage", "file", "--path", "data")
+    if S3:
+        store = "s3"
+        endpoints = [server]
+        storage = dict(type="s3", endpoint=os.environ["BARD_TEST_S3"], bucket="bard-test",
+                       region="us-east-1", insecure=True)
+    else:
+        launch("store", "--auth", "none", "--listen", store, "--storage", "file", "--path", "data")
+        endpoints = [server, store]
+        storage = dict(type="http", endpoint=store)
     launch("server", "--auth", "none", "--listen", server, "--store", store, "--catalog", "./state")
-    for endpoint in (server, store):
+    for endpoint in endpoints:
         wait(lambda: socket.create_connection(("127.0.0.1", int(endpoint.split(":")[1])), timeout=1)).close()
 
     # Windows may search the current directory for bard.exe before PATH.
@@ -74,9 +85,9 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
     original_path = os.environ["PATH"]
     os.environ["PATH"] = str(Path(lab) / "no-executables")
     assert shutil.which("bard") is None
-    origins = dict(server="http://" + server, store="http://" + store)
+    origins = dict(server="http://" + server, store=storage if S3 else "http://" + store)
 
-    if INSTALLED:
+    if INSTALLED and not S3:
         # Exercise both documented examples against installed packages only.
         guide = (ROOT / "sdk/direct.md").read_text()
         for language, command, file in (("python", sys.executable, "direct.py"), ("js", NODE, "direct.mjs")):
@@ -121,10 +132,11 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
     assert reader.upstream(disabled)["upstream_status"] == "disabled"
     denied(lambda: direct("stranger").upstream(review), "400")
     denied(lambda: direct("reader", namespace="other").upstream(review), "404")
-    denied(lambda: direct("reader", store=origins["server"]).fetch(review, "team/job"), "untrusted")
+    wrong = dict(storage, bucket="wrong-test") if S3 else origins["server"]
+    denied(lambda: direct("reader", store=wrong).fetch(review, "team/job"), "untrusted")
     denied(lambda: direct("host", publish_sessions=False).publish("root", 2, {}), "disabled")
     denied(lambda: host.publish("huge", 1, "x" * 1048576), "413")
-    denied(lambda: direct("host", store=origins["server"]).publish("root", 2, {}), "untrusted")
+    denied(lambda: direct("host", store=wrong).publish("root", 2, {}), "untrusted")
     other = host.open("root")
     denied(lambda: reader.fetch(delegate("isolated", other), "team/job"), "outside")
     resumed = delegate("linked", other, after=receipt["span"])
@@ -137,6 +149,41 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
     assert direct("host").recover("root", task)
     replay = host.publish("root", 1, {"value": 21}, description="需求")
     assert replay["meta"]["expires_at"] == original["meta"]["expires_at"]
+    if S3:
+        # Pause revision 2 after prepare. It must not overwrite revision 3
+        # even on a bucket that accepts every PUT unconditionally.
+        slow = direct("host")
+        aws = slow.direct.store._client()
+        blocked, release = Event(), Event()
+
+        def delay(params, **_):
+            assert "IfMatch" not in params and "IfNoneMatch" not in params
+            blocked.set()
+            assert release.wait(15)
+
+        aws.meta.events.register("before-parameter-build.s3.PutObject", delay)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            stale = pool.submit(slow.publish, "root", 2, {"value": 22})
+            try:
+                assert blocked.wait(10)
+                newest = host.publish("root", 3, {"value": 23})
+            finally:
+                release.set()
+            denied(stale.result, "409")
+        aws.meta.events.unregister("before-parameter-build.s3.PutObject", delay)
+        denied(lambda: host.publish("root", 3, {"value": 23}, description="changed"), "409")
+        denied(lambda: host.publish("root", 3, {"value": 24}), "409")
+        result = reader.fetch(review, "host/root")
+        assert json.loads(Path(result["path"]).read_bytes()) == {"value": 23}
+        assert newest["meta"]["address"].startswith("s3:") and newest["meta"]["s3_blob"]
+        assert storage["bucket"] not in json.dumps(newest) and storage["endpoint"] not in json.dumps(newest)
+        denied(lambda: direct("host", store=dict(storage, endpoint="192.0.2.1")), "loopback")
+        denied(lambda: direct("host", store=dict(storage, endpoint="http://localhost")), "configuration")
+        denied(lambda: direct("host", store=dict(storage, bucket="foo/bar")), "configuration")
+        team.append("log", 3, {"emoji": "🚀", "big": 9007199254740993})
+        denied(lambda: team.append("log", 4, "x" * 1048570), "413")
+        print("Direct S3: delayed stale PUT, metadata conflicts, endpoint, size and location checks passed")
+
     reader.close()
     assert not Path(snap["path"]).exists()
     print("Direct SDK: no CLI or Daemon, Python to Node, HB, recovery, HITL, isolation, TTL policy and events passed")
@@ -145,7 +192,7 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
     os.environ["PATH"] = original_path
     local = Path(lab) / "local"
     cfg = dict(auth=dict(mode="none"), server=server, publisher="legacy", syncSeconds=1,
-               storage=dict(type="http", endpoint=store))
+               storage=storage)
     Path(lab, "legacy.json").write_text(json.dumps(cfg))
     daemon = launch("--socket", local, "daemon", "legacy.json", "--no-install")
     legacy = Bard("x-legacy", socket=local, binary=BINARY)
@@ -161,4 +208,51 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
     stop(daemon)
     result = reader.fetch(check, "legacy/worker")
     assert json.loads(Path(result["path"]).read_bytes()) == {"ok": True}
+    if S3:
+        # The daemon reads an SDK-produced prefix, then the SDK resumes the daemon log.
+        shared = direct("legacy")
+        shared.append("events", 1, {"value": 9007199254740993})
+        # The daemon is already stopped, so resume its snapshot using a new instance.
+        restarted = launch("--socket", local, "daemon", "legacy.json", "--no-install")
+        wait(lambda: legacy.append("events", 2, {"ok": True}))
+        stop(restarted)
+        finished = shared.append("events", 3, {"done": True})
+        assert finished["meta"]["count"] == 3
+        obj = shared.direct.store.read("legacy/events", finished["meta"], True)
+        assert json.loads(obj)["events"] == [{"value": 9007199254740993}, {"ok": True}, {"done": True}]
+        # Verify the read path rejects a corrupted public reference.
+        key = "bard/none/v2/default/host/root/3-" + newest["meta"]["version"] + ".json"
+        aws.put_object(Bucket=storage["bucket"], Key=key, Body=b'{"value":24}')
+        denied(lambda: reader.fetch(review, "host/root"), "digest")
+        print("Direct S3: cross-runtime append takeover and tampered body rejection passed")
     print("Mixed SDK: direct -> Daemon -> direct, including after Daemon exit passed")
+
+    if S3:
+        # An authenticated registry and an unauthenticated one share a bucket.
+        # Never grant a reader access through an expired or superseded ACL.
+        subprocess.run(["sh", ROOT / "scripts/demo.sh"], cwd=lab, check=True)
+        folder = Path(lab, ".demo")
+        secure = address()
+        config = json.loads((folder / "server.json").read_text())
+        config.update(listen=secure, archives={"demo": "s3"}, catalog="secure-catalog.json")
+        for field in ("ca", "cert", "key"):
+            config[field] = str(folder / config[field])
+        (folder / "server.json").write_text(json.dumps(config))
+        launch("server", folder / "server.json")
+        wait(lambda: socket.create_connection(("127.0.0.1", int(secure.split(":")[1])), timeout=1)).close()
+
+        def authenticated(name, grant):
+            return direct(name, namespace="demo", server="https://" + secure, readers=grant, tls=dict(
+                ca=folder / "ca.pem", cert=folder / f"{name}.demo.pem", key=folder / f"{name}.demo.key"))
+
+        writer, consumer = authenticated("alice", ["bob"]), authenticated("bob", [])
+        origin = writer.open("root")
+        writer.publish("root", 1, {"value": "private"})
+        job = consumer.open("review", writer.dispatch("root", origin)["headers"])
+        before = consumer.fetch(job, "alice/root")
+        assert json.loads(Path(before["path"]).read_bytes()) == {"value": "private"}
+        replacement = authenticated("alice", [])
+        denied(lambda: replacement.publish("root", 1, {"value": "private"}), "409")
+        replacement.publish("root", 2, {"value": "private"})
+        denied(lambda: consumer.fetch(job, "alice/root"), "outside")
+        print("Direct S3: mTLS, same-revision ACL rejection and revoked access passed")

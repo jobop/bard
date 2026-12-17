@@ -3,6 +3,8 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
+import tempfile
 
 import boto3
 from moto.server import ThreadedMotoServer
@@ -26,6 +28,16 @@ def main():
         os.environ["BARD_TEST_S3"] = f"{host}:{port}"
         client = boto3.client("s3", endpoint_url=f"http://{host}:{port}")
         client.create_bucket(Bucket="bard-test")
+        if "--installed" in sys.argv:
+            subprocess.run([sys.executable, "-B", root / "scripts/sdk-direct-test.py",
+                            root / "bard", "--s3", "--installed"], check=True)
+        else:
+            with tempfile.TemporaryDirectory() as tmp:
+                binary = Path(tmp) / "bard"
+                subprocess.run(["go", "build", "-o", binary, "./cmd/bard"], cwd=root, check=True)
+                subprocess.run([sys.executable, "-B", "scripts/sdk-direct-test.py", binary, "--s3"], cwd=root, check=True)
+        if "--sdk-only" in sys.argv:
+            return
         subprocess.run(["go", "test", "./internal/archive", "-run", "^TestSDKReplay$/s3", "-count=1", "-v"], cwd=root, check=True)
         subprocess.run(["go", "test", "./internal/daemon", "-run", "^TestAppendStore$/s3", "-count=1", "-v"], cwd=root, check=True)
         for case in (

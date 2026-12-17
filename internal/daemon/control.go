@@ -36,10 +36,22 @@ func addresses(c api.Config) []string {
 
 // One-off lookups never change the subscription, checkpoint or invocation selection.
 func (d *Daemon) lookupRemote(id string, history bool) (api.Graph, error) {
+	if !d.post.RowLocal() {
+		return api.Graph{}, fmt.Errorf("lookup requires row-local postprocessors")
+	}
+	g, err := d.registryView(id, history)
+	if err != nil {
+		return api.Graph{}, err
+	}
 	c := d.lib.cfg
+	return d.post.Apply(c.Node, c.Namespace, g)
+}
+
+// Internal confirmation only. Apply local filters before exposing a view.
+func (d *Daemon) registryView(id string, history bool) (api.Graph, error) {
 	var g api.Graph
-	if !api.ValidID(id) || !d.post.RowLocal() {
-		return g, fmt.Errorf("invalid session or lookup requires row-local postprocessors")
+	if !api.ValidID(id) {
+		return g, fmt.Errorf("invalid session")
 	}
 	q := api.Query{Session: id, Op: "fetch"}
 	if history {
@@ -51,7 +63,7 @@ func (d *Daemon) lookupRemote(id string, history bool) (api.Graph, error) {
 	if g.Version == "" {
 		return api.Graph{}, fmt.Errorf("invalid lookup response")
 	}
-	return d.post.Apply(c.Node, c.Namespace, g)
+	return g, nil
 }
 
 // Each control operation is a read or a replace by stable key.

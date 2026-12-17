@@ -136,6 +136,7 @@ type Config struct {
 	Nodes                         map[string]string
 }
 type Meta struct {
+	S3Blob         bool     `json:"s3_blob,omitempty"`
 	Revision       int64    `json:"revision,omitempty"`
 	StartedAt      int64    `json:"started_at,omitempty"`
 	ExpiresAt      int64    `json:"expires_at,omitempty"`
