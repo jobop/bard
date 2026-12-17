@@ -3,6 +3,7 @@ package daemon
 import (
 	"github.com/jobop/bard/internal/api"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -20,6 +21,9 @@ func TestAtomicCache(t *testing.T) {
 	if _, ok := validCache(path, m); !ok {
 		t.Fatal("lost valid cache")
 	}
+	if runtime.GOOS == "windows" {
+		return
+	} // ACL rejection is tested separately on Windows.
 	if e := os.Chmod(path, 0644); e != nil {
 		t.Fatal(e)
 	}

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/localfs"
 )
 
 const maxCheckpoint = api.MaxTopology + (1 << 20)
@@ -52,7 +53,7 @@ func (d *Daemon) RecoverTopology(path string) error {
 	if err != nil {
 		return err
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > maxCheckpoint {
+	if !info.Mode().IsRegular() || !localfs.Private(path, info) || info.Size() > maxCheckpoint {
 		return errors.New("invalid topology cache file")
 	}
 	raw, err := os.ReadFile(path)
@@ -106,13 +107,5 @@ func (d *Daemon) saveTopology(g api.Graph, at time.Time) error {
 	if err != nil {
 		return err
 	}
-	if err = os.Rename(f.Name(), d.topologyPath); err != nil {
-		return err
-	}
-	parent, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer parent.Close()
-	return parent.Sync()
+	return localfs.Commit(f.Name(), d.topologyPath)
 }

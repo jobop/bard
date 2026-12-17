@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/localfs"
 )
 
 // Local-only. Neither credentials, readers, session bodies nor remote graphs
@@ -46,7 +47,7 @@ func (b *Buffer) Recover(path string) error {
 	if err != nil {
 		return err
 	}
-	if !st.Mode().IsRegular() || st.Mode().Perm()&0077 != 0 || st.Size() > 64<<20 {
+	if !st.Mode().IsRegular() || !localfs.Private(path, st) || st.Size() > 64<<20 {
 		return fmt.Errorf("invalid discovery state file %s", path)
 	}
 	raw, err := os.ReadFile(path)
@@ -170,15 +171,7 @@ func (b *Buffer) Flush() error {
 	if err != nil {
 		return err
 	}
-	if err = os.Rename(f.Name(), b.path); err != nil {
-		return err
-	}
-	d, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer d.Close()
-	if err = d.Sync(); err != nil {
+	if err = localfs.Commit(f.Name(), b.path); err != nil {
 		return err
 	}
 	b.unsaved = false

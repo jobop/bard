@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/jobop/bard/internal/harness"
@@ -13,6 +14,7 @@ func sandbox(t *testing.T) string {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("PATH", home)
 	for _, key := range []string{"DSH_HOME", "PI_CODING_AGENT_DIR", "XDG_CONFIG_HOME"} {
 		t.Setenv(key, "")
@@ -49,8 +51,12 @@ func check(t *testing.T, path string, want []byte) {
 
 func TestDetectAndReconcile(t *testing.T) {
 	home := sandbox(t)
-	put(t, filepath.Join(home, "pi"), nil)
-	if err := os.Chmod(filepath.Join(home, "pi"), 0700); err != nil {
+	exe := filepath.Join(home, "pi")
+	if runtime.GOOS == "windows" {
+		exe += ".exe"
+	}
+	put(t, exe, nil)
+	if err := os.Chmod(exe, 0700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "conf"))

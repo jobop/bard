@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/localfs"
 )
 
 func TestRestartBeforeRemoteConfirmation(t *testing.T) {
@@ -34,7 +35,7 @@ func TestRestartBeforeRemoteConfirmation(t *testing.T) {
 	if err := b.Flush(); err != nil {
 		t.Fatal(err)
 	}
-	if st, err := os.Stat(path); err != nil || st.Mode().Perm() != 0600 {
+	if st, err := os.Stat(path); err != nil || !localfs.Private(path, st) {
 		t.Fatal("unsafe checkpoint")
 	}
 	b = start()

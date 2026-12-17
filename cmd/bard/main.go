@@ -24,6 +24,7 @@ import (
 	"github.com/jobop/bard/internal/daemon"
 	"github.com/jobop/bard/internal/harness"
 	"github.com/jobop/bard/internal/identity"
+	"github.com/jobop/bard/internal/localfs"
 	"github.com/jobop/bard/internal/provider"
 	"github.com/jobop/bard/internal/server"
 	"go.opentelemetry.io/otel/trace"
@@ -513,9 +514,9 @@ func privateDir(socket string) error {
 	if e := os.MkdirAll(dir, 0700); e != nil {
 		return e
 	}
-	info, e := os.Stat(dir)
-	if e != nil || info.Mode().Perm()&077 != 0 || int(info.Sys().(*syscall.Stat_t).Uid) != os.Getuid() {
-		return fmt.Errorf("use a private socket directory (0700)")
+	info, e := os.Lstat(dir)
+	if e != nil || !info.IsDir() || !localfs.Private(dir, info) {
+		return fmt.Errorf("use a private socket directory (0700 on Unix or a private ACL on Windows)")
 	}
 	return nil
 }

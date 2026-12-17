@@ -5,16 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/jobop/bard/internal/api"
 	"github.com/jobop/bard/internal/discovery"
 	"github.com/jobop/bard/internal/harness"
+	"github.com/jobop/bard/internal/localfs"
 )
 
 // This index is disposable. The discovery checkpoint owns the identities
@@ -40,10 +39,7 @@ func signatureOf(info os.FileInfo) signature {
 		return signature{}
 	}
 	sig := signature{Size: info.Size(), Modified: info.ModTime().UnixNano()}
-	if st, ok := info.Sys().(*syscall.Stat_t); ok {
-		sig.Device = uint64(st.Dev)
-		sig.Inode = uint64(st.Ino)
-	}
+	sig.Device, sig.Inode = localfs.FileID(info)
 	return sig
 }
 
@@ -65,16 +61,16 @@ func (d *Daemon) openSources(socket string) error {
 	if err != nil {
 		return err
 	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
+	f, err := localfs.OpenState(path)
 	if err != nil {
 		return err
 	}
 	st, err := f.Stat()
 	f.Close()
-	if err != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0077 != 0 {
+	if err != nil || !st.Mode().IsRegular() || !localfs.Private(path, st) {
 		return errors.New("unsafe local source index")
 	}
-	u := url.URL{Scheme: "file", Path: path}
+	u := localfs.SQLiteURL(path)
 	db, err := sql.Open("sqlite", u.String()+"?_pragma=busy_timeout(3000)")
 	if err != nil {
 		return err

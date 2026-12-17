@@ -12,6 +12,7 @@ import (
 
 func TestDaemonSwitches(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	var defaults api.Config
 	if !defaults.LoadsUpstream() || !defaults.Publishes() {
 		t.Fatal("missing settings must preserve both defaults")
@@ -56,6 +57,7 @@ func TestDaemonSwitchesRequireBooleans(t *testing.T) {
 
 func TestNamespaceStartup(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	for _, tc := range []struct {
 		args  []string
 		want  string

@@ -6,10 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
-	"net/url"
 	"os"
 	"time"
 
+	"github.com/jobop/bard/internal/localfs"
 	_ "modernc.org/sqlite"
 )
 
@@ -63,7 +63,8 @@ func readSQLite(path, id string) ([]byte, error) {
 	if err != nil || !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("expected OpenCode database")
 	}
-	u := url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(500)"}
+	u := localfs.SQLiteURL(path)
+	u.RawQuery = "mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(500)"
 	db, err := sql.Open("sqlite", u.String())
 	if err != nil {
 		return nil, err

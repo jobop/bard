@@ -6,13 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/localfs"
 	_ "modernc.org/sqlite"
 )
 
@@ -32,7 +32,7 @@ type checkpoint struct {
 
 func (d *Daemon) openIndex(path string) error {
 	if info, err := os.Lstat(path); err == nil {
-		if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
+		if !info.Mode().IsRegular() || !localfs.Private(path, info) {
 			return errors.New("invalid topology index file")
 		}
 	} else if os.IsNotExist(err) {
@@ -50,7 +50,7 @@ func (d *Daemon) openIndex(path string) error {
 	if err != nil {
 		return err
 	}
-	u := url.URL{Scheme: "file", Path: absolute}
+	u := localfs.SQLiteURL(absolute)
 	db, err := sql.Open("sqlite", u.String()+"?_pragma=busy_timeout(3000)&_pragma=cache_size(-4096)&_pragma=synchronous(NORMAL)")
 	if err != nil {
 		return err

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/localfs"
 )
 
 // The cache is disposable only when the operator explicitly enables expiry.
@@ -62,7 +63,7 @@ func (d *Daemon) expireCache(now time.Time) error {
 	if os.IsNotExist(err) {
 		return nil
 	}
-	if err != nil || !privateCache(st) {
+	if err != nil || !privateCache(dir, st) {
 		return fmt.Errorf("cache directory must be private")
 	}
 	entries, err := os.ReadDir(dir)
@@ -84,7 +85,7 @@ func (d *Daemon) expireCache(now time.Time) error {
 		} else if c.CacheIdleSeconds <= 0 {
 			continue
 		}
-		if info.Mode().Perm() != 0600 || info.ModTime().After(limit) {
+		if !localfs.Private(filepath.Join(dir, e.Name()), info) || info.ModTime().After(limit) {
 			continue
 		}
 		if err := os.Remove(filepath.Join(dir, e.Name())); err != nil && !os.IsNotExist(err) {

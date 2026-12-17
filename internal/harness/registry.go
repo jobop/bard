@@ -86,7 +86,7 @@ func validate(a Adapter) error {
 		if p == "" {
 			continue
 		}
-		if !filepath.IsLocal(p) || p != filepath.Clean(p) || p == "." || seen[p] {
+		if !filepath.IsLocal(p) || p != filepath.ToSlash(filepath.Clean(p)) || p == "." || seen[p] {
 			return fmt.Errorf("invalid installation path %q", p)
 		}
 		seen[p] = true

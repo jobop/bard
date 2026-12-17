@@ -11,6 +11,7 @@ import (
 func TestPromptAndDoctor(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("PATH", home)
 	root := filepath.Join(home, "custom-pi")
 	t.Setenv("PI_CODING_AGENT_DIR", root)

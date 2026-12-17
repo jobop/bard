@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -10,6 +11,7 @@ import (
 func TestLocalAndRemoteDefaults(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("BARD_LOCAL_MODE", "")
 	for _, key := range []string{"DSH_HOME", "PI_CODING_AGENT_DIR", "XDG_DATA_HOME"} {
 		t.Setenv(key, "")

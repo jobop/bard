@@ -90,3 +90,48 @@ jobs:
       - name: Development squad offline unit tests
         if: matrix.suite == 'storage'
         run: python -B -m unittest discover -s samples/dev-squad -v
+
+  native:
+    name: native-${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.25.x'
+      - name: Use short private paths for local sockets
+        if: runner.os != 'Windows'
+        run: echo "TMPDIR=$(mktemp -d /tmp/bard.XXXXXXXX)" >> "$GITHUB_ENV"
+      - name: Use a private temporary directory on NTFS
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP "bard")
+          $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+          icacls $dir.FullName /inheritance:r /grant:r "*${sid}:(OI)(CI)F"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "TEMP=$($dir.FullName)" >> $env:GITHUB_ENV
+          "TMP=$($dir.FullName)" >> $env:GITHUB_ENV
+      - name: Native build and vet
+        shell: bash
+        run: |
+          go vet ./...
+          go build -o "bard$(go env GOEXE)" ./cmd/bard
+      - name: Go package tests
+        run: go test -count=1 -timeout=8m ./...
+      - name: Launch native server, daemons and CLI
+        if: '!cancelled()'
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python scripts/platform-test.py ./bard.exe
+          else
+            python3 scripts/platform-test.py ./bard
+          fi

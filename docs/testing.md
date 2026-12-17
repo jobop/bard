@@ -6,16 +6,19 @@
 
 ## 每次 push 自动验证
 
-[GitHub Actions CI](https://github.com/jobop/bard/actions/workflows/ci.yml) 在所有分支和标签收到 push 时启动，也可手动运行。六组测试使用独立的 Ubuntu 运行器，每组限时 25 分钟。某组失败时，其他组继续执行。同一台机器上复现时请串行运行，部分用例共用本地端口。
+[GitHub Actions CI](https://github.com/jobop/bard/actions/workflows/ci.yml) 在所有分支和标签收到 push 时启动，也可手动运行。每次推送在三种系统上运行原生测试，另有六组 Linux 专项测试。各作业使用独立的 GitHub 托管运行器。某组失败时，其他组继续执行。同一台机器上复现时请串行运行，部分用例共用本地端口。
 
 | 作业 | 主要验收条件 | 本地入口 |
 | --- | --- | --- |
+| `native-ubuntu-24.04`、`native-macos-15`、`native-windows-2025` | Go 静态检查、编译和全部常规 Go 测试。另用本机二进制启动本地 Daemon、独立 Server 和两个 Daemon，核对下载的 Session 原文并验证强杀消费端后重启命中缓存 | [原生测试命令](../AGENTS.md#原生测试) |
 | `regression` | 两轮乱序竞态测试、插件安装、盲审环境隔离、离线缓存、过期清理、断线补同步、11 种拓扑、跨 Trace 隔离、HITL 消息交接和 300 份会话恢复 | `bash scripts/regression-test.sh` |
 | `mysql-outage` | MySQL 中断超过 45 秒租约后仍可发现上游，离线写入、崩溃重启、只读恢复和积压补写后两副本收敛。两个 Namespace 在不同副本注册同名会话后，分别核对目录与归档隔离 | `BARD_CLUSTER_AUTH=none BARD_TEST_LONG_OUTAGE=1 bash scripts/cluster-test.sh` |
 | `mysql-compact` | 双向 TLS、删除标记回收、失联副本全量补同步、归档容量和策略代次校验 | `BARD_TEST_COMPACT=1 bash scripts/cluster-test.sh` |
 | `registration-chaos` | 32 路并发注册期间随机强杀并重启 Server 共 8 轮，逐条核对已确认的注册、两份 SQLite 和 MySQL。另跑 8 类请求，检查错误数和落盘一致性 | `bash scripts/server-load.sh --chaos`，然后 `WORKERS=8 NODES=64 DURATION=2s bash scripts/server-load.sh` |
 | `scale` | 62,000 份会话的目录订阅、增量与重启，1,000 份会话的 Daemon 强杀恢复 | 见下表“大目录”和“端侧规模和进程故障” |
 | `storage` | 本地 Moto 模拟 S3，验证直传、HTTP 转存、自动归档和冷启动读取，另跑开发小队离线单元测试 | 见下方命令 |
+
+原生测试在各系统内使用回环网络和临时目录，不调用外部模型。Windows 使用 NTFS、当前用户的私有 ACL 和 AF_UNIX。macOS 与 Linux 使用私有目录和 Unix socket。测试覆盖 Bard 进程间通信，不代表每种外部 Harness 均已在三种平台上验证。
 
 MySQL 作业在临时目录创建独立实例，只开 Unix socket。运行前准备 [MySQL 8 工具](04-cluster.md)。复现某次随机强杀时，使用日志里的 `seed` 设置 `CHAOS_SEED`。吞吐和延迟仅作记录。测试失败会使作业失败。
 

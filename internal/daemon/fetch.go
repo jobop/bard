@@ -12,11 +12,11 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/jobop/bard/internal/api"
 	"github.com/jobop/bard/internal/identity"
+	"github.com/jobop/bard/internal/localfs"
 )
 
 type File struct {
@@ -31,8 +31,8 @@ type File struct {
 	Cached         bool   `json:"cached"`
 }
 
-func privateCache(st os.FileInfo) bool {
-	return st != nil && st.IsDir() && st.Mode().Perm()&077 == 0 && int(st.Sys().(*syscall.Stat_t).Uid) == os.Getuid()
+func privateCache(dir string, st os.FileInfo) bool {
+	return st != nil && st.IsDir() && localfs.Private(dir, st)
 }
 
 func (d *Daemon) fetch(q api.Query) (File, error) {
@@ -110,7 +110,7 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 		return out, e
 	}
 	st, e := os.Lstat(dir)
-	if e != nil || !privateCache(st) {
+	if e != nil || !privateCache(dir, st) {
 		return out, fmt.Errorf("cache directory must be private")
 	}
 	// A later fetch must not change a path returned for an explicit digest.
@@ -175,7 +175,7 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 
 func validCache(path string, m api.Meta) (int64, bool) {
 	st, e := os.Lstat(path)
-	if e != nil || !st.Mode().IsRegular() || st.Mode().Perm()&077 != 0 || st.Size() > api.MaxFile {
+	if e != nil || !st.Mode().IsRegular() || !localfs.Private(path, st) || st.Size() > api.MaxFile {
 		return 0, false
 	}
 	if strings.HasSuffix(path, ".ttl.snapshot") && st.ModTime().Unix() <= time.Now().Unix() {
