@@ -93,3 +93,31 @@ func TestSeparateRetentionAndLazyCollection(t *testing.T) {
 		t.Fatal("replay changed deadline", expiry)
 	}
 }
+
+func TestPublicationRespectsStoreDeadline(t *testing.T) {
+	s, err := New(api.Config{Auth: api.Auth{Mode: "none"}, CallTTLSeconds: 10, SessionTTLSeconds: 100, Archives: map[string]string{"test": "store"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	now := time.Now().Unix()
+	meta := api.Meta{StartedAt: now - 10, ExpiresAt: now + 30, Version: api.Digest([]byte("1")), Revision: 1, Format: "session-json", Size: 1, Count: 1, Harness: "x-work", Provider: "x-work", Address: "store", Retrieval: "http"}
+	check := func(want int64) {
+		t.Helper()
+		body, err := json.Marshal(api.Publication{Session: "a/task", Meta: meta})
+		if err != nil {
+			t.Fatal(err)
+		}
+		localRequest(t, s, "a", "/publish", string(body), 200)
+		var view api.Graph
+		raw := localRequest(t, s, "a", "/topology", "null", 200)
+		if err := json.Unmarshal([]byte(raw), &view); err != nil || view.Sessions["a/task"].ExpiresAt != want {
+			t.Fatal(err, raw)
+		}
+	}
+	check(now + 30)
+	meta.ExpiresAt = now + 200
+	check(now + 30)
+	meta.Revision++
+	check(now + 90)
+}

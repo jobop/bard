@@ -98,8 +98,11 @@ func (s *Registry) publish(w http.ResponseWriter, r *http.Request, n, t string) 
 		p.Meta.StartedAt = now
 	}
 	p.Meta.StartedAt = min(p.Meta.StartedAt, now)
-	p.Meta.ExpiresAt = p.Meta.StartedAt + s.cfg.SessionTTLSeconds
-	if p.Meta.Expired(now) {
+	deadline := p.Meta.StartedAt + s.cfg.SessionTTLSeconds
+	if p.Meta.ExpiresAt == 0 || p.Meta.ExpiresAt > deadline {
+		p.Meta.ExpiresAt = deadline
+	}
+	if p.Meta.ExpiresAt <= p.Meta.StartedAt || p.Meta.Expired(now) {
 		http.Error(w, "session expired", http.StatusGone)
 		return
 	}
@@ -219,6 +222,6 @@ func (s *Registry) archives(g *api.Graph, n, t string, events *[]api.Observation
 func keepDeadline(record *archived, old archived, now int64) {
 	if m := old.Meta; m.Format == "session-json" && !m.Expired(now) && m.Revision == record.Meta.Revision && m.Version == record.Meta.Version {
 		record.Meta.StartedAt = m.StartedAt
-		record.Meta.ExpiresAt = m.ExpiresAt
+		record.Meta.ExpiresAt = min(m.ExpiresAt, record.Meta.ExpiresAt)
 	}
 }

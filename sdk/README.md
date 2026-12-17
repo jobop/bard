@@ -56,11 +56,11 @@ export async function worker(headers: Record<string, string>, revision: number, 
 | 结束执行 | `finish` | 记录本轮结束，无法证明调用方已收到结果，也不会续期 |
 | 消费 | `upstream(active)`、`fetch(active, session)` | 按本次调用的因果关系查询。返回的 path 是验证后的消费端缓存路径 |
 
-同一命名空间和发布身份下，别名标识同一份 Session。副本共用业务修订序列，旧修订或同修订不同字节会冲突。请复用原始字节重试，跨语言重新序列化可能改变摘要。原生文件由 Daemon 依据文件和 WAL 修改时间判断顺序，不要给同一个别名绑定多个独立原生来源。
+同一命名空间和发布身份下，别名标识同一份 Session。副本共用业务修订序列，旧修订或同修订更改字节、读者、描述或元数据会冲突。请复用原始字节重试，跨语言重新序列化可能改变摘要。原生文件由 Daemon 依据文件和 WAL 修改时间判断顺序，不要给同一个别名绑定多个独立原生来源。
 
 **复用旧 Session。** 如果新一轮调用还需要之前的正文，派工前用更高的业务修订号重新发布快照并等待确认。即使正文相同，也应区分新一轮发布和失败重试。同修订重试、读取和重连都不会延长原期限。旧调用到期后不能借新快照恢复召回权限。
 
-**失败处理。** SDK 通过子进程调用 `bard sdk`，默认等待 15 秒。事件成功表示本机已接收并检查点保存，目录异步可见。发布成功表示存储确认和目录登记都已返回。两者之间没有分布式事务。发布失败时保留源数据并重试，确认前不要销毁唯一来源。业务自行捕获错误并决定降级。SDK 仅供可信宿主使用，Agent 工具通过 `bard upstream` 和 `bard fetch` 工作。
+**失败处理。** SDK 通过子进程调用 `bard sdk`，默认等待 15 秒。事件成功表示本机已接收并检查点保存，目录异步可见。发布成功表示存储确认和目录登记都已返回。两者之间没有分布式事务。Store 写入成功但目录登记失败时，同一发布身份的其他 Daemon 可以用原修订、正文和元数据重试。有效期内 Store 返回首次写入的回执。发布失败时保留源数据并重试，确认前不要销毁唯一来源。业务自行捕获错误并决定降级。SDK 仅供可信宿主使用，Agent 工具通过 `bard upstream` 和 `bard fetch` 工作。
 
 ## 扩展点
 
@@ -75,7 +75,7 @@ export async function worker(headers: Record<string, string>, revision: number, 
 
 ## Application integration
 
-The Python and TypeScript bindings call the local daemon through `bard sdk` over a private socket. Install from the checkout using the commands above. Configure the daemon with a stable publisher, namespace, readers and storage. The application supplies a session alias and a monotonically increasing revision. A publication succeeds after the Store confirms the digest and the directory acknowledges the reference. Preserve the source on failure. An older revision or different bytes at the same positive revision are rejected. Use a shared source sequence across replicas.
+The Python and TypeScript bindings call the local daemon through `bard sdk` over a private socket. Install from the checkout using the commands above. Configure the daemon with a stable publisher, namespace, readers and storage. The application supplies a session alias and a monotonically increasing revision. A publication succeeds after the Store confirms the digest and the directory acknowledges the reference. Preserve the source on failure. A lower revision or any change to the bytes, readers or metadata at the same SDK revision is rejected. If registration fails after storage succeeds, another daemon sharing the publisher can retry the exact input and receive the original deadline while the stored snapshot remains valid. Use a shared source sequence across replicas.
 
 When a new invocation relies on an older session, publish a higher revision before dispatch and wait for confirmation, even if the bytes are unchanged. Retrying the same revision, reading and reconnecting preserve the existing deadline. A new publication cannot reactivate an expired invocation.
 

@@ -51,11 +51,12 @@ func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "invalid snapshot", 400)
 			return
 		}
-		if err := s.Save(r.Context(), n, id, m, b); err != nil {
+		receipt, err := s.Save(r.Context(), n, id, m, b)
+		if err != nil {
 			writeFailure(w, err)
 			return
 		}
-		api.Reply(w, m.Version)
+		api.Reply(w, receipt)
 	case "GET":
 		doc, err := s.load(r.Context(), n, id)
 		if err != nil {

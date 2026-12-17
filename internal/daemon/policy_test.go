@@ -17,7 +17,7 @@ func TestRefreshUploadLimit(t *testing.T) {
 		if r.URL.Query().Get("since") != "v" {
 			t.Error("expected conditional sync")
 		}
-		json.NewEncoder(w).Encode(api.Graph{Version: "v", Unchanged: true, MaxSessionUploadBytes: 5})
+		json.NewEncoder(w).Encode(api.Graph{Version: "v", Unchanged: true, MaxSessionUploadBytes: 5, SessionTTLSeconds: 60, CallTTLSeconds: 60})
 	}))
 	defer srv.Close()
 	path := t.TempDir() + "/session.jsonl"

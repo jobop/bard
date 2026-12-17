@@ -140,15 +140,6 @@ func (d *Daemon) publish(ctx context.Context, input Session, confirmed string) (
 	}
 	if meta.StartedAt == 0 {
 		meta.StartedAt = time.Now().Unix()
-		if meta.Format == "session-json" {
-			// A retry from another replica may precede our subscription refresh.
-			// Reuse the original deadline when the source revision has not changed.
-			if view, e := d.lookupRemote(id, false); e == nil {
-				if old, ok := view.Sessions[id]; ok && old.Revision == meta.Revision && old.StartedAt > 0 {
-					meta.StartedAt = old.StartedAt
-				}
-			}
-		}
 	}
 	meta.Version = api.Digest(data)
 	meta.Size = len(data)
@@ -164,24 +155,34 @@ func (d *Daemon) publish(ctx context.Context, input Session, confirmed string) (
 	}
 	// Measure exactly the bytes that would be sent, after decompression or filtering.
 	graph, err := d.topology()
-	if err != nil || graph.Stale || graph.MaxSessionUploadBytes < 1 || graph.MaxSessionUploadBytes > api.MaxFile {
+	if err != nil || graph.Stale ||
+		graph.SessionTTLSeconds < 1 || graph.SessionTTLSeconds > 31536000 ||
+		graph.MaxSessionUploadBytes < 1 || graph.MaxSessionUploadBytes > api.MaxFile {
 		return pub, fmt.Errorf("upload policy unavailable or stale; wait for server synchronization")
 	}
 	if len(data) > graph.MaxSessionUploadBytes {
 		return pub, fmt.Errorf("session %s is %d bytes, exceeding the server upload limit of %d bytes", id, len(data), graph.MaxSessionUploadBytes)
 	}
-	if graph.SessionTTLSeconds > 0 {
-		if meta.StartedAt <= 0 {
-			return pub, fmt.Errorf("session not registered")
-		}
-		meta.ExpiresAt = meta.StartedAt + graph.SessionTTLSeconds
-		if meta.Expired(time.Now().Unix()) {
-			return pub, fmt.Errorf("session expired")
-		}
+	meta.ExpiresAt = meta.StartedAt + graph.SessionTTLSeconds
+	if meta.Expired(time.Now().Unix()) {
+		return pub, fmt.Errorf("session expired")
 	}
 	if confirmed != meta.Version {
-		if err := d.storeSnapshot(ctx, id, meta, data); err != nil {
+		receipt, err := d.storeSnapshot(ctx, id, meta, data)
+		if err != nil {
 			return pub, err
+		}
+		if receipt.Version != meta.Version || receipt.Revision != meta.Revision ||
+			receipt.StartedAt <= 0 || receipt.StartedAt > meta.StartedAt ||
+			receipt.ExpiresAt <= time.Now().Unix() || receipt.ExpiresAt <= receipt.StartedAt {
+			return pub, fmt.Errorf("invalid or expired store receipt")
+		}
+		// A previous attempt may have succeeded before directory registration.
+		// An older snapshot must never inherit a longer retention policy.
+		meta.StartedAt = receipt.StartedAt
+		meta.ExpiresAt = min(receipt.ExpiresAt, receipt.StartedAt+graph.SessionTTLSeconds)
+		if meta.Expired(time.Now().Unix()) {
+			return pub, fmt.Errorf("session expired")
 		}
 	}
 	pub = api.Publication{Session: id, Meta: meta}
@@ -210,7 +211,8 @@ func (d *Daemon) publish(ctx context.Context, input Session, confirmed string) (
 	return pub, nil
 }
 
-func (d *Daemon) storeSnapshot(parent context.Context, id string, meta api.Meta, data []byte) error {
+func (d *Daemon) storeSnapshot(parent context.Context, id string, meta api.Meta, data []byte) (api.StoreReceipt, error) {
+	var receipt api.StoreReceipt
 	c := d.lib.cfg
 	ctx, cancel := context.WithTimeout(parent, 90*time.Second)
 	defer cancel()
@@ -221,22 +223,22 @@ func (d *Daemon) storeSnapshot(parent context.Context, id string, meta api.Meta,
 	cl.Timeout = 0 // The request context carries the longer upload deadline.
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, c.Auth.Scheme()+c.StoreAddress+api.Files+id, bytes.NewReader(data))
 	if err != nil {
-		return err
+		return receipt, err
 	}
 	header, _ := json.Marshal(meta)
 	req.Header.Set("Bard-Meta", string(header))
 	req.Header.Set("Content-Type", "application/octet-stream")
 	resp, err := cl.Do(req)
 	if err != nil {
-		return err
+		return receipt, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("upload failed: %s", resp.Status)
+		return receipt, fmt.Errorf("upload failed: %s", resp.Status)
 	}
-	var version string
-	if json.NewDecoder(io.LimitReader(resp.Body, 256)).Decode(&version) != nil || version != meta.Version {
-		return fmt.Errorf("unconfirmed snapshot")
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 513))
+	if err != nil || len(raw) > 512 || json.Unmarshal(raw, &receipt) != nil {
+		return receipt, fmt.Errorf("unconfirmed snapshot")
 	}
-	return nil
+	return receipt, nil
 }

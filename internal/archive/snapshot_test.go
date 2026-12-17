@@ -87,7 +87,7 @@ func TestNamespaceIsolationInSharedStore(t *testing.T) {
 			service := Service{Auth: auth, Namespace: namespace, Store: store}
 			data := []byte(auth.Mode + "-" + namespace)
 			m := api.Meta{Provider: "pi", Count: 1, Readers: []string{"bob"}, Format: "native-jsonl", Size: len(data), Version: api.Digest(data)}
-			if err := service.Save(context.Background(), "alice", id, m, data); err != nil {
+			if _, err := service.Save(context.Background(), "alice", id, m, data); err != nil {
 				t.Fatal(err)
 			}
 		}

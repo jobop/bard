@@ -65,7 +65,7 @@ func TestNamespaceIsolation(t *testing.T) {
 		}
 		for id, m := range rows {
 			m.Format = "visible-json"
-			if err := stores[d.lib.cfg.Namespace].Save(context.Background(), d.lib.cfg.Node, id, m, d.lib.items[id].data); err != nil {
+			if _, err := stores[d.lib.cfg.Namespace].Save(context.Background(), d.lib.cfg.Node, id, m, d.lib.items[id].data); err != nil {
 				t.Fatal(err)
 			}
 			rows[id] = m

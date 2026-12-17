@@ -41,7 +41,7 @@ func (m *memory) Put(_ context.Context, k string, b []byte, meta api.Meta) error
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.sweep(time.Now().Unix())
-	if meta.ConflictsWith(m.revisions[k]) {
+	if meta.StoreConflict(m.revisions[k]) {
 		return ErrConflict
 	}
 	old, exists := m.entries[k]

@@ -17,6 +17,9 @@ func TestConfirmationRequiresReadBackAndStableSource(t *testing.T) {
 		{"changed", "session changed"},
 		{"missing", "archive read-back failed"},
 		{"wrong-tag", "archive read-back failed"},
+		{"wrong-revision", "invalid or expired store receipt"},
+		{"expired-receipt", "invalid or expired store receipt"},
+		{"bad-version", "invalid or expired store receipt"},
 		{"ok", ""},
 	} {
 		t.Run(test.scenario, func(t *testing.T) {
@@ -30,8 +33,11 @@ func TestConfirmationRequiresReadBackAndStableSource(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Path {
 				case "/topology/related":
-					api.Reply(w, api.Graph{Version: "1", MaxSessionUploadBytes: 1024})
+					api.Reply(w, api.Graph{Version: "1", MaxSessionUploadBytes: 1024, SessionTTLSeconds: 60, CallTTLSeconds: 60})
 				case "/publish", "/archive-check":
+					if test.want == "invalid or expired store receipt" {
+						t.Error("invalid receipt reached directory")
+					}
 					api.Reply(w, true)
 				case api.Files + "a/x":
 					if r.Method == http.MethodPut {
@@ -39,7 +45,16 @@ func TestConfirmationRequiresReadBackAndStableSource(t *testing.T) {
 						if err := json.Unmarshal([]byte(r.Header.Get("Bard-Meta")), &m); err != nil {
 							t.Error(err)
 						}
-						api.Reply(w, m.Version)
+						receipt := m.StoreReceipt()
+						switch test.scenario {
+						case "wrong-revision":
+							receipt.Revision++
+						case "expired-receipt":
+							receipt.ExpiresAt = 1
+						case "bad-version":
+							receipt.Version = api.Digest(nil)
+						}
+						api.Reply(w, receipt)
 						return
 					}
 					tag := r.Header.Get("If-None-Match")

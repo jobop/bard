@@ -301,6 +301,12 @@ Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `
 
 HTTP 服务须支持 `PUT /v2/sessions/NODE/ALIAS`、带版本的 GET 和条件 GET。默认使用双向 TLS，证书名称为 `archive.demo.bard`。不要在 endpoint 里写协议或路径。只有可信隔离网络的 `auth.mode=none` 使用明文 HTTP。
 
+**PUT 成功时须返回 JSON 回执。** 回执包含已存正文的 SHA-256、修订号和 Unix 秒级时间戳。仅返回摘要字符串会被拒绝。在 SDK 快照有效期内，即使目录登记失败且另一台 Daemon 接手，相同请求也须返回首次写入的时间。相同修订更改正文、读者名单或其他元数据会返回 409，修改时请提高修订号。自建 Go 后端在原子写入时检查 `incoming.StoreConflict(current)`，命中后保留原记录并返回 `store.ErrConflict`，由 Handler 核对重试。
+
+```json
+{"version":"<64 hex>","revision":42,"started_at":1800000000,"expires_at":1800259200}
+```
+
 ### 通过独立 Archive 连接 S3
 
 

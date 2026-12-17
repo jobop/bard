@@ -30,7 +30,7 @@ func (s objectStore) Put(ctx context.Context, key string, data []byte, m api.Met
 		previous, _ := strconv.ParseInt(info.Metadata.Get("X-Amz-Meta-Bard-Revision"), 10, 64)
 		expires, _ := strconv.ParseInt(info.Metadata.Get("X-Amz-Meta-Bard-Expires"), 10, 64)
 		old := api.Meta{Revision: previous, Version: info.Metadata.Get("X-Amz-Meta-Bard-Version"), ExpiresAt: expires}
-		if !old.Expired(time.Now().Unix()) && m.ConflictsWith(old) {
+		if !old.Expired(time.Now().Unix()) && m.StoreConflict(old) {
 			return ErrConflict
 		}
 		opts.SetMatchETag(info.ETag)

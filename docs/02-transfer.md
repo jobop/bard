@@ -19,14 +19,30 @@ Daemon 作为客户端发起 PUT 和 GET，只有 Session Store 提供正文服�
 请求体是完整文件字节，Content-Type 为 application/octet-stream，Bard-Meta 请求头为紧凑 JSON。以下用占位符表示摘要。
 
 ```json
-{"harness":"dsh","provider":"dsh","format":"native-jsonl","revision":42,"size":168,"count":2,"version":"<64 hex>","readers":["bob"]}
+{"harness":"dsh","provider":"dsh","format":"native-jsonl","revision":42,"started_at":1800000000,"expires_at":1800259200,"size":168,"count":2,"version":"<64 hex>","readers":["bob"]}
 ```
 
 - 原生模式按文件字节计算版本。dsh 压缩日志先解压。JSONL 完整记录保留原字节，未换行且无法解析的最后一行视为写入中，暂不发布。销毁沙箱前应结束写入并检查上传结果。OpenCode 可读取 messages 导出 JSON。[自动发布](06-auto-publish.md)通过只读 SQLite 查询生成该会话的消息和部件快照，哈希针对生成的 JSON。不会收集外部附件。
 - 显式共享默认使用 visible-json。本机独立模式默认使用 evidence-json，额外包含筛选后的工具文本（role 为 tool）。两者都是 JSON 数组，包含 role、text、index、offset。旧 v1 对象直接取 records 数组。每个文件最多 64 MiB。
-- 仅允许证书所属节点发布自身会话。服务端校验 size 和 SHA-256，成功返回 200 与版本字符串。按 Namespace 和 Session 覆盖最近一份正文及 ACL。重复 PUT 同一版本可以更新 readers。成功后另行登记 [拓扑](01-topology.md)。两步不具备事务性，登记失败须重试。
+### 写入回执
 
-- 同一发布身份和别名下，正整数 `revision` 标识来源更新顺序。`version` 是正文摘要。存储须在一次原子操作内比较当前未过期记录，拒绝较小修订号及同修订号不同摘要的写入，返回 409。SDK 传入完整 JSON，标记为 `session-json`。
+仅允许发布者写自己的 Session。Store 核对文件长度和 SHA-256 后，原子保存正文、读者名单、修订号与期限。成功返回 HTTP 200 和实际写入的 JSON 回执。时间均为 Unix 秒，以下字段必须齐全。
+
+```json
+{"version":"<64 hex>","revision":42,"started_at":1800000000,"expires_at":1800259200}
+```
+
+Daemon 核对摘要、修订号和时间后才登记[目录引用](01-topology.md)。目录到期时间取存储截止时间与 Server 策略上限中较早的值。正文写入与目录登记分别提交。若登记失败，SDK 调用方应保留原始输入并重试发布，允许同一发布身份的其他副本接手。
+
+| 仍有有效快照时收到的请求 | Store 行为 |
+| --- | --- |
+| 更低修订，或同一正修订号对应不同摘要 | 返回 409，保留现有记录 |
+| SDK 的 session-json 同修订、正文和元数据一致，仅时间不同 | 复用首次写入回执，保留原截止时间 |
+| SDK 同修订更改读者、描述或其他元数据 | 返回 409，业务需提高修订号 |
+| 新的更高修订 | 允许发布新快照，即使正文相同 |
+| 原生来源在新调用中重用未修改的文件 | 允许同一文件修订和摘要更新参与时间与读者 |
+
+自建 Go 后端应在原子写入时对有效记录执行 `incoming.StoreConflict(current)`。命中时保留原记录并返回 `store.ErrConflict`，由 Handler 核对 SDK 重试。自行实现 HTTP 协议时需提供相同语义。快照过期并回收后，此接口不保留永久的历史修订号。
 
 ## GET /v2/sessions/NODE/ALIAS?version=HASH
 

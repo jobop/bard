@@ -26,6 +26,7 @@ def main():
         os.environ["BARD_TEST_S3"] = f"{host}:{port}"
         client = boto3.client("s3", endpoint_url=f"http://{host}:{port}")
         client.create_bucket(Bucket="bard-test")
+        subprocess.run(["go", "test", "./internal/archive", "-run", "^TestSDKReplay$/s3", "-count=1", "-v"], cwd=root, check=True)
         for case in (
             ["scripts/archive-test.sh", "--direct-s3"],
             ["scripts/automatic-test.sh", "--direct-s3"],

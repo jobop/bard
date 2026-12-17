@@ -52,7 +52,13 @@ func openFile(dir string) (Store, error) {
 }
 func (f *fileStore) Put(ctx context.Context, k string, b []byte, m api.Meta) error {
 	f.sweep(ctx, time.Now().Unix())
-	res, err := f.ExecContext(ctx, "INSERT INTO snapshots VALUES(?,?,?,?,?) ON CONFLICT(k) DO UPDATE SET body=excluded.body,expires=excluded.expires,revision=excluded.revision,version=excluded.version WHERE snapshots.revision<excluded.revision OR (snapshots.revision=excluded.revision AND (excluded.revision=0 OR snapshots.version=excluded.version)) OR snapshots.expires<=?", k, b, m.ExpiresAt, m.Revision, m.Version, time.Now().Unix())
+	const upsert = `INSERT INTO snapshots VALUES(?,?,?,?,?)
+ON CONFLICT(k) DO UPDATE SET body=excluded.body, expires=excluded.expires,
+    revision=excluded.revision, version=excluded.version
+WHERE snapshots.revision < excluded.revision
+   OR (snapshots.revision=excluded.revision AND (excluded.revision=0 OR (? AND snapshots.version=excluded.version)))
+   OR snapshots.expires<=?`
+	res, err := f.ExecContext(ctx, upsert, k, b, m.ExpiresAt, m.Revision, m.Version, m.Format != "session-json", time.Now().Unix())
 	if err != nil {
 		return err
 	}

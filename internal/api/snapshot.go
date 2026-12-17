@@ -67,3 +67,22 @@ func SendFile(w http.ResponseWriter, r *http.Request, m Meta, data []byte) {
 func (m Meta) ConflictsWith(old Meta) bool {
 	return old.Revision > m.Revision || m.Revision > 0 && old.Revision == m.Revision && old.Version != m.Version
 }
+
+// StoreReceipt identifies the snapshot actually committed, even on a retry.
+type StoreReceipt struct {
+	Version   string `json:"version"`
+	Revision  int64  `json:"revision"`
+	StartedAt int64  `json:"started_at"`
+	ExpiresAt int64  `json:"expires_at"`
+}
+
+func (m Meta) StoreReceipt() StoreReceipt {
+	return StoreReceipt{Version: m.Version, Revision: m.Revision, StartedAt: m.StartedAt, ExpiresAt: m.ExpiresAt}
+}
+
+// StoreConflict requires an atomic compare before replacing an unexpired row.
+// Matching SDK revisions are examined by the service without rewriting the row.
+// Native files can participate in a new invocation without changing their mtime.
+func (m Meta) StoreConflict(old Meta) bool {
+	return m.ConflictsWith(old) || (m.Format == "session-json" && m.Revision > 0 && m.Revision == old.Revision)
+}

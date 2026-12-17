@@ -296,6 +296,12 @@ Provide `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and optionally `AWS_SESSION
 
 Implement `PUT /v2/sessions/NODE/ALIAS`, versioned GET and conditional GET. Use a host and port without a scheme or path. The default is mTLS with the certificate identity `archive.demo.bard`. Plain HTTP requires `auth.mode=none` on a trusted isolated network.
 
+**A successful PUT returns a JSON receipt.** Include the stored SHA-256 digest, revision and Unix timestamps. A bare digest is rejected. For a live SDK snapshot, an identical retry returns the original timestamps even when another daemon retries after directory failure. Changing the body, reader list or other metadata at the same SDK revision returns HTTP 409. Use a higher revision for changes. A custom Go backend must use `incoming.StoreConflict(current)` under the write lock and return `store.ErrConflict` without overwriting the row. The handler verifies retries.
+
+```json
+{"version":"<64 hex>","revision":42,"started_at":1800000000,"expires_at":1800259200}
+```
+
 ### S3 behind the standalone Archive service
 
 

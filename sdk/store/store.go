@@ -12,8 +12,9 @@ import (
 // Meta carries the revision, SHA-256 version and expiry of the JSON envelope.
 type Meta = api.Meta
 
-// SessionStore persists opaque envelopes. Put must atomically reject stale
-// revisions using Meta.ConflictsWith against a non-expired row. Get returns
+// SessionStore persists opaque envelopes. Put must atomically return ErrConflict
+// without replacing a live row if incoming.StoreConflict(current) is true.
+// Handler verifies SDK replays and returns the original receipt. Get returns
 // ErrMissing for absent keys. Do not expose the backend directly to agents.
 type SessionStore = archive.Store
 

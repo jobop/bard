@@ -264,7 +264,7 @@ func seedStore(t *testing.T, d *Daemon, id, text string) {
 	it := cacheSample(text)
 	m := it.meta
 	m.Format = "visible-json"
-	if err := d.objects.Save(context.Background(), d.lib.cfg.Node, id, m, it.data); err != nil {
+	if _, err := d.objects.Save(context.Background(), d.lib.cfg.Node, id, m, it.data); err != nil {
 		t.Fatal(err)
 	}
 	m.Retrieval = "embedded"

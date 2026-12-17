@@ -98,7 +98,8 @@ def wave(pool, servers, victim, threshold, turn, expected):
             headers = {"Bard-Namespace": "chaos", "Bard-Node": node, "Bard-Meta": json.dumps(meta)}
             path = "/v2/sessions/" + sid
             conn.request("PUT", path, sid, headers)
-            if json.loads(conn.getresponse().read()) != version:
+            receipt = json.loads(conn.getresponse().read())
+            if receipt["version"] != version or receipt["revision"] != meta["revision"] or receipt["started_at"] != meta["started_at"] or receipt["expires_at"] <= receipt["started_at"]:
                 raise RuntimeError(f"store write mismatch for {sid}")
             conn.request("GET", path + "?version=" + version, headers=headers)
             if conn.getresponse().read() != sid.encode():

@@ -1,6 +1,7 @@
 package archive
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,36 +15,68 @@ import (
 
 // Both the HTTP service and native S3 clients use the same object envelope.
 // An object replacement updates the policy and the body atomically.
-func (s Service) Save(ctx context.Context, node, id string, m api.Meta, data []byte) error {
+func (s Service) Save(ctx context.Context, node, id string, m api.Meta, data []byte) (api.StoreReceipt, error) {
+	var empty api.StoreReceipt
 	if !api.Name.MatchString(s.Namespace) || !api.ValidID(id) || !strings.HasPrefix(id, node+"/") {
-		return failure(403, "access denied")
+		return empty, failure(403, "access denied")
 	}
 	if !m.Valid() || m.Size == 0 || m.Format == "" || len(data) != m.Size || api.Digest(data) != m.Version {
-		return failure(400, "invalid snapshot")
+		return empty, failure(400, "invalid snapshot")
 	}
 	now := time.Now().Unix()
+	if m.Format == "session-json" && m.Revision <= 0 {
+		return empty, failure(400, "SDK snapshots require a positive revision")
+	}
+	if m.StartedAt == 0 {
+		m.StartedAt = now
+	}
 	if m.ExpiresAt == 0 {
 		m.ExpiresAt = now + api.DefaultRetention
 	}
-	if m.Expired(now) || m.ExpiresAt > now+31536000 {
-		return failure(410, "invalid or expired session")
+	if m.StartedAt < 0 || m.StartedAt >= m.ExpiresAt || m.Expired(now) || m.ExpiresAt > now+31536000 {
+		return empty, failure(410, "invalid or expired session")
 	}
 	body, err := json.Marshal(stored{Publication: api.Publication{Session: id, Meta: m}, Data: data})
 	if err != nil || len(body) > maxBody {
-		return failure(413, "snapshot too large")
+		return empty, failure(413, "snapshot too large")
 	}
 	key := s.objectKey(s.Namespace, id)
 	err = s.Store.Put(ctx, key, body, m)
 	if errors.Is(err, ErrConflict) {
-		return failure(409, err.Error())
+		// Only the owner can reach this path. A replay must preserve the
+		// stored bytes, readers and metadata, including the original deadline.
+		if m.Format == "session-json" {
+			doc, readErr := s.load(ctx, node, id)
+			if readErr != nil {
+				return empty, readErr
+			}
+			if doc.Meta.Revision == m.Revision && doc.Meta.Version == m.Version {
+				old := doc.Meta
+				old.StartedAt, old.ExpiresAt = m.StartedAt, m.ExpiresAt
+				if sameMetadata(old, m) {
+					return doc.Meta.StoreReceipt(), nil
+				}
+			}
+		}
+		return empty, failure(409, err.Error())
 	}
 	if errors.Is(err, quotaExceeded) {
-		return failure(http.StatusInsufficientStorage, err.Error())
+		return empty, failure(http.StatusInsufficientStorage, err.Error())
 	}
 	if err != nil {
-		return storageError(err, "storage write failed")
+		return empty, storageError(err, "storage write failed")
 	}
-	return nil
+	return m.StoreReceipt(), nil
+}
+
+// Compare the wire representation so omitted empty lists and maps compare equal.
+func sameMetadata(a, b api.Meta) bool {
+	left, err := json.Marshal(a)
+	if err != nil {
+		return false
+	}
+	right, err := json.Marshal(b)
+	return err == nil && bytes.Equal(left, right)
 }
 
 func failure(status int, message string) error {
