@@ -4,15 +4,15 @@
 
 **适用于不能运行 Daemon 的业务服务和临时沙箱。** 应用只安装语言包。平台提供 Bard Server。应用通过 HTTP Session Store 或[直连 S3](#sdk-直连-s3)传输正文，Server 只处理目录元数据和调用事件。应用自己负责把派工上下文传给接收方。
 
-**当前源码使用新的生命周期协议。** 下方 v0.1.4 命令适用于旧版部署。测试新协议时请按下文从同一提交构建 SDK 与 Server。客户端在一次激活内为派工和实际回执编号，可通过一个域名访问多个 Server，无需固定副本。请在同一业务进程复用客户端。跨副本读为最终一致，切换业务进程要先停旧写入、等待收敛，再显式 `recover`。参见[协议与升级步骤](../docs/reference.zh-CN.md#sdk-直连)。
+**v0.1.5 更新了生命周期协议，请同时升级直连 SDK 和 Server。** 客户端在一次激活内为派工和实际回执编号，可通过一个域名访问多个 Server，无需固定副本。请在同一业务进程复用客户端。跨副本读为最终一致，切换业务进程要先停旧写入、等待收敛，再显式 `recover`。参见[协议与升级步骤](../docs/reference.zh-CN.md#sdk-直连)。
 
 Python 和 TypeScript 的 `namespace` 都默认为 `default`。Server 和 Store 按空间区分同名 Session。切换空间后，发布方在新空间独立维护修订号，已有正文不会随之复制。
 
 **从 v0.1.1 升级时，请同步升级 Server、SDK 及参与协作的 Daemon 和 HTTP Store。** 旧客户端缺少更新已有会话所需的写入条件。按语言选择一条安装命令。
 
 ```sh
-python3 -m pip install bard-session-sdk==0.1.4
-npm install --save-exact @jobop/bard-sdk@0.1.4
+python3 -m pip install bard-session-sdk==0.1.5
+npm install --save-exact @jobop/bard-sdk@0.1.5
 ```
 
 如需从源码联调，请从同一提交构建 Server 和 SDK。使用 HTTP Store 时一并构建 Store。在仓库根目录执行以下命令。使用空输出目录、Python 虚拟环境、setuptools、wheel 和 Node.js 22.13+。
@@ -29,7 +29,7 @@ python3 -m pip install --force-reinstall dist-direct/*.whl
 npm install dist-direct/*.tgz
 ```
 
-当前源码的直连 SDK 从 `store` 读取服务入口，在 `/sdk/prepare` 声明位置，写入成功后向注册中心 `/publish`。消费端核对本地配置后再发起读取。多副本使用稳定域名。注册中心可选配 `archives` 限制发布地址。请配套升级 Server 和 SDK，v0.1.4 仍需在 Server 上指定 `--store`。
+v0.1.5 的直连 SDK 从 `store` 读取服务入口，在 `/sdk/prepare` 声明位置，写入成功后向注册中心 `/publish`。消费端核对本地配置后再发起读取。多副本使用稳定域名。注册中心可选配 `archives` 限制发布地址。请配套升级 Server 和 SDK，v0.1.4 仍需在 Server 上指定 `--store`。
 
 ## SDK 直连 S3
 
@@ -40,7 +40,7 @@ python3 -m pip install 'boto3>=1.36,<2'
 npm install @aws-sdk/client-s3@^3.750.0
 ```
 
-当前源码由 SDK 上报 S3 位置指纹，注册中心无需配置桶或 Store。使用默认空间的隔离本机测试可运行下方命令。生产环境请使用 mTLS。Server 无需桶凭证，业务进程通过 AWS SDK 凭证链获取自己的权限。
+从 v0.1.5 起由 SDK 上报 S3 位置指纹，注册中心无需配置桶或 Store。使用默认空间的隔离本机测试可运行下方命令。生产环境请使用 mTLS。Server 无需桶凭证，业务进程通过 AWS SDK 凭证链获取自己的权限。
 
 ```sh
 ./bard server --auth none --listen 127.0.0.1:7400 --catalog ./direct-catalog.json
@@ -182,11 +182,11 @@ Both SDKs default to `namespace="default"`. Each namespace maintains its own rev
 
 **Upgrade the Server, SDK, HTTP Store and participating daemons together when upgrading from v0.1.1.** Older clients lack the preconditions required to update existing sessions. Install the matching SDK from npm or PyPI using the commands above. Only the platform needs the Go binary for the Server and HTTP Session Store. Launch the two loopback services for a trusted local test. Run either example with Python 3.9+ or Node.js 22.13+ (save as `.mjs`). Both print `{"retry_503":false}`.
 
-Forward the dispatch headers in your application transport. Record a receipt only after the result arrives. The caller SDK sequences dispatches and actual receipts per activation. Any Server can accept these writes. A read on another replica can lag. Reuse one active client per activation and fence the old writer before recovery. Build the SDK and Server from the same commit for this protocol. The v0.1.4 commands above target the previous release. The application sends bytes directly to the configured Store. Each fetch checks the active invocation again and verifies size, ETag and SHA-256 before writing a private temporary file. Keep the client alive until the file has been consumed. Call `close()` at the end of the task to remove downloads. See [direct SDK settings](../docs/reference.md#direct-sdk) for credentials, retry semantics and operational limits.
+Forward the dispatch headers in your application transport. Record a receipt only after the result arrives. The caller SDK sequences dispatches and actual receipts per activation. Any Server can accept these writes. A read on another replica can lag. Reuse one active client per activation and fence the old writer before recovery. Upgrade the direct SDK and Server together to v0.1.5 for the new lifecycle protocol. The application sends bytes directly to the configured Store. Each fetch checks the active invocation again and verifies size, ETag and SHA-256 before writing a private temporary file. Keep the client alive until the file has been consumed. Call `close()` at the end of the task to remove downloads. See [direct SDK settings](../docs/reference.md#direct-sdk) for credentials, retry semantics and operational limits.
 
 ### Direct S3
 
-Direct S3 requires Server v0.1.2 or later and a matching SDK. With matching source builds, the publisher reports the S3 location fingerprint. Older servers require `archives.default` set to `s3`. The [Python and TypeScript examples](#sdk-直连-s3) show the optional dependencies and the `store` object. Run only Bard Server alongside your existing bucket. The application reads and writes S3 directly through the AWS SDK credential chain. Use a path-style S3 endpoint with a host and optional port, no URL scheme. Only loopback IPs accept plaintext. Use mTLS for the Server in production.
+Direct S3 requires Server v0.1.2 or later and a matching SDK. Starting with v0.1.5, the publisher reports the S3 location fingerprint. Older servers require `archives.default` set to `s3`. The [Python and TypeScript examples](#sdk-直连-s3) show the optional dependencies and the `store` object. Run only Bard Server alongside your existing bucket. The application reads and writes S3 directly through the AWS SDK credential chain. Use a path-style S3 endpoint with a host and optional port, no URL scheme. Only loopback IPs accept plaintext. Use mTLS for the Server in production.
 
 Grant publishers GetObject and PutObject on their own `bard/v2/NAMESPACE/PUBLISHER/` prefix and consumers GetObject only on permitted sources. Daemon records use `bard/v1/`. Unauthenticated tests insert `none/` after `bard/`. Upgrade participating daemons together. Bucket permissions are independent of Bard's reader checks. Use an HTTP Store if applications cannot hold bucket credentials.
 

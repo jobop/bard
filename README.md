@@ -66,8 +66,8 @@ For daemon-managed credentials and native sources, start `bard daemon --no-insta
 
 | Runtime | Installation and example |
 | --- | --- |
-| Python 3.9+ | `python3 -m pip install bard-session-sdk==0.1.4` · [Python handoff](sdk/python/README.md) |
-| TypeScript / Node.js 22.13+ | `npm install --save-exact @jobop/bard-sdk@0.1.4` · [TypeScript handoff](sdk/typescript/README.md) |
+| Python 3.9+ | `python3 -m pip install bard-session-sdk==0.1.5` · [Python handoff](sdk/python/README.md) |
+| TypeScript / Node.js 22.13+ | `npm install --save-exact @jobop/bard-sdk@0.1.5` · [TypeScript handoff](sdk/typescript/README.md) |
 
 Both examples retrieve an upstream retry rule. For other releases, see [SDK versions](sdk/CHANGELOG.md).
 

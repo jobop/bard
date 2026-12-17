@@ -2,6 +2,16 @@
 
 [接入指南 · Guide](README.md) · [发布历史 · Releases](https://github.com/jobop/bard/releases) · [发布记录 · Registry jobs](https://github.com/jobop/bard/actions/workflows/sdk.yml)
 
+## [v0.1.5](https://github.com/jobop/bard/releases/tag/v0.1.5)
+
+Daemon 和直连 SDK 在发布 Session 时上报存储位置。注册中心可省略 `archives`，消费端仍核对可信入口。HTTP Store 的 S3 后端可选 Redis 或 MySQL 版本索引，支持多副本并发写、故障排队和恢复重放。
+
+**升级前请暂停写入。** 注册中心改为同步独立调用事件。等待所有副本同步完成、积压归零，再提高 MySQL 集群的 `generation`，同步升级 Server 和直连 SDK。详见[升级说明](https://github.com/jobop/bard/blob/v0.1.5/docs/reference.zh-CN.md#sdk-直连)。
+
+Daemons and direct SDKs publish each Session’s storage location. The registry can omit `archives`. Readers still verify their trusted endpoint. HTTP Stores backed by S3 can use Redis or MySQL for version checks, concurrent writes and outage recovery.
+
+**Pause writes before upgrading.** The registry now replicates individual lifecycle events. Wait for every replica to synchronize and drain its queue, increase the MySQL cluster `generation`, then upgrade the Server and direct SDKs together. See the [upgrade guide](https://github.com/jobop/bard/blob/v0.1.5/docs/reference.md#direct-sdk).
+
 ## [v0.1.4](https://github.com/jobop/bard/releases/tag/v0.1.4)
 
 [Server YAML](../docs/reference.zh-CN.md#server-yaml) 支持按需启动注册中心、只读 Web 和 Session Store。使用 `bard server server.yaml` 启动文件中配置的服务。Python 和 TypeScript SDK 接口保持不变。
