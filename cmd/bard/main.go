@@ -84,6 +84,9 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 			return err
 		}
 	}
+	if mode != "store" && c.ReadPolicyURL != "" {
+		return errors.New("readPolicyURL belongs on the HTTP Session Store")
+	}
 	if mode != "daemon" && (c.LoadUpstream != nil || c.PublishSessions != nil) {
 		return errors.New("loadUpstream and publishSessions belong on the daemon")
 	}
@@ -168,7 +171,14 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		if closer, ok := store.(io.Closer); ok {
 			defer closer.Close()
 		}
-		handler = archive.Service{Auth: c.Auth, Namespace: c.Namespace, Store: store}
+		service := archive.Service{Auth: c.Auth, Namespace: c.Namespace, Store: store}
+		if c.ReadPolicyURL != "" {
+			service.Authorize, err = archive.HTTPPolicy(c.ReadPolicyURL)
+			if err != nil {
+				return err
+			}
+		}
+		handler = service
 	} else {
 		if err := daemon.ValidateServers(c); err != nil {
 			return err

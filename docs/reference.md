@@ -285,6 +285,14 @@ Provide `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and optionally `AWS_SESSION
 - **Bucket permissions govern direct access by credential holders.** Bard checks directory visibility, object readers and expiration. Limit IAM grants carefully because raw credentials can bypass Bard. Choose HTTP for centralized reader enforcement. Configure bucket lifecycle rules, including noncurrent versions on versioned buckets.
 - Each session overwrites one object. Cache hits use HEAD to recheck the digest, readers and expiration. Legacy objects and large reader lists require GET. Run `bard finalize` before destroying a sandbox. Direct mode reads the full object back and verifies its contents.
 
+### Business read policy
+
+Set `"readPolicyURL": "https://policy.example.org/bard/read"` on `bard store`. Use mTLS to authenticate readers. The endpoint requires HTTPS or loopback IP HTTP without credentials, query or fragment.
+
+After namespace, ACL and expiry checks, the Store POSTs JSON on every GET, including conditional reads. Fields are `namespace`, `reader`, `session`, `version`, `revision` and optional `metadata`. The reader identifies a daemon principal. Use a trusted mapping for user-level rules. Publisher metadata alone cannot establish identity. An app using append also needs permission to read its own prefix.
+
+Only 204 allows a read. 401 and 403 deny access. Other responses, redirects and a two-second timeout cause a 503. The policy cannot expand the ACL or retract delivered copies. Direct S3 uses storage permissions and reader lists. Route reads through an S3-backed HTTP Store to enforce this callback.
+
 ### Compatible HTTP service
 
 ```json
@@ -511,6 +519,25 @@ On Bob's node, run `bard topology --session alice/ALIAS` with the actual session
 Built-ins ship in the binary. Custom Go extensions require registration and a rebuild. See the [developer guide](../internal/extension/README.md).
 
 ## Add a harness
+
+### Runtime JSONL mapping
+
+Merge this fragment into the daemon configuration and restart. Use an unused `x-` name and call `open("memo", headers)` with the matching [SDK](../sdk/README.md) harness.
+
+```json
+{
+  "autoPublish": {
+    "x-notes": {
+      "path": "/var/lib/notes",
+      "jsonl": {"idField": "sid", "roleField": "actor", "textField": "value"}
+    }
+  }
+}
+```
+
+The daemon looks for `memo.jsonl`. The first line must identify the session, for example `{"sid":"memo","actor":"assistant","value":"approved"}`. Subsequent rows may omit `sid`. A different session ID rejects the file. Map three distinct top-level string fields. Only mapped visible records can be published. Raw upload is disabled. Use the `session` returned by `open`. The daemon publishes this source automatically. Do not call `publish` or `append` for this harness.
+
+### Other runtimes
 
 For a runtime extension use a trusted [SDK module](../sdk/README.md) with an `x-` identifier and JSON snapshots. Built-in detection and native parsers use Go adapters.
 

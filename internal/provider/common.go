@@ -37,6 +37,10 @@ func parseRecords(s api.Spec, raw []byte) ([]api.Record, error) {
 	if !ok {
 		return nil, fmt.Errorf("invalid provider")
 	}
+	return parseWith(a, s, raw)
+}
+
+func parseWith(a harness.Adapter, s api.Spec, raw []byte) ([]api.Record, error) {
 	var records []api.Record
 	i := 0
 	e := a.Parse(raw, func(role, text string) {

@@ -22,10 +22,10 @@ func ValidateSources(c api.Config) error {
 		return fmt.Errorf("too many configured sessions")
 	}
 	for h, p := range c.AutoPublish {
-		if !validMode(p.Mode, p.Native) || !api.ValidDescription(p.Description) || c.OTLPListen == "" || !filepath.IsAbs(p.Path) || len(p.Readers) > 512 {
+		if !validMode(p.Mode, p.Native) || !api.ValidDescription(p.Description) || (c.OTLPListen == "" && p.JSONL == nil) || !filepath.IsAbs(p.Path) || len(p.Readers) > 512 {
 			return fmt.Errorf("invalid autoPublish policy for %s", h)
 		}
-		if _, ok := harness.Lookup(h); !ok {
+		if _, ok := p.Adapter(h); !ok {
 			return fmt.Errorf("unknown harness %s", h)
 		}
 		for _, n := range p.Readers {
@@ -39,7 +39,7 @@ func ValidateSources(c api.Config) error {
 
 // Match the native layout, then verify the header from the very bytes published.
 func Locate(h, id string, p api.Source) (string, error) {
-	a, ok := harness.Lookup(h)
+	a, ok := p.Adapter(h)
 	if !ok {
 		return "", fmt.Errorf("unknown harness %s", h)
 	}
@@ -48,7 +48,7 @@ func Locate(h, id string, p api.Source) (string, error) {
 
 func Automatic(h, id, path string, p api.Source) ([]byte, api.Meta, error) {
 	s := api.Spec{Metadata: p.Metadata, Description: p.Description, Harness: h, Provider: h, Native: p.Native, Mode: p.Mode, Readers: p.Readers, Path: path}
-	a, ok := harness.Lookup(h)
+	a, ok := p.Adapter(h)
 	if !ok {
 		return nil, api.Meta{}, fmt.Errorf("unknown harness %s", h)
 	}
@@ -59,5 +59,5 @@ func Automatic(h, id, path string, p api.Source) ([]byte, api.Meta, error) {
 	if len(raw) > harness.MaxFile {
 		return nil, api.Meta{}, fmt.Errorf("session too large")
 	}
-	return encode(s, raw)
+	return encodeWith(a, s, raw)
 }

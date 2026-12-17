@@ -25,6 +25,14 @@ func File(s api.Spec) ([]byte, api.Meta, error) {
 }
 
 func encode(s api.Spec, raw []byte) ([]byte, api.Meta, error) {
+	a, ok := harness.Lookup(s.Provider)
+	if !ok {
+		return nil, api.Meta{}, fmt.Errorf("unsupported session harness")
+	}
+	return encodeWith(a, s, raw)
+}
+
+func encodeWith(a harness.Adapter, s api.Spec, raw []byte) ([]byte, api.Meta, error) {
 	m := api.Meta{Metadata: s.Metadata, Description: s.Description, Harness: s.Provider, HarnessVersion: s.HarnessVersion, Provider: s.Provider, Readers: s.Readers, Format: "visible-json"}
 	var data []byte
 	if !validMode(s.Mode, s.Native) {
@@ -34,9 +42,8 @@ func encode(s api.Spec, raw []byte) ([]byte, api.Meta, error) {
 		m.Format = "evidence-json"
 	}
 	if s.Native || s.Mode == "native" {
-		a, ok := harness.Lookup(s.Provider)
-		if !ok {
-			return nil, m, fmt.Errorf("unsupported session harness")
+		if a.Native == nil {
+			return nil, m, fmt.Errorf("native export unsupported")
 		}
 		m.Format = a.Format
 		var err error
@@ -45,7 +52,7 @@ func encode(s api.Spec, raw []byte) ([]byte, api.Meta, error) {
 			return nil, m, err
 		}
 	} else {
-		rows, e := parseRecords(s, raw)
+		rows, e := parseWith(a, s, raw)
 		if e != nil {
 			return nil, m, e
 		}

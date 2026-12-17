@@ -67,3 +67,14 @@ func (m *Meta) UnmarshalJSON(data []byte) error {
 func (s *Spec) Normalize() error {
 	return normalizeHarness(&s.Harness, &s.Provider, s.HarnessVersion)
 }
+
+// Runtime mappings belong to this daemon, outside the built-in installer.
+func (s Source) Adapter(name string) (harness.Adapter, bool) {
+	if s.JSONL != nil {
+		if s.Native || s.Mode == "native" {
+			return harness.Adapter{}, false
+		}
+		return s.JSONL.Adapter(name)
+	}
+	return harness.Lookup(name)
+}

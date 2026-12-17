@@ -12,7 +12,6 @@ import (
 
 	"github.com/jobop/bard/internal/api"
 	"github.com/jobop/bard/internal/discovery"
-	"github.com/jobop/bard/internal/harness"
 	"github.com/jobop/bard/internal/localfs"
 )
 
@@ -134,7 +133,7 @@ func (d *Daemon) openSources(socket string) error {
 			item.meta = api.Meta{Harness: spec.Harness, Provider: spec.Provider, HarnessVersion: spec.HarnessVersion, Readers: spec.Readers, Metadata: spec.Metadata, Description: spec.Description}
 		} else if b, ok := bindings[id]; ok {
 			src := c.AutoPublish[b.Harness]
-			adapter, ok := harness.Lookup(b.Harness)
+			adapter, ok := src.Adapter(b.Harness)
 			if !ok {
 				continue
 			}

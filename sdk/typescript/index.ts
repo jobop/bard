@@ -6,7 +6,46 @@ export type SessionSource = { get(alias: string): Promise<{ revision: number, sn
 export type Options = { description?: string, metadata?: Record<string, string> }
 export type View = { upstream_status: string, sessions?: Record<string, unknown>, recall?: {session:string, depth:number}[] }
 export type Snapshot = { session: string, version: string, path: string, cached: boolean }
-export type Publication = { session: string, meta: { version: string, size: number } }
+export type Publication = { session: string, meta: { version: string, size: number, revision: number, started_at: number, expires_at: number, count: number } }
+
+type HeaderPair = readonly [string, string | Uint8Array | null]
+export type Carrier = Headers | Iterable<HeaderPair>
+const contextNames = new Set(['traceparent', 'tracestate', 'baggage'])
+
+// Only W3C headers reach the daemon. Never forward cookies or broker credentials.
+export function extractHeaders(carrier: Carrier): Headers {
+  const entries: Iterable<HeaderPair> = Symbol.iterator in carrier
+    ? carrier as Iterable<HeaderPair> : Object.entries(carrier)
+  const headers: Headers = {}
+  for (const [name, raw] of entries) {
+    const key = name.toLowerCase()
+    if (!contextNames.has(key)) continue
+    const value = raw instanceof Uint8Array ? Buffer.from(raw).toString('latin1') : raw
+    if (key in headers || typeof value !== 'string' || /[^\x20-\x7e]/.test(value)) {
+      throw new Error('invalid or duplicate trace header')
+    }
+    headers[key] = value
+  }
+  return headers
+}
+
+export function httpHeaders(dispatch: Delivery, base: Headers = {}): Headers {
+  const fields = Object.entries(base).filter(([k]) => !contextNames.has(k.toLowerCase()))
+  return {...Object.fromEntries(fields), ...extractHeaders(dispatch.headers)}
+}
+
+export function grpcMetadata(dispatch: Delivery, base: Iterable<HeaderPair> = []): HeaderPair[] {
+  return [...Array.from(base).filter(([k]) => !contextNames.has(k.toLowerCase())),
+    ...Object.entries(extractHeaders(dispatch.headers))]
+}
+
+export function kafkaHeaders(dispatch: Delivery, base: Iterable<HeaderPair> = []): HeaderPair[] {
+  const fields = Array.from(base).filter(([k]) => !contextNames.has(k.toLowerCase()))
+  for (const [key, value] of Object.entries(extractHeaders(dispatch.headers))) {
+    fields.push([key, Buffer.from(value, 'ascii')])
+  }
+  return fields
+}
 
 export class Bard {
   private readonly config: { harness: string, socket?: string, binary?: string, timeout?: number }
@@ -28,8 +67,8 @@ export class Bard {
     })
   }
 
-  open(alias: string, headers: Headers = {}) {
-    return this.request<Delivery>('open', {alias, headers})
+  open(alias: string, headers: Carrier = {}) {
+    return this.request<Delivery>('open', {alias, headers: extractHeaders(headers)})
   }
 
   dispatch(alias: string, activation: Delivery, links: {after?: string, resume?: string} = {}) {
@@ -45,8 +84,17 @@ export class Bard {
   }
 
   publish(alias: string, revision: number, snapshot: unknown, options: Options = {}) {
+    return this.write('snapshot', alias, revision, snapshot, options)
+  }
+
+  append(alias: string, sequence: number, event: unknown, options: Options = {}) {
+    return this.write('append', alias, sequence, event, options)
+  }
+
+  private write(op: string, alias: string, revision: number, snapshot: unknown, options: Options) {
+    if (!Number.isSafeInteger(revision) || revision < 1) throw new Error('expected a positive safe revision')
     const data = Buffer.from(JSON.stringify(snapshot)).toString('base64')
-    return this.request<Publication>('snapshot', {...options, alias, revision, data})
+    return this.request<Publication>(op, {...options, alias, revision, data})
   }
 
   async publishFrom(alias: string, source: SessionSource, options: Options = {}) {

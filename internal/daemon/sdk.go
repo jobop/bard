@@ -51,13 +51,13 @@ func (d *Daemon) sdk(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		result, err = d.dispatch(api.Query{Op: in.Op, Invocation: in.Invocation, Session: in.Session, UpstreamDisabled: api.BaggageDisablesReads(in.Headers.Get("baggage"))})
-	case "snapshot":
+	case "snapshot", "append":
 		if in.Revision < 1 || in.Revision > 1<<53-1 {
 			err = fmt.Errorf("expected positive source revision")
 			break
 		}
 		id := c.Node + "/" + in.Alias
-		if _, exists := c.Sessions[in.Alias]; exists || strings.HasPrefix(in.Alias, "otel-") {
+		if _, exists := c.Sessions[in.Alias]; exists || c.AutoPublish[in.Harness].JSONL != nil || strings.HasPrefix(in.Alias, "otel-") {
 			err = fmt.Errorf("alias reserved by native source")
 			break
 		}
@@ -66,7 +66,11 @@ func (d *Daemon) sdk(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		m := api.Meta{Format: "session-json", Harness: in.Harness, Revision: in.Revision, Description: in.Description, Metadata: in.Metadata, Readers: c.SDKReaders}
-		result, err = d.Publish(r.Context(), Session{ID: id, Data: in.Data, Meta: m})
+		if in.Op == "append" {
+			result, err = d.appendEvent(r.Context(), Session{ID: id, Data: in.Data, Meta: m})
+		} else {
+			result, err = d.Publish(r.Context(), Session{ID: id, Data: in.Data, Meta: m})
+		}
 	case "open", "dispatch", "receive", "finish":
 		result, err = d.Discovery.Lifecycle(in.Lifecycle)
 		if err == nil {

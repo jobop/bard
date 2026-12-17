@@ -6,7 +6,7 @@
 
 ## 在本机运行
 
-从仓库根目录执行以下命令，需要 Go、Python 3.9+ 和 Node.js 22.13+。测试启动独立的 Server、文件型 Store 和三个 Daemon，用 Python 派工、TypeScript 发布、另一个实例重试。它不请求模型。
+从仓库根目录执行以下命令，需要 Go、Python 3.9+ 和 Node.js 22.13+。测试启动独立的 Server、文件型 Store、策略服务和多个 Daemon，用 Python 派工、TypeScript 发布、另一个实例重试。它不请求模型。
 
 ```sh
 go build -o bard ./cmd/bard
@@ -52,6 +52,7 @@ export async function worker(headers: Record<string, string>, revision: number, 
 | 派出任务 | `dispatch` | 返回要随 HTTP 请求、RPC metadata 或队列消息一起传递的 headers。重试派工可创建新 span |
 | 调用方实际收到结果 | `receive` | 调用 `receipt = client.receive("ticket42", job)`。重复回执复用原事件。只有收到后再派出的工作才可能沿这条路径看到前序结果 |
 | 人工续接 | `dispatch` 的 `after` 或 `resume` | 由应用保存对应回执的 `span`。新 Trace 由同一控制会话显式选择回执，见 [HITL](../docs/reference.zh-CN.md#人在环路hitl-下的跨-trace-交接) |
+| 追加事件 | `append(alias, sequence, event)` | 序号从 1 开始且连续。不同副本共享同一个序列 |
 | 发布正文 | `publish` | 完整 JSON，正整数修订号由同一业务来源单调递增，最大 2⁵³−1。默认上限 1 MiB |
 | 结束执行 | `finish` | 记录本轮结束，无法证明调用方已收到结果，也不会续期 |
 | 消费 | `upstream(active)`、`fetch(active, session)` | 按本次调用的因果关系查询。返回的 path 是验证后的消费端缓存路径 |
@@ -62,6 +63,35 @@ export async function worker(headers: Record<string, string>, revision: number, 
 
 **失败处理。** SDK 通过子进程调用 `bard sdk`，默认等待 15 秒。事件成功表示本机已接收并检查点保存，目录异步可见。发布成功表示存储确认和目录登记都已返回。两者之间没有分布式事务。Store 写入成功但目录登记失败时，同一发布身份的其他 Daemon 可以用原修订、正文和元数据重试。有效期内 Store 返回首次写入的回执。发布失败时保留源数据并重试，确认前不要销毁唯一来源。业务自行捕获错误并决定降级。SDK 仅供可信宿主使用，Agent 工具通过 `bard upstream` 和 `bard fetch` 工作。
 
+## 异步派工与回执
+
+| 传输方式 | Python | TypeScript | 传给业务客户端的形式 |
+| --- | --- | --- | --- |
+| HTTP | `http_headers(job)` | `httpHeaders(job)` | 请求头字典 |
+| gRPC | `grpc_metadata(job)` | `grpcMetadata(job)` | metadata 键值对 |
+| Kafka | `kafka_headers(job)` | `kafkaHeaders(job)` | 键值对，传播字段的值为字节串 |
+
+这些函数可以接收第二个参数来保留业务头并替换旧的传播字段。接收端将字典或键值对交给 `open`，也可以先用 `extract_headers` 或 `extractHeaders` 取出 `traceparent`、`tracestate`、`baggage`。重复的传播字段会被拒绝。业务 SDK 仍负责调用客户端、处理重试、确认消息和传输业务结果。
+
+**一次派工对应一个任务。** 同一条消息重投时保留派工头、发布身份、Harness 和 Session 别名。接收端复用同一个调用标识。并发任务和有意发起的新尝试各自调用一次 `dispatch`。应用需要自行保证业务幂等。用派工的完整 `traceparent` 或独立业务键匹配结果，同一 Trace 里可能有多个待回执任务。
+
+[实际 gRPC 与 Kafka 示例](../samples/sdk/transports.py)中，gRPC 只确认接单。调用方保存派工对象，在收到 Kafka 结果后用原派工对象调用 `receive`。调用方 Daemon 要保留或恢复对应的本地派工记录。跨 Trace 续接仍需显式选择回执。
+
+## 事件追加
+
+```python
+worker.append("orders", 1, {"type": "created"})
+worker.append("orders", 2, {"type": "checked"})
+```
+
+SDK 每次只传一条 JSON 事件。Daemon 从 Store 读取已有事件，生成含 `schema`、`harness`、`events` 的 `bard.events.v1` 快照，再走统一发布路径。最新序号原样重试保留原到期时间。跳号、旧序号、同序号内容冲突都会失败。一个别名固定使用快照或追加其中一种写法。已有序列过期后需从业务源恢复，不能跳过丢失的前缀。
+
+**容量按完整快照计算**，默认 1 MiB。每次追加都会重写快照。高频长日志宜由业务存储保留，向 Bard 发布筛选后的快照或分段记录。
+
+## SDK 安装包
+
+运行 `bash scripts/sdk-pack.sh dist` 生成并试装 npm 包和 Python wheel。需要 npm、pip、setuptools 和 wheel。[SDK 流水线](../.github/workflows/sdk.yml)在接入相关改动推送时上传 `sdk-packages`。公开发布需在目标平台为 `jobop/bard` 的 `sdk.yml` 配置可信发布，确认包名和版本可用，再从 `main` 手动选择 `npm`、`pypi` 或 `both`。默认 `none` 只验证和打包。
+
 ## 扩展点
 
 | 目标 | 做法 |
@@ -71,7 +101,7 @@ export async function worker(headers: Record<string, string>, revision: number, 
 | 自建存储服务 | 实现 [HTTP 协议](../docs/02-transfer.md)，或在独立 Go 服务中用 [store.Handler](store/store.go) 包装自己的 Get/Put 后端，配置验证客户端证书的 TLS 监听器。原子比较修订号、保存元数据和正文、清理过期对象由后端负责 |
 | 使用现成存储 | 运行 `bard store`，或为 Daemon 配置 S3。通过 `sdkReaders` 指定 mTLS 读者，发布开关沿用 `publishSessions` |
 
-运行时模块由业务宿主加载。内置客户端的自动探测、插件安装和专用原生格式解析仍使用[编译期适配器](../internal/harness/README.md)。跨服务调用需要应用或中间件传递 headers。当前 SDK 不会自动拦截任意消息总线。
+运行时模块由业务宿主加载。对于结构固定的 JSONL，Daemon 也支持[运行时字段映射](../docs/reference.zh-CN.md#扩展-harness)。内置客户端的自动探测、插件安装和专用原生格式解析仍使用[编译期适配器](../internal/harness/README.md)。跨服务调用需要应用或中间件传递 headers。当前 SDK 不会自动拦截任意消息总线。
 
 ## Application integration
 
@@ -82,3 +112,13 @@ When a new invocation relies on an older session, publish a higher revision befo
 Open an activation, dispatch with its W3C headers, forward those headers in the actual transport and record a receipt only after the caller receives the result. A worker finishing does not establish a receipt. Save the receipt span for explicit cross-trace continuation. The SDK exposes upstream discovery and scoped fetch by invocation. Event visibility is asynchronous. The default subprocess timeout is 15 seconds. Catch integration errors at the application boundary.
 
 Load a trusted `install(host, client)` module at runtime to adapt business events using an `x-` harness name. For custom storage implement the HTTP protocol or use [store.Handler](store/store.go) behind a mutually authenticated TLS listener. Storage plugins run in a separate service. Keep storage credentials out of agents. See the [reference](../docs/reference.md) and [two-language example](../samples/sdk/team.py).
+
+### Transports and event ingestion
+
+Use `httpHeaders(job)`, `grpcMetadata(job)` or `kafkaHeaders(job)` in TypeScript and `http_headers`, `grpc_metadata` or `kafka_headers` in Python. Pass existing application headers as the optional second argument. HTTP returns a mapping. gRPC and Kafka return pairs, with binary context values for Kafka. Pass the mapping or pairs to `open`. Only `traceparent`, `tracestate` and `baggage` enter the SDK, with duplicate fields rejected.
+
+Keep the dispatch object and correlate the result using the full dispatch traceparent or a business key. A trace can have multiple outstanding jobs. The caller daemon must retain or restore the dispatch history. See [gRPC with a Kafka reply](../samples/sdk/transports.py). Redelivery with the same carrier, publisher, harness and alias reuses the activation ID. Use a new dispatch for each branch or intentional retry. Applications handle business idempotency and broker acknowledgements.
+
+Use `append(alias, sequence, event)` with consecutive numbers starting at one, shared across replicas. Only an identical retry of the latest event is idempotent. Keep snapshot and append aliases separate. The daemon reads the Store prefix and republishes the complete `bard.events.v1` JSON snapshot, subject to the full upload limit (default 1 MiB). Keep long logs in your business store. Recover missing prefixes from your source.
+
+Run `bash scripts/sdk-pack.sh dist` with npm, pip, setuptools and wheel installed. The [SDK workflow](../.github/workflows/sdk.yml) uploads tested packages as `sdk-packages`. Configure trusted publishing for `jobop/bard` and `sdk.yml`, check package names and versions, then dispatch manually from `main` with `npm`, `pypi` or `both`. The default `none` leaves both registries untouched.

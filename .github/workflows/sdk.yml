@@ -1,0 +1,79 @@
+name: SDK
+on:
+  push:
+    paths: ['sdk/**', 'samples/sdk/**', 'scripts/sdk*', 'internal/**', 'cmd/**', '.github/workflows/sdk.yml']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the tested SDK packages using configured trusted publishers
+        type: choice
+        default: none
+        options: [none, npm, pypi, both]
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: SDK transports and packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      kafka:
+        image: apache/kafka:3.9.1
+        ports:
+          - 9092:9092
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.25.x'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - run: |
+          python3 -m pip install grpcio==1.76.0 kafka-python==2.2.15 setuptools wheel
+          npm ci --prefix plugins --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/check" --ignore-scripts --no-audit --no-fund typescript@5.9.3 @types/node@22
+          "$RUNNER_TEMP/check/node_modules/.bin/tsc" --strict --noEmit --module nodenext --target es2022 --typeRoots "$RUNNER_TEMP/check/node_modules/@types" --types node sdk/typescript/index.ts
+          go build -o bard ./cmd/bard
+          BARD_TEST_KAFKA=127.0.0.1:9092 python3 -B scripts/sdk-test.py ./bard
+          bash scripts/sdk-pack.sh dist
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: sdk-packages
+          path: dist/*
+          if-no-files-found: error
+
+  npm:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.publish == 'npm' || inputs.publish == 'both')
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sdk-packages
+      - run: npm publish --access public --provenance ./jobop-bard-sdk-*.tgz
+
+  pypi:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.publish == 'pypi' || inputs.publish == 'both')
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sdk-packages
+      - run: mkdir dist && mv bard_session_sdk-*.whl dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086

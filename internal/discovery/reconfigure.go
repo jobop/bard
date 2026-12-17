@@ -17,7 +17,11 @@ func sourceIDs(c api.Config) map[string]string {
 		ids[c.Node+"/"+alias] = api.Digest(raw)
 	}
 	for h, src := range c.AutoPublish {
-		ids[h] = api.Digest([]byte(src.Path))
+		raw := []byte(src.Path)
+		if src.JSONL != nil {
+			raw, _ = json.Marshal([]any{src.Path, src.JSONL})
+		}
+		ids[h] = api.Digest(raw)
 	}
 	return ids
 }

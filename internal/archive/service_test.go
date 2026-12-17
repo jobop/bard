@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"github.com/jobop/bard/internal/api"
 	"net/http/httptest"
 	"strconv"
@@ -42,6 +43,30 @@ func TestArchivePolicy(t *testing.T) {
 	check("bob.other", "GET", "", 403)
 	check("bob.demo", "GET", "", 200)
 	check("bob.demo", "GET", tag, 304)
+	calls := 0
+	s.Authorize = func(_ context.Context, in ReadRequest) (bool, error) {
+		calls++
+		if in.Namespace != "demo" || in.Reader != "bob" || in.Session != "alice/fix" || in.Version != m.Version {
+			t.Fatal(in)
+		}
+		switch calls {
+		case 1:
+			return true, nil
+		case 2:
+			return false, nil
+		default:
+			return false, errors.New("unavailable")
+		}
+	}
+	check("carol.demo", "GET", tag, 403)
+	check("bob.other", "GET", tag, 403)
+	check("bob.demo", "GET", tag, 304)
+	check("bob.demo", "GET", tag, 403)
+	check("bob.demo", "GET", tag, 503)
+	if calls != 3 {
+		t.Fatalf("unexpected policy calls %d", calls)
+	}
+	s.Authorize = nil
 	m.Readers = nil
 	check("alice.demo", "PUT", "", 200)
 	check("bob.demo", "GET", tag, 403)

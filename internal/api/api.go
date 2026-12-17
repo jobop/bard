@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/jobop/bard/internal/harness"
 )
 
 type Spec struct {
@@ -41,9 +43,10 @@ type MySQL struct {
 	Generation                                                uint64
 }
 type Source struct {
-	Mode        string   `json:"mode,omitempty"`
-	Metadata    Metadata `json:"metadata,omitempty"`
-	Description string   `json:"description,omitempty"`
+	JSONL       *harness.JSONL `json:"jsonl,omitempty"`
+	Mode        string         `json:"mode,omitempty"`
+	Metadata    Metadata       `json:"metadata,omitempty"`
+	Description string         `json:"description,omitempty"`
 	Path        string
 	Readers     []string
 	Native      bool
@@ -64,7 +67,8 @@ const DefaultNamespace = "default"
 const DefaultRetention int64 = 3 * 24 * 60 * 60
 
 type Config struct {
-	SDKReaders []string `json:"sdkReaders,omitempty"`
+	ReadPolicyURL string   `json:"readPolicyURL,omitempty"`
+	SDKReaders    []string `json:"sdkReaders,omitempty"`
 
 	LoadUpstream      *bool `json:"loadUpstream,omitempty"`
 	PublishSessions   *bool `json:"publishSessions,omitempty"`

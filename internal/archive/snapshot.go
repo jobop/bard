@@ -147,3 +147,19 @@ func (s Service) Read(ctx context.Context, node, id, version string, cached bool
 	}
 	return doc.Data, nil
 }
+
+// EventPrefix is restricted to the owner and uses the same authorization and
+// integrity checks as downloads. Consumers cannot request it through the SDK.
+func (s Service) EventPrefix(ctx context.Context, node, id string) ([]byte, int64, error) {
+	if !api.ValidID(id) || !strings.HasPrefix(id, node+"/") {
+		return nil, 0, failure(403, "access denied")
+	}
+	doc, err := s.load(ctx, node, id)
+	if err != nil {
+		return nil, 0, err
+	}
+	if doc.Meta.Format != "session-json" || doc.Meta.Revision < 1 {
+		return nil, 0, failure(409, "invalid event prefix")
+	}
+	return doc.Data, doc.Meta.Revision, nil
+}

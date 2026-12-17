@@ -1,6 +1,7 @@
 """Offline end-to-end SDK exercise. No SDK has HTTP credentials or a Store URL."""
 from contextlib import ExitStack
 import json
+import os
 from pathlib import Path
 import socket
 import subprocess
@@ -9,6 +10,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'samples/sdk'))
 from team import Bard, run, wait
+from distributed import exercise, policy_service
 import time
 
 
@@ -34,16 +36,22 @@ with tempfile.TemporaryDirectory(prefix='bard-sdk-') as tmp, ExitStack() as stac
         stack.callback(stop, child)
         return child
 
-    start('store', '--listen', store, '--auth', 'none', '--storage', 'file', '--path', 'store')
+    policy, url = stack.enter_context(policy_service())
+    store_config = base / "store.json"
+    store_config.write_text(json.dumps(dict(listen=store, auth={"mode": "none"}, readPolicyURL=url,
+                                             storage=dict(type="file", path="store"))))
+    start("store", store_config)
     config = base / 'registry.json'
     config.write_text(json.dumps(dict(listen=registry, auth={'mode': 'none'}, archives={'default': store},
                                       callTTLSeconds=10, sessionTTLSeconds=20)))
     start('server', config)
 
-    def launch(name, publisher):
+    def launch(name, publisher, sources=None):
         path = base / name
         config = dict(auth=dict(mode='none'), server=registry, publisher=publisher, syncSeconds=1,
                       storage=dict(type='http', endpoint=store))
+        if sources:
+            config["autoPublish"] = sources
         config_path = base / (name + '.json')
         config_path.write_text(json.dumps(config))
         child = start('--socket', path, 'daemon', config_path, '--no-install')
@@ -59,6 +67,12 @@ with tempfile.TemporaryDirectory(prefix='bard-sdk-') as tmp, ExitStack() as stac
     worker, proc = launch('worker', 'team')
     replica, _ = launch('replica', 'team')
     run(binary, caller, worker, replica, lambda: stop(proc))
+
+    exercise(binary, caller, replica, launch, stop, base, policy)
+
+    if os.environ.get("BARD_TEST_KAFKA"):
+        from transports import exercise_transports
+        exercise_transports(binary, caller, replica, os.environ["BARD_TEST_KAFKA"])
 
     # A fresh call expires before the SDK's published bytes.
     source = Bard('x-owner', binary=binary, socket=caller)

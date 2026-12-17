@@ -12,6 +12,44 @@ class SessionSource(Protocol):
         ...
 
 
+_CONTEXT = ("traceparent", "tracestate", "baggage")
+
+
+def extract_headers(carrier):
+    """Read HTTP headers, gRPC metadata or Kafka header pairs."""
+    items = carrier.items() if hasattr(carrier, "items") else carrier
+    headers = {}
+    for name, value in items:
+        key = name.lower()
+        if key not in _CONTEXT:
+            continue
+        if isinstance(value, bytes):
+            value = value.decode("ascii")
+        if key in headers or not isinstance(value, str) or any(ord(c) < 32 or ord(c) > 126 for c in value):
+            raise ValueError("invalid or duplicate trace header")
+        headers[key] = value
+    return headers
+
+
+def http_headers(dispatch, base=None):
+    """Copy a request without retaining stale W3C fields."""
+    headers = {k: v for k, v in (base or {}).items() if k.lower() not in _CONTEXT}
+    headers.update(extract_headers(dispatch["headers"]))
+    return headers
+
+
+def grpc_metadata(dispatch, base=()):
+    return tuple((k, v) for k, v in base if k.lower() not in _CONTEXT) + tuple(
+        extract_headers(dispatch["headers"]).items()
+    )
+
+
+def kafka_headers(dispatch, base=()):
+    headers = [(k, v) for k, v in base if k.lower() not in _CONTEXT]
+    headers.extend((k, v.encode("ascii")) for k, v in extract_headers(dispatch["headers"]).items())
+    return headers
+
+
 class Bard:
     def __init__(self, harness, *, socket=None, binary="bard", timeout=15):
         self.harness = harness
@@ -26,7 +64,7 @@ class Bard:
         return json.loads(result.stdout)
 
     def open(self, alias, headers=None):
-        return self._request("open", alias=alias, headers=headers or {})
+        return self._request("open", alias=alias, headers=extract_headers(headers or {}))
 
     def dispatch(self, alias, activation, *, after="", resume=""):
         return self._request("dispatch", alias=alias, headers=activation["headers"],
@@ -39,8 +77,15 @@ class Bard:
         return self._request("finish", alias=alias, headers=activation["headers"])
 
     def publish(self, alias, revision, snapshot, *, description="", metadata=None):
+        return self._write("snapshot", alias, revision, snapshot, description, metadata)
+
+    def append(self, alias, sequence, event, *, description="", metadata=None):
+        """Append one event using a one-based sequence shared by all writers."""
+        return self._write("append", alias, sequence, event, description, metadata)
+
+    def _write(self, op, alias, revision, snapshot, description, metadata):
         data = json.dumps(snapshot, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
-        return self._request("snapshot", alias=alias, revision=revision, description=description,
+        return self._request(op, alias=alias, revision=revision, description=description,
                              metadata=metadata or {}, data=base64.b64encode(data).decode())
 
     def publish_from(self, alias, source: SessionSource, **options):

@@ -50,6 +50,12 @@ Daemon 核对摘要、修订号和时间后才登记[目录引用](01-topology.m
 
 下载写入本机私有目录中的临时文件。大小和摘要验证成功后才原子重命名。普通读取按 Namespace、本机节点和 Session ID 确定可覆盖的 .snapshot 路径。显式指定 `--version HASH` 时，消费端按摘要分配独立路径，后续读取其他摘要不会覆盖它。单个 Daemon 串行处理同一会话的读取。拓扑刷新不触发正文下载。校验失败保留已有文件。Store 拒绝、不可用或版本冲突时，本次读取失败。新发布的副本带有绝对截止时间，详见[保留策略](reference.zh-CN.md)。
 
+### 追加事件时读取前缀
+
+发布方从第二条事件起，通过不带 `version` 的 GET 获取自己的最新 `session-json` 快照。兼容服务应在所有者的 200 响应中同时提供带引号的 SHA-256 `ETag` 和十进制正整数 `Bard-Event-Revision`，两者与正文来自同一份记录。需要先执行原有读权限、过期检查和可选的[动态授权](reference.zh-CN.md#按业务策略授权读取)。Go 后端可以使用 [store.AuthorizedHandler](../sdk/store/store.go)。
+
+Daemon 校验字节数、摘要、事件数和 Harness。`{"schema":"bard.events.v1","harness":"x-orders","events":[{"type":"created"}]}` 对应序号 1。追加使用同一个 PUT 协议，目标端必须原子比较修订号，防止多个发布副本静默覆盖彼此的结果。
+
 ## 参考实现
 
 从仓库根目录执行 `go build -o bard ./cmd/bard` 和 `sh scripts/demo.sh` 后进入 .demo。目录已存在时在干净工作目录演示。分别运行以下进程。

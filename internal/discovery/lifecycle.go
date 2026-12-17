@@ -50,6 +50,11 @@ func (b *Buffer) Lifecycle(req Lifecycle) (Delivery, error) {
 	tc := propagation.TraceContext{}
 	sc := trace.SpanContextFromContext(tc.Extract(context.Background(), req.Headers))
 	e := api.Observation{Kind: req.Op, Harness: req.Harness, Session: b.cfg.Node + "/" + req.Alias, Span: randomID(8), After: req.After, Resume: req.Resume, RecordedAt: time.Now().Unix()}
+	native := ""
+	if b.cfg.AutoPublish[req.Harness].JSONL != nil {
+		native = req.Alias
+		e.Session = b.cfg.Node + "/" + nativeAlias(req.Harness, native)
+	}
 	if sc.IsValid() {
 		e.Trace = sc.TraceID().String()
 		e.Parent = sc.SpanID().String()
@@ -67,6 +72,22 @@ func (b *Buffer) Lifecycle(req Lifecycle) (Delivery, error) {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	// Redelivery of the same dispatch is the same activation on this daemon.
+	// A deliberate retry needs a fresh dispatch span.
+	if req.Op == "open" && e.Parent != "" {
+		// Different replicas receiving the same delivery must report the
+		// same child span, otherwise the registry rejects an ambiguous join.
+		e.Span = api.Digest([]byte("bard.sdk.open\x00" + e.Trace + "/" + e.Parent + "\x00" + e.Session + "\x00" + e.Harness))[:16]
+		for _, old := range b.events {
+			if old.Kind != "open" || old.Trace != e.Trace || old.Parent != e.Parent {
+				continue
+			}
+			if old.Session != e.Session || old.Harness != e.Harness || old.UpstreamDisabled != e.UpstreamDisabled {
+				return result, fmt.Errorf("conflicting delivery for dispatch")
+			}
+			return delivery(old, sc, bag), nil
+		}
+	}
 	if req.Op != "open" {
 		expected := "open"
 		if req.Op == "receive" {
@@ -83,9 +104,12 @@ func (b *Buffer) Lifecycle(req Lifecycle) (Delivery, error) {
 		if parent == nil {
 			return result, fmt.Errorf("unknown local activation or dispatch")
 		}
-		if req.Op == "finish" {
+		if req.Op == "finish" || req.Op == "dispatch" {
 			for _, old := range b.events {
 				if old.Kind == "finish" && old.Parent == e.Parent && old.Trace == e.Trace && old.Session == e.Session {
+					if req.Op == "dispatch" {
+						return result, fmt.Errorf("activation already finished")
+					}
 					return delivery(old, sc, bag), nil
 				}
 			}
@@ -107,7 +131,7 @@ func (b *Buffer) Lifecycle(req Lifecycle) (Delivery, error) {
 	if !e.Valid(b.cfg.Node) {
 		return result, fmt.Errorf("invalid lifecycle event")
 	}
-	b.record(e, "")
+	b.record(e, native)
 	b.notify()
 	return delivery(e, sc, bag), nil
 }

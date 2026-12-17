@@ -40,7 +40,7 @@ func (l *library) refreshAuto(bindings []discovery.Binding) bool {
 	l.RUnlock()
 	paths := map[string]map[string]string{}
 	for name, ids := range missing {
-		if h, ok := harness.Lookup(name); ok {
+		if h, ok := l.cfg.AutoPublish[name].Adapter(name); ok {
 			if batch, ok := h.Store.(harness.BatchLocator); ok {
 				paths[name] = batch.LocateMany(l.cfg.AutoPublish[name].Path, ids)
 			}
@@ -79,7 +79,7 @@ func (l *library) refreshAuto(bindings []discovery.Binding) bool {
 		if err != nil || !info.Mode().IsRegular() {
 			continue
 		}
-		adapter, ok := harness.Lookup(b.Harness)
+		adapter, ok := a.source.Adapter(b.Harness)
 		if !ok {
 			continue
 		}

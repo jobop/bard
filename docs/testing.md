@@ -165,3 +165,16 @@ python3 -B scripts/sdk-test.py ./bard
 ```
 
 用 Python 控制端和 TypeScript 运行时模块启动跨进程协作，验证 W3C 上下文、并发隔离、实际回执和跨 Trace 续接。发布方退出后从独立文件型 Session Store 回读。第二个同身份实例重复发布，检查旧修订和同修订不同正文被拒绝。调用关系和 Session 分别保留 10 秒和 20 秒。前者到期后测试按调用召回被拒绝，再验证有独立权限的宿主仍能按 ID 读取。Session 到期后再次拉取必须失败且清理本机缓存。此用例已加入常规回归。
+
+### SDK 传输和打包
+
+普通 `python3 -B scripts/sdk-test.py ./bard` 覆盖 Python 到 TypeScript 的 HTTP 派工、重复投递、异地接续追加、策略撤权和进程退出后回读。若需验证真实消息传输，准备一个仅用于测试的本机 Kafka Broker，再在独立 Python 环境执行以下命令。
+
+```sh
+python3 -m pip install grpcio==1.76.0 kafka-python==2.2.15 setuptools wheel
+go build -o bard ./cmd/bard
+BARD_TEST_KAFKA=127.0.0.1:9092 python3 -B scripts/sdk-test.py ./bard
+bash scripts/sdk-pack.sh dist
+```
+
+测试临时启动 gRPC 服务，创建并删除随机 Kafka 主题，检查回执前后可见范围和重复消费。打包脚本在临时目录试装并导入两个 SDK。[SDK 工作流](../.github/workflows/sdk.yml)提供独立 Kafka 服务。这些验证不使用模型。

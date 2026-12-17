@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/jobop/bard/internal/api"
-	"github.com/jobop/bard/internal/harness"
 	"github.com/jobop/bard/internal/provider"
 )
 
@@ -67,7 +66,7 @@ func (d *Daemon) prepareUpload(id string) ([]byte, api.Meta, error) {
 		}
 		at := info.ModTime().UnixMicro()
 		if auto != nil {
-			if h, yes := harness.Lookup(auto.binding.Harness); yes {
+			if h, yes := auto.source.Adapter(auto.binding.Harness); yes {
 				if file := h.Store.Sidecar(path); file != "" {
 					if wal, e := os.Stat(file); e == nil {
 						at = max(at, wal.ModTime().UnixMicro())

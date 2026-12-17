@@ -290,6 +290,14 @@ Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `
 - **桶权限决定持有凭证的人能直接访问哪些数据。** Bard 会复核目录权限、对象读者和过期时间。原始桶凭证可绕过 Bard，请限制 IAM 权限。需要集中执行读者策略时选择 HTTP 归档。按保留策略配置桶生命周期，启用版本控制的桶也要清理非当前版本。
 - 每个 Session 覆盖同一个对象。缓存命中时，Daemon 通过 HEAD 核对摘要、读者和过期时间。旧对象或读者列表过长时回退到 GET。销毁沙箱前执行 `bard finalize`，直连模式会完整回读并校验内容。
 
+### 按业务策略授权读取
+
+在 `bard store` 的配置中加入 `"readPolicyURL": "https://policy.example.org/bard/read"`。生产环境应启用 mTLS 以验证读者身份。只允许 HTTPS 或回环 IP 的 HTTP 地址，URL 不可含凭据、查询参数或片段。
+
+通过命名空间、读者列表和到期检查后，Store 每次 GET 都向策略端 POST JSON，包括可能返回 304 的请求。字段为 `namespace`、`reader`、`session`、`version`、`revision` 和可选的 `metadata`。读者是 Daemon 发布身份，用户级鉴权需要业务侧提供可信映射。发布方提供的元数据不应单独作为身份凭证。策略服务还需允许发布方回读自己的事件前缀，才能继续追加。
+
+只有 204 放行。401 或 403 拒绝。其他响应、重定向和超过 2 秒未响应均视为策略不可用，Store 返回 503。策略不能扩大读者列表，也不能撤回已交付的文件。此配置只作用于 HTTP Store。直连 S3 依靠存储权限与读者列表。需要集中执行策略时可使用以 S3 为后端的 HTTP Store。
+
 ### 使用兼容 HTTP 服务
 
 ```json
@@ -516,6 +524,25 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 内置插件随二进制分发。自定义 Go 扩展需注册并重新构建，参见[开发指南](../internal/extension/README.md)。
 
 ## 扩展 Harness
+
+### 从 JSONL 接入自定义 Harness
+
+将以下片段合并到 Daemon 配置并重启。选取未使用的 `x-` 名称，在应用中用同名 [SDK](../sdk/README.md) 调用 `open("memo", headers)`。
+
+```json
+{
+  "autoPublish": {
+    "x-notes": {
+      "path": "/var/lib/notes",
+      "jsonl": {"idField": "sid", "roleField": "actor", "textField": "value"}
+    }
+  }
+}
+```
+
+Daemon 查找 `memo.jsonl`。首行如 `{"sid":"memo","actor":"assistant","value":"已通过"}`。后续记录可省略 `sid`，混入其他会话 ID 时整份拒绝。三个字段名须各不相同，使用顶层字符串字段。只发布映射后的可见记录，禁止原样上传。通过 `open` 返回的 `session` 定位正文。这个来源由 Daemon 发布，客户端不再为它调用 `publish` 或 `append`。
+
+### 接入其他运行环境
 
 业务运行时可用 [SDK](../sdk/README.md) 加载可信模块，使用 `x-名称` 和标准 JSON，避免重新编译 Daemon。内置原生文件解析和自动探测仍由 Go 适配器提供。
 

@@ -119,7 +119,7 @@ func (b *Buffer) observe(s ptrace.Span) {
 	if native == "" || len(native) > 256 {
 		return
 	}
-	alias := "otel-" + api.Digest([]byte(h.Str() + "\x00" + native))[:32]
+	alias := nativeAlias(h.Str(), native)
 	for a, spec := range b.cfg.Sessions {
 		if spec.Harness == h.Str() && spec.NativeID == native {
 			alias = a
@@ -255,4 +255,8 @@ func (b *Buffer) RecentOpen(key string) bool {
 		}
 	}
 	return false
+}
+
+func nativeAlias(h, native string) string {
+	return "otel-" + api.Digest([]byte(h + "\x00" + native))[:32]
 }

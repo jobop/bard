@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Build and import the packaged bindings outside the source tree.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+out=$(mkdir -p "$1" && cd "$1" && pwd)
+lab=$(mktemp -d)
+trap 'rm -rf "$lab"' EXIT
+mkdir "$lab/ts" "$lab/py" "$lab/consumer"
+cp sdk/typescript/{package.json,index.ts} "$lab/ts/"
+cp sdk/python/{pyproject.toml,bard_sdk.py} "$lab/py/"
+cp sdk/README.md "$lab/ts/README.md"
+cp sdk/README.md "$lab/py/README.md"
+(cd "$lab/ts" && npm pack --pack-destination "$out")
+python3 -m pip wheel --no-deps --no-build-isolation --wheel-dir "$out" "$lab/py"
+cd "$lab/consumer"
+npm install --ignore-scripts --no-audit --no-fund "$out"/jobop-bard-sdk-*.tgz
+node --input-type=module <<'JS'
+import {Bard, extractHeaders, kafkaHeaders} from '@jobop/bard-sdk'
+import assert from 'node:assert/strict'
+const headers = {traceparent: 'test'}
+assert.deepEqual(extractHeaders(kafkaHeaders({headers})), headers)
+assert.equal(typeof Bard.prototype.append, 'function')
+JS
+python3 -m pip install --no-deps --no-index --target "$lab/consumer" "$out"/bard_session_sdk-*.whl
+python3 -B - <<'END'
+from bard_sdk import Bard, extract_headers, kafka_headers
+headers = {"traceparent":"test"}
+assert extract_headers(kafka_headers({"headers":headers})) == headers
+assert callable(Bard.append)
+END
