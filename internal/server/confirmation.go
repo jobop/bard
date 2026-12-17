@@ -42,7 +42,8 @@ func (s *Registry) recoverable(n, t string, check api.ArchiveCheck) bool {
 	if !matches || check.SnapshotOnly {
 		return matches
 	}
-	discover(&g, events)
+	joinCalls(&g, events, s.cfg.CallTTLSeconds)
+	g, _ = g.Active(time.Now().Unix())
 	for key, want := range check.Calls {
 		if !g.Calls[key].Covers(want) {
 			return false

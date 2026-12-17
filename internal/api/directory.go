@@ -127,7 +127,7 @@ func ReadDirectory(src io.Reader, prev *Manifest, sink DirectorySink) (Graph, *M
 		return g, nil, errStream
 	}
 	header := bytes.Clone(scan.Bytes())
-	if json.Unmarshal(header, &g) != nil || g.Version == "" || g.Unchanged || g.Sessions != nil || g.Calls != nil || g.PendingParents != nil || g.Edges != nil || g.RetentionSeconds <= 0 || g.RetentionSeconds > 31536000 {
+	if json.Unmarshal(header, &g) != nil || g.Version == "" || g.Unchanged || g.Sessions != nil || g.Calls != nil || g.PendingParents != nil || g.Edges != nil || g.SessionTTLSeconds <= 0 || g.SessionTTLSeconds > 31536000 {
 		return g, nil, errStream
 	}
 	next := new(Manifest)

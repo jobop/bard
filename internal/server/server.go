@@ -7,7 +7,6 @@ import (
 	"github.com/jobop/bard/internal/api"
 	"github.com/jobop/bard/internal/extension"
 	"github.com/jobop/bard/internal/identity"
-	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -29,6 +28,8 @@ type Registry struct {
 	write       sync.Mutex
 	saved       map[string]archived
 	nextSweep   time.Time
+	catalogDue  int64
+	lastGC      int64
 	mu          sync.Mutex
 	cfg         api.Config
 	nodes       map[string]lease
@@ -46,15 +47,14 @@ func New(c api.Config) (*Registry, error) {
 	if c.MaxArchivedSessions < 0 {
 		return nil, fmt.Errorf("maxArchivedSessions must be nonnegative")
 	}
-	// Read the legacy TTL only when the unified policy was omitted.
-	if c.RetentionSeconds == 0 {
-		c.RetentionSeconds = c.CallTTLSeconds
+	if c.SessionTTLSeconds == 0 {
+		c.SessionTTLSeconds = api.DefaultRetention
 	}
-	if c.RetentionSeconds == 0 {
-		c.RetentionSeconds = api.DefaultRetention
+	if c.CallTTLSeconds == 0 {
+		c.CallTTLSeconds = api.DefaultRetention
 	}
-	if c.RetentionSeconds < 1 || c.RetentionSeconds > 31536000 || c.CallIdleSeconds < 0 || c.CallTTLSeconds < 0 {
-		return nil, fmt.Errorf("invalid retentionSeconds (1 to 31536000 seconds)")
+	if c.CallTTLSeconds < 1 || c.SessionTTLSeconds > 31536000 || c.SessionTTLSeconds < c.CallTTLSeconds {
+		return nil, fmt.Errorf("require 1 <= callTTLSeconds <= sessionTTLSeconds <= 31536000")
 	}
 	limit := 1 << 20
 	if c.MaxSessionUploadBytes != nil {
@@ -108,8 +108,17 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "denied", 403)
 		return
 	}
+	s.reclaim(time.Now())
 	var reg api.Registration
 	var base int64
+	publisher := n
+	if stream := r.URL.Query().Get("stream"); stream != "" {
+		if !api.Version.MatchString(stream) {
+			http.Error(w, "invalid event stream", 400)
+			return
+		}
+		publisher += "/" + stream
+	}
 	switch r.URL.Path {
 	case "/archive-check":
 		if s.shared != nil && !s.shared.synced() {
@@ -128,7 +137,7 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			s.mu.Lock()
-			previous := s.nodes[t+"/"+n]
+			previous := s.nodes[t+"/"+publisher]
 			s.mu.Unlock()
 			var ok bool
 			reg, ok = patch.Apply(previous.Registration)
@@ -140,8 +149,7 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		} else if !api.Decode(w, r, &reg) {
 			return
 		}
-		_, _, err := net.SplitHostPort(reg.Address)
-		if err != nil || len(reg.Sessions) > api.MaxNodeSessions || strings.ContainsAny(reg.Address, "/@?#") {
+		if len(reg.Sessions) > api.MaxNodeSessions {
 			http.Error(w, "invalid registration", 400)
 			return
 		}
@@ -161,7 +169,11 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				m.StartedAt = now
 			}
 			m.StartedAt = min(now, m.StartedAt)
-			m.ExpiresAt = m.StartedAt + s.cfg.RetentionSeconds
+			m.ExpiresAt = m.StartedAt + s.cfg.SessionTTLSeconds
+			if m.Retrieval != "" && !s.acceptsArchive(t, m) {
+				http.Error(w, "invalid store", 400)
+				return
+			}
 			reg.Sessions[id] = m
 			if !api.ValidID(id) || !strings.HasPrefix(id, n+"/") || !m.Valid() {
 				http.Error(w, "invalid session", 400)
@@ -179,39 +191,38 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/topology/related", "/topology/lookup":
 		s.subscription(w, r, n, t)
 		return
-	case "/renew", "/topology":
+	case "/topology":
 	default:
 		http.NotFound(w, r)
 		return
 	}
 	if s.shared != nil && r.URL.Path != "/topology" {
-		s.updateLocal(w, r, n, t, reg, base)
+		s.updateLocal(w, r, publisher, t, reg, base)
 		return
 	}
 	if r.URL.Path != "/topology" {
 		s.mu.Lock()
 		now := time.Now()
-		l, ok := s.nodes[t+"/"+n]
+		l := s.nodes[t+"/"+publisher]
 		if base != 0 && (!l.until.After(now) || l.Stamp != base) {
 			s.mu.Unlock()
 			http.Error(w, api.MissingBase, 409)
 			return
 		}
-		if r.URL.Path != "/renew" {
-			if l.until.After(now) && reg.Stamp > 0 && reg.Stamp < l.Stamp {
-				s.mu.Unlock()
-				http.Error(w, "stale registration", 409)
-				return
-			}
-			l.Registration = reg
-			s.bump(t)
-		} else if !ok || now.After(l.until) || r.URL.Query().Get("stamp") != "" && r.URL.Query().Get("stamp") != fmt.Sprint(l.Stamp) {
+		if l.until.After(now) && reg.Stamp > 0 && reg.Stamp < l.Stamp {
 			s.mu.Unlock()
-			http.Error(w, "register again", 409)
+			http.Error(w, "stale registration", 409)
 			return
 		}
-		l.until = now.Add(45 * time.Second)
-		s.nodes[t+"/"+n] = l
+		if reg.Stamp > 0 && reg.Stamp == l.Stamp && l.until.After(now) {
+			s.mu.Unlock()
+			api.Reply(w, true)
+			return
+		}
+		l.Registration = reg
+		s.bump(t)
+		l.until = streamExpiry(reg, now, s.cfg.CallTTLSeconds, s.cfg.SessionTTLSeconds)
+		s.nodes[t+"/"+publisher] = l
 		s.trackLease(l.until)
 		s.mu.Unlock()
 		api.Reply(w, true)

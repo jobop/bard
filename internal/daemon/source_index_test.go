@@ -19,7 +19,7 @@ import (
 func TestSourceIndexReadAndRotation(t *testing.T) {
 	dir := t.TempDir()
 	path := dir + "/session"
-	cfg := api.Config{Node: "a", Namespace: "t", Sessions: map[string]api.Spec{"work": {Harness: "pi", Native: true, Path: path, Readers: []string{"b"}}}}
+	cfg := api.Config{Node: "a", StoreAddress: "store:8090", Namespace: "t", Sessions: map[string]api.Spec{"work": {Harness: "pi", Native: true, Path: path, Readers: []string{"b"}}}}
 	write := func(name string) {
 		if err := os.WriteFile(path, []byte(fmt.Sprintf("{\"type\":\"session\",\"id\":%q}\n", name)), 0600); err != nil {
 			t.Fatal(err)
@@ -55,13 +55,13 @@ func TestSourceIndexReadAndRotation(t *testing.T) {
 	if len(d.lib.items) != 1 || d.lib.refresh() {
 		t.Fatal("warm restore missed")
 	}
-	item, err := d.lib.open("b", q)
-	if err != nil || !bytes.Contains(item.data, []byte("first")) || d.lib.items[q.Session].data != nil {
+	data, meta, err := d.prepareUpload(q.Session)
+	if err != nil || !bytes.Contains(data, []byte("first")) || meta.Version != q.Version || d.lib.items[q.Session].data != nil {
 		t.Fatal(err)
 	}
 	write("changed-before-refresh")
-	if _, err = d.lib.open("b", q); err == nil || err.Error() != "stale version" {
-		t.Fatal("stale bytes served", err)
+	if _, updated, err := d.prepareUpload(q.Session); err != nil || updated.Version == q.Version {
+		t.Fatal("published stale bytes", err)
 	}
 	d.Close()
 	d = start()
@@ -81,7 +81,7 @@ func TestSourceIndexReadAndRotation(t *testing.T) {
 		t.Fatal("reused old ACL")
 	}
 	d.lib.refresh()
-	if _, err = d.lib.open("b", api.Query{Session: "a/work"}); err == nil {
+	if _, err = d.lib.read("b", api.Query{Session: "a/work"}); err == nil {
 		t.Fatal("revoked grant reused")
 	}
 	d.lib.setLeases(map[string]int64{"a/work": 1}, 2)
@@ -138,7 +138,8 @@ func TestIncrementalRegistrationRecovery(t *testing.T) {
 	}
 	var lease atomic.Int64
 	report := func(stamp int64) error {
-		return d.register(&lease, &api.Registration{Address: "localhost:9999", Stamp: stamp, Observations: stages})
+		rows, _ := d.catalog()
+		return d.register(&lease, &api.Registration{Sessions: rows, Stamp: stamp, Observations: stages})
 	}
 	if err = report(1); err != nil {
 		t.Fatal(err)

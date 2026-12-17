@@ -2,18 +2,18 @@
 
 下文以原有 mTLS 部署为例。[本机模式和可信网络模式](08-trusted.md)使用不同的接入方式。
 
-管理员一次指定会话来源和读者。插件发出 open 后，Daemon 在本机查找对应会话。Server 只接收目录和调用证据。消费端根据当前调用查上游，需要原文时再向源节点、S3 或 HTTP 归档服务 下载。
+管理员一次指定会话来源和读者。插件发出 open 后，Daemon 在本机查找对应会话。Server 只接收目录和调用证据。消费端根据当前调用查上游，需要原文时再从 S3 或 HTTP Session Store 下载。
 
 ## 在源节点配置
 
-将下面的字段合并到已有 Daemon 配置。保留节点身份、证书、Server 和监听地址等配置。示例允许 bob 读取 dsh 的可见文本，Pi 和 OpenCode 只允许所属节点读取。按实际运行的 Harness 保留条目，修改路径和归档地址。按[插件说明](05-otel.md)设置同一个本地 OTLP 端口。
+将下面的字段合并到已有 Daemon 配置。保留节点身份、证书、Server 和 Store 地址等配置。示例允许 bob 读取 dsh 的可见文本，Pi 和 OpenCode 只允许所属节点读取。按实际运行的 Harness 保留条目，修改路径和归档地址。按[插件说明](05-otel.md)设置同一个本地 OTLP 端口。
 
 ```json
 {
   "otlpListen": "127.0.0.1:4318",
-  "archive": "127.0.0.1:17403",
+  "storage": {"type": "http", "endpoint": "127.0.0.1:17403"},
   "autoPublish": {
-    "dsh": {"path": "/srv/job/.dsh/sessions", "readers": ["bob"], "autoArchive": true},
+    "dsh": {"path": "/srv/job/.dsh/sessions", "readers": ["bob"]},
     "pi": {"path": "/srv/job/.pi/agent/sessions", "readers": []},
     "opencode": {"path": "/srv/job/data/opencode/opencode.db", "readers": []}
   }
@@ -27,15 +27,13 @@
 
 ## 沙箱销毁前确认最后一份快照
 
-`autoArchive` 支持 [S3 直连与 HTTP 归档](reference.zh-CN.md#daemon-外部存储)。直连时将上例的 `archive` 换成 `storage`，消费端配置相同存储，Server 为该 Namespace 启用 `s3`。Daemon 连续两轮观察到同一版本后在后台上报。正文已确认且只有调用证据变化时，只更新登记。上传失败后等待约 15 秒再重试。Server 下发的上限默认 1 MiB，过期策略和超限快照均阻止上传。
+已绑定的来源自动发布到 [S3 或 HTTP Session Store](reference.zh-CN.md#daemon-外部存储)。上传和目录登记是两步操作。沙箱退出前应独立确认两步完成。
 
 1. 结束写入，等待插件导出。在源端用 `bard local` 核对别名和摘要。
 2. 执行 `bard finalize NODE/ALIAS --call TRACE/SPAN`，为每个必需调用重复传入 `--call`。不依赖调用关系的独立快照可以改用 `--snapshot-only`。仅当返回码为 0 且 `confirmed` 为 true 时才允许销毁，保留返回的调用键和摘要。对需要保留的每份会话分别执行。详见[归档确认](reference.zh-CN.md#销毁沙箱前验证)。
 3. 在消费端用 `bard upstream` 选择可读的上游，再用 `bard fetch NODE/ALIAS` 下载。原进程消失后，可在原消费节点身份下通过 `BARD_INVOCATION=TRACE/SPAN bard upstream` 查询已保存的调用。
 
 归档保留登记时已知的关联证据。未到达的跨节点事件、被淘汰的观测或登记后才发生的调用可能缺失。会话只保留最近一次成功覆盖的快照。调用关系不授予读取权，也不能还原派发瞬间的正文。撤权时须在源端更新配置并重新上传归档，无法收回已下载的文件。
-
-升级时备份目录和数据库，先统一升级 Server，再启用新版 Daemon。新 Server 可以读取旧的裸元数据记录。写入含 meta 和 evidence 的新记录后，旧版 Server 无法直接读取，回退需恢复备份。内存 Archive 重启会丢失正文，持久化场景使用对象存储。
 
 ## 实验与复现
 

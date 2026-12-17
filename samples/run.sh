@@ -66,7 +66,7 @@ boot(){
   sleep .5
   for p in $store $pids;do kill -0 "$p" || { tail -20 services.log;exit 1; };done
 }
-bard archive archive.json >>services.log 2>&1 & store=$!
+bard store archive.json >>services.log 2>&1 & store=$!
 if [[ $SAMPLE_ISOLATION == 1 ]]; then
   node "$root/samples/watch-registry.mjs" >>services.log 2>&1 &
   pids="$pids $!"

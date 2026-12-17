@@ -50,28 +50,41 @@ def exercise(binary, home, stack):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         address = f"127.0.0.1:{s.getsockname()[1]}"
-    start("server", "--auth", "none", "--listen", address)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        store = f"127.0.0.1:{s.getsockname()[1]}"
+    def storage():
+        return start("store", "--auth", "none", "--listen", store, "--namespace", "demo",
+                     "--storage", "file", "--path", home / "store")
+    service = storage()
+    start("server", "--auth", "none", "--namespace", "demo", "--listen", address, "--store", store)
     source = home / "work sample.jsonl"
     source.write_bytes(b'{"type":"user/message","data":{"role":"user","content":"portable"}}\n')
 
     def daemon(node):
-        config = dict(auth={"mode": "none"}, server=address, node=node, namespace="demo",
-                      syncSeconds=1, subscriptionMode="full")
+        config = dict(auth={"mode": "none"}, server=address, publisher=node, namespace="demo",
+                      syncSeconds=1, subscriptionMode="full", storage=dict(type="http", endpoint=store))
         if node == "alice":
             config["sessions"] = {"work": dict(path=str(source), harness="dsh", native=True)}
         path = home / f"{node}.json"
         path.write_text(json.dumps(config), encoding="utf-8")
         return start("--socket", home / node, "daemon", path, "--no-install")
 
-    wait_for("alice", daemon("alice"), "alice/work")
+    publisher = daemon("alice")
+    wait_for("alice", publisher, "alice/work")
+    expected = source.read_bytes()
+    stop(publisher)
+    source.unlink()
+    stop(service)
+    storage()
     for restart in (False, True):
         reader = daemon("bob")
         wait_for("bob", reader, "alice/work")
         result = json.loads(cli("--socket", home / "bob", "fetch", "alice/work").stdout)
-        if Path(result["path"]).read_bytes() != source.read_bytes() or bool(result.get("cached")) != restart:
+        if Path(result["path"]).read_bytes() != expected or bool(result.get("cached")) != restart:
             raise AssertionError(f"wrong snapshot or cache status after restart={restart}")
         stop(reader)
-    print("Local startup, direct transfer and reader crash recovery passed")
+    print("Local startup, cold Session Store transfer and reader crash recovery passed")
 
 
 if __name__ == "__main__":

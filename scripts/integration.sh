@@ -27,7 +27,8 @@ jq '.namespace="other"' alice.json > mismatch.json
 if timeout 5 ../bard --socket mismatch.sock daemon mismatch.json --no-install > mismatch.log 2>&1; then exit 1; fi
 grep -Fq 'certificate must identify alice.other.bard' mismatch.log
 ../bard server server.json & srv=$!
-pids="$srv"
+../bard store archive.json & store=$!
+pids="$srv $store"
 ../bard --socket alice.sock daemon alice.json & alice=$!
 pids="$pids $alice"
 ../bard daemon bob.json & bob=$!
@@ -61,7 +62,7 @@ echo '{"type":"user/message","data":{"content":"more"}}' >> dsh.jsonl
 poll '.sessions["alice/fix"].count==4'
 kill "$srv"
 wait "$srv"
-pids="$alice $bob"
+pids="$store $alice $bob"
 poll '.stale==true'
 cmp "$file" old.jsonl
 new=$(../bard fetch alice/fix | jq -er '.path')
@@ -78,4 +79,4 @@ cmp "$file" dsh.jsonl
 ../bard server server.json & srv=$!
 pids="$pids $srv"
 poll '.stale==false and .sessions["alice/fix"].count==4'
-echo "Direct read, automatic refresh, stale cache and recovery passed"
+echo "Session Store read, automatic refresh, stale cache and recovery passed"

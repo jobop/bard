@@ -4,16 +4,16 @@
 
 ## 先决定哪些数据需要保留
 
-Server 管理会话目录和调用关系，Daemon 可将 Session 快照[直接写入 S3 或交给 HTTP 服务](#daemon-外部存储)。两种存储可以分别选择。给 Server 接上 MySQL 后，沙箱销毁前仍要上传需要保留的正文。
+**业务 SDK、Harness 插件和原生来源统一交给 Daemon。** Daemon 向 Session Store 或 S3 写入快照，确认摘要后向 Server 登记单条引用和协作事件。业务代码无需保存存储凭证。详见 [SDK、运行时接入和自定义存储](../sdk/README.md)。
 
 | 需求 | 目录 | Session 正文 |
 | --- | --- | --- |
-| 同一台机器临时协作 | `bard daemon` 内置内存目录 | Harness 原生文件或数据库 |
-| 多台常驻机器 | 单个 Server 的内存目录 | 消费端直接从源 Daemon 读取 |
+| 单机协作 | Daemon 内置目录和 catalog | 内置文件型 Session Store |
+| 常驻服务 | 单 Server，可配置 catalog | 独立 HTTP Store 或 S3 |
 | 沙箱退出后仍能接手 | 单个 Server 配置 `catalog`，或用 MySQL | 退出前直传 S3 或上传到持久化 HTTP 归档服务 |
-| 多副本目录与故障切换 | 多个 Server 共享同一个 MySQL 可写入口 | 按需组合源节点直读与归档读取 |
+| 多副本 | 共享 MySQL | 各 Daemon 访问同一份外部存储 |
 
-单 Server 默认无需数据库。重启后在线 Daemon 会重新注册。只有归档引用和随归档保存的调用证据写入本地 `catalog`，它不保存全部在线状态。OpenCode 使用的 SQLite 是会话来源，无需给 Bard Server 安装 SQLite。
+使用 `--publisher team` 或 JSON 的 `"publisher":"team"` 指定发布身份。`team/design` 在 Namespace 内独立登记。多个 Daemon 可以共享发布身份，必须使用不同的 socket 和观测流文件。发布方退出不会使会话失效。每次读取仍要通过 Store 校验。仅用内存目录时，进程退出会丢失引用。
 
 ## Namespace
 
@@ -24,7 +24,7 @@ Server 管理会话目录和调用关系，Daemon 可将 Session 快照[直接�
 bard daemon --namespace payments
 
 # 或连接共享 Server，跨机时替换为实际地址，按需追加会话来源参数
-bard daemon --server 127.0.0.1:8080 --namespace payments
+bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 --namespace payments
 ```
 
 | 配置位置 | 设置 | 作用 |
@@ -32,7 +32,7 @@ bard daemon --server 127.0.0.1:8080 --namespace payments
 | Daemon | `"namespace": "payments"` | 注册、发现、按 ID 补查、快照缓存与归档使用相同空间。元数据中同名字段不改变路由 |
 | Daemon | `"subscriptionMode": "related"` | 默认只同步本机相关目录。选 `full` 同步本空间可见全图，读取权限不变 |
 | Server | `"nodes": {"alice":"payments"}` | mTLS 下节点名映射到一个空间。客户端证书需匹配 `alice.payments.bard` |
-| Server | `"archives": {"payments":"s3"}` | 每个空间分别指定 S3 或 HTTP 归档地址。快捷启动的 `--namespace` 只选择无认证 Web 展示的空间及单个 `--archive` 的映射 |
+| Server | `"archives": {"payments":"s3"}` | 每个空间分别指定 S3 或 HTTP 归档地址。快捷启动的 `--namespace` 只选择无认证 Web 展示的空间及单个 `--store` 的映射 |
 | HTTP Archive | `"namespace": "payments"` | 一个实例服务一个空间。mTLS 证书需匹配 `archive.payments.bard` |
 
 **信任边界。** `--auth none` 时 Server 根据 `Bard-Namespace` 和 `Bard-Node` 路由，无需预建空间。可达客户端可以冒用这些标签。跨信任域请启用 mTLS，并限制直接访问 S3 的凭据和原生文件权限。切换空间后 Daemon 重新同步目录，旧缓存文件仍可能保留到过期。不要把同一个原生会话来源同时发布到需要隔离的空间。
@@ -55,13 +55,11 @@ mTLS 部署使用浏览器的节点客户端证书，按证书所属 Namespace�
 
 **调整来源后重启**。增加静态 Session 会保留已有调用和原到期时间。调整读者、描述或元数据时，Daemon 依据新配置发布。删除来源、改变原生 ID、Harness 或路径会清除相应来源的本地发现记录。同一条 Trace 内的其他来源可以继续恢复。静态配置占用更多名额时，先淘汰最旧的自动绑定。
 
-**从旧版升级**。建议先保持原配置启动一次，再修改来源。旧检查点只有整份配置的哈希，若升级时仅新增静态 Session，Daemon 会尝试还原原配置并核对哈希。无法验证时跳过旧状态。已经被覆盖的历史无法从该文件找回。
-
 ### 大目录与注册失败
 
 发布端在 socket 旁维护可重建的 `.sources.db`，保存来源路径、文件特征、摘要、大小和有效期。目录首次扫描或文件变化时读取内容计算摘要，平时仅保留描述信息。读取或归档时再打开来源、校验权限、有效期和哈希。索引不保存正文，来源文件丢失后不能用它恢复正文。索引打不开时可在内存重建。与消费端 `.topology.db` 和 Server 的 SQLite 写队列相互独立。
 
-首次注册完整目录，后续优先[增量上报](01-topology.md#增量注册)。小报告、基线丢失和超限补丁使用全量。先升级 Server，再升级 Daemon。超过 1 MiB 的注册会分块传输，整份注册上限 6 MiB。新注册失败时，Daemon 每 15 秒独立续租上一次成功的注册。每个节点仍有 8192 个 Session 和 16384 条观测的上限。
+首次发送观测集，之后基于已确认的 stamp [增量上报](01-topology.md#增量注册)。缺少基线时重发完整观测集。Session 在 Store 写入成功后通过独立的 /publish 登记。
 
 **默认按节点订阅**。Daemon 自动同步本机 Session、涉及本机的调用、本机消费方的因果前序调用以及这些调用引用的元数据。前序回执、显式来源和待确认父调用都保留。其他节点更新时，若本机可见内容没有变化，定期探测只返回确认。Web 仍可查看授权范围内的 Namespace 全图。
 
@@ -78,7 +76,7 @@ mTLS 部署使用浏览器的节点客户端证书，按证书所属 Namespace�
 
 **跨轮接续**。Agent 的调用键和传入的 traceparent 必须属于同一 Trace。普通跨 Trace 引用不参与建图。调度方可用 [OTel 回执链接](05-otel.md#跨-trace-接续) 精确恢复同一原生 Session 的一次调用，并可另行交付之后的结果。仅复用 Session ID 不会合并历史。同一 Trace 内仍需匹配本次调用的派工、已接收结果或来源交付。Server 按调用轮次剔除环。复用同一份原生 Session 仍可能在正文里看到早期任务记录。需要隔离历史时请分开原生会话。
 
-升级时先更新全部 Server，再更新 Daemon 和插件。首次启动会重新同步旧版拓扑缓存，原生会话不受影响。仅通过来源交接时需同时传播 `BARD_TRACEPARENT`，见[来源传播](05-otel.md)。
+仅通过来源交接时需同时传播 `BARD_TRACEPARENT`，见[来源传播](05-otel.md)。
 
 同一 Daemon 的不同调用共享扁平缓存。每次先执行 `bard upstream`，再用 `bard fetch` 获取文件路径。缓存命中仍需复核访问权限。用 Harness 原生工具读取或检索本次返回的确切路径，避免复用先前调用的路径。
 
@@ -88,23 +86,30 @@ mTLS 部署使用浏览器的节点客户端证书，按证书所属 Namespace�
 
 远端 Daemon 在 socket 旁创建私有的 `.topology.db`，保存按当前身份过滤的目录及同步进度。SQLite WAL 允许增量写入期间继续读取上一次成功提交的视图。首轮同步后，只传输内容发生变化的组，按记录更新。断线重启也可复用已提交进度。身份、Namespace 或后处理配置变化时重新同步。
 
-`upstream` 按调用键沿因果依赖访问本地索引中的前序记录。`topology` 逐条输出当前缓存的目录。目录协议不再限制整体 128 MiB，单行小于 16 MiB。请为数据库、索引和 WAL 预留空间。旧 Server 或使用全图后处理器时，兼容模式仍有 128 MiB 限制。内置 `set` 和 `filter` 支持新协议。Server 定期回收空 Namespace。详见[拓扑同步协议](01-topology.md)。
+`upstream` 按调用键沿因果依赖访问本地索引中的前序记录。`topology` 逐条输出当前缓存的目录。目录协议不再限制整体 128 MiB，单行小于 16 MiB。请为数据库、索引和 WAL 预留空间。依赖完整目录的自定义后处理器仍有 128 MiB 限制。内置 `set` 和 `filter` 支持新协议。Server 定期回收空 Namespace。详见[拓扑同步协议](01-topology.md)。
 
 
-### 调用与 Session 统一保留 3 天
+### Session 可以比调用关系保留得更久
 
-在 Server JSON 顶层配置 `"retentionSeconds": 259200`。单位为秒，可设 1 至 31536000，省略或填零默认 3 天。Server 通过拓扑返回 `retention_seconds`，各节点按绝对截止时间 `expires_at` 执行。请保持时钟同步。部署 MySQL 集群时保持副本策略一致，并增加 `mysql.generation`。升级时统一更新组件，旧配置中的 `callTTLSeconds` 可作为兼容值，`callIdleSeconds` 不再续期。
+Server 默认保留调用关系和 Session 各 3 天。以下配置让调用关系保留 3 天，Session 保留 7 天。
 
-| 位置 | 数据 | 起点与到期处理 |
+```json
+{"callTTLSeconds": 259200, "sessionTTLSeconds": 604800}
+```
+
+两个值以秒为单位，范围为 1 到 31536000。Server 拒绝 Session 保留期短于调用关系的配置。两个字段各自默认为 3 天，省略或填 0 时使用默认值。若 Session 保留不足 3 天，需同时设置更短或相等的调用期限。所有 MySQL 副本须使用一致策略，变更策略时递增 `mysql.generation`。
+
+| 位置 | 何时失效 | 如何回收 |
 | --- | --- | --- |
-| 云侧 Server | 调用关系 | 从派工时起算。无派工的显式来源从接收方开启该轮会话算起。无论是否收到回执，到期退出拓扑 |
-| 云侧 Server | Session 目录、归档引用 | 随会话期限退出发现。文件目录定期清扫，MySQL 通过修订号同步删除标记 |
-| 端侧 Daemon | 自动绑定与本机发布副本 | 新开启、派工或发布来源时记录本次参与时间。静态绑定从首次加载配置起算。到期停止提供副本，静态别名保留时间标记 |
-| 端侧 Daemon | 下载的普通和指定哈希副本 | 沿用会话截止时间。若开启闲置清理则取两者中较早值。直接打开文件不续期 |
-| 云侧 Archive | 内存与 S3 归档正文 | 上传时携带截止时间。到期后拒绝读取。内存定期回收，S3 实体和历史版本需配置桶生命周期 |
-| 端侧 Harness | 原生 Session、工作区与产物 | Bard 不删除。使用 Harness 自己的保留策略 |
+| Server 调用关系 | 从派工开始计算。显式来源交接从对应 open 开始计算 | 到期退出因果召回。未完成的调用同样处理 |
+| Server 会话目录 | 按发布时记录的参与时间加 Session TTL | 请求触发目录清理。集群异步清理本地记录和共享数据库，并用删除标记同步副本 |
+| Daemon | 按目录给出的绝对截止时间过滤调用和快照，离线也适用 | 拉取时顺带清理过期缓存。拓扑同步清理已退出订阅的记录 |
+| Session Store | 过期后拒绝回读 | 内存和文件后端按读写清理，S3 实物删除需配置桶生命周期 |
+| Harness | 由各自的运行环境管理 | Bard 不删除原生会话、工作区和产物 |
 
-接收回执只决定因果顺序。读取、心跳、重试、重连和迟到的回执不续期。同一 Session 再次参与任务时按新的激活时间计算，先前的调用仍在原定时间到期。超过三天的长任务可提前调大期限。配置调整不会追溯改写已经交付的缓存文件和归档对象。旧版无截止时间的历史副本需要另行迁移或清理。调用和会话窗口有容量上限，三天是可用期限上限，无法保证随时能回读。
+**过期立即生效，物理删除可以稍后发生。** 读取、迟到的回执和重连不会续期，无需心跳。新一轮派工有独立起点。原生会话重新参与协作时，发布端会更新快照期限。SDK 的同一修订重试沿用原截止时间。新一轮仍需要旧材料时，业务应发布新一轮的有效快照。保留期不保证一份很早发布的旧快照覆盖之后发生的所有新调用。
+
+调用关系过期后，Agent 无法再沿该调用召回。默认关联视图在下一次同步时移除不再相关的条目。有独立读取权限的宿主仍可用已知 ID 查询未过期的 Session。更长的保留期不会扩大召回范围。S3 生命周期须覆盖所需保留期，并给时钟偏差留余量。
 
 ### 分层容灾与容量耗尽
 
@@ -114,9 +119,9 @@ mTLS 部署使用浏览器的节点客户端证书，按证书所属 Namespace�
 | --- | --- | --- |
 | 插件异常、Daemon 缺失或卡住 | 观察回调捕获异常。每个插件实例最多 16 个并发上报，请求限时 800 毫秒，失败后冷却 1 秒 | 新事件可能丢失，不能据此推断上游 |
 | 端侧会话窗口已满 | 静态和自动绑定共用 8192 个名额，自动绑定优先移除最早的自动条目。单节点观测窗口为 16384 条 | 较早的 Session 可能提前退出发现，原生文件保留 |
-| MySQL 不可用 | Server 本机落盘后继续注册、续租和发现，返回 `degraded`，恢复后批量同步 | 副本可能暂时分歧，暂停归档确认 |
+| MySQL 不可用 | Server 本机落盘后继续注册和发现，返回 `degraded`，恢复后批量同步 | 副本可能暂时分歧，暂停归档确认 |
 | Server 不可达 | 尝试其他副本。全部失败时使用未过期的本地视图并标记 `stale`，恢复后按组补同步 | 无法及时发现新上游 |
-| Archive 已满或不可用 | 明确报告写入失败。目录仍可发布本机来源。归档读取遇到连接故障、404 或 5xx 时，可向获准的在线源端请求相同哈希 | 源端也不可用时缺少该份证据。拒绝访问、过期、版本冲突和校验失败禁止降级 |
+| Session Store 满或不可用 | 写入失败时不登记新正文。无法验证时拒绝返回缓存 | 保留源数据，恢复后重试。同机读取也遵循此规则 |
 | 目录或磁盘配额已满 | 归档和目录拒绝超额请求，保留已提交的目录。缓存拒绝超额写入 | 保留原生材料，处理容量后再归档 |
 
 `topology` 最多等待 3 秒接收响应头，完整导出限时 110 秒。`upstream` 查询最多等待 3 秒，`fetch` 最多等待 10 秒。Skill 指导 Agent 在材料足够时直接继续，必要依据缺失时说明缺口。宿主进程自身崩溃、系统资源耗尽和业务方显式阻塞等待 CLI 不在插件隔离范围内。归档确认独立于业务成功，沙箱销毁前必须检查 `bard finalize` 的确认结果。
@@ -190,13 +195,13 @@ async function onMessage({ controller, requestId, replyTo, text }, inbox, askAge
 | Archive | `storage.maxBytes` | 268435456 | 内存后端保存的序列化记录合计 256 MiB |
 | Archive | `storage.maxSessions` | 1000 | 内存后端保存的不同会话数上限 |
 
-每个 Daemon 使用独立的私有 `cacheDir`，只存可重新获取的副本。带期限的缓存文件在启动时及其后每分钟尝试清理一次，正在获取时跳过。直接打开文件不会续期。最长可设 31536000 秒。原生 Session 和归档不会随缓存删除。缓存满时拒绝超额写入，旧缓存保留。临时文件、进程开销和传输缓冲区需要额外空间。
+每个 Daemon 使用独立的私有 `cacheDir`，只存可重新获取的副本。带期限的缓存文件在拉取时顺带清理，每秒最多一次，正在获取时跳过。直接打开文件不会续期。最长可设 31536000 秒。原生 Session 和归档不会随缓存删除。缓存满时拒绝超额写入，旧缓存保留。临时文件、进程开销和传输缓冲区需要额外空间。
 
 归档条数满后可以更新已有条目。超出总字节数或单条证据限制时相应服务返回 HTTP 507，不截断证据。Server 的单次上传限制 `maxSessionUploadBytes` 独立生效。正文上传和目录登记分两步完成，登记失败时正文可能已经写入或覆盖。请保留源文件，解决容量问题后重新执行 `bard finalize`，确认成功再销毁沙箱。
 
 S3 需在存储端管理容量。开启桶版本控制时，设置非当前版本过期和未完成分段上传清理。删除当前对象前先核对有效引用。Bard 暂不自动对账或回收无引用对象。内存后端的容量字段不能用于 S3。
 
-MySQL 副本需要统一 Server 限制并在策略变化时递增 `generation`。启用删除标记清理还需授予应用账号对 `bard_directory` 的 DELETE 权限。每次有节点租约到期时，最多清理 512 个超过修订窗口的旧节点标记。落后超过窗口的副本从一致性快照重建目录。此机制清理过期节点和过期归档的删除标记。
+MySQL 副本需要统一 Server 限制并在策略变化时递增 `generation`。启用删除标记清理还需授予应用账号对 `bard_directory` 的 DELETE 权限。清理过期记录时，最多清理 512 个超过修订窗口的旧删除标记。落后超过窗口的副本从一致性快照重建目录。此机制清理过期节点和过期归档的删除标记。
 
 ## 在本机试用独立归档
 
@@ -205,7 +210,7 @@ MySQL 副本需要统一 Server 限制并在策略变化时递增 `generation`�
 **终端一 · Archive**
 
 ```sh
-bard archive --auth none --listen 127.0.0.1:8081
+bard store --auth none --listen 127.0.0.1:8081
 ```
 
 **终端二 · Server**
@@ -214,13 +219,13 @@ bard archive --auth none --listen 127.0.0.1:8081
 mkdir -p "$HOME/.bard"
 chmod 700 "$HOME/.bard"
 bard server --auth none --listen 127.0.0.1:8080 \
-  --archive 127.0.0.1:8081 --catalog "$HOME/.bard/catalog.json"
+  --store 127.0.0.1:8081 --catalog "$HOME/.bard/catalog.json"
 ```
 
 **终端三 · Daemon**
 
 ```sh
-bard daemon --server 127.0.0.1:8080 --archive 127.0.0.1:8081 \
+bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 \
   --pi-dir "$HOME/.pi/agent/sessions"
 ```
 
@@ -248,22 +253,20 @@ bard daemon --server 127.0.0.1:8080 --archive 127.0.0.1:8081 \
 
 `passwordEnv` 填环境变量名。TCP 使用 TLS 并校验主机名，省略 `mysql.ca` 时使用系统信任根。本机可用绝对路径 `socket` 替代 `address`。在 Daemon 配置里用 `"servers": ["registry-a.internal:7400", "registry-b.internal:7400"]` 替换 `server`。负载均衡使用 `GET /readyz`。监控使用 `GET /syncz`，数据库同步异常时返回 503，同时报告 `pending` 和 `last_success`。MySQL 自身的主备切换和备份由部署方负责。
 
-已有旧表的集群，先等写队列排空、备份并执行一次 [租约游标迁移](../deploy/mysql-lease-upgrade.sql)，再提高 `mysql.generation` 切换到新版。新库直接使用完整建表脚本。每个副本独立拉取目录和轻量心跳增量。默认每 60 秒检查键、版本、截止时间和内容摘要，可通过 `mysql.auditSeconds` 调整。查看 `/syncz` 的 `directory_revision`、`lease_revision` 和 `pending`。单机提交成功后其他副本仍可能暂时滞后。
+每个 Server 使用专属的 `mysql.stateDir` 持久卷，默认 `.bard-registry`。SQLite 本地提交后注册立即可查，后台每批最多 64 个键。待写状态按键合并，`mysql.maxPending` 默认 10000，达到门槛后新键返回 507，已有键可更新。保留本地文件的已验证副本可断库重启。首次启动和策略变更需连接 MySQL。保持节点时钟同步，升级时增加策略代次。断库期间多地址 Daemon 向其他副本异步补报。丢失未同步的本地磁盘可能丢失写入。归档确认仍需共享存储可用，详见[恢复流程](04-cluster.md)。
 
-每个 Server 使用专属的 `mysql.stateDir` 持久卷，默认 `.bard-registry`。SQLite 本地提交后注册立即可查，后台每批最多 64 个节点。待写状态按节点合并，`mysql.maxPending` 默认 10000，达到门槛后新节点返回 507，已有活跃节点可更新。保留本地文件的已验证副本可断库重启。首次启动和策略变更需连接 MySQL。保持节点时钟同步，升级时增加策略代次。断库期间多地址 Daemon 向其他副本异步补报。丢失未同步的本地磁盘可能丢失写入。归档确认仍需共享存储可用，详见[恢复流程](04-cluster.md)。
-
-跨机 Daemon 用 `.topology.db` 保存订阅目录，兼容模式使用 `.topology` 文件。身份、证书、来源、过滤配置和服务地址匹配时，重启可使用未过期视图。原始会话仍在来源端。
+跨机 Daemon 用 `.topology.db` 保存订阅目录，全图后处理器使用 `.topology` 文件。身份、证书、来源、过滤配置和服务地址匹配时，重启可使用未过期视图。共享快照保存在 Session Store。
 
 ## Daemon 外部存储
 
-发布端和消费端各自在 Daemon JSON 中选择一种 `storage`。不配置时仍可从在线源节点读取。配置存储后，手动执行 `bard upload`，或在需要归档的来源上开启 `autoArchive`。Agent 沿用 `bard upstream` 和 `bard fetch`。
+跨机发布和读取都需要配置 `storage` 或 `--store`。已绑定来源自动上传。只上报事件的调度器可省略存储。Agent 使用 `bard upstream` 和 `bard fetch`。
 
 | 方式 | Server 的 Namespace 策略 | 正文传输路径 |
 | --- | --- | --- |
 | S3 直连 | `"archives":{"demo":"s3"}` | Daemon 直接上传和下载对象，无须启动 Archive |
-| HTTP 归档 | `"archives":{"demo":"archive.internal:7401"}` | Daemon 调用符合 [Bard v2 协议](02-transfer.md) 的自建服务或 `bard archive` |
+| HTTP 归档 | `"archives":{"demo":"archive.internal:7401"}` | Daemon 调用符合 [Bard v2 协议](02-transfer.md) 的自建服务或 `bard store` |
 
-Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `"catalog":"/var/lib/bard/catalog.json"` 并确保目录可写。集群使用 MySQL。每个 Namespace 选择一种方式。先升级 Server 再升级两端 Daemon。切换策略后需重新登记归档，旧对象不会自动迁移。
+Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `"catalog":"/var/lib/bard/catalog.json"` 并确保目录可写。集群使用 MySQL。每个 Namespace 选择一种方式。切换策略后需重新登记归档，旧对象不会自动迁移。
 
 ### 直连 S3
 
@@ -296,7 +299,7 @@ Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `
 }
 ```
 
-旧写法 `"archive":"archive.internal:7401"` 仍然有效。两种写法任选其一。HTTP 服务须支持 `PUT /v2/sessions/NODE/ALIAS`、带版本的 GET 和条件 GET。默认使用双向 TLS，证书名称为 `archive.demo.bard`。不要在 endpoint 里写协议或路径。只有可信隔离网络的 `auth.mode=none` 使用明文 HTTP。
+HTTP 服务须支持 `PUT /v2/sessions/NODE/ALIAS`、带版本的 GET 和条件 GET。默认使用双向 TLS，证书名称为 `archive.demo.bard`。不要在 endpoint 里写协议或路径。只有可信隔离网络的 `auth.mode=none` 使用明文 HTTP。
 
 ### 通过独立 Archive 连接 S3
 
@@ -319,12 +322,12 @@ Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `
 }
 ```
 
-运行 `bard archive /etc/bard/archive.json`。S3 的 `endpoint` 填主机名和可选端口，默认使用 HTTPS。仅回环 IP 可设置 `insecure: true`。切换为内存后端时将整个 `storage` 换成 `{"type":"memory"}`。切换后端不会迁移旧对象。
+运行 `bard store /etc/bard/archive.json`。S3 的 `endpoint` 填主机名和可选端口，默认使用 HTTPS。仅回环 IP 可设置 `insecure: true`。切换为内存后端时将整个 `storage` 换成 `{"type":"memory"}`。切换后端不会迁移旧对象。
 
 | 进程 | 必须对齐的配置 |
 | --- | --- |
 | Server | `"archives": {"demo": "archive.internal:7401"}`。单机同时提供可写的 `catalog` 路径，集群使用 `mysql` |
-| 发布端与消费端 Daemon | `"namespace": "demo"` 和 `"archive": "archive.internal:7401"`。双方都要能访问该地址 |
+| 发布端与消费端 Daemon | `"namespace": "demo"` 和 `"storage":{"type":"http","endpoint":"archive.internal:7401"}`。双方都要能访问该地址 |
 | Archive | 使用相同 Namespace，证书包含 `archive.demo.bard`。只有 Archive 直接访问桶 |
 
 JSON 配置默认启用双向 TLS。证书身份分别为 `registry.bard`、`archive.NAMESPACE.bard` 和 `NODE.NAMESPACE.bard`。三种进程的认证模式必须一致。上面的回环演示使用无认证模式，切换到双向 TLS 时必须一起更换配置和存储空间。[证书示例](../scripts/demo.sh)仅供隔离测试。
@@ -340,14 +343,13 @@ JSON 配置默认启用双向 TLS。证书身份分别为 `registry.bard`、`arc
   "autoPublish": {
     "pi": {
       "path": "/srv/job/.pi/agent/sessions",
-      "readers": ["bob"],
-      "autoArchive": true
+      "readers": ["bob"]
     }
   }
 }
 ```
 
-- `autoArchive` 默认关闭。开启后，Daemon 连续两轮观察到相同版本才在后台上传。使用绝对路径，dsh 和 Pi 指向目录，OpenCode 指向 SQLite 文件。默认发布可见文本，`native: true` 还可能包含工具输出、提示词和密钥。
+- 已绑定来源的内容变化时自动上传。使用绝对路径，dsh 和 Pi 指向目录，OpenCode 指向 SQLite 文件。默认发布可见文本，`native: true` 还可能包含工具输出、提示词和密钥。
 - Server 顶层的 `maxSessionUploadBytes` 默认是 1048576 字节（1 MiB），允许 1 至 67108864 字节。Daemon 按待上传正文检查，超过上限会失败并保留原文件。此值不限制模型窗口，也不提供存储端配额。
 - `syncSeconds` 控制目录刷新周期。本机模式为 1 秒，带 `--server` 的快捷启动默认 2 秒，JSON 配置省略或填 0 时为 15 秒。检查 `bard topology` 返回的 `stale` 和 `max_session_upload_bytes`。策略过期时不能上传。
 
@@ -448,9 +450,9 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 
 ## 拓扑查询缓存
 
-关联订阅按 Namespace 共用调用索引，按节点保留可见版本。对于兼容接口，每个 Server 在内存中保留过滤后的全量响应和版本未变化的响应，最多 1024 份视图，字节缓冲区合计上限 32 MiB。达到上限时淘汰最近最少使用的视图，单份超限仍可直接返回。无需迁移数据库或修改 Daemon。
+关联订阅按 Namespace 共用调用索引，按节点保留可见版本。对于全量 JSON 接口，每个 Server 在内存中保留过滤后的全量响应和版本未变化的响应，最多 1024 份视图，字节缓冲区合计上限 32 MiB。达到上限时淘汰最近最少使用的视图，单份超限仍可直接返回。无需迁移数据库或修改 Daemon。
 
-每次请求仍要检查身份与租约。启用 mTLS、配置服务端过滤插件或存在未匹配的父调用时，按请求节点隔离视图。版本仅供同一身份和 Namespace 复用。缓存命中会跳过插件执行，插件应对相同输入和配置产生相同结果。目录变化和记录到期会使旧视图失效，单纯续租不影响复用。副本之间仍可能存在同步延迟。
+每次请求仍要检查身份与记录有效期。启用 mTLS、配置服务端过滤插件或存在未匹配的父调用时，按请求节点隔离视图。版本仅供同一身份和 Namespace 复用。缓存命中会跳过插件执行，插件应对相同输入和配置产生相同结果。目录变化和记录到期会使旧视图失效。副本之间仍可能存在同步延迟。
 
 ## 自定义 Session 元数据与拓扑
 
@@ -498,15 +500,17 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 }
 ```
 
-在 Bob 端用 `bard topology --session alice/ALIAS` 查看该 Pi 会话，替换为真实 ID 后，应看到 `project`、`role`、`issue`、`audience` 和 `local`。只有前三项随 Session 描述符存入目录和归档，沿用原有租约与持久化策略。后两项仅存在于相应视图中。修改这些字段不会改变正文哈希。
+在 Bob 端用 `bard topology --session alice/ALIAS` 查看该 Pi 会话，替换为真实 ID 后，应看到 `project`、`role`、`issue`、`audience` 和 `local`。只有前三项随 Session 描述符存入目录和归档，沿用相应的 TTL 与持久化策略。后两项仅存在于相应视图中。修改这些字段不会改变正文哈希。
 
 - `node` 匹配上报者或请求者，`namespace` 限定协作范围。两者不匹配时跳过该步骤。`match` 要求所有指定字段精确匹配，可与 `harness` 组合。`set` 写入 `values`，在拓扑中只修改可读项。
 - `filter` 仅用于拓扑，支持 `include`、`exclude`，至少指定一个条件（非空 `match`、`harness`、布尔值 `readable`）。删除 Session 会同步清理相关引用。过滤不能替代读取权限，来源自报的标签不能用于授予访问权。
 - 每个 Session 最多 32 对字符串，JSON 编码后总计不超过 2048 字节。键匹配 `^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,63}$`，值为无控制字符的 UTF-8 文本，最多 256 字节。请勿写入密钥。
-- 新旧版本混用时先升级 Server、Archive 和所有 Daemon，再启用字段。MySQL 集群的过滤配置应在各副本保持一致，修改时递增 `mysql.generation`。处理失败时不会返回未过滤的结果，Daemon 保留上一份有效缓存并标记过期。
+- MySQL 集群的过滤配置应在各副本保持一致，修改时递增 `mysql.generation`。处理失败时不会返回未过滤的结果，Daemon 保留上一份有效缓存并标记过期。
 
 内置插件随二进制分发。自定义 Go 扩展需注册并重新构建，参见[开发指南](../internal/extension/README.md)。
 
 ## 扩展 Harness
+
+业务运行时可用 [SDK](../sdk/README.md) 加载可信模块，使用 `x-名称` 和标准 JSON，避免重新编译 Daemon。内置原生文件解析和自动探测仍由 Go 适配器提供。
 
 [适配器开发指南](../internal/harness/README.md)说明如何接入新的探测机制、插件、Skill 和 Session 来源。内置适配器随 Bard 一起构建。

@@ -31,12 +31,14 @@ for node in alice bob; do
   mkdir "$node"
   sed 's/:1740/:2460/g' "$node.json" | jq --arg dir "$PWD/$node" --arg port "$port" '
     .sessions={} | .syncSeconds=1 | .otlpListen=("127.0.0.1:"+$port) |
-    .autoPublish={pi:{path:$dir,native:true,readers:(if .node=="alice" then ["bob"] else [] end)}}' >"$node.cfg"
+    .autoPublish={pi:{path:$dir,native:true,readers:(if .publisher=="alice" then ["bob"] else [] end)}}' >"$node.cfg"
 done
 start() {
   ../bard "$@" >>services.log 2>&1 &
   pids+=("$!")
 }
+sed 's/:1740/:2460/g' archive.json >store.cfg
+start store store.cfg
 start server server.cfg
 for node in alice bob; do start --socket "$node.sock" daemon "$node.cfg"; done
 sleep 1

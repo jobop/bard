@@ -23,7 +23,7 @@ var client = &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{M
 var size = flag.Int("nodes", 128, "single-session publishers")
 var duration = flag.Duration("duration", 6*time.Second, "measurement time per phase")
 var concurrency = flag.Int("workers", 32, "closed-loop workers")
-var phases = flag.String("phases", "register,delta,renew,full,cached,related,probe,mixed", "comma-separated workloads")
+var phases = flag.String("phases", "register,delta,full,cached,related,probe,mixed", "comma-separated workloads")
 
 type node struct {
 	id      string
@@ -69,7 +69,7 @@ func (n *node) call(base, op string, version *string) (int, error) {
 	case "register", "delta":
 		stamp = max(stamp+1, time.Now().UnixMicro())
 		id := n.id + "/work"
-		next = api.Registration{Address: "127.0.0.1:19000", Stamp: stamp, Sessions: map[string]api.Meta{id: {
+		next = api.Registration{Stamp: stamp, Sessions: map[string]api.Meta{id: {
 			Harness: "pi", Provider: "pi", Count: n.count + 1, Version: fmt.Sprintf("%064x", stamp), Description: "inventory approval", Metadata: api.Metadata{"group": "test"}, StartedAt: time.Now().Unix(),
 		}}}
 		var payload any = next
@@ -93,8 +93,6 @@ func (n *node) call(base, op string, version *string) (int, error) {
 		if op == "probe" {
 			path += "?since=" + n.related
 		}
-	case "renew":
-		path = fmt.Sprintf("/renew?stamp=%d", stamp)
 	case "full":
 		path = "/topology"
 	case "cached":
@@ -106,7 +104,7 @@ func (n *node) call(base, op string, version *string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if op == "register" || op == "delta" || op == "renew" {
+	if op == "register" || op == "delta" {
 		if string(data) != "true\n" {
 			return 0, fmt.Errorf("invalid ack")
 		}
@@ -222,7 +220,7 @@ func main() {
 				for j := i; time.Now().Before(end); j++ {
 					op := phase
 					if phase == "mixed" {
-						op = []string{"register", "renew", "renew", "full", "cached", "cached", "cached", "cached", "cached", "cached"}[j%10]
+						op = []string{"register", "delta", "probe", "full", "cached", "cached", "cached", "cached", "cached", "cached"}[j%10]
 					}
 					t := time.Now()
 					b, err := nodes[next].call(urls[next%2], op, &v)

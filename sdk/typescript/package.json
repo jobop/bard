@@ -1,0 +1,9 @@
+{
+  "name": "@jobop/bard-sdk",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": { "types": "./index.ts", "default": "./index.js" },
+  "files": ["index.ts","index.js"],
+  "scripts": {"prepack": "node --input-type=module -e \"import { stripTypeScriptTypes } from 'node:module'; import fs from 'node:fs'; fs.writeFileSync('index.js',stripTypeScriptTypes(fs.readFileSync('index.ts','utf8')))\""},
+  "engines": {"node": ">=22.13"}
+}

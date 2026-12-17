@@ -19,6 +19,7 @@ import (
 // Neither this index nor its unredacted addresses may leave the registry.
 type routingIndex struct {
 	ready                  chan struct{}
+	target                 string
 	base                   string
 	next                   int64
 	live                   map[string]api.Registration
@@ -50,11 +51,18 @@ func participants(c api.Invocation, visit func(string)) {
 func (x *routingIndex) liveMeta(id string) (api.Meta, bool) {
 	row := x.live[sessionOwner(id)]
 	m, ok := row.Sessions[id]
-	m.Readable, m.Retrieval, m.Address, m.LiveAddress = true, "daemon", row.Address, ""
+	m.Readable = true
+	if m.Address == "" {
+		m.Address = x.target
+	}
+	if m.Retrieval == "" {
+		m.Retrieval = "http"
+	}
 	return m, ok
 }
 
 func (s *Registry) buildRoutes(x *routingIndex, t string, now int64, live []liveInput, saved []archiveInput) {
+	x.target = s.cfg.Archives[t]
 	x.live = make(map[string]api.Registration, len(live))
 	x.owned = map[string][]string{}
 	x.calls = map[string][]string{}
@@ -64,7 +72,9 @@ func (s *Registry) buildRoutes(x *routingIndex, t string, now int64, live []live
 	g := api.Graph{Sessions: map[string]api.Meta{}}
 	var events []api.Observation
 	for _, l := range live {
-		x.live[l.owner] = l.reg
+		if len(l.reg.Sessions) > 0 {
+			x.live[l.owner] = l.reg
+		}
 		events = append(events, l.reg.Observations...)
 	}
 	// Match an archive to the exact live version before accepting its evidence.
@@ -98,7 +108,7 @@ func (s *Registry) buildRoutes(x *routingIndex, t string, now int64, live []live
 			x.orphans[e.Trace] = append(x.orphans[e.Trace], e)
 		}
 	}
-	joinCalls(&g, events, s.cfg.RetentionSeconds)
+	joinCalls(&g, events, s.cfg.CallTTLSeconds)
 	x.joined, x.next = g.Active(now)
 	if fallback > 0 && (x.next == 0 || fallback < x.next) {
 		x.next = fallback
@@ -214,7 +224,7 @@ func (s *Registry) projectRoutes(x *routingIndex, n, t string, q api.Query, now 
 		m.Readers = nil
 		if !m.Readable {
 			m.Address = ""
-			m.LiveAddress = ""
+
 			m.Description = ""
 			m.Metadata = nil
 		}
@@ -305,11 +315,6 @@ acquire:
 		s.mu.Lock()
 		now = time.Now()
 		s.expireLeases(now)
-		if _, ok := s.nodes[t+"/"+n]; !ok {
-			s.mu.Unlock()
-			http.Error(w, "register again", 409)
-			return
-		}
 		degraded = s.shared != nil && !s.shared.synced()
 		base := s.directoryVersion(t)
 		x = s.routes[t]
@@ -365,7 +370,8 @@ acquire:
 		return
 	}
 	g.Degraded = degraded
-	g.RetentionSeconds = s.cfg.RetentionSeconds
+	g.SessionTTLSeconds = s.cfg.SessionTTLSeconds
+	g.CallTTLSeconds = s.cfg.CallTTLSeconds
 	g.MaxSessionUploadBytes = s.uploadLimit
 	if indexed {
 		if since != "" {

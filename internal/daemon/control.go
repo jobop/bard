@@ -54,7 +54,7 @@ func (d *Daemon) lookupRemote(id string, history bool) (api.Graph, error) {
 	return d.post.Apply(c.Node, c.Namespace, g)
 }
 
-// Each control operation is a read, a lease refresh or a replace by stable key.
+// Each control operation is a read or a replace by stable key.
 // Only transport errors and server failures may move it to another replica.
 func (d *Daemon) registry(path string, in, out any) error {
 	servers := addresses(d.lib.cfg)
@@ -115,9 +115,9 @@ func NewLocal(c api.Config, socket string) (*Daemon, error) {
 	return d, nil
 }
 
-// During a shared database outage each reachable replica needs its own lease.
+// During a database outage mirror the event stream to reachable replicas.
 // Keep at most one newer snapshot waiting per endpoint. Slow replicas must not
-// block normal registration, select the primary, or replay an old lease later.
+// block normal registration, select the primary, or replay a stale report.
 type mirrorUpdate struct {
 	reg api.Registration
 	at  time.Time
@@ -138,7 +138,7 @@ func (d *Daemon) mirrors() func(api.Registration) {
 						continue
 					}
 					var ok bool
-					if err := api.Call(&cl, c.Auth.Scheme()+addr+"/register", update.reg, &ok); err != nil {
+					if err := api.Call(&cl, c.Auth.Scheme()+addr+"/register"+d.stream, update.reg, &ok); err != nil {
 						log.Printf("secondary registration %s: %v", addr, err)
 					}
 				}
@@ -160,29 +160,25 @@ func (d *Daemon) mirrors() func(api.Registration) {
 	}
 }
 
-// Only a successful replacement can advance the stamp used by the lease loop.
-func (d *Daemon) register(lease *atomic.Int64, report *api.Registration) error {
-	sessions, err := d.catalog()
-	if err != nil {
-		return err
-	}
-	report.Sessions = sessions
+// Advance the event checkpoint only after an acknowledgement.
+func (d *Daemon) register(acked *atomic.Int64, report *api.Registration) error {
+	var err error
 	var ok bool
 	// A tiny report with no retained events is cheaper to replace directly.
 	var delta api.RegistrationDelta
 	useDelta := false
-	if len(report.Sessions) > 1 || len(d.acknowledged.Observations) != 0 {
+	if report.Sessions != nil && (len(report.Sessions) > 1 || len(d.acknowledged.Observations) != 0) {
 		delta, useDelta = api.DiffRegistration(d.acknowledged, *report)
 	}
 	if useDelta {
-		err = d.registry("/register/delta", delta, &ok)
+		err = d.registry("/register/delta"+d.stream, delta, &ok)
 		var status *api.HTTPError
 		if errors.As(err, &status) && (status.Status == 404 || status.Status == 409 && status.Message == api.MissingBase) {
 			useDelta = false
 		}
 	}
 	if !useDelta {
-		err = d.registry("/register", *report, &ok)
+		err = d.registry("/register"+d.stream, *report, &ok)
 	}
 	if err != nil {
 		return err
@@ -191,25 +187,6 @@ func (d *Daemon) register(lease *atomic.Int64, report *api.Registration) error {
 		return errors.New("registration not acknowledged")
 	}
 	d.acknowledged = *report
-	lease.Store(report.Stamp)
+	acked.Store(report.Stamp)
 	return nil
-}
-
-// Renew independently of reporting, topology transfer and plugin failures.
-// A delayed conflict for an older stamp cannot cancel a newer registration.
-func (d *Daemon) keepLease(lease *atomic.Int64, ticks <-chan time.Time) {
-	for range ticks {
-		stamp := lease.Load()
-		if stamp == 0 {
-			continue
-		}
-		var ok bool
-		if err := d.registry(fmt.Sprintf("/renew?stamp=%d", stamp), nil, &ok); err != nil {
-			var status *api.HTTPError
-			if errors.As(err, &status) && status.Status == http.StatusConflict {
-				lease.CompareAndSwap(stamp, 0)
-			}
-			log.Println("lease renewal:", err)
-		}
-	}
 }

@@ -22,7 +22,7 @@ func TestDaemonSwitches(t *testing.T) {
 			args := []string{fmt.Sprintf("--load-upstream=%t", load), "--publish-sessions", fmt.Sprint(publish)}
 			for _, local := range []bool{true, false} {
 				if !local {
-					args = append(args, "--server", "127.0.0.1:8080", "--listen", "127.0.0.1:0")
+					args = append(args, "--server", "127.0.0.1:8080", "--store", "127.0.0.1:8081")
 				}
 				c, standalone, err := daemonOptions(args)
 				if err != nil || standalone != local || c.LoadsUpstream() != load || c.Publishes() != publish {
@@ -78,7 +78,7 @@ func TestNamespaceStartup(t *testing.T) {
 			t.Fatal("accepted", args)
 		}
 	}
-	for _, mode := range []string{"server", "daemon", "archive"} {
+	for _, mode := range []string{"server", "daemon", "store"} {
 		for raw, want := range map[string]string{
 			`{}`: "default", `{"namespace":"blue"}`: "blue",
 			`{"namespce":"red"}`: "", `{"namespace":null}`: "",
@@ -90,5 +90,21 @@ func TestNamespaceStartup(t *testing.T) {
 				t.Fatal(mode, raw, c.Namespace, err)
 			}
 		}
+	}
+}
+
+func TestRejectObsoleteServiceConfig(t *testing.T) {
+	for _, raw := range []string{
+		`{"node":"old"}`, `{"advertise":"localhost:9999"}`, `{"archive":"localhost:8888"}`,
+		`{"retentionSeconds":60}`, `{"callIdleSeconds":1}`, `{"autoPublish":{"pi":{"autoArchive":true}}}`,
+	} {
+		var cfg api.Config
+		if err := decodeConfig("daemon", []byte(raw), &cfg); err == nil {
+			t.Errorf("accepted obsolete configuration %s", raw)
+		}
+	}
+	var cfg api.Config
+	if err := decodeConfig("daemon", []byte(`{"publisher":"team","storage":{"type":"http","endpoint":"localhost:8888"}}`), &cfg); err != nil || cfg.Node != "team" || cfg.Storage.Endpoint != "localhost:8888" {
+		t.Fatal(cfg, err)
 	}
 }

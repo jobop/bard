@@ -44,7 +44,7 @@ func ReportDigest(r Registration) (string, error) {
 }
 
 func DiffRegistration(prev, next Registration) (RegistrationDelta, bool) {
-	if prev.Stamp <= 0 || next.Stamp <= prev.Stamp || next.Address != prev.Address || next.Recovered != prev.Recovered {
+	if prev.Stamp <= 0 || next.Stamp <= prev.Stamp || next.Recovered != prev.Recovered {
 		return RegistrationDelta{}, false
 	}
 	d := RegistrationDelta{Base: prev.Stamp, Stamp: next.Stamp, Upsert: map[string]Meta{}}

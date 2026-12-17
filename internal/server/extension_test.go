@@ -47,7 +47,7 @@ func TestMetadataRetentionAndViews(t *testing.T) {
 		return g
 	}
 	register := func(n string, entries map[string]api.Meta) {
-		call(n, "/register", api.Registration{Address: "localhost:2345", Sessions: entries})
+		call(n, "/register", api.Registration{Sessions: entries})
 	}
 	m := api.Meta{Size: 1, Count: 1, Provider: "pi", Format: "native-jsonl", Version: api.Digest(nil), Address: "localhost:1234", Metadata: api.Metadata{"project": "x"}, Readers: []string{"b"}}
 	other := m
@@ -57,26 +57,26 @@ func TestMetadataRetentionAndViews(t *testing.T) {
 	register("c", nil)
 	call("a", "/publish", api.Publication{Session: "a/s", Meta: m})
 	b := call("b", "/topology", nil)
-	if b.Sessions["a/s"].LiveAddress != "localhost:2345" || len(b.Sessions) != 1 || b.Sessions["a/s"].Metadata["view"] != "b" || !call("b", "/topology?since="+b.Version, nil).Unchanged {
+	if b.Sessions["a/s"].Address != "localhost:1234" || len(b.Sessions) != 1 || b.Sessions["a/s"].Metadata["view"] != "b" || !call("b", "/topology?since="+b.Version, nil).Unchanged {
 		t.Fatal(b)
 	}
 	denied := call("c", "/topology?since="+b.Version, nil)
-	if denied.Sessions["a/s"].LiveAddress != "" || denied.Unchanged || len(denied.Sessions["a/s"].Metadata) > 0 || denied.Sessions["a/s"].Address != "" {
+	if denied.Unchanged || len(denied.Sessions["a/s"].Metadata) > 0 || denied.Sessions["a/s"].Address != "" {
 		t.Fatal(denied)
 	}
 	if original := call("a", "/topology", nil); len(original.Sessions) != 2 || len(original.Sessions["a/s"].Metadata) != 1 {
 		t.Fatal("reader annotation escaped")
 	}
 	m.Metadata["project"] = "y"
-	register("a", map[string]api.Meta{"a/s": m})
+	call("a", "/publish", api.Publication{Session: "a/s", Meta: m})
 	live := call("b", "/topology?since="+b.Version, nil)
-	if live.Unchanged || live.Sessions["a/s"].Metadata["project"] != "y" || live.Sessions["a/s"].Retrieval != "daemon" {
+	if live.Unchanged || live.Sessions["a/s"].Metadata["project"] != "y" || live.Sessions["a/s"].Retrieval != "http" {
 		t.Fatal("stale archive shadowed current metadata", live)
 	}
 	s = start()
 	register("b", nil)
 	a := call("b", "/topology", nil).Sessions["a/s"]
-	if a.Retrieval != "http" || a.Metadata["project"] != "x" || a.Metadata["view"] != "b" {
+	if a.Retrieval != "http" || a.Metadata["project"] != "y" || a.Metadata["view"] != "b" {
 		t.Fatal(a)
 	}
 }

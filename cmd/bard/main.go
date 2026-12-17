@@ -103,7 +103,7 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 	}
 	if c.Auth.None() {
 		if c.Listen == "" {
-			c.Listen = map[string]string{"daemon": "127.0.0.1:0", "server": "127.0.0.1:8080", "archive": "127.0.0.1:8081"}[mode]
+			c.Listen = map[string]string{"daemon": "127.0.0.1:0", "server": "127.0.0.1:8080", "store": "127.0.0.1:8081"}[mode]
 		}
 		if !standalone {
 			log.Print("WARNING: auth.mode=none uses cleartext HTTP with no access controls; use an isolated network")
@@ -115,7 +115,7 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 	}
 	if t != nil && mode != "server" {
 		node := c.Node
-		if mode == "archive" {
+		if mode == "store" {
 			node = "archive"
 		}
 		if err := identity.CheckNamespace(t, node, c.Namespace); err != nil {
@@ -133,11 +133,14 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 	if standalone {
 		network, addr = "unix", socket+".registry"
 	}
-	listener, e := listen(network, addr)
-	if e != nil {
-		return e
+	var listener net.Listener
+	if mode != "daemon" || standalone {
+		listener, e = listen(network, addr)
+		if e != nil {
+			return e
+		}
+		defer listener.Close()
 	}
-	defer listener.Close()
 	var handler http.Handler
 	if mode == "server" {
 		registry, err := server.New(c)
@@ -148,9 +151,6 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 			return e
 		}
 		defer registry.Close()
-		gc, stop := context.WithCancel(context.Background())
-		defer stop()
-		go registry.SweepCatalog(gc)
 		enabled, err := webEnabled(".env")
 		if err != nil {
 			return err
@@ -160,14 +160,14 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 			handler = registry.WithWeb()
 			log.Print("read-only topology UI enabled at /web/")
 		}
-	} else if mode == "archive" {
+	} else if mode == "store" {
 		store, err := archive.Open(c.Storage)
 		if err != nil {
 			return err
 		}
-		gc, stop := context.WithCancel(context.Background())
-		defer stop()
-		go archive.SweepMemory(gc, store)
+		if closer, ok := store.(io.Closer); ok {
+			defer closer.Close()
+		}
 		handler = archive.Service{Auth: c.Auth, Namespace: c.Namespace, Store: store}
 	} else {
 		if err := daemon.ValidateServers(c); err != nil {
@@ -204,29 +204,34 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 					return e
 				}
 			}
-			if c.Advertise == "" {
-				c.Advertise = listener.Addr().String()
-			}
-			if !standalone {
-				if listener.Addr().(*net.TCPAddr).IP.IsUnspecified() && c.Advertise == listener.Addr().String() {
-					return fmt.Errorf("specify --advertise for a wildcard daemon listener")
-				}
-				log.Printf("node=%s namespace=%s advertise=%s", c.Node, c.Namespace, c.Advertise)
-			}
+		}
+		if !standalone && c.Publishes() && (len(c.Sessions) > 0 || len(c.AutoPublish) > 0) && c.Storage.Type == "" {
+			return errors.New("publishing requires --store or storage configuration")
+		}
+		stream, err := nodeID(socket + ".stream")
+		if err != nil {
+			return err
 		}
 		if c.CacheDir == "" {
 			c.CacheDir = socket + ".cache"
 		}
 		var d *daemon.Daemon
 		if standalone {
-			reg, err := server.New(api.Config{Auth: c.Auth, RetentionSeconds: c.RetentionSeconds})
+			c.Storage = api.Storage{Type: "embedded", Path: socket + ".store"}
+			reg, err := server.New(api.Config{Auth: c.Auth, SessionTTLSeconds: c.SessionTTLSeconds, CallTTLSeconds: c.CallTTLSeconds, Archives: map[string]string{c.Namespace: "embedded"}, Catalog: socket + ".catalog"})
 			if err != nil {
 				return err
 			}
 			defer reg.Close()
+			if err := reg.LoadCatalog(); err != nil {
+				return err
+			}
 			handler = reg
 			d, e = daemon.NewLocal(c, addr)
 		} else {
+			if c.Storage.Type == "embedded" {
+				return errors.New("embedded storage is for standalone use only")
+			}
 			d, e = daemon.New(c, t)
 		}
 		if e != nil {
@@ -234,7 +239,6 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		}
 		defer d.Close()
 		if !standalone {
-			handler = http.HandlerFunc(d.Remote)
 			if err := d.RecoverTopology(socket + ".topology"); err != nil {
 				log.Print("ignoring topology cache: ", err)
 			}
@@ -242,10 +246,8 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		if err := os.Remove(socket + ".otlp"); err != nil && !os.IsNotExist(err) {
 			return err
 		}
-		if c.OTLPListen != "" || len(c.Sessions) > 0 {
-			if err := d.RecoverSources(socket); err != nil {
-				return err
-			}
+		if err := d.RecoverSources(socket); err != nil {
+			return err
 		}
 		if c.OTLPListen != "" {
 			r, err := d.Discovery.Start(context.Background())
@@ -268,28 +270,33 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 			}
 			log.Printf("Bard setup: %v", err)
 		}
-		d.Run()
+		d.Run(stream)
 
-		go func() {
-			localAPI := api.HTTP(http.HandlerFunc(d.Local))
-			localAPI.WriteTimeout = 110 * time.Second
-			if e := localAPI.Serve(local); e != nil && !errors.Is(e, net.ErrClosed) && e != http.ErrServerClosed {
-				log.Print(e)
-			}
-		}()
+		if !standalone {
+			listener = local
+			handler = http.HandlerFunc(d.Local)
+		} else {
+			go func() {
+				localAPI := api.HTTP(http.HandlerFunc(d.Local))
+				localAPI.WriteTimeout = 110 * time.Second
+				if e := localAPI.Serve(local); e != nil && !errors.Is(e, net.ErrClosed) && e != http.ErrServerClosed {
+					log.Print(e)
+				}
+			}()
+		}
 	}
 	srv := api.HTTP(handler)
-	if !c.Auth.None() {
+	if !c.Auth.None() && mode != "daemon" {
 		srv.TLSConfig = t.Clone()
 	}
-	if mode == "archive" || mode == "daemon" {
+	if mode == "store" || mode == "daemon" {
 		srv.WriteTimeout = 110 * time.Second
 		srv.ReadTimeout = 95 * time.Second
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() { <-ctx.Done(); srv.Close() }()
-	if c.Auth.None() {
+	if c.Auth.None() || mode == "daemon" {
 		log.Printf("%s listening on %s", mode, listener.Addr())
 		e = srv.Serve(listener)
 	} else {
@@ -315,6 +322,8 @@ func run() error {
 	q := api.Query{Op: flag.Arg(0)}
 	f := flag.NewFlagSet(q.Op, flag.ContinueOnError)
 	switch q.Op {
+	case "sdk":
+		return sdkRequest(sock)
 	case "receipt":
 		parent, _ := harness.Carrier()
 		if flag.NArg() != 1 || !validCarrier(parent) {
@@ -327,7 +336,7 @@ func run() error {
 		return nil
 	case "doctor", "install", "uninstall":
 		return setup(q.Op, flag.Args()[1:], os.Stdin, os.Stdout)
-	case "daemon", "server", "archive":
+	case "daemon", "server", "store":
 		args := flag.Args()[1:]
 		policy := "prompt"
 		metadata := api.Metadata{}
@@ -395,12 +404,12 @@ func run() error {
 			return e
 		}
 		if f.NArg() != 0 || q.Session != "" && (!api.ValidID(q.Session) || q.Since != "") {
-			return errors.New("expected topology [--session NODE/ALIAS | --since VERSION]")
+			return errors.New("expected topology [--session PUBLISHER/ALIAS | --since VERSION]")
 		}
 	case "finalize":
 		q.Session = flag.Arg(1)
 		if !api.ValidID(q.Session) {
-			return fmt.Errorf("expected NODE/ALIAS")
+			return fmt.Errorf("expected PUBLISHER/ALIAS")
 		}
 		f.BoolVar(&q.SnapshotOnly, "snapshot-only", false, "confirm a snapshot without invocation evidence")
 		f.Func("call", "required TRACE/SPAN (repeatable)", func(key string) error {
@@ -434,7 +443,7 @@ func run() error {
 			return fmt.Errorf("unexpected fetch arguments")
 		}
 	default:
-		return fmt.Errorf("usage: bard [--socket PATH] version | receipt | server CONFIG | archive CONFIG | upload NODE/ALIAS | finalize NODE/ALIAS (--call TRACE/SPAN | --snapshot-only) [--timeout 45s] | daemon [--metadata KEY=VALUE] [--auto-install | --no-install] [CONFIG | [--server HOST:PORT] [--load-upstream=true|false] [--publish-sessions=true|false]] | doctor | install [HARNESS...] | uninstall [HARNESS...] | local | topology [--session NODE/ALIAS | --since VERSION] | upstream [NODE/ALIAS [TRACE/SPAN]] | fetch NODE/ALIAS [--version HASH]")
+		return fmt.Errorf("usage: bard [--socket PATH] version | receipt | server CONFIG | store CONFIG | upload PUBLISHER/ALIAS | finalize PUBLISHER/ALIAS (--call TRACE/SPAN | --snapshot-only) [--timeout 45s] | daemon [--metadata KEY=VALUE] [--auto-install | --no-install] [CONFIG | [--server HOST:PORT] [--load-upstream=true|false] [--publish-sessions=true|false]] | doctor | install [HARNESS...] | uninstall [HARNESS...] | local | topology [--session PUBLISHER/ALIAS | --since VERSION] | upstream [PUBLISHER/ALIAS [TRACE/SPAN]] | fetch PUBLISHER/ALIAS [--version HASH]")
 	}
 	// A shell inside a delegated task should not accidentally enumerate
 	// another task on its daemon. This is a scope default, not authentication.

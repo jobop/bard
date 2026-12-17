@@ -6,14 +6,13 @@ Daemon 通过 HTTPS POST 调用 Server。TLS 1.3 双向认证，私有 CA 签发
 
 | 路径 | 请求 | 成功响应 |
 | --- | --- | --- |
-| /register/delta | 按已确认的基线修改本节点元数据和事件 | true，基线失效返回 409 |
-| /register | address、sessions 和可选 observations、stamp，整体替换本节点实时目录 | true |
-| /renew?stamp=STAMP | null，约每 15 秒续租 | true |
-| /publish | session 和 meta，登记已上传的 HTTP 快照 | true |
+| /register/delta?stream=HASH | 基于已确认的观测流增量上报事件 | true，基线失效返回 409 |
+| /register?stream=HASH | 替换该流的 observations 和 stamp，sessions 为空 | true |
+| /publish | 每次登记一个已存入 Session Store 的快照引用、元数据和关联证据 | true |
 | /archive-check | 所属节点提交 session、version、预期 calls 或 snapshot_only=true | 仅依靠归档目录能否找回指定版本和依赖，返回布尔值 |
 | /topology/related?since=VERSION | 默认，首次省略 since | 当前节点的关联视图 |
 | /topology/lookup | `{"op":"topology","session":"alice/design"}` 或 `op=fetch` | 指定 Session 的入站调用与直接来源，fetch 仅取描述符 |
-| /topology?since=VERSION | 兼容接口，首次省略 since | 当前身份可见的 Namespace 全图 |
+| /topology?since=VERSION | 全量 JSON 接口，首次省略 since | 当前身份可见的 Namespace 全图 |
 
 ### 按节点订阅，按调用选取上游
 
@@ -39,9 +38,9 @@ Server 在内存中按 Namespace 合并在线事件与有效归档证据，再�
 
 **传输格式**。首行是目录头 JSON，包含可见版本、保留期限和上传策略。Session、调用和待确认父调用分别用 `s`、`c`、`p` 表示。对 `类型/标识` 计算 SHA-256，取前两个字节的大端整数模 1024 确定组号。每个组头依次给出组号、记录数和内容摘要，用空格分隔。组内记录按类型和标识排序，每行依次给出类型、标识、JSON 值，父调用的值为 `null`。组摘要覆盖全部记录行及其 LF 换行符。最后一行是 `end` 和整个视图的摘要。摘要算法为 SHA-256，结果用小写十六进制表示，输入为首行 JSON（不含 LF）与全部组摘要的顺序拼接。
 
-**提交与恢复**。Daemon 在一个 SQLite WAL 事务中逐组核对内容。只对哈希发生变化的记录执行后处理和写入，并删除该组中不再出现的记录。同步中断、内容校验失败或插件报错时回滚，继续提供标为 `stale` 的旧视图。读请求在同一个已提交版本中完成。节点注册和续租独立于目录同步。
+**提交与恢复**。Daemon 在一个 SQLite WAL 事务中逐组核对内容。只对哈希发生变化的记录执行后处理和写入，并删除该组中不再出现的记录。同步中断、内容校验失败或插件报错时回滚，继续提供标为 `stale` 的旧视图。读请求在同一个已提交版本中完成。调用事件上报独立于目录同步。
 
-**资源边界**。新协议限制单行小于 16 MiB，不设整份目录的字节上限。需要为 SQLite 文件、索引和 WAL 预留磁盘空间。Server 在目录变化时仍会构造授权视图并计算各组摘要。内置 `set` 和 `filter` 支持逐条处理。升级时请同步更新[协作空间配置和协议](reference.zh-CN.md#namespace)。兼容协议与依赖整张视图的自定义后处理器仍需完整解析，限制为 128 MiB。
+**资源边界**。新协议限制单行小于 16 MiB，不设整份目录的字节上限。需要为 SQLite 文件、索引和 WAL 预留磁盘空间。Server 在目录变化时仍会构造授权视图并计算各组摘要。内置 `set` 和 `filter` 支持逐条处理。升级时请同步更新[协作空间配置和协议](reference.zh-CN.md#namespace)。依赖整张视图的自定义后处理器仍需完整解析，限制为 128 MiB。
 
 **复现大目录测试**。在仓库根目录执行下列命令。测试启动独立消费进程，向本机 Server 注册 620 个节点，每个节点 100 个 Session。先验证默认只同步本机 100 条记录，其他节点删除一条记录仅返回确认。再切到 `full` 模式验证全图同步、重启和差异传输。输出包含响应体字节数和每 10 毫秒采样的 Go 堆对象字节峰值。堆采样不包含 SQLite 的全部原生内存、文件缓存和发布端内存。
 
@@ -53,31 +52,27 @@ BARD_LARGE_DIRECTORY=1 go test ./internal/daemon -run '^TestLargeDirectorySync$'
 
 首次注册使用完整报告。后续请求可携带上一份已确认的 `base`、新 `stamp` 和重建后完整报告的 `digest`。会话按 ID 更新或删除（`upsert`、`remove`），事件按原数组下标升序移除再追加（`drop`、`append`）。摘要覆盖发布端数据，排除 Server 写入的过期时间。Server 在提交时再次检查基线，旧补丁不能覆盖新状态。
 
-补丁超过 1 MiB、旧服务不支持、基线失效或响应丢失后双方进度不同，Daemon 可重新提交完整报告。拒绝授权和一般校验失败不会触发降级。增量只优化注册传输，副本持久化仍以节点为单位。与 Session 正文的按哈希获取、消费端目录同步分别处理。
+补丁超过 1 MiB、基线失效或响应丢失后双方进度不同，Daemon 可重新提交完整报告。拒绝授权和一般校验失败不会触发降级。增量只优化注册传输，副本持久化仍以节点为单位。与 Session 正文的按哈希获取、消费端目录同步分别处理。
 
 ### 分块注册
 
-超过 1 MiB 的注册使用 `Content-Type: application/vnd.bard.pages.v1`，携带全部数据块，整体上限 6 MiB。Server 校验全部内容后一次性替换，单节点仍限制 8192 个会话和 16384 条观测。新上报失败时，Daemon 每 15 秒独立续租最近一次成功的注册。租约丢失时重新注册。
+超过 1 MiB 的注册使用 `Content-Type: application/vnd.bard.pages.v1`，携带全部数据块，整体上限 6 MiB。Server 校验全部内容后一次性替换，单节点仍限制 8192 个会话和 16384 条观测。上报失败后按退避策略重试，旧事件仍按原截止时间过期。
 
 首部为 4 字节大端无符号整数和 32 字节 SHA-256 原始值，分别表示完整 JSON 的字节数和摘要。随后按顺序发送各块，每块以相同格式给出长度和摘要，再追加对应字节。每块 64 至 512 KiB，尾块可以更小。接收端按总长度结束，并拒绝多余数据。
 
-升级时先更新 Server，再更新 Daemon。旧客户端仍可用 JSON 查询，旧 Server 无法接收分块注册。
+## 注册协作事件
 
-## 注册实时会话
+发布身份是权限和 Session ID 的前缀，可以由不同实例复用。每个 Daemon 独立保存随机流标识，以其 SHA-256 作为 stream，避免同一发布身份下各实例的观测相互覆盖。流标识仅用于增量同步。
 
-`harness` 标识生成会话的客户端，取值为 dsh、opencode 或 pi。同一模型可以运行在不同客户端中。`harnessVersion` 可省略，最多 128 字节。`format` 描述交付内容的编码，`retrieval` 描述读取方式。旧字段 `provider` 作为 harness 的兼容别名继续输出。输入支持其中任一字段，两者同时出现时必须相同。
-
-会话标识为 NODE/ALIAS，两部分均匹配 `^[a-z0-9][a-z0-9_-]{0,47}$`。一次至多 8192 项。服务端仅接受所属节点的会话。下例的 version 用占位符表示正文摘要。
+以下是空事件报告。stamp 在该流内递增，基线丢失时重发完整事件集。
 
 ```json
-{"address":"127.0.0.1:17401","sessions":{"alice/fix":{
-  "harness":"dsh","provider":"dsh","format":"native-jsonl","size":168,"version":"<64 hex>","count":2,"readers":["bob"]
-}}}
+{"stamp":12345678,"sessions":{},"observations":[]}
 ```
 
-集群模式下，Daemon 每次完整注册生成递增的 Unix 微秒值 `stamp`，同一次请求跨副本重试和补报沿用同一值。续租携带对应的 stamp，冲突返回 409。旧客户端省略时，Server 按接收时间标识注册，续租缺少版本校验。注册成功表示本副本已持久化并可查询。拓扑返回的 `degraded` 表示跨副本同步异常，`stale` 表示消费端目录可能过旧。详见[集群恢复](04-cluster.md)。
+目录服务对观测流和 Session 分别保存。没有独立心跳要求。[事件和 Session 的 TTL](reference.zh-CN.md) 分别由 Server 的 callTTLSeconds 和 sessionTTLSeconds 决定，默认各三天。
 
-租约 45 秒。中心失去注册记录时返回 409 register again，Daemon 重新注册。Server 从同 Namespace 的实时 observations 和归档证据 构建[动态 calls](05-otel.md)。仅注册会话不会创建协作关系。升级时删除旧 Server 配置中的 `edges` 字段，保留该字段会导致启动失败。
+Server 从同一 Namespace 的事件和已保存的关联证据构建[动态调用关系](05-otel.md)。发布一份快照本身不能建立上游关系。
 
 ### 召回只沿当前 Trace 的因果关系展开
 
@@ -91,7 +86,7 @@ Server 以每次会话入口的 Trace ID 和 open Span ID 区分调用轮次，�
 
 ## 登记归档
 
-上传得到版本确认后，发布方调用 /publish。Server 从节点身份确定 Namespace。HTTP 归档的 address 必须匹配 archives[namespace]。直连对象存储时将 archives[namespace] 设为 `s3`，要求 retrieval 为 `s3`，address 为 `s3:` 加 64 位十六进制位置指纹。Server 不下载或校验正文，信任发布节点的元数据声明。
+上传得到版本确认后，发布方调用 /publish。Server 从发布身份确定 Namespace。HTTP 归档的 address 必须匹配 archives[namespace]。直连对象存储时将 archives[namespace] 设为 `s3`，要求 retrieval 为 `s3`，address 为 `s3:` 加 64 位十六进制位置指纹。Server 不下载或校验正文，信任发布节点的元数据声明。
 
 ```json
 {"session":"alice/fix","meta":{"retrieval":"http","address":"127.0.0.1:17403",
@@ -100,7 +95,7 @@ Server 以每次会话入口的 Trace ID 和 open Span ID 区分调用轮次，�
 
 /publish 可附带 evidence 数组，格式同 observations，最多 16384 条。提交者只能提供本节点事件，每个 Trace 必须包含目标会话及对应 Harness 的 open。Server 结合本 Namespace 已知事件，保留与目标会话关联的调用及判定先后所需的回执。归档与实时观测按 Trace 和 Span 去重。
 
-归档元数据写入 catalog 指定的独立文件，随服务重启恢复，不随租约删除。本地文件仅支持单个 Server 写入。集群模式将归档元数据写入共享 MySQL，见[集群部署](04-cluster.md)。若实时快照与归档的摘要、Harness、Harness 版本、格式或读者列表不同，在线期间显示实时条目，租约失效后显示最后归档。相同时优先归档。归档位置可发现不保证存储仍可用。
+单 Server 可用 catalog 保留已发布的快照引用和关联证据。集群模式下，元数据先进入本地持久队列再同步至 MySQL，详见[集群部署](04-cluster.md)。发布端退出不会撤销已发布记录。
 
 ## 发现
 
@@ -113,16 +108,16 @@ Server 以每次会话入口的 Trace ID 和 open Span ID 区分调用轮次，�
  "format":"native-jsonl","size":168,"version":"<64 hex>","count":2,"readable":true,"address":"127.0.0.1:17403"}}}
 ```
 
-版本改变时返回完整视图。Daemon 在本地加上 synced_at 与 stale。关系决定发现方向，不能授予读取或执行权。中心移除节点也不能收回旧的直连权限。需在源端更新 readers 并重启，已归档的内容须重新上传以同步权限。
+Daemon 附加 synced_at 与 stale。发现关系不能授予读取或执行权限。更改 readers 后须重新发布快照以同步存储权限，已交付的副本无法收回。
 
 
 正文版本是交付文件字节的 SHA-256。size 是字节数，format 标识 native-jsonl、native-json 或 visible-json。count 分别表示非空记录行数、导出消息数或文本段数，仅供预览。旧归档可能缺少 size 和 format。不得根据 count 推算文件偏移或模型窗口占用。
 
 ### 查询缓存
 
-每台 Server 在内存中保存视图版本和过期时间。兼容接口还缓存已过滤的完整 JSON 和对应的 `unchanged` 响应。请求先通过身份和租约检查。目录版本变化、会话或调用到期、归档或备用读取地址失效，都会触发重新计算。单纯续租不会改变拓扑版本。降级状态不同的响应分开存放。查询路径不访问 MySQL 或 SQLite，跨副本可见性仍受后台同步进度影响。
+每台 Server 在内存中保存视图版本和过期时间。全量 JSON 接口还缓存已过滤的完整 JSON 和对应的 `unchanged` 响应。请求先通过身份和有效期检查。目录版本变化、会话或调用到期、存储引用失效，都会触发重新计算。降级状态不同的响应分开存放。查询路径不访问 MySQL 或 SQLite，跨副本可见性仍受后台同步进度影响。
 
-启用 mTLS、配置服务端过滤插件，或存在尚未匹配的父调用时，缓存按请求节点隔离。全图兼容接口在其余情况下可在同一 Namespace 内共享结果。关联订阅始终按节点隔离。客户端应把版本当作不透明值，仅在同一身份与 Namespace 下复用。过滤插件必须对同样的输入和配置返回相同结果，不应依赖每次查询都会执行。Web 继续单独生成受限视图。
+启用 mTLS、配置服务端过滤插件，或存在尚未匹配的父调用时，缓存按请求节点隔离。全量 JSON 接口在其余情况下可在同一 Namespace 内共享结果。关联订阅始终按节点隔离。客户端应把版本当作不透明值，仅在同一身份与 Namespace 下复用。过滤插件必须对同样的输入和配置返回相同结果，不应依赖每次查询都会执行。Web 继续单独生成受限视图。
 
 每个 Server 最多缓存 1024 份视图，完整响应和条件响应合计最多占用 32 MiB 的字节缓冲区。超过上限时按最近最少使用顺序淘汰。单份超出预算时仍可正常返回。此预算不含构建中、发送中的临时对象，也不影响 Session 上传上限。
 
@@ -134,4 +129,4 @@ Server 从配置 maxSessionUploadBytes 读取单份快照上限。省略时为 1
 {"version":"123-4","unchanged":true,"max_session_upload_bytes":1048576}
 ```
 
-Daemon 独立刷新该值，未取得有效策略或同步状态过期时拒绝 upload。升级时先更新 Server。/publish 对申报的 size 再次检查，缺失或超过上限的有效元数据返回 413。/register 仍可登记更大的直连会话。此策略独立于目录注册和拓扑同步的大小限制。
+Daemon 独立刷新该值，未取得有效策略或同步状态过期时拒绝 upload。/publish 对申报的 size 再次检查，缺失或超过上限的有效元数据返回 413。/register 上报调用事件，Daemon 通过 /publish 登记经 Store 确认的正文引用。此策略独立于目录注册和拓扑同步的大小限制。

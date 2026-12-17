@@ -26,7 +26,7 @@ func TestArchiveCapacity(t *testing.T) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				err := store.Put(ctx, fmt.Sprint(i), []byte("abcd"))
+				err := store.Put(ctx, fmt.Sprint(i), []byte("abcd"), api.Meta{})
 				if err == nil {
 					ok.Add(1)
 				} else if err != quotaExceeded {
@@ -41,17 +41,17 @@ func TestArchiveCapacity(t *testing.T) {
 	}
 	store, _ := Open(api.Storage{Type: "memory", MaxBytes: 5, MaxSessions: 1})
 	for i := 0; i < 1000; i++ {
-		if err := store.Put(ctx, "same", []byte("12345")); err != nil {
+		if err := store.Put(ctx, "same", []byte("12345"), api.Meta{}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if store.Put(ctx, "same", []byte("123456")) != quotaExceeded {
+	if store.Put(ctx, "same", []byte("123456"), api.Meta{}) != quotaExceeded {
 		t.Fatal("oversized replacement")
 	}
 	if data, err := store.Get(ctx, "same"); err != nil || string(data) != "12345" {
 		t.Fatal(string(data), err)
 	}
-	if store.Put(ctx, "same", []byte("1")) != nil || store.Put(ctx, "other", []byte("2")) != quotaExceeded {
+	if store.Put(ctx, "same", []byte("1"), api.Meta{}) != nil || store.Put(ctx, "other", []byte("2"), api.Meta{}) != quotaExceeded {
 		t.Fatal("session count")
 	}
 }
@@ -84,13 +84,13 @@ func TestMemoryQuotaHTTP(t *testing.T) {
 func TestArchiveExpiryReleasesQuota(t *testing.T) {
 	s, _ := Open(api.Storage{Type: "memory", MaxBytes: 4, MaxSessions: 1})
 	m := s.(*memory)
-	if err := m.put("first", []byte("full"), 1); err != nil {
+	if err := m.Put(context.Background(), "first", []byte("full"), api.Meta{ExpiresAt: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Get(context.Background(), "first"); err != missing {
+	if _, err := m.Get(context.Background(), "first"); err != ErrMissing {
 		t.Fatal(err)
 	}
-	if err := m.put("next", []byte("next"), 0); err != nil {
+	if err := m.Put(context.Background(), "next", []byte("next"), api.Meta{}); err != nil {
 		t.Fatal(err)
 	}
 	if m.used != 4 || len(m.entries) != 1 || len(m.expires) != 0 {

@@ -12,25 +12,27 @@ Daemon 可以[直连 S3 或配置 HTTP 服务](reference.zh-CN.md#daemon-外部�
 
 ## HTTP 服务
 
-Daemon 与归档服务采用相同的 HTTPS GET。只有归档服务接受 PUT。所有请求使用 TLS 1.3 双向认证，证书名分别为 NODE.NAMESPACE.bard 和 archive.NAMESPACE.bard。archive 为保留节点名。消费端只接受本地允许的归档地址。Server 只接收目录元数据。
+Daemon 作为客户端发起 PUT 和 GET，只有 Session Store 提供正文服务。mTLS 证书名分别为 NODE.NAMESPACE.bard 和 archive.NAMESPACE.bard。NODE 表示发布身份。消费方仅连接本地配置的地址。可用 [Go 扩展接口](../sdk/store/store.go) 实现自定义后端。
 
 ## PUT /v2/sessions/NODE/ALIAS
 
 请求体是完整文件字节，Content-Type 为 application/octet-stream，Bard-Meta 请求头为紧凑 JSON。以下用占位符表示摘要。
 
 ```json
-{"harness":"dsh","provider":"dsh","format":"native-jsonl","size":168,"count":2,"version":"<64 hex>","readers":["bob"]}
+{"harness":"dsh","provider":"dsh","format":"native-jsonl","revision":42,"size":168,"count":2,"version":"<64 hex>","readers":["bob"]}
 ```
 
 - 原生模式按文件字节计算版本。dsh 压缩日志先解压。JSONL 完整记录保留原字节，未换行且无法解析的最后一行视为写入中，暂不发布。销毁沙箱前应结束写入并检查上传结果。OpenCode 可读取 messages 导出 JSON。[自动发布](06-auto-publish.md)通过只读 SQLite 查询生成该会话的消息和部件快照，哈希针对生成的 JSON。不会收集外部附件。
 - 显式共享默认使用 visible-json。本机独立模式默认使用 evidence-json，额外包含筛选后的工具文本（role 为 tool）。两者都是 JSON 数组，包含 role、text、index、offset。旧 v1 对象直接取 records 数组。每个文件最多 64 MiB。
 - 仅允许证书所属节点发布自身会话。服务端校验 size 和 SHA-256，成功返回 200 与版本字符串。按 Namespace 和 Session 覆盖最近一份正文及 ACL。重复 PUT 同一版本可以更新 readers。成功后另行登记 [拓扑](01-topology.md)。两步不具备事务性，登记失败须重试。
 
+- 同一发布身份和别名下，正整数 `revision` 标识来源更新顺序。`version` 是正文摘要。存储须在一次原子操作内比较当前未过期记录，拒绝较小修订号及同修订号不同摘要的写入，返回 409。SDK 传入完整 JSON，标记为 `session-json`。
+
 ## GET /v2/sessions/NODE/ALIAS?version=HASH
 
 服务端复核证书、所属 Namespace 和 readers。版本不符返回 409。成功返回 200、带双引号的 ETag、Content-Length 和二进制文件。消费端校验已有缓存后可发送 If-None-Match，源端鉴权通过且版本匹配才返回 304。错误包括 400 格式错误、403 拒绝、404 无归档、410 已过期、422 对象损坏、502 存储失败。旧版分页端点已移除。
 
-下载写入本机私有目录中的临时文件。大小和摘要验证成功后才原子重命名。普通读取按 Namespace、本机节点和 Session ID 确定可覆盖的 .snapshot 路径。显式指定 `--version HASH` 时，消费端按摘要分配独立路径，后续读取其他摘要不会覆盖它。单个 Daemon 串行处理同一会话的读取。拓扑刷新不触发正文下载。校验失败保留已有文件。已登记归档遇到连接错误、404 或 5xx 时，可回退到目录提供的同版本在线副本，源端复核权限。拒绝访问、过期或校验错误不回退。新发布的副本带有绝对截止时间，详见[保留策略](reference.zh-CN.md)。
+下载写入本机私有目录中的临时文件。大小和摘要验证成功后才原子重命名。普通读取按 Namespace、本机节点和 Session ID 确定可覆盖的 .snapshot 路径。显式指定 `--version HASH` 时，消费端按摘要分配独立路径，后续读取其他摘要不会覆盖它。单个 Daemon 串行处理同一会话的读取。拓扑刷新不触发正文下载。校验失败保留已有文件。Store 拒绝、不可用或版本冲突时，本次读取失败。新发布的副本带有绝对截止时间，详见[保留策略](reference.zh-CN.md)。
 
 ## 参考实现
 
@@ -38,7 +40,7 @@ Daemon 与归档服务采用相同的 HTTPS GET。只有归档服务接受 PUT�
 
 ```sh
 ../bard server server.json
-../bard archive archive.json
+../bard store archive.json
 ../bard --socket alice.sock daemon alice.json
 ../bard --socket bob.sock daemon bob.json
 ```

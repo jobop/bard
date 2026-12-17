@@ -12,41 +12,34 @@ import (
 )
 
 func TestArchiveFailureCannotBypassRevocation(t *testing.T) {
-	var fallback atomic.Int32
 	var code atomic.Int32
 	item := cacheSample("evidence")
-	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fallback.Add(1)
-		if r.URL.Query().Get("version") != item.meta.Version {
-			t.Error("unversioned fallback")
-		}
-		api.SendFile(w, r, item.meta, item.data)
-	}))
-	defer source.Close()
 	archive := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if code.Load() == 200 {
+			api.SendFile(w, r, item.meta, item.data)
+			return
+		}
 		http.Error(w, "unavailable", int(code.Load()))
 	}))
 	defer archive.Close()
 	address := strings.TrimPrefix(archive.URL, "http://")
-	d := testCache(t, api.Config{Archive: address})
+	d := testCache(t, api.Config{StoreAddress: address})
 	m := item.meta
-	m.Address, m.LiveAddress, m.Retrieval, m.Readable = address, strings.TrimPrefix(source.URL, "http://"), "http", true
+	m.Address, m.Retrieval, m.Readable = address, "http", true
 	m.ExpiresAt = time.Now().Unix() + 60
-	q := api.Query{Session: "remote/s", Version: m.Version}
+	d.lib.items["node/s"] = item
+	q := api.Query{Session: "node/s", Version: m.Version}
 	d.graph.Sessions = map[string]api.Meta{q.Session: m}
-	code.Store(503)
+	code.Store(200)
 	f, err := d.fetch(q)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, status := range []int32{401, 403, 409, 410} {
+	for _, status := range []int32{401, 403, 404, 409, 410, 503} {
 		code.Store(status)
 		if _, err := d.fetch(q); err == nil {
 			t.Fatal("unexpected fallback", status)
 		}
-	}
-	if fallback.Load() != 1 {
-		t.Fatal(fallback.Load())
 	}
 	if err := d.expireCache(time.Unix(m.ExpiresAt, 0)); err != nil {
 		t.Fatal(err)

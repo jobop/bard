@@ -69,9 +69,14 @@ export async function isolate({ names, actors }, { ports, full }) {
 // Reconstruct what the Server accepted independently from the Go merger.
 export function auditReports(expected, actors) {
   const reports = readFileSync('reports.jsonl', 'utf8').trim().split('\n').map(JSON.parse)
-  const state = {}
+  const state = {}, published = {}
   let deltas = 0
   for (const { node, path, data } of reports) {
+    if (path === '/publish') {
+      assert.ok(data.session.startsWith(node + '/'))
+      published[data.session] = data.meta
+      continue
+    }
     const old = state[node]
     if (path === '/register') state[node] = data
     else {
@@ -86,12 +91,12 @@ export function auditReports(expected, actors) {
   assert.ok(deltas > 0)
   const events = Object.values(state).flatMap(s => s.observations || [])
   for (const [node, r] of Object.entries(state)) {
-    assert.deepEqual(Object.keys(r.sessions).sort(), Object.values(actors).filter(a => a.node === node).map(a => a.id).sort())
+    assert.deepEqual(Object.keys(published).filter(id => id.startsWith(node + '/')).sort(), Object.values(actors).filter(a => a.node === node).map(a => a.id).sort())
     for (const event of r.observations) assert.ok(event.session.startsWith(node + '/'))
   }
   const raw = JSON.stringify(reports)
   for (const a of Object.values(actors)) {
-    const m = state[a.node].sessions[a.id]
+    const m = published[a.id]
     const bytes = readFileSync(a.path)
     assert.equal(m.version, createHash('sha256').update(bytes).digest('hex'), a.id)
     assert.equal(m.size, bytes.length)

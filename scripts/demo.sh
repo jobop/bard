@@ -14,13 +14,13 @@ cat > server.json <<JSON
  "archives":{"demo":"127.0.0.1:17403"},"catalog":"catalog.json","nodes":{"alice":"demo","bob":"demo"}}
 JSON
 cat > alice.json <<JSON
-{"node":"alice","namespace":"demo","listen":"127.0.0.1:17401","advertise":"127.0.0.1:17401","server":"127.0.0.1:17400",
- "archive":"127.0.0.1:17403","syncSeconds":2,"cert":"alice.demo.pem","key":"alice.demo.key","ca":"ca.pem",
+{"publisher":"alice","namespace":"demo","server":"127.0.0.1:17400",
+ "storage":{"type":"http","endpoint":"127.0.0.1:17403"},"syncSeconds":2,"cert":"alice.demo.pem","key":"alice.demo.key","ca":"ca.pem",
  "sessions":{"fix":{"harness":"dsh","native":true,"path":"dsh.jsonl","readers":["bob"]},"review":{"harness":"opencode","path":"export.json","readers":[]}}}
 JSON
 cat > bob.json <<JSON
-{"node":"bob","namespace":"demo","listen":"127.0.0.1:17402","advertise":"127.0.0.1:17402","server":"127.0.0.1:17400",
- "archive":"127.0.0.1:17403","syncSeconds":2,"cert":"bob.demo.pem","key":"bob.demo.key","ca":"ca.pem",
+{"publisher":"bob","namespace":"demo","server":"127.0.0.1:17400",
+ "storage":{"type":"http","endpoint":"127.0.0.1:17403"},"syncSeconds":2,"cert":"bob.demo.pem","key":"bob.demo.key","ca":"ca.pem",
  "sessions":{"check":{"provider":"pi","path":"pi.jsonl","readers":["alice"]}}}
 JSON
 cat > dsh.jsonl <<'JSON'

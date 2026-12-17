@@ -38,7 +38,7 @@ sql -e "CREATE DATABASE bard; CREATE USER 'bard'@'localhost'; GRANT SELECT,INSER
 sql bard < "$root/deploy/mysql.sql"
 pids=()
 for port in 28600 28604;do
- jq -n --arg addr "127.0.0.1:$port" --arg sock "$socket" '{listen:$addr,auth:{mode:"none"},mysql:{cluster:"bench",generation:1,socket:$sock,database:"bard",user:"bard"}}' > "$port.json"
+ jq -n --arg addr "127.0.0.1:$port" --arg sock "$socket" '{listen:$addr,archives:{chaos:"127.0.0.1:28608"},auth:{mode:"none"},mysql:{cluster:"bench",generation:1,socket:$sock,database:"bard",user:"bard"}}' > "$port.json"
  if [[ ${1:-} == --chaos ]]; then continue; fi
  ./bard server "$port.json" >"$port.log" 2>&1 & pid=$!
  pids+=("$pid")
@@ -46,10 +46,15 @@ for port in 28600 28604;do
  kill -0 "$pid"
 done
 if [[ ${1:-} == --chaos ]]; then
+ ./bard store --auth none --namespace chaos --listen 127.0.0.1:28608 --storage memory >store.log 2>&1 &
+ pid=$!
+ wait_for curl --noproxy '*' -sS "http://127.0.0.1:28608/"
+ kill -0 "$pid"
  python3 "$root/scripts/registration-chaos.py"
+ kill "$pid"
 else
  for workers in ${WORKERS:-8 32};do
-  ./load -workers "$workers" -nodes "${NODES:-128}" -duration "${DURATION:-6s}" -phases "${PHASES:-register,delta,renew,full,cached,related,probe,mixed}"
+  ./load -workers "$workers" -nodes "${NODES:-128}" -duration "${DURATION:-6s}" -phases "${PHASES:-register,delta,full,cached,related,probe,mixed}"
  done
  # Verify durable replica contents after *unclean* shutdown, not just HTTP views.
  # No publishers are running at this point. Allow the next lease poll to finish.
@@ -84,8 +89,8 @@ for path in paths:
     if acks is not None:
         stored={}
         for key,data in db.execute("SELECT k,payload FROM directory"):
-            sid=key.split("/",2)[2]+"/work"
-            meta=json.loads(data)["sessions"][sid]
+            sid=key.split("/",2)[2]
+            meta=json.loads(data)["meta"]
             stored[sid]=[meta["version"],meta["count"]]
         if stored!=acks:
             raise SystemExit("acknowledged registrations differ from durable storage")

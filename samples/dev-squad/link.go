@@ -56,7 +56,7 @@ func main() {
 	if err := json.NewDecoder(os.Stdin).Decode(&peers); err != nil {
 		log.Fatal("invalid routing table")
 	}
-	for _, port := range []string{"28700", "28701", "28702", "28703"} {
+	for _, port := range []string{"28700", "28701"} {
 		if peer, ok := peers[port]; ok {
 			if peer.Host == "" || peer.Token == "" {
 				log.Fatal("private ingress required")

@@ -28,3 +28,10 @@
 __pycache__/
 !/samples/dev-squad/image/package.json
 !/samples/dev-squad/image/package-lock.json
+
+!/sdk/typescript/package.json
+/sdk/typescript/index.js
+*.sock.stream
+*.sock.store/
+*.sock.catalog
+*.sock.node

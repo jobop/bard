@@ -27,7 +27,7 @@ func ValidDescription(s string) bool {
 }
 
 func (m Meta) Valid() bool {
-	if !ValidDescription(m.Description) || !m.Metadata.Valid() {
+	if m.Revision < 0 || !ValidDescription(m.Description) || !m.Metadata.Valid() {
 		return false
 	}
 	if normalizeHarness(&m.Harness, &m.Provider, m.HarnessVersion) != nil {
@@ -42,7 +42,7 @@ func (m Meta) Valid() bool {
 		}
 	}
 	a, _ := harness.Lookup(m.Harness)
-	return m.Format == "" || m.Format == "visible-json" || m.Format == "evidence-json" || m.Format == a.Format
+	return m.Format == "" || m.Format == "session-json" || m.Format == "visible-json" || m.Format == "evidence-json" || m.Format == a.Format
 }
 
 // SendFile must only be called after authorizing the requesting node.
@@ -61,4 +61,9 @@ func SendFile(w http.ResponseWriter, r *http.Request, m Meta, data []byte) {
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 	w.Write(data)
+}
+
+// A positive source revision identifies exactly one body, including on retry.
+func (m Meta) ConflictsWith(old Meta) bool {
+	return old.Revision > m.Revision || m.Revision > 0 && old.Revision == m.Revision && old.Version != m.Version
 }

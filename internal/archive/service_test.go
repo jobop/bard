@@ -53,7 +53,7 @@ func TestArchivePolicy(t *testing.T) {
 	m.Size = 0
 	m.Version = api.Digest(raw)
 	old, _ := json.Marshal(map[string]any{"session": "alice/fix", "meta": m, "records": json.RawMessage(raw)})
-	if e := store.Put(context.Background(), key("demo", "alice/fix"), old); e != nil {
+	if e := store.Put(context.Background(), key("demo", "alice/fix"), old, api.Meta{}); e != nil {
 		t.Fatal(e)
 	}
 	check("alice.demo", "GET", "", 200)

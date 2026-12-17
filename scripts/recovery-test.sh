@@ -20,7 +20,7 @@ start_server() {
   ./bard server server.json >>server.log 2>&1 & srv=$!
 }
 daemon() {
-  ./bard --socket "$1.sock" daemon --server "$addr" --node "$1" --otlp "127.0.0.1:$2" --sync 1 >>"$1.log" 2>&1 & daemon_pid=$!
+  ./bard --socket "$1.sock" daemon --server "$addr" --publisher "$1" --otlp "127.0.0.1:$2" --sync 1 >>"$1.log" 2>&1 & daemon_pid=$!
 }
 poll() {
   for _ in {1..160}; do
@@ -34,7 +34,7 @@ graph() { ./bard --socket "$1.sock" topology | jq -e "$2" >/dev/null; }
 web() { curl -fsS --max-time 2 "$url/data" | jq -e "$1" >/dev/null; }
 config() {
   jq -n --arg addr "$addr" --argjson ttl "$1" \
-    '{auth:{mode:"none"},listen:$addr,retentionSeconds:$ttl}' >server.json
+    '{auth:{mode:"none"},listen:$addr,sessionTTLSeconds:$ttl,callTTLSeconds:$ttl}' >server.json
 }
 config 180
 start_server

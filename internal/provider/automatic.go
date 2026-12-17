@@ -22,7 +22,7 @@ func ValidateSources(c api.Config) error {
 		return fmt.Errorf("too many configured sessions")
 	}
 	for h, p := range c.AutoPublish {
-		if !validMode(p.Mode, p.Native) || !api.ValidDescription(p.Description) || c.OTLPListen == "" || !filepath.IsAbs(p.Path) || len(p.Readers) > 512 || p.AutoArchive && c.Archive == "" && c.Storage.Type != "s3" && c.Storage.Type != "http" {
+		if !validMode(p.Mode, p.Native) || !api.ValidDescription(p.Description) || c.OTLPListen == "" || !filepath.IsAbs(p.Path) || len(p.Readers) > 512 {
 			return fmt.Errorf("invalid autoPublish policy for %s", h)
 		}
 		if _, ok := harness.Lookup(h); !ok {

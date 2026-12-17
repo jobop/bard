@@ -33,13 +33,9 @@ func (s Service) Save(ctx context.Context, node, id string, m api.Meta, data []b
 		return failure(413, "snapshot too large")
 	}
 	key := s.objectKey(s.Namespace, id)
-	switch store := s.Store.(type) {
-	case *memory:
-		err = store.put(key, body, m.ExpiresAt)
-	case objectStore:
-		err = store.putSnapshot(ctx, key, body, m)
-	default:
-		err = s.Store.Put(ctx, key, body)
+	err = s.Store.Put(ctx, key, body, m)
+	if errors.Is(err, ErrConflict) {
+		return failure(409, err.Error())
 	}
 	if errors.Is(err, quotaExceeded) {
 		return failure(http.StatusInsufficientStorage, err.Error())

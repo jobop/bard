@@ -5,25 +5,24 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/jobop/bard/internal/api"
 )
 
 type localWrite struct {
-	base      int64
-	id, stamp string
-	renew     bool
-	reg       api.Registration
-	code      int
-	msg       string
-	done      chan struct{}
+	ttl, callTTL int64
+	base         int64
+	id           string
+	reg          api.Registration
+	code         int
+	msg          string
+	done         chan struct{}
 }
 
 func (s *Registry) updateLocal(w http.ResponseWriter, r *http.Request, n, t string, reg api.Registration, base int64) {
 	c := s.shared
-	req := &localWrite{base: base, id: t + "/" + n, renew: r.URL.Path == "/renew", stamp: r.URL.Query().Get("stamp"), reg: reg, done: make(chan struct{})}
+	req := &localWrite{ttl: s.cfg.SessionTTLSeconds, callTTL: s.cfg.CallTTLSeconds, base: base, id: t + "/" + n, reg: reg, done: make(chan struct{})}
 	if c.writes == nil {
 		s.persistGroup([]*localWrite{req})
 	} else {
@@ -79,42 +78,31 @@ func (q *localWrite) prepare(old lease, now time.Time, full bool) (rowChange, le
 		return rowChange{}, lease{}
 	}
 	reg := q.reg
-	if q.renew {
-		if !active || q.stamp != "" && q.stamp != strconv.FormatInt(old.Stamp, 10) {
-			q.code, q.msg = 409, "register again"
+	if reg.Stamp == 0 {
+		reg.Stamp = now.UnixMicro()
+	}
+	if reg.Stamp < 0 || reg.Stamp > now.Add(time.Minute).UnixMicro() {
+		q.code, q.msg = 400, "invalid registration timestamp"
+		return rowChange{}, lease{}
+	}
+	if active && reg.Stamp <= old.Stamp {
+		a, _ := json.Marshal(reg)
+		b, _ := json.Marshal(old.Registration)
+		if !bytes.Equal(a, b) {
+			q.code, q.msg = 409, "stale registration"
 			return rowChange{}, lease{}
-		}
-		reg = old.Registration
-	} else {
-		if reg.Stamp == 0 {
-			reg.Stamp = now.UnixMicro()
-		}
-		if reg.Stamp < 0 || reg.Stamp > now.Add(time.Minute).UnixMicro() {
-			q.code, q.msg = 400, "invalid registration timestamp"
-			return rowChange{}, lease{}
-		}
-		if active && reg.Stamp <= old.Stamp {
-			a, _ := json.Marshal(reg)
-			b, _ := json.Marshal(old.Registration)
-			if !bytes.Equal(a, b) {
-				q.code, q.msg = 409, "stale registration"
-				return rowChange{}, lease{}
-			}
 		}
 	}
 	if !active && full {
 		q.code, q.msg = http.StatusInsufficientStorage, "local registration backlog full"
 		return rowChange{}, lease{}
 	}
-	next := lease{Registration: reg, until: now.Add(45 * time.Second)}
-	row := rowChange{key: "nodes/" + q.id, until: next.until.UnixMicro()}
-	if active && reg.Stamp == old.Stamp {
-		row.beat = true
-		row.rev = old.revision
-		next.revision = old.revision
-	} else {
-		row.data, _ = json.Marshal(reg)
+	if q.ttl == 0 {
+		q.ttl = api.DefaultRetention
 	}
+	next := lease{Registration: reg, until: streamExpiry(reg, now, q.callTTL, q.ttl)}
+	row := rowChange{key: "nodes/" + q.id, until: next.until.UnixMicro()}
+	row.data, _ = json.Marshal(reg)
 	return row, next
 }
 
@@ -165,7 +153,7 @@ func (s *Registry) persistGroupWithClock(group []*localWrite, clock func() time.
 	for _, q := range group {
 		now := clock()
 		row, next := q.prepare(staged[q.id], now, pending >= int64(c.maxPending))
-		if q.code != 0 {
+		if q.code != 0 || (next.Stamp == staged[q.id].Stamp && staged[q.id].until.After(now)) {
 			continue
 		}
 		result, err := insert.Exec(row.key, row.rev, row.data, row.until, now.UnixNano())

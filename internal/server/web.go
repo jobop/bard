@@ -78,10 +78,16 @@ type webSession struct {
 // Only project the fields needed to render the already-filtered graph.
 func (s *Registry) webView(w http.ResponseWriter, g api.Graph, n, t string) {
 	sessions := map[string]webSession{}
+	recovered := map[string]bool{}
 	s.mu.Lock()
+	for _, row := range s.liveRows(t) {
+		if row.reg.Recovered {
+			recovered[sessionOwner(row.owner)] = true
+		}
+	}
 	for id, m := range g.Sessions {
 		owner, _, _ := strings.Cut(id, "/")
-		sessions[id] = webSession{m.Harness, m.Readable, m.Retrieval, s.nodes[t+"/"+owner].Recovered}
+		sessions[id] = webSession{m.Harness, m.Readable, m.Retrieval, recovered[owner]}
 	}
 	s.mu.Unlock()
 	api.Reply(w, map[string]any{"degraded": g.Degraded, "namespace": t, "node": n, "sessions": sessions, "calls": g.Calls, "now": time.Now().Unix(), "version": g.Version})

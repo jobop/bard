@@ -43,9 +43,9 @@ if [[ ${1:-} == --local ]];then
  node "$root/scripts/handoff-test.mjs"
  exit 0
 fi
-registry=(server --auth none --listen 127.0.0.1:25400 --archive 127.0.0.1:25403 --catalog catalog.json)
-client=(daemon --server 127.0.0.1:25400 --sync 1 --archive 127.0.0.1:25403)
-./bard archive --auth none --listen 127.0.0.1:25403 &
+registry=(server --auth none --listen 127.0.0.1:25400 --store 127.0.0.1:25403 --catalog catalog.json)
+client=(daemon --server 127.0.0.1:25400 --sync 1 --store 127.0.0.1:25403)
+./bard store --auth none --listen 127.0.0.1:25403 &
 ./bard "${registry[@]}" & registry_pid=$!
 ./bard --socket a.sock "${client[@]}" --otlp 127.0.0.1:25431 --dsh-dir src & a=$!
 ./bard "${client[@]}" --otlp 127.0.0.1:25432 --pi-dir dst & b=$!
@@ -63,7 +63,7 @@ if [[ ${1:-} == --hitl ]]; then
  independent=$(jq -r .independent calls.json)
  implementation=$(jq -r .implementation calls.json)
  design=$(jq -r .design calls.json)
- poll c.sock ".calls[\"$review\"].handoff==\"$implementation\" and .calls[\"$implementation\"].handoff==\"$design\" and .calls[\"$independent\"]!=null"
+ poll c.sock "([.sessions[]|select(.readable)]|length)>=2 and .calls[\"$review\"].handoff==\"$implementation\" and .calls[\"$implementation\"].handoff==\"$design\" and .calls[\"$independent\"]!=null"
  export BARD_INVOCATION=$review
  ./bard upstream > review.json
  dev=$(jq -er --arg key "$implementation" '.calls[$key].callee' <(BARD_INVOCATION= ./bard topology))
@@ -84,7 +84,7 @@ fi
 node "$root/plugins/fixture.js" 25431 25432
 poll b.sock '(.calls|length)==1 and ([.calls[].prior[]?]|length)==1 and ([.sessions[]|select(.readable)]|length)==2'
 node=$(cat b.sock.node)
-./bard --socket other.sock daemon --server 127.0.0.1:25400 --node "$node" --namespace other --otlp= &
+./bard --socket other.sock daemon --server 127.0.0.1:25400 --publisher "$node" --namespace other --otlp= &
 poll other.sock '(.sessions|length)==0'
 BARD_INVOCATION=$(./bard topology|jq -er '.calls|to_entries[]|select((.value.prior|length)==1)|.key')
 export BARD_INVOCATION

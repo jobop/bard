@@ -56,7 +56,7 @@ PY
  export BARD_SOCKET=$PWD/bob.sock BARD_OTLP_PORT=23432
  start(){ bard "$@" >>server.log 2>&1 & pids="$pids $!"; }
  start server server.json
- start archive archive.json
+ start store archive.json
  start --socket alice.sock daemon a.cfg
  start daemon b.cfg
  for i in {1..100};do if bard --socket alice.sock topology 2>/dev/null|jq -e ".sessions|length==$((n+1))" >/dev/null;then break;fi;sleep .2;done

@@ -1,7 +1,6 @@
 package server
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/jobop/bard/internal/api"
@@ -39,13 +38,6 @@ func TestArchiveEvidenceScope(t *testing.T) {
 	p.Evidence[2].Trace = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	if _, ok = s.retain(p, "a", "one"); ok {
 		t.Fatal("accepted an unrelated trace")
-	}
-}
-
-func TestLegacyArchiveMetadata(t *testing.T) {
-	var a archived
-	if err := json.Unmarshal([]byte(`{"version":"abc","harness":"pi"}`), &a); err != nil || a.Meta.Version != "abc" || len(a.Evidence) != 0 {
-		t.Fatal(a, err)
 	}
 }
 

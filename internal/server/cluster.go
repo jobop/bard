@@ -24,6 +24,7 @@ import (
 )
 
 type cluster struct {
+	gc                             chan struct{}
 	appliedDirectory, appliedLease atomic.Int64
 	writes                         chan *localWrite
 	stopped                        chan struct{}
@@ -131,7 +132,7 @@ func (s *Registry) startCluster() error {
 	if s.cfg.Auth.None() {
 		policy = append(policy, "none")
 	}
-	policy = append(policy, "writeBehindV2", "retentionSeconds", s.cfg.RetentionSeconds)
+	policy = append(policy, "writeBehindV2", "sessionTTLSeconds", s.cfg.SessionTTLSeconds, "callTTLSeconds", s.cfg.CallTTLSeconds)
 	if len(s.cfg.TopologyFilters) > 0 {
 		policy = append(policy, s.cfg.TopologyFilters)
 	}
@@ -169,12 +170,12 @@ func (s *Registry) startCluster() error {
 	c.flush = make(chan struct{}, 1)
 	c.writes = make(chan *localWrite, 128)
 	c.stopped = make(chan struct{})
-	c.workers.Add(5)
+	c.gc = make(chan struct{}, 1)
+	c.workers.Add(4)
 	go s.writeLoop(ctx)
 	go s.pullLoop(ctx)
 	go s.pushLoop(ctx)
-	go s.sweepLoop(ctx, true)
-	go s.sweepLoop(ctx, false)
+	go s.reclaimLoop(ctx)
 	return nil
 }
 func (s *Registry) Close() {
@@ -283,7 +284,7 @@ func (c *cluster) change(ctx context.Context, key string, payload []byte) error 
 		if c.maxArchivedSessions > 0 {
 			var admit bool
 			err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM bard_directory WHERE cluster_id=? AND entry_key=? AND payload IS NOT NULL)
-     OR (SELECT COUNT(*) FROM bard_directory WHERE cluster_id=? AND entry_key LIKE 'archives/%' AND payload IS NOT NULL) < ?`, c.name, key, c.name, c.maxArchivedSessions).Scan(&admit)
+     OR (SELECT COUNT(*) FROM bard_directory WHERE cluster_id=? AND entry_key LIKE 'archives/%' AND payload IS NOT NULL AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP(6))) < ?`, c.name, key, c.name, c.maxArchivedSessions).Scan(&admit)
 			if err != nil {
 				return err
 			}
@@ -333,7 +334,7 @@ func (s *Registry) apply(key string, value []byte, rev int64, deleted bool) erro
 	namespace, id, _ := strings.Cut(suffix, "/")
 	switch kind {
 	case "nodes":
-		if !s.accepts(id, namespace) {
+		if !s.accepts(sessionOwner(id), namespace) {
 			return nil
 		}
 		if deleted {

@@ -22,9 +22,11 @@ bash samples/开发小队效果验证.sh --git-repo OWNER/REPO
 
 ## 选择测试层次
 
+[业务 SDK 用例](../sdk/README.md) 通过 Python 调用方和 TypeScript 工作端验证同身份多实例、跨 Trace 续接、并发写入冲突和独立过期。
+
 | 命令 | 上游 | 末端 | 验收 |
 |---|---|---|---|
-| `bash samples/run.sh` | 样本与 SDK 事件 | 样本 | 11 种拓扑的直连与归档恢复 |
+| `bash samples/run.sh` | 样本与 SDK 事件 | 样本 | 11 种拓扑的 Store 读取与冷启动恢复 |
 | `bash samples/run.sh --live` | 样本与 SDK 事件 | Pi CLI 真实模型 | 另查工具记录和随机签核码 |
 | `bash samples/run.sh --full` | Pi SDK 真实模型 | Pi CLI 真实模型 | 另查每次上游工具执行与原生会话 |
 | `bash samples/agents.sh serial` 或 `swarm` | OpenCode、dsh，接管时另有 Pi | Pi CLI 真实模型 | 真实 Shell 派工、代码行为和归档 |
@@ -41,7 +43,7 @@ bash samples/开发小队效果验证.sh --git-repo OWNER/REPO
 
 ## 不配置证书
 
-`bash samples/trusted.sh` 使用无认证的独立 Server、Daemon 和 Archive 检查同名节点分组、直连、缓存、重启与归档恢复。它使用 SDK 事件和测试文件。用 `bash samples/trusted.sh --local` 可以离线检查单机默认目录、插件端口发现和上游读取。准备好下文的模型网关和三个 Harness 后，还可以执行 `bash samples/agents.sh --local serial` 或 `bash samples/agents.sh --local swarm storage`。这两条使用无参数 `bard daemon`，不设置 Bard 端口、会话路径或节点身份。验证真实消费和本机缓存，不测试外部归档。
+`bash samples/trusted.sh` 使用无认证的独立 Server、Daemon 和 Archive 检查同名发布身份分组、Store 读取、缓存、重启与归档恢复。它使用 SDK 事件和测试文件。用 `bash samples/trusted.sh --local` 可以离线检查单机默认目录、插件端口发现和上游读取。准备好下文的模型网关和三个 Harness 后，还可以执行 `bash samples/agents.sh --local serial` 或 `bash samples/agents.sh --local swarm storage`。这两条使用无参数 `bard daemon`，不设置 Bard 端口、会话路径或节点身份。验证真实消费和本机缓存，不测试外部归档。
 
 `bash samples/trusted.sh --local` 还会调用三个插件的事件回调，验证跨 Harness 连续转派、后台启动确认、同步回执及默认工具证据过滤。它使用本地 Daemon 和 CLI，无需连接模型。`samples/agents.sh` 的同步设计任务会等待 dsh 返回后再执行 `bard receipt`，归档验证使用 `bard finalize`。
 
@@ -82,7 +84,7 @@ direct feedback bob/feedback-author <- alice/feedback-lead, alice/feedback-revie
 
 每个样例使用独立的 Trace。发布订阅、网状和共享空间样例在同一业务 Trace 内传递来源，消费方沿实际收到的发布上下文继续工作。网状样例中两次费率计算的 Session 相同，入口不同，调用关系仍然无环。
 
-每个样例都经历两次验证。先用在线源节点直连，再上传快照，关掉两个 Daemon 和 Server，保留独立的内存 Archive。重启的两个 Daemon 没有绑定任何源文件，使用空缓存。脚本按原调用键核对上游集合、版本、访问拒绝与下载字节。内存 Archive 自身没有重启。使用回环端口 24400–24403、24431、24432。
+每个样例都经历两次验证。先通过独立 Session Store 读取已自动发布的快照。再次确认上传后，关掉两个 Daemon 和 Server，保留独立的内存 Store。重启的两个 Daemon 没有绑定任何源文件，使用空缓存。脚本按原调用键核对上游集合、版本、访问拒绝与下载字节。内存 Archive 自身没有重启。使用回环端口 24400–24403、24431、24432。
 
 ## 让真实模型消费证据
 
@@ -153,7 +155,7 @@ OpenCode
 
 ## 结果如何解读
 
-本地验证使用两个 Daemon 和一个 Server。11 个样例共 34 次调用，直连和归档恢复分别检查同一批调用。真实消费测试使用硅基流动 `deepseek-ai/DeepSeek-V4.1-Flash`，11 个末端 Pi 都从证据中找回了所需随机码。三个真实 Harness 的串行、网关接管、存储接管各完成一次验证，两个工单均选择了对应入口，每份实现通过 500 个输入检查。这里的 Swarm 指动态控制权交接模式，没有依赖特定 Swarm 框架。该结果只覆盖这些输入、适配器和本机网络条件，不能估计生产成功率。
+本地验证使用两个 Daemon、一个 Server 和一个 Store。11 个样例共 34 次调用，在线与冷启动恢复分别检查同一批调用。真实消费测试使用硅基流动 `deepseek-ai/DeepSeek-V4.1-Flash`，11 个末端 Pi 都从证据中找回了所需随机码。三个真实 Harness 的串行、网关接管、存储接管各完成一次验证，两个工单均选择了对应入口，每份实现通过 500 个输入检查。这里的 Swarm 指动态控制权交接模式，没有依赖特定 Swarm 框架。该结果只覆盖这些输入、适配器和本机网络条件，不能估计生产成功率。
 
 完整机制和接入限制见[运行时发现](../docs/05-otel.md)。调用关系只筛选候选来源。当前读取的是最新可用快照，无法按历史时刻切片。共享文件版本与 Session 正文版本各自独立。
 
@@ -165,7 +167,7 @@ OpenCode
 
 在同一台 Linux 主机上，使用 Go 1.25.5、Node.js 24.22.3、Pi 0.73.1 和硅基流动 `deepseek-ai/DeepSeek-V4.1-Flash` 运行 `bash samples/run.sh --full`。同一 Namespace 中 11 组均通过。38 次上游签核各有真实模型工具调用，11 个末端各自通过 Skill 找回了要求的签核码。
 
-| 场景 | 上游签核次数 | 末端取证对象 | 直连核对调用数 | 空缓存恢复核对调用数 |
+| 场景 | 上游签核次数 | 末端取证对象 | 在线核对调用数 | 空缓存恢复核对调用数 |
 |---|---:|---|---:|---:|
 | chain | 3 | tax | 3 | 3 |
 | serial | 2 | design | 2 | 2 |

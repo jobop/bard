@@ -8,7 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"context"
 	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/archive"
 	"github.com/jobop/bard/internal/server"
 )
 
@@ -23,7 +25,19 @@ func TestNamespaceIsolation(t *testing.T) {
 		work       = "a/work"
 	)
 	auth := api.Auth{Mode: "none"}
-	reg, err := server.New(api.Config{Auth: auth})
+	endpoints := map[string]string{}
+	stores := map[string]archive.Service{}
+	for _, space := range []string{"red", "blue", "default"} {
+		mem, err := archive.Open(api.Storage{Type: "memory"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		stores[space] = archive.Service{Auth: auth, Namespace: space, Store: mem}
+		source := httptest.NewServer(stores[space])
+		t.Cleanup(source.Close)
+		endpoints[space] = strings.TrimPrefix(source.URL, "http://")
+	}
+	reg, err := server.New(api.Config{Auth: auth, Archives: endpoints})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +47,7 @@ func TestNamespaceIsolation(t *testing.T) {
 	cache := t.TempDir() + "/cache"
 	start := func(namespace, node, mode string) *Daemon {
 		t.Helper()
-		d, err := New(api.Config{Server: strings.TrimPrefix(srv.URL, "http://"), Node: node, Namespace: namespace, Auth: auth, CacheDir: cache, SubscriptionMode: mode}, nil)
+		d, err := New(api.Config{Server: strings.TrimPrefix(srv.URL, "http://"), Node: node, Namespace: namespace, Auth: auth, StoreAddress: endpoints[namespace], CacheDir: cache, SubscriptionMode: mode}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -49,19 +63,22 @@ func TestNamespaceIsolation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		for id, m := range rows {
+			m.Format = "visible-json"
+			if err := stores[d.lib.cfg.Namespace].Save(context.Background(), d.lib.cfg.Node, id, m, d.lib.items[id].data); err != nil {
+				t.Fatal(err)
+			}
+			rows[id] = m
+		}
 		var ok bool
-		if err := d.registry("/register", api.Registration{Address: strings.TrimPrefix(endpoint, "http://"), Sessions: rows, Observations: events}, &ok); err != nil || !ok {
+		if err := d.registry("/register", api.Registration{Sessions: rows, Observations: events}, &ok); err != nil || !ok {
 			t.Fatal(err, ok)
 		}
 	}
 	readers := map[string]*Daemon{}
-	endpoints := map[string]string{}
 	for _, space := range []string{"red", "blue", "default"} {
 		a, b := start(space, "a", ""), start(space, "b", "")
 		readers[space] = b
-		source := httptest.NewServer(http.HandlerFunc(a.Remote))
-		t.Cleanup(source.Close)
-		endpoints[space] = source.URL
 		a.lib.items[work] = cacheSample(space)
 		a.lib.items["a/"+space] = cacheSample("only-" + space)
 		b.lib.items["b/result"] = cacheSample("consumer")
@@ -73,7 +90,7 @@ func TestNamespaceIsolation(t *testing.T) {
 				t.Fatal("joined another namespace's pending dispatch", b.graph)
 			}
 		}
-		publish(a, source.URL, api.Observation{Kind: "open", Session: work, Span: root}, api.Observation{Kind: "dispatch", Session: work, Parent: root, Span: dispatch, Sequence: 1})
+		publish(a, endpoints[space], api.Observation{Kind: "open", Session: work, Span: root}, api.Observation{Kind: "dispatch", Session: work, Parent: root, Span: dispatch, Sequence: 1})
 	}
 	paths := map[string]bool{}
 	for space, b := range readers {
@@ -107,7 +124,7 @@ func TestNamespaceIsolation(t *testing.T) {
 			if _, ok := full.graph.Sessions["a/"+other]; ok {
 				t.Fatal("foreign full subscription", space, other)
 			}
-			resp, err := b.control.Get(endpoint + api.Files + work)
+			resp, err := b.control.Get("http://" + endpoint + api.Files + work)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -20,24 +20,20 @@ export GORACE="atexit_sleep_ms=0 halt_on_error=1"
 method=http
 if [ "${1:-}" = "--direct-s3" ]; then
   . "$root/scripts/direct-s3-fixture.sh"
-else
-  # Mix typed and legacy HTTP configuration to check interoperability.
-  jq '.storage={type:"http",endpoint:.archive} | del(.archive)' alice.json > http.json
-  mv http.json alice.json
 fi
 if [ -n "${BARD_TEST_S3:-}" ] && [ "$method" = http ]; then
   jq --arg endpoint "$BARD_TEST_S3" '.storage={type:"s3",endpoint:$endpoint,insecure:true,region:"us-east-1",bucket:"bard-test"}' archive.json > s3.json
   mv s3.json archive.json
 fi
 start(){
- ../bard "$1" "$1.json" & pid=$!
+ ../bard "$1" "${2:-$1}.json" & pid=$!
  pids="$pids $pid"
 }
 start server
 srv=$pid
 store=""
 if [ "$method" = http ]; then
- start archive
+ start store archive
  store=$pid
 fi
 ../bard --socket alice.sock daemon alice.json & alice=$!
@@ -52,7 +48,7 @@ poll(){
  done
  exit 1
 }
-poll '.sessions["alice/fix"].retrieval=="daemon"'
+poll ".sessions[\"alice/fix\"].retrieval==\"$method\""
 poll '.max_session_upload_bytes==1048576'
 version=$(../bard --socket alice.sock upload alice/fix | jq -er '.meta.version')
 ../bard --socket alice.sock finalize alice/review --snapshot-only | jq -e .confirmed
@@ -68,7 +64,7 @@ wait "$alice"; wait "$srv"; wait "$bob"
 pids="$store"
 if [ -n "${BARD_TEST_S3:-}" ] && [ "$method" = http ]; then
  kill "$store"; wait "$store"; pids=""
- start archive
+ start store archive
 fi
 start server
 ../bard daemon bob.json & bob=$!

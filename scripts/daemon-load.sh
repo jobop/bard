@@ -21,8 +21,8 @@ def port():
     with socket.socket() as s:
         s.bind(("127.0.0.1",0))
         return "127.0.0.1:" + str(s.getsockname()[1])
-server, otlp = port(), port()
-cfg = dict(auth=dict(mode="none"),server=server,listen="127.0.0.1:0",node="scale",namespace="test",otlpListen=otlp,syncSeconds=1,
+server, otlp, store = port(), port(), port()
+cfg = dict(auth=dict(mode="none"),server=server,storage=dict(type="http",endpoint=store),publisher="scale",namespace="test",otlpListen=otlp,syncSeconds=1,
            autoPublish=dict(pi=dict(path=str(root),native=True)))
 P("node.json").write_text(json.dumps(cfg))
 def alias(i):
@@ -62,7 +62,8 @@ with ExitStack() as cleanup:
         return p
     def daemon():
         return start("--socket","test.sock","daemon","--no-install","node.json")
-    start("server","--auth","none","--listen",server)
+    start("store","--auth","none","--listen",store,"--namespace","test")
+    start("server","--auth","none","--listen",server,"--namespace","test","--store",store)
     d=daemon()
     wait(lambda: not cli("topology")["stale"])
     start_at=time.monotonic()
@@ -72,7 +73,7 @@ with ExitStack() as cleanup:
         req=urllib.request.Request("http://"+otlp+"/v1/traces",json.dumps(data).encode(),{"Content-Type":"application/json"})
         with urllib.request.urlopen(req,timeout=20) as reply:
             assert reply.status==200
-    wait(lambda:len(graph())==count)
+    wait(lambda:sum(m.get("retrieval")=="http" and m.get("readable") for m in graph().values())==count)
     elapsed=time.monotonic()-start_at
     target=alias(count-1)
     first=alias(0)
@@ -93,19 +94,20 @@ with ExitStack() as cleanup:
     with sqlite3.connect("test.sock.sources.db") as db:
         assert db.execute("pragma integrity_check").fetchone()[0]=="ok"
         assert db.execute("select count(*) from sources").fetchone()[0]==count
+    saved = path(1).read_bytes()
     path(1).unlink()
     start_at=time.monotonic()
     d=daemon()
     def recovered():
         g=cli("topology")
         lost=g.get("sessions",{}).get(alias(1),{})
-        # A trace can outlive the backing file. Its placeholder must be unreadable.
-        return (not g["stale"] and lost.get("retrieval")=="observed" and not lost["readable"]
+        # The stored snapshot must outlive the native file.
+        return (not g["stale"] and lost.get("retrieval")=="http" and lost["readable"]
                 and g["sessions"][target]["version"]==changed and len(cli("local"))==count-1)
     wait(recovered)
     restart=time.monotonic()-start_at
     verify(0)
     verify(count-1)
-    assert subprocess.run(["./bard","--socket","test.sock","fetch",alias(1)],capture_output=True,timeout=12).returncode!=0
+    assert P(cli("fetch",alias(1))["path"]).read_bytes()==saved
     print(json.dumps(dict(sessions=count,source_bytes=before_bytes,initial_s=round(elapsed,3),rss_kib=rss,restart_s=round(restart,3),after_restart=len(cli("local")))))
 PY

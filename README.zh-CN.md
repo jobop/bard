@@ -42,7 +42,7 @@ Windows 原生支持目前在 `main` 上验证，v0.0.3 未包含 Windows 安装
 bard daemon
 ```
 
-在可信的单用户机器上，Daemon 内置目录服务。它会从 PATH 和用户配置目录查找 Pi、OpenCode 和 dsh（headless），首次在交互式终端启动时列出待安装的插件和 Skill。输入 `y` 后，Bard 从二进制内置资源安装，不需要 npm、Git 或联网。已有同版本文件会复用，遇到本地修改会提示冲突。
+在可信的单用户机器上，Daemon 内置目录服务和文件型 Session Store。它会从 PATH 和用户配置目录查找 Pi、OpenCode 和 dsh（headless），首次在交互式终端启动时列出待安装的插件和 Skill。输入 `y` 后，Bard 从二进制内置资源安装，不需要 npm、Git 或联网。已有同版本文件会复用，遇到本地修改会提示冲突。
 
 保持 Daemon 运行，在另一终端进入项目，启动 `pi`、`opencode` 或 `dsh headless "介绍一下这个项目"`。安装后需要重启已运行的 Harness。各 Harness 仍需自行安装并配置模型。
 
@@ -58,36 +58,38 @@ bard daemon
 
 在 [Daemon 配置](docs/reference.zh-CN.md#读取与发布开关)中用 `loadUpstream` 控制读取上游，用 `publishSessions` 控制对外发布。两者默认均为 `true`，对共用该 Daemon 的所有 Agent 生效。
 
-### 可选部署方式：独立 Server
+### 独立部署 Server、Session Store 和 Daemon
 
-以下两步替代上面的单机启动命令。在同一台机器的两个终端分别执行，之后照常启动 Harness。
+业务系统和插件都通过本机 Daemon 接入。**Daemon 负责发布和回读，Server 保存目录和协作关系，Session Store 保存正文。** 发布端退出后，其他 Agent 仍可取回已发布且未过期的内容。接入自己的应用可参考 [Python 和 TypeScript SDK](sdk/README.md)。
 
-#### 1. 启动 Server
+下面用同一台机器的三个终端验证。先从当前源码构建。示例只用于可信的单用户环境，跨机部署请先阅读[访问配置](docs/08-trusted.md)。
 
-在第一个终端启动目录服务，保持进程运行。
+#### 1. 启动 Session Store
 
 ```sh
-bard server --auth none --listen 127.0.0.1:8080
+bard store --auth none --listen 127.0.0.1:8081 --storage file --path ./bard-store
 ```
 
-单个 Server 默认把在线注册信息和拓扑放在内存中，无需外接数据库。重启后，在线 Daemon 会重新注册。需要保留归档索引时，可用 `--catalog` 指定本地文件。[多副本部署](docs/reference.zh-CN.md)使用 MySQL 共享目录元数据，Session 正文仍保存在源节点或归档服务中。
-
-在 Server 工作目录的 `.env` 中设置 `BARD_WEB_ENABLED=true` 并重启，可打开[只读拓扑页面](http://127.0.0.1:8080/web/)。默认关闭。参见 [Web、异常恢复与拓扑老化](docs/reference.zh-CN.md#web异常恢复与拓扑老化)。
-
-此配置使用明文 HTTP 且无认证，仅限可信单用户环境。跨机部署请先阅读[网络与访问配置](docs/08-trusted.md)。
-
-#### 2. 启动 Harness 所在机器上的 Daemon
-
-在第二个终端连接 Server。保留你希望共享的会话来源，删掉其余参数。以下路径为三个工具的默认值。
+#### 2. 启动目录服务
 
 ```sh
-bard daemon --server 127.0.0.1:8080 \
+bard server --auth none --listen 127.0.0.1:8080 --store 127.0.0.1:8081 --catalog ./catalog.json
+```
+
+单个 Server 无需外接数据库。`--catalog` 在重启后保留发布引用及关联证据。[多副本部署](docs/reference.zh-CN.md)使用 MySQL。Server 工作目录的 `.env` 中设置 `BARD_WEB_ENABLED=true` 并重启可开启[拓扑页面](http://127.0.0.1:8080/web/)。
+
+#### 3. 启动 Daemon，再打开 Harness
+
+保留需要发布的来源参数。仅用 SDK 时可省略所有来源参数。
+
+```sh
+bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 --publisher team \
   --pi-dir "$HOME/.pi/agent/sessions" \
   --opencode-db "$HOME/.local/share/opencode/opencode.db" \
   --dsh-dir "$HOME/.dsh/sessions"
 ```
 
-多个团队共用 Server 时，可在同一团队的 Daemon 启动命令中加 `--namespace payments`。省略时加入 `default`。不同 Namespace 分开注册和发现会话。无认证时客户端可以自行选择空间，敏感环境请使用 mTLS。见 [Namespace 配置](docs/reference.zh-CN.md#namespace)。
+`team` 是发布身份，Session 用 `team/别名` 标识。三个进程默认使用 `default`，更换时统一设置 `--namespace payments`。无认证模式仅适用于可信环境。
 
 ### 验证接入
 
@@ -104,10 +106,17 @@ bard topology
 
 ## 工作原理
 
-![Server 维护目录，Daemon 直连传输快照或通过独立归档服务恢复](book/zh/assets/architecture.png)
+```mermaid
+flowchart TB
+  H["Harness plugin / Business SDK"] --> D["Daemon"]
+  D -->|Metadata + events| R["Server"]
+  D -->|Snapshot| S["Session Store / S3"]
+  C["Consumer daemon"] -->|Discover| R
+  C -->|Fetch| S
+```
 
 - **按本次调用发现上游。** 插件通过 OpenTelemetry 上报事件。A 收到 B 的结果后派给 C，B 才能沿这条路径成为 C 的候选上游。仅凭 B 启动得早无法推断依赖。
-- **按需取回会话。** Daemon 缓存目录信息，从源端、[S3 或兼容 HTTP 服务](docs/reference.zh-CN.md#daemon-外部存储)获取选中的快照，内容哈希一致时复用缓存。正文不经过目录 Server。
+- **按需取回会话。** Daemon 缓存目录信息，从 [Session Store 或 S3](docs/reference.zh-CN.md#daemon-外部存储)获取选中的快照，内容哈希一致时复用缓存。正文不经过目录 Server。
 - **区分指令与数据。** 历史指令只作为证据，当前执行权另行判断。消费端 Harness 决定哪些片段进入模型窗口。
 
 > [!IMPORTANT]

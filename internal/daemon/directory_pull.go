@@ -69,14 +69,17 @@ func (d *Daemon) pullIndex(cl *http.Client, endpoint string, request *indexReque
 			request.installed = true
 			return nil
 		}
-		// Older registries ignore Accept. Only their monolithic JSON uses this cap.
-		b, err := io.ReadAll(io.LimitReader(resp.Body, api.MaxTopology+1))
+		// Only a conditional hit can return JSON on the indexed path.
+		if !probe {
+			return errors.New("expected a streaming directory response")
+		}
+		b, err := io.ReadAll(io.LimitReader(resp.Body, 4097))
 		if err != nil {
 			return err
 		}
-		if len(b) > api.MaxTopology {
-			return errors.New("legacy topology too large, upgrade the registry")
+		if len(b) > 4096 || json.Unmarshal(b, g) != nil || !g.Unchanged || g.Version == "" {
+			return errors.New("invalid directory probe response")
 		}
-		return json.Unmarshal(b, g)
+		return nil
 	}
 }

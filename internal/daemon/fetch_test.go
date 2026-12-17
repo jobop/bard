@@ -38,12 +38,12 @@ func TestPinnedPathSurvivesNewDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := &Daemon{}
-	d.lib.cfg = api.Config{Node: "a", Namespace: "t", CacheDir: dir}
+	d.lib.cfg = api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Namespace: "t", CacheDir: dir}
 	const id = "a/source"
 	publish := func(text string) string {
 		data := []byte(text)
 		v := api.Digest(data)
-		d.lib.items = map[string]*snapshot{id: {meta: api.Meta{Version: v, Count: 1, Provider: "pi", Harness: "pi", Size: len(data)}, data: data}}
+		seedStore(t, d, id, text)
 		return v
 	}
 	fetch := func(v string) File {

@@ -199,38 +199,29 @@ class Fleet:
         for i, node in enumerate(NODES, 1):
             if node not in links:
                 continue
-            hosts = {n: b.get_host(8950) for n, b in self.boxes.items() if n != node}
             box = self.boxes[node]
-            box.update_network(
-                network={"allow_out": list(hosts.values()), "deny_out": ["0.0.0.0/0"]},
-                retries=0,
-            )
-            routes = {
-                str(28700 + j): dict(
-                    Host=hosts[n], Token=self.boxes[n].traffic_access_token
-                )
-                for j, n in enumerate(NODES, 1)
-                if n != node
-            }
+            routes = {}
             if i != 1:
-                routes["28700"] = routes["28701"]
+                host = self.boxes[NODES[0]].get_host(8950)
+                box.update_network(network={"allow_out": [host], "deny_out": ["0.0.0.0/0"]}, retries=0)
+                peer = dict(Host=host, Token=self.boxes[NODES[0]].traffic_access_token)
+                routes = {"28700": peer, "28701": peer}
             self.start(node, "link", "./link", routes)
             if i == 1:
+                self.start(node, "store", "./bard store --auth none --listen 127.0.0.1:28701 --storage file --path store")
                 self.start(
-                    node, "server", "./bard server --auth none --listen 127.0.0.1:28700"
+                    node, "server", "./bard server --auth none --listen 127.0.0.1:28700 --store 127.0.0.1:28701 --catalog catalog.json"
                 )
         for i, node in enumerate(NODES, 1):
             box = self.boxes[node]
             harness = HARNESSES[i - 1]
             if node not in daemons:
                 continue
-            addr = f"127.0.0.1:{28700 + i}"
             cfg = dict(
                 auth={"mode": "none"},
-                node=node,
+                publisher=node,
                 namespace="default",
-                listen=addr,
-                advertise=addr,
+                storage=dict(type="http", endpoint="127.0.0.1:28701"),
                 server="127.0.0.1:28700",
                 syncSeconds=2,
                 otlpListen="127.0.0.1:28731",

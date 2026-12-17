@@ -4,6 +4,10 @@
 
 在一次性 Linux 环境中从仓库根目录执行。准备 Go 1.23+、Node.js 22+、npm、Bash、Python 3、OpenSSL 3 和 jq。先运行 `(cd plugins && npm ci)`。套件使用临时目录、测试证书和固定的本机端口，同一套件应串行运行。
 
+## SDK 重入与独立过期
+
+运行 `go build -o bard ./cmd/bard` 和 `python3 -B scripts/sdk-test.py ./bard`。用例启动独立目录、文件型 Session Store 和三个 Daemon。调用保留 10 秒，Session 保留 20 秒。检查调用到期后按调用读取被拒绝、授权查询仍可定位快照，以及正文到期后缓存被惰性回收。另一份 Session 在旧期限前以更高修订号发布相同内容。发布进程退出且旧期限过去后，只有新的有效调用仍可回读。用例不需要模型和云服务密钥。
+
 ## 每次 push 自动验证
 
 [GitHub Actions CI](https://github.com/jobop/bard/actions/workflows/ci.yml) 在所有分支和标签收到 push 时启动，也可手动运行。每次推送在三种系统上运行原生测试，另有六组 Linux 专项测试。各作业使用独立的 GitHub 托管运行器。某组失败时，其他组继续执行。同一台机器上复现时请串行运行，部分用例共用本地端口。
@@ -12,7 +16,7 @@
 | --- | --- | --- |
 | `native-ubuntu-24.04`、`native-macos-15`、`native-windows-2025` | Go 静态检查、编译和全部常规 Go 测试。另用本机二进制启动本地 Daemon、独立 Server 和两个 Daemon，核对下载的 Session 原文并验证强杀消费端后重启命中缓存 | [原生测试命令](../AGENTS.md#原生测试) |
 | `regression` | 两轮乱序竞态测试、插件安装、盲审环境隔离、离线缓存、过期清理、断线补同步、11 种拓扑、跨 Trace 隔离、HITL 消息交接和 300 份会话恢复 | `bash scripts/regression-test.sh` |
-| `mysql-outage` | MySQL 中断超过 45 秒租约后仍可发现上游，离线写入、崩溃重启、只读恢复和积压补写后两副本收敛。两个 Namespace 在不同副本注册同名会话后，分别核对目录与归档隔离 | `BARD_CLUSTER_AUTH=none BARD_TEST_LONG_OUTAGE=1 bash scripts/cluster-test.sh` |
+| `mysql-outage` | MySQL 中断 48 秒后仍可发现上游，离线写入、崩溃重启、只读恢复和积压补写后两副本收敛。两个 Namespace 在不同副本注册同名会话后，分别核对目录与归档隔离 | `BARD_CLUSTER_AUTH=none BARD_TEST_LONG_OUTAGE=1 bash scripts/cluster-test.sh` |
 | `mysql-compact` | 双向 TLS、删除标记回收、失联副本全量补同步、归档容量和策略代次校验 | `BARD_TEST_COMPACT=1 bash scripts/cluster-test.sh` |
 | `registration-chaos` | 32 路并发注册期间随机强杀并重启 Server 共 8 轮，逐条核对已确认的注册、两份 SQLite 和 MySQL。另跑 8 类请求，检查错误数和落盘一致性 | `bash scripts/server-load.sh --chaos`，然后 `WORKERS=8 NODES=64 DURATION=2s bash scripts/server-load.sh` |
 | `scale` | 62,000 份会话的目录订阅、增量与重启，1,000 份会话的 Daemon 强杀恢复 | 见下表“大目录”和“端侧规模和进程故障” |
@@ -151,3 +155,13 @@ EFFECTS="moved shared" ROUNDS=2 bash scripts/memory-test.sh --effects --live
 4. SDK 负对照让同一个上游原生 Session 在新 Trace 中追加一条记录。原调用关系保持独立，但读取最新正文会看到两轮历史。已固定的本地文件须保持原字节，旧哈希请求不能被替换成新正文。
 
 **调用关系的隔离范围和正文的隔离范围不同。** 有严格隔离需求时，为各任务使用独立原生 Session 并配置读取权限。Trace ID 不能充当访问凭据。如果需要按交付时刻恢复历史，还需保存当时的不可变快照。单机回环的故障注入也不能代表跨机网络分区或跨区延迟。
+
+
+## SDK、发布冲突与过期
+
+```sh
+go build -o bard ./cmd/bard
+python3 -B scripts/sdk-test.py ./bard
+```
+
+用 Python 控制端和 TypeScript 运行时模块启动跨进程协作，验证 W3C 上下文、并发隔离、实际回执和跨 Trace 续接。发布方退出后从独立文件型 Session Store 回读。第二个同身份实例重复发布，检查旧修订和同修订不同正文被拒绝。调用关系和 Session 分别保留 10 秒和 20 秒。前者到期后测试按调用召回被拒绝，再验证有独立权限的宿主仍能按 ID 读取。Session 到期后再次拉取必须失败且清理本机缓存。此用例已加入常规回归。

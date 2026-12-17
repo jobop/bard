@@ -46,7 +46,7 @@ func TestCachedViewsRespectACLAndRevocation(t *testing.T) {
 	s := testDirectory(t, "mtls")
 	publish := func(readers []string) {
 		m := api.Meta{Harness: "pi", Provider: "pi", Readers: readers, Description: "private", Metadata: api.Metadata{"project": "hidden"}}
-		s.nodes["test/a"] = lease{until: time.Now().Add(time.Hour), Registration: api.Registration{Address: "secret:1234", Sessions: map[string]api.Meta{"a/job": m}}}
+		s.nodes["test/a"] = lease{until: time.Now().Add(time.Hour), Registration: api.Registration{Sessions: map[string]api.Meta{"a/job": m}}}
 		s.revisions["test"]++
 	}
 	publish([]string{"b"})
@@ -94,17 +94,17 @@ func TestCacheExpiryAndDelayedBuilder(t *testing.T) {
 	old := s.liveRows("test")
 	flight := viewBuild{base: s.directoryVersion("test"), viewKey: viewKey{namespace: "test"}}
 	s.responses.begin(flight)
-	localRequest(t, s, "a", "/register", `{"address":"localhost:9001","sessions":{"a/job":{"harness":"pi","provider":"pi","count":1,"version":"`+api.Digest(nil)+`"}}}`, 200)
+	localRequest(t, s, "a", "/register", `{"sessions":{"a/job":{"harness":"pi","provider":"pi","count":1,"version":"`+api.Digest(nil)+`"}}}`, 200)
 	current := readTopology(t, s, "b", "")
 	s.renderTopology(httptest.NewRecorder(), "b", "test", false, time.Now().Unix(), old, nil, flight, true, nil)
-	if len(s.responses.building) > 0 || !readTopology(t, s, "b", current.Version).Unchanged || readTopology(t, s, "c", "").Sessions["a/job"].Address != "localhost:9001" {
+	if len(s.responses.building) > 0 || !readTopology(t, s, "b", current.Version).Unchanged || readTopology(t, s, "c", "").Sessions["a/job"].Version != api.Digest(nil) {
 		t.Fatal("late builder replaced the new view")
 	}
 	if len(s.responses.views) != 1 {
 		t.Fatal("public views should share one entry")
 	}
-	s.expireLeases(time.Now().Add(time.Minute))
-	localRequest(t, s, "a", "/topology", "", 409)
+	s.expireLeases(time.Now().Add(366 * 24 * time.Hour))
+	localRequest(t, s, "a", "/topology", "", 200)
 	if g := readTopology(t, s, "c", current.Version); g.Unchanged || len(g.Sessions) != 0 {
 		t.Fatal("expired lease served", g)
 	}
@@ -114,7 +114,7 @@ func TestCacheArchiveDeadlines(t *testing.T) {
 	s := testDirectory(t, "none")
 	s.cfg.Archives = map[string]string{"test": "archive:1234"}
 	m := api.Meta{Harness: "pi", Provider: "pi", ExpiresAt: 100}
-	live := []liveInput{{owner: "a", reg: api.Registration{Address: "origin:1234", Sessions: map[string]api.Meta{"a/job": m}}}}
+	live := []liveInput{{owner: "a", reg: api.Registration{Sessions: map[string]api.Meta{"a/job": m}}}}
 	m.ExpiresAt = 110
 	m.Address = "archive:1234"
 	m.Retrieval = "http"
@@ -129,7 +129,7 @@ func TestCacheArchiveDeadlines(t *testing.T) {
 	a, w := view(99)
 	b, x := view(100)
 	c, _ := view(110)
-	if a.Sessions["a/job"].LiveAddress == "" || b.Sessions["a/job"].LiveAddress != "" || len(c.Sessions) != 0 || w.next != 100 || x.next != 110 || a.Version == b.Version || b.Version == c.Version {
+	if a.Sessions["a/job"].Address != "archive:1234" || b.Sessions["a/job"].Address != "archive:1234" || len(c.Sessions) != 0 || w.next != 110 || x.next != 110 || a.Version != b.Version || b.Version == c.Version {
 		t.Fatal("incorrect expiry boundaries", a, b, c, w, x)
 	}
 }
@@ -215,7 +215,6 @@ func TestCacheFilterNamespaceAndWebProjection(t *testing.T) {
 		s.nodes["test/"+n] = lease{until: time.Now().Add(time.Hour)}
 	}
 	a := s.nodes["test/a"]
-	a.Address = "private:1234"
 	a.Sessions = map[string]api.Meta{"a/x": {Harness: "pi", Provider: "pi", Description: "hidden from web"}}
 	s.nodes["test/a"] = a
 	b := readTopology(t, s, "b", "")

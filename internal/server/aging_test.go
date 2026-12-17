@@ -54,7 +54,7 @@ func TestExpiryInvalidatesConditionalRead(t *testing.T) {
 	if w.valid("different", 99) || !w.valid("base", 99) || w.valid("base", 100) {
 		t.Fatal("expiry must invalidate unchanged revision")
 	}
-	if _, err := New(api.Config{CallIdleSeconds: -1}); err == nil {
+	if _, err := New(api.Config{CallTTLSeconds: -1}); err == nil {
 		t.Fatal("negative retention")
 	}
 }

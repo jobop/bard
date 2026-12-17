@@ -29,9 +29,9 @@ bash samples/run.sh serial swarm
 
 ```text
                   Server
-     注册 / 续租 ↗      ↖ 注册 / 续租
+     事件与引用 ↗      ↖ 事件与引用
      拓扑同步   ↙        ↘ 拓扑同步
-         Daemon A ← mTLS → Daemon B
+     Daemon A → Session Store ← Daemon B
             ↕                ↕
           CLI A            CLI B
             ↕                ↕
@@ -59,7 +59,7 @@ sh scripts/discovery-test.sh
 
 ## 集群部署
 
-Server 支持多副本同时服务。集群模式使用 MySQL 共享租约和归档目录，每个副本按版本增量更新本地缓存。Daemon 可配置多个 Server 地址自动切换。参见[部署和故障演练](04-cluster.md)及[配置示例](../deploy/server.json.example)。单机模式无需数据库。
+Server 支持多副本同时服务。集群模式使用 MySQL 共享调用记录和 Session 目录，每个副本按版本增量更新本地缓存。Daemon 可配置多个 Server 地址自动切换。参见[部署和故障演练](04-cluster.md)及[配置示例](../deploy/server.json.example)。单机模式无需数据库。
 
 ## 本地双节点演示
 
@@ -72,6 +72,7 @@ sh scripts/demo.sh
 cd .demo
 jq '.otlpListen="127.0.0.1:19431"|.sessions.review.nativeId="review"|.sessions.fix.nativeId="fix"' alice.json > a.cfg
 jq '.otlpListen="127.0.0.1:19432"|.sessions.check.nativeId="demo"' bob.json > b.cfg
+../bard store archive.json & store=$!
 ../bard server server.json & server=$!
 ../bard --socket alice.sock daemon a.cfg & alice=$!
 export BARD_SOCKET="$PWD/bob.sock" BARD_SESSION=bob/check
@@ -86,7 +87,7 @@ file=$(../bard fetch alice/fix | jq -er '.path')
 jq -r '.type' "$file" | tail -n 10
 kill "$server"
 ../bard fetch alice/fix
-kill "$alice" "$bob"
+kill "$alice" "$bob" "$store"
 ```
 
 演示通过真实 OTel SDK 发送合成调用事件，不调用模型。脚本中的 Alice 与 Bob 共用操作系统用户，仅用于联调。真实使用应分离账号和私钥。将 bard 放入 Agent 的 PATH，设置 BARD_SOCKET 和 BARD_SESSION，按 Harness 的 Skill 加载方式引入 [Bard Skill](../skills/bard/SKILL.md)。也可直接通过 Shell 工具调用 CLI。BARD_SESSION 是显式绑定的本机会话名，不会自动推断当前窗口。
@@ -100,14 +101,14 @@ Agent 用 `bard upstream` 选择会话，随后执行 `bard fetch alice/fix`。D
 ## 拓扑缓存与正文独立更新
 
 - 启动注册后首次同步，之后 Daemon 在后台按 `syncSeconds` 检查 Namespace 版本。JSON 省略该参数时为 15 秒，本机快速启动为 1 秒，跨机快速启动为 2 秒。版本相同时只返回确认，变化时替换完整可见视图。跨机 Daemon 把已过滤视图存入 socket 旁的 .topology 文件。正文另有本地文件缓存。
-- `topology` 只读内存。`upstream` 带具体调用标识且本地无法解析时可触发一次限频刷新。同步失败或超过两个周期未成功，结果标记 `stale: true` 并保留 `synced_at`。重启后已有匹配的磁盘视图时可离线查询，结果标记 stale，首次重连执行完整同步。没有可用视图时返回尚未同步。Server 仅数据库同步中断时使用 degraded 标记，仍可注册和查询。节点约每 15 秒续租，租约 45 秒。租约过期后移除实时记录，保留已登记的归档及关联调用证据。
+- `topology` 只读内存。`upstream` 带具体调用标识且本地无法解析时可触发一次限频刷新。同步失败或超过两个周期未成功，结果标记 `stale: true` 并保留 `synced_at`。重启后已有匹配的磁盘视图时可离线查询，结果标记 stale，首次重连执行完整同步。没有可用视图时返回尚未同步。Server 仅数据库同步中断时使用 degraded 标记，仍可注册和查询。Session 与调用默认各保留三天，按绝对截止时间过滤。可单独延长 Session 保留期。
 - `upstream` 返回因果上游。`recall` 按最短距离排列，`delegates` 指向委派的接收者，`depends_on` 标明已收到的前序结果或显式来源。先查最近的相关记录，缺少依据时再逐层读取。
-- 关联订阅下，`fetch` 缺少描述符时可向 Server 在当前 Namespace 内按 ID 补查。正文直连失败时不经中心中继。在 mTLS 部署中，源端按客户端证书的 Namespace、节点和源端 readers 复核权限。中心删除成员只影响目录，不能撤销已有直连凭证。撤权须在源端移除 readers 对应成员并重启源 Daemon。已交付副本无法收回。
+- 关联订阅下，缺失描述符时 Daemon 可以按 ID 补查。正文只从配置的 Session Store 或 S3 获取。读者变更后须重新发布权限。已下载的副本无法收回。
 - Daemon 周期检查显式配置的文件，修改后重新解析。源端只保留当前快照。若目录同步落后于源端，等待下次同步再取。文件和解压后的内容各限 64 MiB。
 
 ## 在 mTLS 部署中显式绑定真实会话
 
-参考 [演示配置生成脚本](../scripts/demo.sh)。在节点配置的 sessions 中设置别名、harness、path 和 readers。相对路径以 Daemon 工作目录为准。只发布经审查的记录，文本里也可能有密钥。默认延续旧配置的可见文本范围，跳过工具结果与推理块。下表描述默认模式。
+参考 [演示配置生成脚本](../scripts/demo.sh)。在节点配置的 sessions 中设置别名、harness、path 和 readers。相对路径以 Daemon 工作目录为准。只发布经审查的记录，文本里也可能有密钥。默认仅发布可见文本，跳过工具结果与推理块。下表描述默认模式。
 
 | harness | 输入与范围 |
 | --- | --- |
@@ -127,13 +128,11 @@ Agent 用 `bard upstream` 选择会话，随后执行 `bard fetch alice/fix`。D
 
 `bard fetch alice/fix` 只输出路径、格式、版本等元数据。缓存默认位于 socket 路径加 .cache 的目录，可通过 Daemon 的 cacheDir 指定。Agent 必须能访问同一路径，沙箱可将该私有目录只读挂载到相同位置。每个会话使用固定路径。内容相同则复用，变化时校验通过后原子覆盖。旧版按哈希命名的缓存需自行清理。再次 fetch 仍会向来源复核权限，已经交付的文件可以直接离线阅读。
 
-**升级**：文件协议 v2 替代旧分页接口和 read 命令。请一起升级 Server、Daemon、Archive 和 Skill。旧配置不自动扩大共享范围。已有 v1 归档可按可见文本 JSON 数组下载。
-
-跨机需要互通地址，例如同一局域网或 VPN。listen 是监听地址，advertise 是对端可达的 host:port，server 为目录地址。使用独立私有 CA 签发单一 DNS SAN 证书，中心为 registry.bard，节点为 NODE.NAMESPACE.bard。每端只分发 CA 公钥证书、自身证书和私钥。演示 CA 私钥不得分发。当前不支持 NAT 穿透、证书吊销列表、同一节点内的 Agent 权限隔离或动态编排。旧 Python 配置需要按新示例迁移。
+跨机部署时，每个 Daemon 都要能访问目录服务和同一 Namespace 的 Session Store。Daemon 之间无需互相开放入站端口。配置中用 `publisher` 指定发布身份，用 `server` 指定目录地址，用 `storage` 指定正文存储。使用独立私有 CA 签发单一 DNS SAN 证书，中心为 registry.bard，节点为 NODE.NAMESPACE.bard。每端只分发 CA 公钥证书、自身证书和私钥。演示 CA 私钥不得分发。当前不支持 NAT 穿透、证书吊销列表、同一节点内的 Agent 权限隔离或动态编排。
 
 ## 代码与验证
 
-cmd/bard 是统一入口。internal/server 处理注册与拓扑，internal/daemon 负责同步、快照与点对点读取，internal/provider 分格式解析，internal/identity 和 internal/api 管理身份与协议。
+cmd/bard 是统一入口。internal/server 处理注册与拓扑，internal/daemon 负责同步、发布与 Session Store 读取，internal/provider 分格式解析，internal/identity 和 internal/api 管理身份与协议。
 
 ```sh
 go vet ./...
@@ -145,8 +144,8 @@ sh scripts/integration.sh
 
 ## 三类协议
 
-1. [Session 拓扑注册与发现](01-topology.md)管理在线租约、持久归档引用和目录版本。
-2. [Session 上报与拉取](02-transfer.md)定义整份快照的上传、校验和下载。Daemon 可直连 S3 或接入 HTTP，独立的 `bard archive` 支持内存和 S3。用 `sh scripts/archive-test.sh` 测试 HTTP。测试直连时准备回环地址上的 S3 测试服务、独立测试凭证和专用的 `bard-test` 桶，设置 `BARD_TEST_S3=127.0.0.1:9000` 并导出后执行 `sh scripts/archive-test.sh --direct-s3` 和 `sh scripts/automatic-test.sh --direct-s3`。脚本会覆盖测试桶中的示例对象。
+1. [Session 拓扑注册与发现](01-topology.md)管理观测事件、Session 引用和目录版本。
+2. [Session 上报与拉取](02-transfer.md)定义整份快照的上传、校验和下载。Daemon 可直连 S3 或接入 HTTP，独立的 `bard store` 支持内存、文件和 S3。用 `sh scripts/archive-test.sh` 测试 HTTP。测试直连时准备回环地址上的 S3 测试服务、独立测试凭证和专用的 `bard-test` 桶，设置 `BARD_TEST_S3=127.0.0.1:9000` 并导出后执行 `sh scripts/archive-test.sh --direct-s3` 和 `sh scripts/automatic-test.sh --direct-s3`。脚本会覆盖测试桶中的示例对象。
 3. [Agent CLI 与 Skill](03-agent.md)定义工具输入输出和上下文消费策略。
 
 一次性沙箱可在销毁前执行 `bard upload NODE/ALIAS`。下游继续调用 `bard fetch`，正文不经过拓扑 Server。归档副本有独立的读者列表，撤权时还要重新上传更新后的权限。
@@ -155,4 +154,4 @@ sh scripts/integration.sh
 
 在 server.json 顶层设置 `"maxSessionUploadBytes": 1048576`，单位为字节。省略时默认 1 MiB，可设为 1 至 67108864。修改后重启 Server，Daemon 下次同步拓扑时自动更新。用 `bard topology | jq .max_session_upload_bytes` 核对当前值。
 
-Daemon 按实际上传的文件大小检查，等于上限允许上传。超限时拒绝整份上传并报告大小，不截断。尚未同步或策略过期时暂停上传。限制只作用于归档上报，直连发现、读取和已有归档仍受各自的权限与文件限制约束。
+Daemon 按实际上传的文件大小检查，等于上限允许上传。超限时拒绝整份上传并报告大小，不截断。尚未同步或策略过期时暂停上传。自动发布、显式上传及业务 SDK 通过同一个 Daemon 执行大小检查。

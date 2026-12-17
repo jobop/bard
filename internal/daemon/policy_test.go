@@ -24,7 +24,7 @@ func TestRefreshUploadLimit(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{\"id\":1}\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	c := api.Config{Server: strings.TrimPrefix(srv.URL, "https://"), Archive: "unused", Node: "a", Sessions: map[string]api.Spec{"fix": {Native: true, Provider: "pi", Path: path}}}
+	c := api.Config{Server: strings.TrimPrefix(srv.URL, "https://"), StoreAddress: "unused", Node: "a", Sessions: map[string]api.Spec{"fix": {Native: true, Provider: "pi", Path: path}}}
 	d := &Daemon{control: srv.Client(), lib: library{cfg: c}, interval: time.Minute, graph: api.Graph{Version: "v", MaxSessionUploadBytes: 100}}
 	reject := func(msg string) {
 		t.Helper()

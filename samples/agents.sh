@@ -116,9 +116,9 @@ else
 sh "$root/scripts/demo.sh"
 cd .demo
 for f in server.json alice.json bob.json archive.json; do sed 's/:1740/:2240/g' "$f" >"$f.new"; mv "$f.new" "$f"; done
-jq --arg root "$LAB" '.sessions={} |.otlpListen="127.0.0.1:22431"|.syncSeconds=2|.autoPublish={dsh:{path:($root+"/.dsh/sessions"),readers:["bob"],native:true,autoArchive:true}, opencode:{path:($root+"/data/opencode/opencode.db"),readers:[],autoArchive:true}}' alice.json >a.cfg
-jq --arg root "$LAB" '.sessions={}|.otlpListen="127.0.0.1:22432"|.syncSeconds=2|.autoPublish={pi:{path:($root+"/.pi/agent/sessions"),readers:[],autoArchive:true}}' bob.json >b.cfg
-start archive archive.json; store=$pid
+jq --arg root "$LAB" '.sessions={} |.otlpListen="127.0.0.1:22431"|.syncSeconds=2|.autoPublish={dsh:{path:($root+"/.dsh/sessions"),readers:["bob"],native:true}, opencode:{path:($root+"/data/opencode/opencode.db"),readers:[]}}' alice.json >a.cfg
+jq --arg root "$LAB" '.sessions={}|.otlpListen="127.0.0.1:22432"|.syncSeconds=2|.autoPublish={pi:{path:($root+"/.pi/agent/sessions"),readers:[]}}' bob.json >b.cfg
+start store archive.json; store=$pid
 start server server.json; server=$pid
 start --socket alice.sock daemon a.cfg; alice=$pid
 start --socket bob.sock daemon b.cfg; bob=$pid

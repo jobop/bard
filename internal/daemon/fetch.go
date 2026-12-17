@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,7 +14,6 @@ import (
 	"time"
 
 	"github.com/jobop/bard/internal/api"
-	"github.com/jobop/bard/internal/identity"
 	"github.com/jobop/bard/internal/localfs"
 )
 
@@ -41,28 +39,20 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 		return out, fmt.Errorf("invalid session or version")
 	}
 	c := d.lib.cfg
+	// Reclaim expired files on demand. Individual reads always check the deadline.
+	now := time.Now()
+	if prev := d.cacheSweep.Load(); c.CacheDir != "" && now.Unix() > prev && d.cacheSweep.CompareAndSwap(prev, now.Unix()) {
+		if err := d.expireCache(now); err != nil {
+			return out, err
+		}
+	}
 	// Serialize selection and replacement for a session without retaining a lock per ID.
 	key := sha256.Sum256([]byte(c.Namespace + "/" + c.Node + "/" + q.Session))
 	lock := &d.fetchLocks[int(key[0])%len(d.fetchLocks)]
 	lock.Lock()
 	defer lock.Unlock()
-	owner, _, _ := strings.Cut(q.Session, "/")
-	var local *snapshot
 	var m api.Meta
-	if owner == c.Node {
-		d.lib.RLock()
-		_, present := d.lib.items[q.Session]
-		d.lib.RUnlock()
-		if present {
-			item, e := d.lib.open(owner, q)
-			if e != nil {
-				return out, e
-			}
-			local = item
-			m = item.meta
-		}
-	}
-	if local == nil {
+	{
 		meta, ok, readErr := d.lookupSession(q.Session)
 		if readErr != nil {
 			return out, readErr
@@ -84,13 +74,8 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 		if q.Version != "" && q.Version != m.Version {
 			return out, fmt.Errorf("stale version")
 		}
-		if m.Retrieval == "http" || m.Retrieval == "s3" {
-			if m.Retrieval != d.archiveMethod() || m.Address == "" || m.Address != c.Archive {
-				return out, fmt.Errorf("untrusted archive endpoint")
-			}
-			owner = "archive"
-		} else if m.Retrieval != "daemon" {
-			return out, fmt.Errorf("unknown retrieval method")
+		if m.Retrieval != d.archiveMethod() || m.Address == "" || m.Address != c.StoreAddress {
+			return out, fmt.Errorf("untrusted session store")
 		}
 	}
 	if m.Expired(time.Now().Unix()) {
@@ -128,7 +113,7 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 	// A cache hit still requires remote authorization. Reuse bytes across
 	// versioned and latest reads only after the source confirms the ETag.
 	var reuse *os.File
-	if !out.Cached && local == nil {
+	if !out.Cached {
 		alt := filepath.Join(dir, fmt.Sprintf("%x%s", other, suffix))
 		if _, ok := validCache(alt, m); ok {
 			if f, err := os.Open(alt); err == nil {
@@ -144,13 +129,8 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 		return out, nil
 	}
 	var body io.Reader
-	if local != nil {
-		if out.Cached {
-			return touch()
-		}
-		body = bytes.NewReader(local.data)
-	} else {
-		reader, err := d.download(owner, q.Session, m, out.Cached || reuse != nil)
+	{
+		reader, err := d.download(q.Session, m, out.Cached || reuse != nil)
 		if err != nil {
 			return File{}, err
 		}
@@ -245,56 +225,25 @@ func (d *Daemon) cacheDeadline(path string, m api.Meta) error {
 	return os.Chtimes(path, now, at)
 }
 
-// A nil reader confirms a previously verified cache entry. Only transport
-// failures and missing objects allow a retry against the matching live copy.
-func (d *Daemon) download(peer, id string, m api.Meta, cached bool) (io.ReadCloser, error) {
-	fallback := m.LiveAddress != "" && (m.Retrieval == "http" || m.Retrieval == "s3")
-	wait := 8 * time.Second
-	if fallback {
-		wait = 3 * time.Second
-	}
-	if m.Retrieval == "s3" {
-		data, err := d.readObject(context.Background(), id, m.Version, cached, wait)
-		if err == nil {
-			if data == nil {
-				return nil, nil
-			}
-			return io.NopCloser(bytes.NewReader(data)), nil
-		}
-		var status *api.HTTPError
-		if !fallback || !errors.As(err, &status) || status.Status != 404 && status.Status < 500 {
+// A cache hit still needs authorization by the configured Session Store.
+func (d *Daemon) download(id string, m api.Meta, cached bool) (io.ReadCloser, error) {
+	if d.objects != nil {
+		data, err := d.readObject(context.Background(), id, m.Version, cached, 8*time.Second)
+		if err != nil || data == nil {
 			return nil, err
 		}
-		peer, _, _ = strings.Cut(id, "/")
-		m.Address = m.LiveAddress
-		wait, fallback = 5*time.Second, false
+		return io.NopCloser(bytes.NewReader(data)), nil
 	}
 	c := d.lib.cfg
 	tag := strconv.Quote(m.Version)
-	get := func(peer, addr string, timeout time.Duration) (*http.Response, error) {
-		cl, ok := d.peers.Load(peer)
-		if !ok {
-			cl, _ = d.peers.LoadOrStore(peer, identity.ClientFor(c, d.tls, peer+"."+c.Namespace))
-		}
-		req, err := http.NewRequest("GET", c.Auth.Scheme()+addr+api.Files+id+"?version="+m.Version, nil)
-		if err != nil {
-			return nil, err
-		}
-		if cached {
-			req.Header.Set("If-None-Match", tag)
-		}
-		client := *cl.(*http.Client)
-		client.Timeout = timeout
-		return client.Do(req)
+	req, err := http.NewRequest("GET", c.Auth.Scheme()+c.StoreAddress+api.Files+id+"?version="+m.Version, nil)
+	if err != nil {
+		return nil, err
 	}
-	resp, err := get(peer, m.Address, wait)
-	if fallback && (err != nil || resp.StatusCode >= 500 || resp.StatusCode == http.StatusNotFound) {
-		if resp != nil {
-			resp.Body.Close()
-		}
-		peer, _, _ = strings.Cut(id, "/")
-		resp, err = get(peer, m.LiveAddress, 5*time.Second)
+	if cached {
+		req.Header.Set("If-None-Match", tag)
 	}
+	resp, err := d.storeClient.Do(req)
 	if err != nil {
 		return nil, err
 	}

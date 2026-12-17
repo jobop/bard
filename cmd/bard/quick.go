@@ -5,11 +5,9 @@ import (
 	"encoding/hex"
 	"flag"
 	"fmt"
-	"net"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/jobop/bard/internal/api"
 	"github.com/jobop/bard/internal/harness"
@@ -51,24 +49,25 @@ func nodeID(path string) (string, error) {
 
 func quick(mode string, args []string) (api.Config, error) {
 	var c api.Config
+	var store string
 	f := flag.NewFlagSet(mode, flag.ContinueOnError)
 	f.StringVar(&c.Auth.Mode, "auth", "", "none for trusted networks")
 	f.StringVar(&c.Namespace, "namespace", api.DefaultNamespace, "collaboration namespace")
+	if mode == "server" || mode == "daemon" {
+		f.StringVar(&store, "store", "", "Session Store host:port (server may use s3)")
+	}
 	switch mode {
 	case "server":
 		f.StringVar(&c.Listen, "listen", "127.0.0.1:8080", "HTTP address")
-		f.StringVar(&c.Archive, "archive", "", "HTTP archive host:port or s3 for direct daemon storage")
 		f.StringVar(&c.Catalog, "catalog", "", "archive catalog file")
-	case "archive":
+	case "store":
 		f.StringVar(&c.Listen, "listen", "127.0.0.1:8081", "HTTP address")
-		c.Storage.Type = "memory"
+		f.StringVar(&c.Storage.Type, "storage", "memory", "memory or file")
+		f.StringVar(&c.Storage.Path, "path", "", "private directory for file storage")
 	case "daemon":
 		f.StringVar(&c.SubscriptionMode, "subscription-mode", "", "directory subscription: related (default) or full")
 		f.StringVar(&c.Server, "server", "", "registry host:port (trusted network only)")
-		f.StringVar(&c.Node, "node", "", "optional stable node ID")
-		f.StringVar(&c.Listen, "listen", "", "local host:port")
-		f.StringVar(&c.Advertise, "advertise", "", "peer-facing host:port")
-		f.StringVar(&c.Archive, "archive", "", "HTTP archive host:port (use daemon JSON for direct S3)")
+		f.StringVar(&c.Node, "publisher", "", "stable publishing identity")
 		f.StringVar(&c.OTLPListen, "otlp", "127.0.0.1:4318", "loopback OTLP address")
 		f.IntVar(&c.SyncSeconds, "sync", 2, "directory refresh interval in seconds")
 	}
@@ -95,25 +94,15 @@ func quick(mode string, args []string) (api.Config, error) {
 	if !c.Auth.None() {
 		return c, fmt.Errorf("startup flags require --auth none; use a config file for mTLS")
 	}
-	if mode == "server" && c.Archive != "" {
-		c.Archives = map[string]string{c.Namespace: c.Archive}
+	if mode == "server" && store != "" {
+		c.Archives = map[string]string{c.Namespace: store}
 	}
 	if mode == "daemon" {
 		if c.Server == "" {
 			return c, fmt.Errorf("--server host:port required")
 		}
-		if c.Listen == "" {
-			// UDP connect only selects the interface. No packet is sent.
-			conn, err := net.DialTimeout("udp", c.Server, 3*time.Second)
-			if err != nil {
-				return c, fmt.Errorf("cannot select local interface; specify --listen: %w", err)
-			}
-			host, _, err := net.SplitHostPort(conn.LocalAddr().String())
-			conn.Close()
-			if err != nil {
-				return c, err
-			}
-			c.Listen = net.JoinHostPort(host, "0")
+		if store != "" {
+			c.Storage = api.Storage{Type: "http", Endpoint: store}
 		}
 		c.AutoPublish = map[string]api.Source{}
 		for h, p := range paths {
@@ -147,6 +136,6 @@ func localDefaults() (api.Config, error) {
 		a, _ := harness.Lookup(name)
 		sources[name] = api.Source{Mode: mode, Path: a.Source.Resolve(home)}
 	}
-	return api.Config{Auth: api.Auth{Mode: "none"}, Namespace: api.DefaultNamespace, Server: "localhost:0", Advertise: "localhost:0",
+	return api.Config{Auth: api.Auth{Mode: "none"}, Namespace: api.DefaultNamespace, Server: "localhost:0",
 		OTLPListen: "127.0.0.1:19438", SyncSeconds: 1, AutoPublish: sources}, nil
 }

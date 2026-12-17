@@ -1,7 +1,6 @@
 package daemon
 
 import (
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -35,29 +34,5 @@ func TestReconnectReplacesDeletedCalls(t *testing.T) {
 	g, err = d.topology()
 	if err != nil || g.Stale || g.Version != "after" || len(g.Calls) != 1 || len(g.Sessions) != 1 || g.Calls["new"].Callee != "a/new" {
 		t.Fatal(g, err)
-	}
-}
-
-func TestPeerChurn(t *testing.T) {
-	d := &Daemon{}
-	for i := range 2048 {
-		d.peers.Store(fmt.Sprint(i), &http.Client{})
-	}
-	d.peers.Store("archive", &http.Client{})
-	d.prunePeers(api.Graph{Sessions: map[string]api.Meta{
-		"1/work": {Readable: true, Retrieval: "daemon"},
-		"2/work": {Readable: false, Retrieval: "daemon"},
-		"3/work": {Readable: true, Retrieval: "http"},
-	}})
-	n := 0
-	d.peers.Range(func(key, value any) bool {
-		n++
-		if key != "1" && key != "archive" {
-			t.Fatal(key)
-		}
-		return true
-	})
-	if n != 2 {
-		t.Fatal(n)
 	}
 }

@@ -4,16 +4,16 @@
 
 ## Choose what survives a restart
 
-The Server tracks session metadata and calls. Daemons can [store snapshots in S3 or use an HTTP service](#daemon-external-storage). These are independent choices. Even with MySQL, a temporary sandbox must upload its sessions before it exits if another agent will need them.
+**Application SDKs, plugins and native sources share one publishing path in the daemon.** It writes to a Session Store or S3 and registers the reference and call evidence after digest confirmation. Applications need no storage credentials. See [SDKs, runtime integrations and custom storage](../sdk/README.md).
 
 | Deployment | Directory | Session content |
 | --- | --- | --- |
-| Local development | In-memory directory inside `bard daemon` | Native harness files or database |
-| Long-running hosts | One in-memory Server | Direct reads from the source daemon |
+| Local development | Embedded directory and catalog | Embedded file-backed Session Store |
+| Long-running services | One server with optional catalog | HTTP Session Store or S3 |
 | Temporary sandboxes | One Server with a local `catalog`, or MySQL | Upload to S3 or a durable HTTP archive before teardown |
-| Replicated directory | Servers share a writable MySQL endpoint | Live and archived reads can coexist |
+| Replicas | Shared MySQL | Daemons use the same external storage |
 
-A single Server needs no database. Online daemons register again after a restart. A local `catalog` preserves archive references and their recorded call evidence, excluding transient live state. OpenCode's SQLite database is a source for the daemon.
+Set `--publisher team` or `"publisher":"team"` to register `team/design` independently in a namespace. Replicas can share the identity with separate sockets and event stream files. Process exit does not expire a session. Reads still require Store verification. An in-memory directory loses references on restart.
 
 ## Namespace
 
@@ -24,7 +24,7 @@ A daemon joins one collaboration space. The default is `default`. Use 1–48 low
 bard daemon --namespace payments
 
 # Or connect to a shared registry and add the desired source flags
-bard daemon --server 127.0.0.1:8080 --namespace payments
+bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 --namespace payments
 ```
 
 | Process | Configuration | Effect |
@@ -32,7 +32,7 @@ bard daemon --server 127.0.0.1:8080 --namespace payments
 | Daemon | `"namespace": "payments"` | Selects the namespace for registration, discovery, direct lookups, caches and archives. A metadata field named namespace cannot change routing |
 | Daemon | `"subscriptionMode": "related"` | Syncs records related to this node by default. Use `full` for the visible directory within this namespace. Read permissions still apply |
 | Server | `"nodes": {"alice":"payments"}` | mTLS maps a node name to one namespace. The client certificate must identify `alice.payments.bard` |
-| Server | `"archives": {"payments":"s3"}` | Maps each namespace to S3 or an HTTP archive. In quick mode, `--namespace` selects the unauthenticated Web view and the mapping for a single `--archive` |
+| Server | `"archives": {"payments":"s3"}` | Maps each namespace to S3 or an HTTP archive. In quick mode, `--namespace` selects the unauthenticated Web view and the mapping for a single `--store` |
 | HTTP Archive | `"namespace": "payments"` | One namespace per instance. The mTLS certificate must identify `archive.payments.bard` |
 
 **Trust boundary.** With `--auth none`, the registry routes by `Bard-Namespace` and `Bard-Node` without provisioning. Any reachable client can claim these labels. Use mTLS across trust boundaries and restrict S3 credentials and native file access. Switching namespaces rebuilds the local directory. Old files may remain until cache expiry. Keep native sources separate when isolation matters.
@@ -51,13 +51,11 @@ An OTLP-enabled daemon atomically checkpoints its bounded events, native ID mapp
 
 **Changing sources on restart.** Adding static sessions preserves existing calls and their original deadlines. The daemon applies the current readers, descriptions and metadata. Removing a source or changing its native ID, harness or path drops its local discovery records. Other sources in the same trace can still recover. When static sessions need more slots, the oldest automatic bindings are evicted first.
 
-**Upgrading older checkpoints.** Prefer starting once with the original configuration before editing sources. Older checkpoints store a single configuration digest. If the upgrade only adds static sessions, Bard attempts to reconstruct and verify the previous configuration. Unverifiable state is skipped. Overwritten history cannot be recovered from that file.
-
 ### Large directories and failed updates
 
 A publisher caches file paths, signatures, hashes, sizes and deadlines in a rebuildable `.sources.db` beside the socket. Discovery reads new and changed files to compute hashes. Reads and archival reopen the source and check policy, expiry and content. The index holds no session bodies and cannot restore a lost file. The daemon can rebuild in memory when the index is unavailable. The subscriber's `.topology.db` and the Server's SQLite queue are independent.
 
-After a full registration, the daemon sends changes against the last acknowledged stamp via `/register/delta`. The Server verifies the merged digest and base before commit. Small reports, missing bases and patches over 1 MiB can use full registration. Upgrade the Server before the daemons. Registrations above 1 MiB travel in verified blocks with a 6 MiB total limit. A rejected replacement leaves the last accepted registration on an independent 15-second renewal schedule. The limits of 8,192 sessions and 16,384 observations per node still apply.
+Observations use a full report followed by deltas against an acknowledged stamp. Losing the base triggers a full observation replay. Each stored session is registered separately through /publish.
 
 **Automatic node subscriptions** include local sessions, calls involving the node, the causal ancestors of local consumers and the descriptors referenced by those calls. The registry retains receipt history, explicit sources and pending parent hints. A change elsewhere in the namespace leaves the local version unchanged. Periodic probes continue. The Web UI keeps its authorized namespace view.
 
@@ -74,7 +72,7 @@ With an active invocation key, the CLI scopes `bard topology` to the same candid
 
 **Trace scope.** The incoming traceparent and the active invocation must agree on the trace. The registry ignores generic cross-trace links. A dispatcher can retain the receipt returned by `sdk.receive` and pass it as `resumeFrom` to a new `sdk.headers` call. This resumes one verified invocation of the same native session. Optional `after` delivers a later receipt from the same original dispatcher activation. See the [eight-turn sample](../samples/dev-squad/README.md). Within a trace, delegation, received results and delivered references determine the upstream set. The registry excludes cyclic activations and keeps legitimate re-entry. A reused native session can still contain earlier tasks. Use separate sessions when history must stay isolated.
 
-Upgrade all servers first, then daemons and plugins. The first sync replaces older topology checkpoints. Native sessions are unaffected. For message-only deliveries, propagate the workflow context in `BARD_TRACEPARENT` alongside the delivered source references.
+For message-only deliveries, propagate the workflow context in `BARD_TRACEPARENT` alongside the delivered source references.
 
 Calls share a flat cache on each daemon. Run `bard upstream` and use native file tools on the exact paths returned by `bard fetch` in this invocation. Cache hits still require authorization. Avoid paths from earlier calls.
 
@@ -84,23 +82,29 @@ The default subscription mode is `related`. Changing the mode invalidates the ch
 
 Remote daemons store the authorized directory and its hashes in a private SQLite `.topology.db` beside the socket. Each update transfers only changed buckets and writes only changed rows in a WAL transaction. Interrupted transfers leave the previous view readable. Restart with the same namespace to resume. A different identity, namespace or postprocessor configuration requires a fresh view.
 
-`upstream` follows exact predecessor keys from the active invocation in the local index. Explicit `topology` exports stream JSON. The indexed protocol limits each line to less than 16 MiB without a total directory byte cap. Reserve disk for the database, indexes and WAL. Older servers and custom whole-graph processors use the legacy 128 MiB path. Built-in `set` and `filter` support indexed sync. Empty namespaces release cached state during cleanup.
+`upstream` follows exact predecessor keys from the active invocation in the local index. Explicit `topology` exports stream JSON. The indexed protocol limits each line to less than 16 MiB without a total directory byte cap. Reserve disk for the database, indexes and WAL. Custom processors requiring a complete graph still have a 128 MiB limit. Built-in `set` and `filter` support indexed sync. Empty namespaces release cached state during cleanup.
 
 
-### One retention policy for calls and sessions
+### Sessions can outlive calls
 
-Set `"retentionSeconds": 259200` at the top level of the Server JSON. Valid values are 1–31536000 seconds. Zero or omission defaults to three days. Server distributes `retention_seconds` in topology responses and consumers enforce absolute `expires_at` deadlines. Keep clocks synchronized. Use the same policy across MySQL replicas and increase `mysql.generation` when upgrading. Upgrade all components together. Legacy `callTTLSeconds` is a compatibility fallback. `callIdleSeconds` no longer extends leases.
+Both lifetimes default to three days. This server configuration keeps calls for three days and session snapshots for seven days.
 
-| Location | Data | Lifetime |
-| --- | --- | --- |
-| Server | Calls | Start at dispatch, or at the receiving open for a linked root. Expire with or without a receipt |
-| Server | Sessions and archive references | Leave discovery on expiry. Periodic file catalog cleanup and revisioned MySQL deletion markers release entries |
-| Daemon | Local exports | Opening, dispatching or publishing a source records a new participation time. Static bindings start on initial configuration load. Stop serving expired exports and retain bounded markers for configured aliases |
-| Daemon | Latest and pinned downloads | Inherit the session deadline. An optional idle limit can shorten it. Direct reads never extend it |
-| Archive | Memory and S3 bodies | Enforce the deadline carried on upload. Reclaim memory locally and configure bucket lifecycle for physical S3 objects and their versions |
-| Harness | Native history and workspace | Owned by the harness and left intact |
+```json
+{"callTTLSeconds": 259200, "sessionTTLSeconds": 604800}
+```
 
-Receipts determine causal order. Reads, heartbeats, retries, reconnects and late receipts cannot renew an invocation. A new activation can extend access to the same session without reviving earlier calls. Increase the limit in advance for long tasks. Policy changes do not rewrite existing downloads or archived objects. Migrate or clean up legacy copies without deadlines separately. Capacity limits may evict evidence before its deadline.
+Both settings are in seconds, from 1 through 31536000. The server rejects a session lifetime shorter than the call lifetime. Each field defaults to three days when omitted or zero. For a shorter session TTL, explicitly set an equal or shorter call TTL. Keep policies identical across replicas and increase `mysql.generation` when changing them.
+
+| Component | Deadline and reclamation |
+| --- | --- |
+| Directory | A call expires from dispatch or its linked open, regardless of receipt. A session expires from recorded participation. Requests trigger reclamation. SQL replicas retire rows asynchronously using tombstones |
+| Daemon | Absolute deadlines also apply offline. Fetches reclaim expired cache files. Sync removes unrelated records |
+| Session Store | Reads reject expired snapshots. Memory and file storage reclaim on access. Configure S3 bucket lifecycle separately |
+| Harness | The harness owns its native files, workspace and artifacts |
+
+**Expiry is enforced on access even if physical deletion happens later.** Reads, late receipts, replay and reconnects require no heartbeat and cannot prolong a call. A new activation has its own clock. Publish a new business revision for fresh work. A previously published snapshot may have little time remaining when a new call starts.
+
+An expired call cannot authorize scoped recall. The related subscription drops unrelated records on its next sync. A host with separate permission and a known ID can still fetch an unexpired snapshot. Keep clocks synchronized and allow enough time in S3 lifecycle rules.
 
 ### Failure isolation and saturation
 
@@ -110,9 +114,9 @@ Receipts determine causal order. Reads, heartbeats, retries, reconnects and late
 | --- | --- | --- |
 | Plugin exception or unavailable daemon | Catch observer errors. Limit each plugin instance to 16 concurrent posts, 800 ms per request and a one-second cooldown on failure | Some observations can be lost |
 | Full local window | Static and automatic bindings share 8,192 slots. Evict the oldest automatic binding first. Keep up to 16,384 observations per node | Earlier sessions can leave discovery. Native history remains |
-| MySQL outage | Server persists leases locally and serves discovery with `degraded`, then replays in batches | Replicas may diverge. Archive confirmation pauses |
+| MySQL outage | Server persists updates locally and serves discovery with `degraded`, then replays in batches | Replicas may diverge. Archive confirmation pauses |
 | Server outage | Try other replicas, use the unexpired stale view, then reconcile changed buckets after reconnect | Discovery may miss new upstreams |
-| Full or unavailable archive | Report failed writes. For transport errors, 404 or 5xx, try an authorized live copy of the same digest when available | No fallback on access denial, expiry, version conflict or failed verification |
+| Store full or unreachable | Failed uploads create no new reference. Unverifiable cache hits fail | Retain source data and retry after recovery, including local reads |
 | Full catalog or disk | Reject excess writes and preserve committed catalog entries | Keep source evidence and retry archival separately |
 
 The `topology` command allows three seconds for response headers and 110 seconds overall. The `upstream` timeout is three seconds. `fetch` has a ten-second timeout. The Skill advises continuing with available evidence and identifying any missing prerequisite. An in-process plugin cannot isolate host crashes, exhausted system resources or a workflow that explicitly blocks on the CLI. Verify `bard finalize` independently before destroying an ephemeral source.
@@ -186,13 +190,13 @@ Merge these **example values** into the respective JSON configurations. Each new
 | Archive | `storage.maxBytes` | 268435456 | 256 MiB of serialized records in the memory store |
 | Archive | `storage.maxSessions` | 1000 | Distinct sessions in the memory store |
 
-Give each daemon its own private `cacheDir` for disposable copies. The daemon attempts a sweep of managed files at startup and every minute, skipping busy fetches. Direct file reads do not renew the idle interval. The maximum interval is 31536000 seconds. Native sessions and archives are outside this sweep. Excess writes fail without evicting existing cache files. Reserve extra space for temporary files, process overhead and transfer buffers.
+Give each daemon its own private `cacheDir` for disposable copies. The daemon attempts a sweep of managed files on fetch, at most once per second, skipping busy fetches. Direct file reads do not renew the idle interval. The maximum interval is 31536000 seconds. Native sessions and archives are outside this sweep. Excess writes fail without evicting existing cache files. Reserve extra space for temporary files, process overhead and transfer buffers.
 
 A full catalog allows replacements. Byte or evidence overflow returns HTTP 507 from the corresponding service. Evidence is never truncated to fit. The per-upload `maxSessionUploadBytes` limit applies independently. Upload precedes registration, so a failed registration can leave a new or overwritten object. Keep the source and retry `bard finalize` after resolving capacity issues. Destroy the sandbox only after confirmation.
 
 Manage S3 capacity at the storage layer. For versioned buckets configure expiry of noncurrent versions and cleanup of incomplete multipart uploads. Check active references before deleting current objects. Bard does not yet reconcile or reclaim orphan objects. Memory quotas cannot be applied to S3.
 
-Keep Server limits identical across MySQL replicas and increment `generation` when changing policy. Enabling tombstone cleanup requires DELETE on `bard_directory`. Each lease expiry batch removes up to 512 old node markers outside the revision window. Replicas further behind rebuild from a consistent snapshot. This sweep removes markers for both expired nodes and expired archives.
+Keep Server limits identical across MySQL replicas and increment `generation` when changing policy. Enabling tombstone cleanup requires DELETE on `bard_directory`. Each expiry batch removes up to 512 old markers outside the revision window. Replicas further behind rebuild from a consistent snapshot. This sweep removes markers for both expired nodes and expired archives.
 
 ## Try a separate archive on one machine
 
@@ -201,7 +205,7 @@ Use three terminals under the same account. Stop any other daemon using the defa
 **Terminal 1 · Archive**
 
 ```sh
-bard archive --auth none --listen 127.0.0.1:8081
+bard store --auth none --listen 127.0.0.1:8081
 ```
 
 **Terminal 2 · Server**
@@ -210,13 +214,13 @@ bard archive --auth none --listen 127.0.0.1:8081
 mkdir -p "$HOME/.bard"
 chmod 700 "$HOME/.bard"
 bard server --auth none --listen 127.0.0.1:8080 \
-  --archive 127.0.0.1:8081 --catalog "$HOME/.bard/catalog.json"
+  --store 127.0.0.1:8081 --catalog "$HOME/.bard/catalog.json"
 ```
 
 **Terminal 3 · Daemon**
 
 ```sh
-bard daemon --server 127.0.0.1:8080 --archive 127.0.0.1:8081 \
+bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 \
   --pi-dir "$HOME/.pi/agent/sessions"
 ```
 
@@ -244,22 +248,20 @@ Alternatively, use `--dsh-dir "$HOME/.dsh/sessions"` or `--opencode-db "$HOME/.l
 
 Set `passwordEnv` to the name of an environment variable. TCP uses TLS with hostname verification and uses system roots if `mysql.ca` is omitted. For a local database replace `address` with an absolute `socket` path. In the daemon configuration replace `server` with `"servers": ["registry-a.internal:7400", "registry-b.internal:7400"]`. Route traffic using `GET /readyz`. Monitor `GET /syncz` separately. It returns 503 on sync failure and includes `pending` and `last_success` (Unix seconds). Operate MySQL failover and backups separately.
 
-For an existing v1 cluster, drain writes, back up the database and run the [lease cursor migration](../deploy/mysql-lease-upgrade.sql) once before raising `mysql.generation`. New installations use the complete schema. Each replica pulls directory and lease changes independently of its write queue. Every 60 seconds by default, `mysql.auditSeconds` triggers a comparison of keys, revisions, deadlines and content digests. Inspect `directory_revision`, `lease_revision` and `pending` on `/syncz`. Local acknowledgement allows temporary replica lag.
-
 Give each Server a private persistent `mysql.stateDir` (default `.bard-registry`). Registrations become visible after local SQLite commit. Each batch replicates up to 64 nodes. Updates coalesce per node. At `mysql.maxPending` (default 10000), new nodes receive 507 while active nodes can still update. An approved replica can restart offline with the same volume. First startup and policy changes require MySQL. Keep clocks synchronized and increment the policy generation on upgrade. During a shared outage, daemons with multiple addresses asynchronously report to the remaining replicas. Losing the local volume before replication can lose writes. Archive confirmation requires the shared store.
 
-Networked daemons store their subscription in `.topology.db` beside the socket, with `.topology` for legacy responses. Restart with matching identity, certificates, sources, filters and addresses to recover an unexpired stale view. Session bodies remain at their sources.
+Networked daemons store their subscription in `.topology.db` beside the socket, with `.topology` for whole-graph postprocessors. Restart with matching identity, certificates, sources, filters and addresses to recover an unexpired stale view. Shared snapshots remain in the Session Store.
 
 ## Daemon external storage
 
-Choose one `storage` backend in each publishing and consuming daemon's JSON configuration. Omitting storage keeps live peer reads available. Use `bard upload` or enable `autoArchive` on selected sources. Agents continue to use `bard upstream` and `bard fetch`.
+Configure `storage` or `--store` on publishing and consuming daemons. Configured sources publish automatically. An events-only dispatcher can omit storage. Agents use `bard upstream` and `bard fetch`.
 
 | Backend | Server namespace policy | Session data path |
 | --- | --- | --- |
 | Direct S3 | `"archives":{"demo":"s3"}` | Daemons read and write objects directly. No Archive process is required. |
-| HTTP archive | `"archives":{"demo":"archive.internal:7401"}` | Daemons call `bard archive` or a service implementing the [Bard v2 protocol](02-transfer.md). |
+| HTTP archive | `"archives":{"demo":"archive.internal:7401"}` | Daemons call `bard store` or a service implementing the [Bard v2 protocol](02-transfer.md). |
 
-The server keeps directory metadata and call evidence only. Set `"catalog":"/var/lib/bard/catalog.json"` on a single server and make the directory writable. Replicas use MySQL. Select one backend per namespace. Upgrade the server before both daemons. Switching policies requires republishing archive references and does not migrate objects.
+The server keeps directory metadata and call evidence only. Set `"catalog":"/var/lib/bard/catalog.json"` on a single server and make the directory writable. Replicas use MySQL. Select one backend per namespace. Switching policies requires republishing archive references and does not migrate objects.
 
 ### Direct S3
 
@@ -292,7 +294,7 @@ Provide `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and optionally `AWS_SESSION
 }
 ```
 
-The legacy `"archive":"archive.internal:7401"` setting still works. Use only one form. Implement `PUT /v2/sessions/NODE/ALIAS`, versioned GET and conditional GET. Use a host and port without a scheme or path. The default is mTLS with the certificate identity `archive.demo.bard`. Plain HTTP requires `auth.mode=none` on a trusted isolated network.
+Implement `PUT /v2/sessions/NODE/ALIAS`, versioned GET and conditional GET. Use a host and port without a scheme or path. The default is mTLS with the certificate identity `archive.demo.bard`. Plain HTTP requires `auth.mode=none` on a trusted isolated network.
 
 ### S3 behind the standalone Archive service
 
@@ -315,12 +317,12 @@ Create a private bucket. Only Archive needs `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACC
 }
 ```
 
-Run `bard archive /etc/bard/archive.json`. Supply the S3 hostname and optional port without a scheme. HTTPS is the default. Only loopback IPs allow `insecure: true`. For volatile storage replace the entire `storage` object with `{"type":"memory"}`. Changing backends does not migrate existing objects.
+Run `bard store /etc/bard/archive.json`. Supply the S3 hostname and optional port without a scheme. HTTPS is the default. Only loopback IPs allow `insecure: true`. For volatile storage replace the entire `storage` object with `{"type":"memory"}`. Changing backends does not migrate existing objects.
 
 | Process | Matching settings |
 | --- | --- |
 | Server | `"archives": {"demo": "archive.internal:7401"}`, plus a writable `catalog` file for a standalone directory or `mysql` for replicas |
-| Source and consumer daemons | `"namespace": "demo"` and `"archive": "archive.internal:7401"`. Both must be able to reach Archive |
+| Source and consumer daemons | `"namespace": "demo"` and `"storage":{"type":"http","endpoint":"archive.internal:7401"}`. Both must be able to reach Archive |
 | Archive | Use the same namespace and a certificate covering `archive.demo.bard`. Only Archive accesses the bucket |
 
 JSON configurations default to mTLS. Certificate names are `registry.bard`, `archive.NAMESPACE.bard` and `NODE.NAMESPACE.bard`. Use the same authentication mode across the deployment. When moving from the unauthenticated loopback example to mTLS, switch all processes together and use separate storage. The [certificate fixture](../scripts/demo.sh) is for isolated tests.
@@ -336,14 +338,13 @@ Merge this fragment into the publishing daemon's mTLS configuration. When a plug
   "autoPublish": {
     "pi": {
       "path": "/srv/job/.pi/agent/sessions",
-      "readers": ["bob"],
-      "autoArchive": true
+      "readers": ["bob"]
     }
   }
 }
 ```
 
-- `autoArchive` defaults to off. When enabled, a background upload follows two observations of the same version. Use absolute paths to directories for dsh and Pi and to a SQLite file for OpenCode. The default exports visible text. With `native: true`, snapshots can include prompts, tool results and secrets.
+- Changes to configured sources trigger automatic publication. Use absolute paths to directories for dsh and Pi and to a SQLite file for OpenCode. The default exports visible text. With `native: true`, snapshots can include prompts, tool results and secrets.
 - The top-level Server field `maxSessionUploadBytes` defaults to 1048576 bytes (1 MiB) and accepts 1 to 67108864 bytes. The daemon checks the prepared upload body and rejects oversized uploads without truncating the original. This setting controls neither the model window nor a storage quota.
 - `syncSeconds` controls directory refresh. Local mode uses one second. The `--server` shortcut defaults to two seconds. Omitting the JSON field or setting it to zero selects 15 seconds. Check `stale` and `max_session_upload_bytes` in `bard topology`. Stale policy blocks uploads.
 
@@ -444,9 +445,9 @@ Check the upload exit code, confirm `retrieval` is `http`, compare the directory
 
 ## Topology query cache
 
-Related subscriptions share a namespace index with one visible revision per node. For the legacy endpoint, each Server caches filtered JSON for full and unchanged responses in memory. The cache holds up to 1,024 views and 32 MiB of response buffers per process. It evicts the least recently used views and serves oversized responses without caching them. It requires no database migration or Daemon changes.
+Related subscriptions share a namespace index with one visible revision per node. For the full JSON endpoint, each Server caches filtered JSON for full and unchanged responses in memory. The cache holds up to 1,024 views and 32 MiB of response buffers per process. It evicts the least recently used views and serves oversized responses without caching them. It requires no database migration or Daemon changes.
 
-Every request still checks identity and lease validity. Views are scoped to the requesting node when mTLS, server filters or unresolved parent hints apply. Use a revision only with the same identity and namespace. Filters must produce deterministic results since cache hits skip filter execution. Directory updates and expiry invalidate reuse. Heartbeat renewal alone preserves the view. A replica can still lag behind another replica during synchronization.
+Every request still checks identity and record expiry. Views are scoped to the requesting node when mTLS, server filters or unresolved parent hints apply. Use a revision only with the same identity and namespace. Filters must produce deterministic results since cache hits skip filter execution. Directory updates and expiry invalidate reuse. A replica can still lag behind another replica during synchronization.
 
 ## Session metadata and topology plugins
 
@@ -494,15 +495,17 @@ For local use, try `bard daemon --metadata project=red --metadata role=research`
 }
 ```
 
-On Bob's node, run `bard topology --session alice/ALIAS` with the actual session ID. Alice's Pi session should show `project`, `role`, `issue`, `audience` and `local`. The first three fields follow the descriptor through the existing directory leases and archive retention rules. The last two exist only in the respective views. Metadata edits leave the snapshot hash unchanged.
+On Bob's node, run `bard topology --session alice/ALIAS` with the actual session ID. Alice's Pi session should show `project`, `role`, `issue`, `audience` and `local`. The first three fields follow the descriptor through the session retention policy. The last two exist only in the respective views. Metadata edits leave the snapshot hash unchanged.
 
 - `node` selects the reporting or requesting node and `namespace` selects the collaboration namespace. A mismatch skips that step. `match` requires exact equality on every specified field and combines with `harness`. The `set` plugin merges `values` into reports or readable sessions.
 - Topology stages also support `filter`. Choose `include` or `exclude` and provide at least one of nonempty `match`, `harness` or boolean `readable`. Removing a session prunes related references. Keep read authorization separate from filtering. Never grant access based on self-reported metadata.
 - Each session allows up to 32 string pairs and 2048 bytes of encoded JSON. Keys match `^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,63}$`. Values allow up to 256 bytes of UTF-8 without control characters. Keep secrets out of metadata.
-- Upgrade Server, Archive and all Daemons before enabling the fields. Keep filters identical across MySQL replicas and increment `mysql.generation` for policy changes. Processing errors block unfiltered responses. The Daemon marks the last good cache stale until a successful sync.
+- Keep filters identical across MySQL replicas and increment `mysql.generation` for policy changes. Processing errors block unfiltered responses. The Daemon marks the last good cache stale until a successful sync.
 
 Built-ins ship in the binary. Custom Go extensions require registration and a rebuild. See the [developer guide](../internal/extension/README.md).
 
 ## Add a harness
+
+For a runtime extension use a trusted [SDK module](../sdk/README.md) with an `x-` identifier and JSON snapshots. Built-in detection and native parsers use Go adapters.
 
 The [adapter guide](../internal/harness/README.md) covers detection, plugin and Skill installation, and session sources. Built-in adapters ship with the Bard executable.

@@ -1,11 +1,12 @@
 package server
 
 import (
-	"context"
 	"log"
 	"maps"
 	"strings"
 	"time"
+
+	"github.com/jobop/bard/internal/api"
 )
 
 func removeExpired(rows map[string]archived, now int64) {
@@ -69,43 +70,75 @@ func (s *Registry) invalidateRemoved(before, after map[string]archived) {
 	}
 }
 
-// The SQL follower expires rows via its existing revision transaction.
-// The file-backed catalog uses the same write serialization as publication.
-func (s *Registry) SweepCatalog(ctx context.Context) {
-	tick := time.NewTicker(time.Minute)
-	defer tick.Stop()
-	for {
-		if s.shared == nil && s.cfg.Catalog != "" {
-			if err := s.collect(time.Now().Unix()); err != nil {
-				log.Printf("catalog cleanup: %v", err)
+// Replay must not extend the lifetime of an existing event stream. A
+// registration containing synthetic session rows retains their own deadlines.
+func streamExpiry(reg api.Registration, now time.Time, calls, sessions int64) time.Time {
+	if calls == 0 {
+		calls = sessions
+	}
+	var deadline int64
+	for _, e := range reg.Observations {
+		if e.RecordedAt > 0 {
+			deadline = max(deadline, min(now.Unix(), e.RecordedAt)+calls)
+		}
+	}
+	for _, m := range reg.Sessions {
+		deadline = max(deadline, m.ExpiresAt)
+	}
+	if deadline == 0 {
+		return now.Add(time.Duration(calls) * time.Second)
+	}
+	return time.Unix(deadline, 0)
+}
+
+// Caller holds mu, or is loading the initial catalog.
+func (s *Registry) trackCatalog(at int64) {
+	if at > 0 && (s.catalogDue == 0 || at < s.catalogDue) {
+		s.catalogDue = at
+	}
+}
+
+func (s *Registry) reclaim(now time.Time) {
+	s.mu.Lock()
+	s.expireLeases(now)
+	if s.shared != nil {
+		if now.Unix() > s.lastGC {
+			s.lastGC = now.Unix()
+			select {
+			case s.shared.gc <- struct{}{}:
+			default:
 			}
 		}
-		s.mu.Lock()
-		s.expireLeases(time.Now())
-		s.pruneNamespaces()
 		s.mu.Unlock()
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
+		return
+	}
+	due := s.catalogDue > 0 && s.catalogDue <= now.Unix()
+	s.mu.Unlock()
+	if due {
+		if err := s.collect(now.Unix()); err != nil {
+			log.Printf("catalog cleanup: %v", err)
 		}
 	}
 }
+
 func (s *Registry) collect(now int64) error {
 	s.write.Lock()
 	defer s.write.Unlock()
 	next := maps.Clone(s.saved)
 	removeExpired(next, now)
-	if len(next) == len(s.saved) {
-		return nil
-	}
-	if err := save(s.cfg.Catalog, next); err != nil {
-		return err
+	if len(next) != len(s.saved) && s.cfg.Catalog != "" {
+		if err := save(s.cfg.Catalog, next); err != nil {
+			return err
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.invalidateRemoved(s.saved, next)
 	s.saved = next
+	s.catalogDue = 0
+	for _, row := range next {
+		s.trackCatalog(row.Meta.ExpiresAt)
+	}
 	s.pruneNamespaces()
 	return nil
 }

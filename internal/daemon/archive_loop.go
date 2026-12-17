@@ -17,12 +17,19 @@ type archiveState struct {
 
 func (d *Daemon) archiveLoop() {
 	states := map[string]*archiveState{}
-	for range time.Tick(time.Second) {
+	var epoch uint64
+	for range time.Tick(350 * time.Millisecond) {
+		if current := d.resync.Load(); current != epoch {
+			for _, state := range states {
+				state.evidence = ""
+			}
+			epoch = current
+		}
 		d.archivePass(states)
 	}
 }
 
-// Wait for a stable snapshot. Archive I/O must never block the registry lease.
+// Publish independently of observation delivery and topology polling.
 func (d *Daemon) archivePass(states map[string]*archiveState) {
 	g, err := d.localCalls()
 	if err != nil || g.Stale {
@@ -32,7 +39,7 @@ func (d *Daemon) archivePass(states map[string]*archiveState) {
 	pending := map[string]string{}
 	starts := map[string]int64{}
 	for id, s := range d.lib.items {
-		if s.auto != nil && s.auto.source.AutoArchive && !d.lib.expired(id) {
+		if !d.lib.expired(id) {
 			starts[id] = d.lib.starts[id]
 			pending[id] = s.meta.Version
 		}
@@ -52,7 +59,6 @@ func (d *Daemon) archivePass(states map[string]*archiveState) {
 		if s.pending != v {
 			s.pending = v
 			s.retry = time.Time{}
-			continue
 		}
 		if time.Now().Before(s.retry) {
 			continue
@@ -73,11 +79,12 @@ func (d *Daemon) archivePass(states map[string]*archiveState) {
 		if s.confirmed == v && s.evidence == digest {
 			continue
 		}
-		d.uploadMu.Lock()
+		lock := d.uploadLock(id)
+		lock.Lock()
 		pub, err := d.uploadLocked(context.Background(), id, s.confirmed)
-		d.uploadMu.Unlock()
+		lock.Unlock()
 		if err != nil {
-			s.retry = time.Now().Add(15 * time.Second)
+			s.retry = time.Now().Add(3 * time.Second)
 			log.Printf("auto archive %s: %v", id, err)
 			continue
 		}

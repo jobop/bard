@@ -19,10 +19,13 @@ import (
 )
 
 type Daemon struct {
+	stream                      string
 	objects                     *archive.Service
 	acknowledged                api.Registration // Owned by the single reporting loop.
 	topologyPath, checkpointKey string
 	retention                   atomic.Int64
+	callTTL                     atomic.Int64
+	cacheSweep                  atomic.Int64
 	reports                     extension.Reports
 	post                        extension.Chain
 	remoteVersion               string
@@ -34,7 +37,8 @@ type Daemon struct {
 	missDone                    chan struct{}
 	Discovery                   *discovery.Buffer
 	preferred                   atomic.Uint32
-	uploadMu                    sync.Mutex
+	uploadLocks                 [64]sync.Mutex
+	resync                      atomic.Uint64
 	fetchLocks                  [64]sync.Mutex
 	cacheMu                     sync.Mutex
 	lib                         library
@@ -45,7 +49,7 @@ type Daemon struct {
 	fetched                     time.Time
 	failed                      bool
 	interval                    time.Duration
-	peers                       sync.Map
+	storeClient                 *http.Client
 }
 
 func New(c api.Config, t *tls.Config) (*Daemon, error) {
@@ -75,7 +79,7 @@ func New(c api.Config, t *tls.Config) (*Daemon, error) {
 	if interval <= 0 {
 		interval = 15 * time.Second
 	}
-	return &Daemon{objects: objects, reports: reports, post: post, Discovery: discovery.New(c), interval: interval, lib: library{cfg: c, items: map[string]*snapshot{}}, control: identity.ClientFor(c, t, "registry"), tls: t}, nil
+	return &Daemon{objects: objects, storeClient: identity.ClientFor(c, t, "archive."+c.Namespace), reports: reports, post: post, Discovery: discovery.New(c), interval: interval, lib: library{cfg: c, items: map[string]*snapshot{}}, control: identity.ClientFor(c, t, "registry"), tls: t}, nil
 }
 
 // Prepare a detached report. Re-registration and publication use the same rules.
@@ -94,24 +98,12 @@ func (d *Daemon) catalog() (map[string]api.Meta, error) {
 	return rows, nil
 }
 
-func (d *Daemon) Run() {
+func (d *Daemon) Run(stream string) {
+	d.stream = "?stream=" + api.Digest([]byte(stream))
 	d.retention.Store(d.Discovery.Policy())
 	c := d.lib.cfg
-	if c.CacheDir != "" {
-		go func() {
-			for {
-				if err := d.expireCache(time.Now()); err != nil {
-					log.Println("cache expiry:", err)
-				}
-				time.Sleep(time.Minute)
-			}
-		}()
-	}
-	for _, src := range c.AutoPublish {
-		if c.Publishes() && src.AutoArchive {
-			go d.archiveLoop()
-			break
-		}
+	if c.Publishes() && c.StoreAddress != "" {
+		go d.archiveLoop()
 	}
 	// Keep local discovery and checkpointing independent of remote timeouts.
 	// One complete pending snapshot is enough, even during a long outage.
@@ -120,7 +112,7 @@ func (d *Daemon) Run() {
 		first := true
 		for {
 			ttl := d.retention.Load()
-			starts := d.Discovery.Starts(time.Now().Unix(), ttl)
+			starts := d.Discovery.Starts(time.Now().Unix(), ttl, d.callTTL.Load())
 			events, changed := d.Discovery.Snapshot()
 			if ttl == 0 {
 				ttl = api.DefaultRetention
@@ -154,10 +146,10 @@ func (d *Daemon) Run() {
 			}
 		}
 	}()
-	var lease atomic.Int64
-	go d.keepLease(&lease, time.Tick(15*time.Second))
+	var acked atomic.Int64
+
 	refresh := make(chan struct{}, 1)
-	go d.pullLoop(&lease, refresh)
+	go d.pullLoop(&acked, refresh)
 	go func() {
 		var stamp, mirrored int64
 		var lastMirror, retry time.Time
@@ -172,10 +164,10 @@ func (d *Daemon) Run() {
 				dirty = true
 			default:
 			}
-			if time.Now().After(retry) && (dirty || lease.Load() == 0) {
+			if time.Now().After(retry) && (dirty || acked.Load() == 0) {
 				stamp = max(stamp+1, time.Now().UnixMicro())
-				report := api.Registration{Stamp: stamp, Recovered: d.Discovery.Recovered, Observations: events, Address: c.Advertise}
-				if err := d.register(&lease, &report); err != nil {
+				report := api.Registration{Stamp: stamp, Recovered: d.Discovery.Recovered, Observations: events, Sessions: map[string]api.Meta{}}
+				if err := d.register(&acked, &report); err != nil {
 					log.Println("registration:", err)
 					retry = time.Now().Add(delay)
 					delay = min(delay*2, 15*time.Second)
@@ -195,7 +187,7 @@ func (d *Daemon) Run() {
 			if !isolated {
 				lastMirror = time.Time{}
 			}
-			if isolated && lease.Load() != 0 && (latest.Stamp != mirrored || time.Since(lastMirror) >= 15*time.Second) {
+			if isolated && acked.Load() != 0 && (latest.Stamp != mirrored || time.Since(lastMirror) >= 15*time.Second) {
 				mirror(latest)
 				lastMirror = time.Now()
 				mirrored = latest.Stamp
@@ -209,8 +201,8 @@ func (d *Daemon) Run() {
 	}()
 }
 
-// Large transfers must not hold up registration, renewal, or mirroring.
-func (d *Daemon) pullLoop(lease *atomic.Int64, refresh <-chan struct{}) {
+// Large transfers must not hold up registration, or mirroring.
+func (d *Daemon) pullLoop(acked *atomic.Int64, refresh <-chan struct{}) {
 	delay := time.Second
 	wait := d.interval
 	for {
@@ -218,13 +210,13 @@ func (d *Daemon) pullLoop(lease *atomic.Int64, refresh <-chan struct{}) {
 		case <-refresh:
 		case <-time.After(wait):
 		}
-		stamp := lease.Load()
+		stamp := acked.Load()
 		if stamp == 0 {
 			wait = d.interval
 			continue
 		}
 		if d.syncGraph() {
-			lease.CompareAndSwap(stamp, 0)
+			acked.CompareAndSwap(stamp, 0)
 		}
 		d.mu.Lock()
 		failed := d.failed
@@ -239,24 +231,6 @@ func (d *Daemon) pullLoop(lease *atomic.Int64, refresh <-chan struct{}) {
 	}
 }
 
-func (d *Daemon) Remote(w http.ResponseWriter, r *http.Request) {
-	n, t := identity.PeerFor(d.lib.cfg.Auth, r)
-	id := strings.TrimPrefix(r.URL.Path, api.Files)
-	if !d.lib.cfg.Publishes() || n == "" || t != d.lib.cfg.Namespace || id == r.URL.Path || !api.ValidID(id) || r.Method != "GET" {
-		http.Error(w, "denied", 403)
-		return
-	}
-	item, e := d.lib.open(n, api.Query{Session: id, Version: r.URL.Query().Get("version")})
-	if e != nil {
-		if e.Error() == "stale version" {
-			http.Error(w, e.Error(), 409)
-		} else {
-			http.Error(w, e.Error(), 403)
-		}
-		return
-	}
-	api.SendFile(w, r, item.meta, item.data)
-}
 func (d *Daemon) syncGraph() bool {
 	d.syncMu.Lock()
 	defer d.syncMu.Unlock()
@@ -311,15 +285,20 @@ func (d *Daemon) syncLocked() bool {
 		if firstFailure {
 			log.Printf("topology sync failed: %v", err)
 		}
-		return err.Error() == "register again"
+		if firstFailure {
+			d.resync.Add(1)
+		}
+		return firstFailure
 	}
 	// Policy is refreshed even when the graph revision has not changed.
-	if g.RetentionSeconds > 0 && g.RetentionSeconds <= 31536000 {
-		d.retention.Store(g.RetentionSeconds)
+	if g.SessionTTLSeconds > 0 && g.SessionTTLSeconds <= 31536000 {
+		d.retention.Store(g.SessionTTLSeconds)
+		d.callTTL.Store(g.CallTTLSeconds)
 	}
 	if g.Unchanged {
 		d.graph.Degraded = g.Degraded
-		d.graph.RetentionSeconds = g.RetentionSeconds
+		d.graph.SessionTTLSeconds = g.SessionTTLSeconds
+		d.graph.CallTTLSeconds = g.CallTTLSeconds
 		d.graph.MaxSessionUploadBytes = g.MaxSessionUploadBytes
 	} else {
 		if d.Discovery != nil {
@@ -339,7 +318,6 @@ func (d *Daemon) syncLocked() bool {
 		d.pages = transfer.Next
 		d.remoteVersion = remote
 		d.graph = g
-		d.prunePeers(g)
 	}
 	d.fetched = time.Now()
 	at := d.fetched
@@ -425,6 +403,10 @@ func (d *Daemon) dispatch(q api.Query) (any, error) {
 	return nil, fmt.Errorf("unknown operation")
 }
 func (d *Daemon) Local(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/v1/sdk" {
+		d.sdk(w, r)
+		return
+	}
 	var q api.Query
 	if !api.Decode(w, r, &q) {
 		return
@@ -448,34 +430,4 @@ func (d *Daemon) Local(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	api.Reply(w, result)
-}
-
-// Discard clients for temporary agents that left the readable directory.
-// CloseIdleConnections does not interrupt a fetch already in progress.
-func (d *Daemon) prunePeers(g api.Graph) {
-	var live map[string]bool
-	d.peers.Range(func(key, value any) bool {
-		if live == nil {
-			live = map[string]bool{}
-			for id, m := range g.Sessions {
-				if !m.Readable {
-					continue
-				}
-				if m.Retrieval == "http" || m.Retrieval == "s3" {
-					if m.LiveAddress != "" {
-						owner, _, _ := strings.Cut(id, "/")
-						live[owner] = true
-					}
-					live["archive"] = true
-				} else if m.Retrieval == "daemon" {
-					owner, _, _ := strings.Cut(id, "/")
-					live[owner] = true
-				}
-			}
-		}
-		if !live[key.(string)] && d.peers.CompareAndDelete(key, value) {
-			value.(*http.Client).CloseIdleConnections()
-		}
-		return true
-	})
 }

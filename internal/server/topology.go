@@ -24,7 +24,7 @@ func (s *Registry) liveRows(namespace string) []liveInput {
 	prefix := namespace + "/"
 	for id, l := range s.nodes {
 		if owner, ok := strings.CutPrefix(id, prefix); ok {
-			rows = append(rows, liveInput{owner, l.Registration})
+			rows = append(rows, liveInput{sessionOwner(owner), l.Registration})
 		}
 	}
 	return rows
@@ -53,7 +53,7 @@ func (s *Registry) buildView(n, t, base string, degraded bool, now int64, live [
 		count += len(l.reg.Sessions)
 	}
 	g := api.Graph{
-		Degraded: degraded, RetentionSeconds: s.cfg.RetentionSeconds,
+		Degraded: degraded, SessionTTLSeconds: s.cfg.SessionTTLSeconds, CallTTLSeconds: s.cfg.CallTTLSeconds,
 		MaxSessionUploadBytes: s.uploadLimit, Version: base,
 		Sessions: make(map[string]api.Meta, count),
 	}
@@ -62,17 +62,18 @@ func (s *Registry) buildView(n, t, base string, degraded bool, now int64, live [
 		observations = append(observations, l.reg.Observations...)
 		for id, m := range l.reg.Sessions {
 			m.Readable = s.cfg.Auth.None() || l.owner == n || slices.Contains(m.Readers, n)
-			m.Retrieval = "daemon"
-			m.Address = ""
-			m.LiveAddress = ""
-			if m.Readable {
-				m.Address = l.reg.Address
+			if m.Retrieval == "" {
+				m.Retrieval = "http"
+				m.Address = s.cfg.Archives[t]
+			}
+			if !m.Readable {
+				m.Address = ""
 			}
 			g.Sessions[id] = m
 		}
 	}
 	fallback := s.archives(&g, n, t, &observations, saved, now)
-	joinCalls(&g, observations, s.cfg.RetentionSeconds)
+	joinCalls(&g, observations, s.cfg.CallTTLSeconds)
 	g, next := g.Active(now)
 	if fallback > 0 && (next == 0 || fallback < next) {
 		next = fallback
@@ -99,7 +100,7 @@ func replyBytes(w http.ResponseWriter, body []byte) {
 }
 
 func (s *Registry) unchanged(version string, degraded bool) api.Graph {
-	return api.Graph{Degraded: degraded, RetentionSeconds: s.cfg.RetentionSeconds, MaxSessionUploadBytes: s.uploadLimit, Version: version, Unchanged: true}
+	return api.Graph{Degraded: degraded, SessionTTLSeconds: s.cfg.SessionTTLSeconds, CallTTLSeconds: s.cfg.CallTTLSeconds, MaxSessionUploadBytes: s.uploadLimit, Version: version, Unchanged: true}
 }
 
 func (s *Registry) topology(w http.ResponseWriter, r *http.Request, n, t string, web bool) {
@@ -136,11 +137,6 @@ func (s *Registry) topology(w http.ResponseWriter, r *http.Request, n, t string,
 		}
 		now := time.Now()
 		s.expireLeases(now)
-		if _, ok := s.nodes[t+"/"+n]; !ok && !web {
-			s.mu.Unlock()
-			http.Error(w, "register again", 409)
-			return
-		}
 		degraded := s.shared != nil && !s.shared.synced()
 		base := s.directoryVersion(t)
 		window := s.ages[t]

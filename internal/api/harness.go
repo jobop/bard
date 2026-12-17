@@ -16,7 +16,7 @@ func normalizeHarness(id, provider *string, version string) error {
 	if *provider != "" && *provider != *id {
 		return errors.New("conflicting harness and provider")
 	}
-	if _, ok := harness.Lookup(*id); !ok {
+	if _, ok := harness.Lookup(*id); !ok && !harness.External(*id) {
 		return errors.New("unsupported session harness")
 	}
 	if len(version) > 128 {
@@ -51,7 +51,7 @@ func (m *Meta) UnmarshalJSON(data []byte) error {
 	// A trace-only launcher is an unreadable directory entry. It cannot
 	// register a provider, claim a body or select a file adapter.
 	if v.Harness == ScriptHarness && v.Provider == ScriptHarness && v.Retrieval == "observed" &&
-		!v.Readable && v.Version == "" && v.Address == "" && v.LiveAddress == "" &&
+		!v.Readable && v.Version == "" && v.Address == "" &&
 		v.Count == 0 && v.Size == 0 && len(v.Readers) == 0 && v.Format == "" && v.HarnessVersion == "" {
 		*m = Meta(v)
 		return nil

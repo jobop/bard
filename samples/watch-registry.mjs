@@ -16,8 +16,8 @@ createServer({ ...identity('registry'), requestCert: true, rejectUnauthorized: t
     host: '127.0.0.1', port: 24500, servername: 'registry.bard', ...clients.get(cn),
     method: req.method, path: req.url, headers: req.headers,
   }, reply => {
-    if (reply.statusCode === 200 && ['/register', '/register/delta'].includes(req.url)) {
-      appendFileSync('reports.jsonl', JSON.stringify({ node: cn.split('.')[0], path: req.url,
+    if (reply.statusCode === 200 && ['/register', '/register/delta', '/publish'].includes(req.url.split('?')[0])) {
+      appendFileSync('reports.jsonl', JSON.stringify({ node: cn.split('.')[0], path: req.url.split('?')[0],
         data: JSON.parse(body) }) + '\n')
     }
     res.writeHead(reply.statusCode, reply.headers)

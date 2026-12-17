@@ -49,7 +49,7 @@ func localRequest(t *testing.T, s *Registry, n, path, body string, status int) s
 	return w.Body.String()
 }
 
-const firstReport = `{"stamp":1,"address":"localhost:9999","sessions":{}}`
+const firstReport = `{"stamp":1,"sessions":{}}`
 
 func TestIsolatedCoalescingAndReplay(t *testing.T) {
 	dir := t.TempDir()
@@ -57,7 +57,7 @@ func TestIsolatedCoalescingAndReplay(t *testing.T) {
 	localRequest(t, s, "a", "/register", firstReport, 200)
 	ver := s.shared.version("test")
 	for range 25 {
-		localRequest(t, s, "a", "/renew?stamp=1", "", 200)
+		localRequest(t, s, "a", "/register", firstReport, 200)
 	}
 	if s.shared.version("test") != ver || s.shared.pending.Load() != 1 {
 		t.Fatal("renewals changed the topology or accumulated")
@@ -72,8 +72,8 @@ func TestIsolatedCoalescingAndReplay(t *testing.T) {
 	if err != nil || len(sent) != 1 {
 		t.Fatal(err, len(sent))
 	}
-	localRequest(t, s, "a", "/register", `{"stamp":2,"address":"localhost:9998","sessions":{}}`, 200)
-	localRequest(t, s, "a", "/renew?stamp=1", "", 409)
+	localRequest(t, s, "a", "/register", `{"stamp":2,"sessions":{}}`, 200)
+	localRequest(t, s, "a", "/renew?stamp=1", "", 404)
 	localRequest(t, s, "a", "/register", firstReport, 409)
 	if err = s.ackBatch(sent, map[string]rowChange{sent[0].key: sent[0]}); err != nil {
 		t.Fatal(err)
@@ -94,7 +94,7 @@ func TestIsolatedCoalescingAndReplay(t *testing.T) {
 	}
 	newer := rows[0]
 	newer.rev = 12
-	newer.data = []byte(`{"stamp":3,"address":"localhost:9997","sessions":{}}`)
+	newer.data = []byte(`{"stamp":3,"sessions":{}}`)
 	newer.until -= 1000
 	if ok, err := supersedes(rows[0], newer); err != nil || ok {
 		t.Fatal("old lease hid a new registration", err)
@@ -135,7 +135,7 @@ func TestIsolatedExpiryAndFailedWrite(t *testing.T) {
 	}
 	localRequest(t, s, "b", "/register", firstReport, 200)
 	s.shared.local.Close()
-	localRequest(t, s, "b", "/register", `{"stamp":2,"address":"localhost:8888"}`, 503)
+	localRequest(t, s, "b", "/register", `{"stamp":2}`, 503)
 	if s.nodes["test/b"].Stamp != 1 {
 		t.Fatal("failed write exposed")
 	}
@@ -162,15 +162,15 @@ func TestReplicaRollbackOnInvalidRemoteRow(t *testing.T) {
 	}
 }
 
-func TestGroupedCommitAndLeaseOnRestart(t *testing.T) {
+func TestGroupedCommitAndReplayOnRestart(t *testing.T) {
 	dir := t.TempDir()
 	s := isolatedReplica(t, dir, "policy", false)
 	updates := []*localWrite{
-		{id: "test/a", reg: api.Registration{Stamp: 10, Address: "localhost:9001"}},
+		{id: "test/a", reg: api.Registration{Stamp: 10}},
 		{id: "test/b", reg: api.Registration{Stamp: 1}},
-		{id: "test/a", reg: api.Registration{Stamp: 11, Address: "localhost:9002"}},
-		{id: "test/a", renew: true, stamp: "10"},
-		{id: "test/a", renew: true, stamp: "11"},
+		{id: "test/a", reg: api.Registration{Stamp: 11}},
+		{id: "test/a", reg: api.Registration{Stamp: 10}},
+		{id: "test/a", reg: api.Registration{Stamp: 11}},
 	}
 	s.persistGroup(updates)
 	for i, code := range []int{0, 507, 0, 409, 0} {
@@ -187,21 +187,21 @@ func TestGroupedCommitAndLeaseOnRestart(t *testing.T) {
 	if err = s.mergeDirectory(false, []rowChange{r}); err != nil {
 		t.Fatal(err)
 	}
-	localRequest(t, s, "a", "/renew?stamp=11", "", 200)
+	s.persistGroup([]*localWrite{{id: "test/a", reg: api.Registration{Stamp: 11}}})
 	rows, err = readLocal(s.shared.local, "pending", 0)
-	if err != nil || len(rows) != 1 || rows[0].data != nil || rows[0].rev != 7 {
-		t.Fatal("renewal duplicated content", rows, err)
+	if err != nil || len(rows) != 0 {
+		t.Fatal("duplicate generated an extra write", rows, err)
 	}
-	until := rows[0].until
+	until := r.until
 	if err = s.shared.local.Close(); err != nil {
 		t.Fatal(err)
 	}
 	s = isolatedReplica(t, dir, "policy", true)
 	l := s.nodes["test/a"]
 	if l.Stamp != 11 || l.revision != 7 || l.until.UnixMicro() != until {
-		t.Fatal("pending lease lost", l)
+		t.Fatal("original expiry lost", l)
 	}
-	localRequest(t, s, "a", "/register", `{"stamp":12,"address":"localhost:9003"}`, 200)
+	localRequest(t, s, "a", "/register", `{"stamp":12}`, 200)
 	if err = s.mergeDirectory(false, []rowChange{{key: r.key, rev: 7, beat: true, until: until + 10000}}); err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +209,7 @@ func TestGroupedCommitAndLeaseOnRestart(t *testing.T) {
 		t.Fatal("old heartbeat erased a newer registration")
 	}
 	r.rev = 8
-	r.data = []byte(`{"stamp":13,"address":"localhost:9004"}`)
+	r.data = []byte(`{"stamp":13}`)
 	if err = s.mergeDirectory(false, []rowChange{r}); err != nil {
 		t.Fatal(err)
 	}
@@ -249,11 +249,11 @@ func TestPendingCountWithIdenticalClockReadings(t *testing.T) {
 		}
 	}
 	id := "test/a"
-	reg := api.Registration{Stamp: 1, Address: "localhost:9999", Sessions: map[string]api.Meta{}}
-	write(&localWrite{id: id, reg: reg}, &localWrite{id: id, renew: true})
+	reg := api.Registration{Stamp: 1, Sessions: map[string]api.Meta{}}
+	write(&localWrite{id: id, reg: reg}, &localWrite{id: id, reg: reg})
 	reg.Stamp = 2
 	write(&localWrite{id: id, reg: reg})
-	write(&localWrite{id: id, renew: true})
+	write(&localWrite{id: id, reg: reg})
 	var rows int64
 	if err := s.shared.local.QueryRow("SELECT COUNT(*) FROM pending").Scan(&rows); err != nil {
 		t.Fatal(err)

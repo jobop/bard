@@ -28,7 +28,7 @@ poll() {
 for space in default red; do
   printf '{"type":"user/message","data":{"role":"user","content":"%s"}}\n' "$space" >"$space.jsonl"
   jq -n --arg space "$space" --arg server "$address" --arg endpoint "$BARD_TEST_S3" '
-    {auth:{mode:"none"},node:"alice",server:$server,syncSeconds:1,
+    {auth:{mode:"none"},publisher:"alice",server:$server,syncSeconds:1,
      storage:{type:"s3",endpoint:$endpoint,insecure:true,region:"us-east-1",bucket:"bard-test"},
      sessions:{work:{harness:"dsh",native:true,path:($space+".jsonl")}}}
     | if $space=="default" then . else .namespace=$space end' >"$space.json"
@@ -43,7 +43,7 @@ stop
 # No live publisher or previous consumer state. Reuse one reader socket and cache.
 ./bard server server.json &
 for space in red default red; do
-  jq '.node="bob" | .subscriptionMode="full" | del(.sessions)' "$space.json" >reader.json
+  jq '.publisher="bob" | .subscriptionMode="full" | del(.sessions)' "$space.json" >reader.json
   ./bard --socket reader.sock daemon reader.json --no-install &
   reader=$!
   poll reader.sock ".stale==false and .sessions[\"alice/work\"].version==\"$(cat "$space.version")\""

@@ -80,7 +80,7 @@ func TestLargeDirectorySync(t *testing.T) {
 		c.Node = fmt.Sprintf("node%d", i)
 		cl := identity.ClientFor(c, nil, "registry")
 		defer cl.CloseIdleConnections()
-		reg := api.Registration{Address: "localhost:9999", Sessions: map[string]api.Meta{}}
+		reg := api.Registration{Sessions: map[string]api.Meta{}}
 		for j := range count {
 			reg.Sessions[fmt.Sprintf("%s/s%d", c.Node, j)] = m
 		}
@@ -89,42 +89,13 @@ func TestLargeDirectorySync(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// Instrumented builds can take longer than a lease. Keep publishers
-	// online while the consumer is decoding and checkpointing the view.
-	var online atomic.Int32
-	stop, done := make(chan struct{}), make(chan struct{})
-	defer func() { close(stop); <-done }()
-	go func() {
-		defer close(done)
-		ticker := time.NewTicker(10 * time.Second)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-stop:
-				return
-			case <-ticker.C:
-				for i := range online.Load() {
-					c := cfg
-					c.Node = fmt.Sprintf("node%d", i)
-					cl := identity.ClientFor(c, nil, "registry")
-					var ok bool
-					err := api.Call(cl, srv.URL+"/renew", nil, &ok)
-					cl.CloseIdleConnections()
-					if err != nil || !ok {
-						t.Errorf("lease for %s: %v", c.Node, err)
-						return
-					}
-				}
-			}
-		}
-	}()
 	nodes := 42
 	if os.Getenv("BARD_LARGE_DIRECTORY") == "1" {
 		nodes = 620
 	}
 	for i := range nodes {
 		publish(i, 100)
-		online.Add(1)
+
 	}
 	localCfg := cfg
 	localCfg.SubscriptionMode = ""
@@ -238,7 +209,7 @@ func TestLargeDirectorySync(t *testing.T) {
 	}
 }
 
-func TestRegistrationPagesAndLeaseIsolation(t *testing.T) {
+func TestRegistrationPagesWithoutHeartbeat(t *testing.T) {
 	s, err := server.New(api.Config{Auth: api.Auth{Mode: "none"}})
 	if err != nil {
 		t.Fatal(err)
@@ -269,7 +240,8 @@ func TestRegistrationPagesAndLeaseIsolation(t *testing.T) {
 		d.lib.items[fmt.Sprintf("a/s%d", j)] = &snapshot{meta: m}
 	}
 	var lease atomic.Int64
-	reg := api.Registration{Address: "localhost:9999", Stamp: 1}
+	rows, _ := d.catalog()
+	reg := api.Registration{Sessions: rows, Stamp: 1}
 	if err = d.register(&lease, &reg); err != nil {
 		t.Fatal(err)
 	}
@@ -278,12 +250,8 @@ func TestRegistrationPagesAndLeaseIsolation(t *testing.T) {
 	if err = d.register(&lease, &reg); err == nil {
 		t.Fatal("expected rejection")
 	}
-	ticks := make(chan time.Time, 1)
-	ticks <- time.Now()
-	close(ticks)
-	d.keepLease(&lease, ticks)
 	d.syncGraph()
-	if lease.Load() != 1 || renewals.Load() != 1 || len(d.graph.Sessions) != 128 {
+	if lease.Load() != 1 || renewals.Load() != 0 || len(d.graph.Sessions) != 128 {
 		t.Fatal(lease.Load(), renewals.Load(), len(d.graph.Sessions))
 	}
 	reject.Store(false)
@@ -375,16 +343,6 @@ func TestDirectoryConsumer(t *testing.T) {
 }
 
 func TestSubscriptionSwitchAndKnownID(t *testing.T) {
-	s, err := server.New(api.Config{Auth: api.Auth{Mode: "none"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv := httptest.NewServer(s)
-	defer srv.Close()
-	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Namespace: "demo", Server: strings.TrimPrefix(srv.URL, "http://"), CacheDir: t.TempDir() + "/cache"}
-	if _, err := New(api.Config{SubscriptionMode: "typo"}, nil); err == nil {
-		t.Fatal("invalid subscription mode accepted")
-	}
 	data := []byte("evidence")
 	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != api.Files+"b/work" {
@@ -393,12 +351,23 @@ func TestSubscriptionSwitchAndKnownID(t *testing.T) {
 		api.SendFile(w, r, api.Meta{Version: api.Digest(data)}, data)
 	}))
 	defer source.Close()
+	endpoint := strings.TrimPrefix(source.URL, "http://")
+	s, err := server.New(api.Config{Auth: api.Auth{Mode: "none"}, Archives: map[string]string{"demo": endpoint}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(s)
+	defer srv.Close()
+	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Namespace: "demo", Server: strings.TrimPrefix(srv.URL, "http://"), CacheDir: t.TempDir() + "/cache", StoreAddress: endpoint}
+	if _, err := New(api.Config{SubscriptionMode: "typo"}, nil); err == nil {
+		t.Fatal("invalid subscription mode accepted")
+	}
 	publish := func(name string, hasSession bool) {
 		c := cfg
 		c.Node = name
 		client := identity.ClientFor(c, nil, "registry")
 		defer client.CloseIdleConnections()
-		reg := api.Registration{Address: strings.TrimPrefix(source.URL, "http://"), Sessions: map[string]api.Meta{}}
+		reg := api.Registration{Sessions: map[string]api.Meta{}}
 		if hasSession {
 			reg.Sessions[name+"/work"] = api.Meta{Provider: "pi", Harness: "pi", Count: 1, Version: api.Digest(data), Size: len(data)}
 		}

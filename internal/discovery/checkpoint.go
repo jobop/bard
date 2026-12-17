@@ -17,13 +17,13 @@ import (
 // Local-only. Neither credentials, readers, session bodies nor remote graphs
 // belong here. Re-evaluate publication policy and source files on every start.
 type checkpoint struct {
-	RetentionSeconds int64            `json:",omitempty"`
-	Starts           map[string]int64 `json:",omitempty"`
-	Scope            string
-	Sources          map[string]string
-	Events           []api.Observation
-	Bindings         []Binding
-	Pending          []pendingShell
+	SessionTTLSeconds int64            `json:",omitempty"`
+	Starts            map[string]int64 `json:",omitempty"`
+	Scope             string
+	Sources           map[string]string
+	Events            []api.Observation
+	Bindings          []Binding
+	Pending           []pendingShell
 }
 type pendingShell struct {
 	Trace, Span, Root string
@@ -124,10 +124,10 @@ func (b *Buffer) Recover(path string) error {
 		w.items[key] = candidate{v.Trace, v.Span, v.Root, v.Start, v.End, v.Expires, v.Dispatched}
 		w.order = append(w.order, key)
 	}
-	if state.RetentionSeconds < 0 || state.RetentionSeconds > 31536000 {
+	if state.SessionTTLSeconds < 0 || state.SessionTTLSeconds > 31536000 {
 		return fmt.Errorf("invalid retention policy in %s", path)
 	}
-	b.policy = state.RetentionSeconds
+	b.policy = state.SessionTTLSeconds
 	b.starts = state.Starts
 	b.events, b.bindings, b.shell = state.Events, state.Bindings, w
 	b.dirty, b.shell.changed = true, true
@@ -150,7 +150,7 @@ func (b *Buffer) Flush() error {
 	if b.path == "" || !b.unsaved {
 		return nil
 	}
-	state := checkpoint{RetentionSeconds: b.policy, Starts: b.starts, Scope: b.scope, Sources: b.sources, Events: b.events, Bindings: b.bindings}
+	state := checkpoint{SessionTTLSeconds: b.policy, Starts: b.starts, Scope: b.scope, Sources: b.sources, Events: b.events, Bindings: b.bindings}
 	for _, k := range b.shell.order {
 		c := b.shell.items[k]
 		state.Pending = append(state.Pending, pendingShell{c.trace, c.span, c.root, c.start, c.end, c.expires, c.dispatched})

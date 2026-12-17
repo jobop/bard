@@ -17,17 +17,14 @@ import (
 
 var catalogFull = errors.New("archive catalog quota exceeded")
 
-// Archive metadata survives node lease expiry. Never persist session bodies here.
+// The catalog stores references and evidence independently of live processes.
 func (s *Registry) LoadCatalog() error {
 	if s.cfg.MySQL != nil {
 		return s.startCluster()
 	}
 	s.saved = map[string]archived{}
-	if len(s.cfg.Archives) == 0 {
-		return nil
-	}
 	if s.cfg.Catalog == "" {
-		return fmt.Errorf("archive catalog path required")
+		return nil
 	}
 	data, e := os.ReadFile(s.cfg.Catalog)
 	if errors.Is(e, os.ErrNotExist) {
@@ -40,6 +37,10 @@ func (s *Registry) LoadCatalog() error {
 		return fmt.Errorf("invalid archive catalog")
 	}
 	for _, row := range s.saved {
+		if row.Meta.Version == "" {
+			return fmt.Errorf("missing session metadata in catalog")
+		}
+		s.trackCatalog(row.Meta.ExpiresAt)
 		if row.Open != s.cfg.Auth.None() {
 			return fmt.Errorf("archive catalog auth mode mismatch")
 		}
@@ -69,6 +70,9 @@ func save(path string, rows map[string]archived) error {
 // The registry never resolves an object endpoint or handles cloud credentials.
 func (s *Registry) acceptsArchive(namespace string, m api.Meta) bool {
 	target := s.cfg.Archives[namespace]
+	if target == "embedded" {
+		return m.Retrieval == "embedded" && m.Address == target
+	}
 	if target == "s3" {
 		digest, ok := strings.CutPrefix(m.Address, "s3:")
 		return m.Retrieval == "s3" && ok && api.Version.MatchString(digest)
@@ -94,12 +98,12 @@ func (s *Registry) publish(w http.ResponseWriter, r *http.Request, n, t string) 
 		p.Meta.StartedAt = now
 	}
 	p.Meta.StartedAt = min(p.Meta.StartedAt, now)
-	p.Meta.ExpiresAt = p.Meta.StartedAt + s.cfg.RetentionSeconds
+	p.Meta.ExpiresAt = p.Meta.StartedAt + s.cfg.SessionTTLSeconds
 	if p.Meta.Expired(now) {
 		http.Error(w, "session expired", http.StatusGone)
 		return
 	}
-	p.Meta.LiveAddress = ""
+
 	if p.Meta.Retrieval == "" {
 		p.Meta.Retrieval = "http"
 	}
@@ -114,11 +118,38 @@ func (s *Registry) publish(w http.ResponseWriter, r *http.Request, n, t string) 
 		return
 	}
 	if s.shared != nil {
-		s.shared.put(w, r, "archives/"+t+"/"+p.Session, record)
+		s.commitSession(w, r, t+"/"+p.Session, record)
 		return
 	}
 	s.write.Lock()
 	defer s.write.Unlock()
+	if s.saved == nil {
+		s.mu.Lock()
+		s.saved = map[string]archived{}
+		s.mu.Unlock()
+	}
+	key := t + "/" + p.Session
+	keepDeadline(&record, s.saved[key], now)
+	if old, ok := s.saved[key]; ok && !old.Meta.Expired(now) && record.Meta.ConflictsWith(old.Meta) {
+		http.Error(w, "stale publication", 409)
+		return
+	}
+	if s.cfg.Catalog == "" {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if _, exists := s.saved[key]; !exists && s.cfg.MaxArchivedSessions > 0 && len(s.saved) >= s.cfg.MaxArchivedSessions {
+			removeExpired(s.saved, now)
+			if len(s.saved) >= s.cfg.MaxArchivedSessions {
+				http.Error(w, catalogFull.Error(), 507)
+				return
+			}
+		}
+		s.saved[key] = record
+		s.trackCatalog(record.Meta.ExpiresAt)
+		s.bump(t)
+		api.Reply(w, true)
+		return
+	}
 	next := maps.Clone(s.saved)
 	removeExpired(next, now)
 	if _, exists := next[t+"/"+p.Session]; !exists && s.cfg.MaxArchivedSessions > 0 && len(next) >= s.cfg.MaxArchivedSessions {
@@ -133,6 +164,7 @@ func (s *Registry) publish(w http.ResponseWriter, r *http.Request, n, t string) 
 	s.mu.Lock()
 	s.invalidateRemoved(s.saved, next)
 	s.saved = next
+	s.trackCatalog(record.Meta.ExpiresAt)
 	s.bump(t)
 	s.mu.Unlock()
 	api.Reply(w, true)
@@ -167,27 +199,8 @@ func (s *Registry) archives(g *api.Graph, n, t string, events *[]api.Observation
 			lastExpired = max(lastExpired, m.ExpiresAt)
 			continue
 		}
-		if live, ok := g.Sessions[id]; ok && (live.StartedAt > m.StartedAt || !maps.Equal(live.Metadata, m.Metadata) || live.Description != m.Description || live.Version != m.Version || live.Provider != m.Provider || live.HarnessVersion != m.HarnessVersion || live.Format != m.Format || !slices.Equal(live.Readers, m.Readers)) {
-			continue
-		}
 		s.restore(t, record, events)
 		m.Readable = n == "" || s.cfg.Auth.None() || n == owner || slices.Contains(m.Readers, n)
-		m.LiveAddress = ""
-		// Only include the independently authorized live copy of this exact snapshot.
-		if live, ok := g.Sessions[id]; ok && live.Harness == m.Harness && live.Retrieval == "daemon" {
-			// The fallback can expire before the archive. Track this boundary
-			// for every viewer so the namespace-wide window is independent of ACLs.
-			if live.Expired(now) {
-				lastExpired = max(lastExpired, live.ExpiresAt)
-			} else {
-				if live.ExpiresAt > 0 && (next == 0 || live.ExpiresAt < next) {
-					next = live.ExpiresAt
-				}
-				if live.Readable && m.Readable {
-					m.LiveAddress = live.Address
-				}
-			}
-		}
 		if !m.Readable {
 			m.Address = ""
 		}
@@ -199,4 +212,13 @@ func (s *Registry) archives(g *api.Graph, n, t string, events *[]api.Observation
 		g.Version = api.Digest([]byte(g.Version + "/expired/" + strconv.FormatInt(lastExpired, 10)))
 	}
 	return next
+}
+
+// Duplicate SDK publications cannot extend the original directory deadline.
+// Native sources may explicitly participate in a new activation.
+func keepDeadline(record *archived, old archived, now int64) {
+	if m := old.Meta; m.Format == "session-json" && !m.Expired(now) && m.Revision == record.Meta.Revision && m.Version == record.Meta.Version {
+		record.Meta.StartedAt = m.StartedAt
+		record.Meta.ExpiresAt = m.ExpiresAt
+	}
 }

@@ -8,7 +8,6 @@ import (
 	"maps"
 	"os"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 )
@@ -92,37 +91,6 @@ func (l *library) read(node string, q api.Query) (*snapshot, error) {
 	out := *s
 	out.meta = l.stamp(q.Session, out.meta)
 	return &out, nil
-}
-
-// Only request-local copies hold bytes. Never run a provider under the
-// library lock. An append, rotation or reactivation must not satisfy an
-// earlier hash, even before the next background refresh.
-func (l *library) open(node string, q api.Query) (*snapshot, error) {
-	item, err := l.read(node, q)
-	if err != nil || item.data != nil {
-		return item, err
-	}
-	var current api.Meta
-	if item.auto != nil {
-		item.data, current, err = item.auto.read()
-	} else {
-		_, alias, _ := strings.Cut(q.Session, "/")
-		item.data, current, err = provider.File(l.cfg.Sessions[alias])
-	}
-	if err != nil {
-		return nil, fmt.Errorf("source unavailable")
-	}
-	if current.Version != item.meta.Version {
-		return nil, fmt.Errorf("stale version")
-	}
-	check, err := l.read(node, api.Query{Session: q.Session, Version: current.Version})
-	if err != nil {
-		return nil, err
-	}
-	if check.meta.StartedAt != item.meta.StartedAt {
-		return nil, fmt.Errorf("stale version")
-	}
-	return item, nil
 }
 
 // Call with the library lock held. Starts are immutable between refreshes.

@@ -13,7 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"context"
 	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/archive"
 )
 
 func testCache(t *testing.T, c api.Config) *Daemon {
@@ -38,9 +40,9 @@ func TestCacheQuotaAtConcurrentCommit(t *testing.T) {
 		var success atomic.Int32
 		var wg sync.WaitGroup
 		for i := 0; i < 128; i++ {
-			d.lib.items[fmt.Sprintf("node/s%d", i)] = cacheSample("abcdefgh")
+			seedStore(t, d, fmt.Sprintf("node/s%d", i), "abcdefgh")
 		}
-		for id := range d.lib.items {
+		for id := range d.graph.Sessions {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -62,19 +64,19 @@ func TestCacheQuotaAtConcurrentCommit(t *testing.T) {
 func TestCacheQuotaReplacement(t *testing.T) {
 	d := testCache(t, api.Config{CacheMaxBytes: 4, CacheMaxFiles: 1})
 	q := api.Query{Session: "node/s"}
-	d.lib.items[q.Session] = cacheSample("old")
+	seedStore(t, d, q.Session, "old")
 	first, err := d.fetch(q)
 	if err != nil {
 		t.Fatal(err)
 	}
-	d.lib.items[q.Session] = cacheSample("large")
+	seedStore(t, d, q.Session, "large")
 	if _, err = d.fetch(q); err == nil {
 		t.Fatal("oversized replacement")
 	}
 	if data, err := os.ReadFile(first.Path); err != nil || string(data) != "old" {
 		t.Fatal("lost previous entry")
 	}
-	d.lib.items[q.Session] = cacheSample("next")
+	seedStore(t, d, q.Session, "next")
 	if f, err := d.fetch(q); err != nil || f.Path != first.Path || f.Cached {
 		t.Fatal(f, err)
 	}
@@ -83,7 +85,7 @@ func TestCacheRetentionNamespace(t *testing.T) {
 	d := testCache(t, api.Config{})
 	dir := d.lib.cfg.CacheDir
 	q := api.Query{Session: "node/s"}
-	d.lib.items[q.Session] = cacheSample("work")
+	seedStore(t, d, q.Session, "work")
 	f, err := d.fetch(q)
 	if err != nil {
 		t.Fatal(err)
@@ -161,7 +163,8 @@ func TestLargeCacheVersionsRevalidateAccess(t *testing.T) {
 	d.graph.Sessions = map[string]api.Meta{}
 	for id, item := range fixtures {
 		m := item.meta
-		m.Address, m.Retrieval, m.Readable = strings.TrimPrefix(srv.URL, "http://"), "daemon", true
+		m.Address, m.Retrieval, m.Readable = strings.TrimPrefix(srv.URL, "http://"), "http", true
+		d.lib.cfg.StoreAddress = m.Address
 		d.graph.Sessions[id] = m
 	}
 	for id, m := range d.graph.Sessions {
@@ -206,7 +209,7 @@ func TestCacheLeavesDirectoryPermissionsUnchanged(t *testing.T) {
 		}
 	}
 	q := api.Query{Session: "node/a"}
-	d.lib.items[q.Session] = cacheSample("first")
+	seedStore(t, d, q.Session, "first")
 	f, err := d.fetch(q)
 	if err != nil {
 		t.Fatal(err)
@@ -222,7 +225,7 @@ func TestCacheLeavesDirectoryPermissionsUnchanged(t *testing.T) {
 	}
 	defer restarted.Close()
 	checkDir()
-	restarted.lib.items[q.Session] = cacheSample("first")
+	seedStore(t, restarted, q.Session, "first")
 	got, err := restarted.fetch(q)
 	if err != nil || !got.Cached || got.Path != f.Path {
 		t.Fatal(got, err)
@@ -230,7 +233,7 @@ func TestCacheLeavesDirectoryPermissionsUnchanged(t *testing.T) {
 	if data, err := os.ReadFile(got.Path); err != nil || string(data) != "first" {
 		t.Fatal(err)
 	}
-	restarted.lib.items["node/b"] = cacheSample("second")
+	seedStore(t, restarted, "node/b", "second")
 	if _, err := restarted.fetch(api.Query{Session: "node/b"}); err == nil || !strings.Contains(err.Error(), "quota") {
 		t.Fatal("quota lost", err)
 	}
@@ -244,4 +247,28 @@ func TestCacheLeavesDirectoryPermissionsUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkDir()
+}
+
+// Even same-publisher cache tests must pass through a real Session Store.
+func seedStore(t *testing.T, d *Daemon, id, text string) {
+	t.Helper()
+	if d.objects == nil {
+		store, err := archive.Open(api.Storage{Type: "memory"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		d.objects = &archive.Service{Auth: d.lib.cfg.Auth, Namespace: d.lib.cfg.Namespace, Store: store}
+		d.lib.cfg.StoreAddress = "embedded"
+		d.graph.Sessions = map[string]api.Meta{}
+	}
+	it := cacheSample(text)
+	m := it.meta
+	m.Format = "visible-json"
+	if err := d.objects.Save(context.Background(), d.lib.cfg.Node, id, m, it.data); err != nil {
+		t.Fatal(err)
+	}
+	m.Retrieval = "embedded"
+	m.Address = "embedded"
+	m.Readable = true
+	d.graph.Sessions[id] = m
 }

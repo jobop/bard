@@ -35,7 +35,7 @@ func BenchmarkTopologyHTTP(b *testing.B) {
 			now := time.Now()
 			for i := range 128 {
 				node := fmt.Sprintf("load%d", i)
-				r := api.Registration{Address: "127.0.0.1:19000", Sessions: map[string]api.Meta{node + "/work": {Harness: "pi", Provider: "pi", Version: strings.Repeat("f", 64), Description: "inventory approval", Metadata: api.Metadata{"group": "test"}, ExpiresAt: now.Unix() + 3600, StartedAt: now.Unix()}}}
+				r := api.Registration{Sessions: map[string]api.Meta{node + "/work": {Harness: "pi", Provider: "pi", Version: strings.Repeat("f", 64), Description: "inventory approval", Metadata: api.Metadata{"group": "test"}, ExpiresAt: now.Unix() + 3600, StartedAt: now.Unix()}}}
 				if mode == "events" {
 					trace := fmt.Sprintf("%032x", i/2+1)
 					ev := api.Observation{Session: node + "/work", Kind: "open", Trace: trace, Span: "0000000000000001", Harness: "pi", RecordedAt: now.Unix()}

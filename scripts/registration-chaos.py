@@ -91,31 +91,33 @@ def wave(pool, servers, victim, threshold, turn, expected):
         node = f"n{turn}-{i}"
         sid = node + "/work"
         version = hashlib.sha256(sid.encode()).hexdigest()
-        body = json.dumps(
-            {
-                "stamp": time.time_ns() // 1000,
-                "address": "127.0.0.1:19000",
-                "sessions": {
-                    sid: {
-                        "harness": "pi",
-                        "provider": "pi",
-                        "count": i + 1,
-                        "version": version,
-                    }
-                },
-            }
-        )
+        meta = dict(harness="pi", provider="pi", count=i+1, version=version,
+                    size=len(sid), format="visible-json", revision=1, started_at=int(time.time()))
+        conn = http.client.HTTPConnection("127.0.0.1", 28608, timeout=5)
+        try:
+            headers = {"Bard-Namespace": "chaos", "Bard-Node": node, "Bard-Meta": json.dumps(meta)}
+            path = "/v2/sessions/" + sid
+            conn.request("PUT", path, sid, headers)
+            if json.loads(conn.getresponse().read()) != version:
+                raise RuntimeError(f"store write mismatch for {sid}")
+            conn.request("GET", path + "?version=" + version, headers=headers)
+            if conn.getresponse().read() != sid.encode():
+                raise RuntimeError(f"store read mismatch for {sid}")
+        finally:
+            conn.close()
+        meta.update(address="127.0.0.1:28608", retrieval="http")
+        body = json.dumps(dict(session=sid, meta=meta))
         target = victim if i % 2 == 0 and not killed.is_set() else survivor
         try:
             ack = request(
-                target, "/register", node, body, sent if target == victim else None
+                target, "/publish", node, body, sent if target == victim else None
             )
         except DISCONNECT:
             if target != victim or not killed.wait(1):
                 raise
             with lock:
                 interrupted += 1
-            ack = request(survivor, "/register", node, body)
+            ack = request(survivor, "/publish", node, body)
         if ack is not True:
             raise RuntimeError(f"invalid acknowledgement for {sid}")
         with lock:
@@ -202,10 +204,6 @@ def main():
         lag = time.monotonic() - stopped
         for child in servers.values():
             crash(child)
-        if time.monotonic() - began >= 45:
-            raise RuntimeError(
-                "test exceeded the registration lease; reduce CHAOS_ROUNDS"
-            )
         Path("acks.json").write_text(json.dumps(expected))
         print(
             f"Both topologies match all {len(expected)} acknowledgements, "

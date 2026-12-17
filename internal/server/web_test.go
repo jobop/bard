@@ -18,7 +18,7 @@ func TestNamespaceWebVisibility(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.nodes["demo/a"] = lease{until: time.Now().Add(time.Hour), Registration: api.Registration{Recovered: true, Address: "private:1234", Sessions: map[string]api.Meta{
+	s.nodes["demo/a"] = lease{until: time.Now().Add(time.Hour), Registration: api.Registration{Recovered: true, Sessions: map[string]api.Meta{
 		"a/private":  {Harness: "pi", Description: "secret", Metadata: api.Metadata{"project": "internal"}},
 		"a/public":   {Harness: "pi", Readers: []string{"b"}, Description: "secret"},
 		"a/excluded": {Harness: "pi", Readers: []string{"b"}, Metadata: api.Metadata{"project": "excluded"}},

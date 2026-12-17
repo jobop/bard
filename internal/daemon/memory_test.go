@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -84,14 +82,7 @@ func TestPublishOptOut(t *testing.T) {
 	if _, err := d.finalize(context.Background(), api.Query{Session: "a/doc"}); !errors.Is(err, api.ErrPublishDisabled) {
 		t.Fatal(err)
 	}
-	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodGet, api.Files+"a/doc", nil)
-	r.Header.Set("Bard-Node", "b")
-	r.Header.Set("Bard-Namespace", "demo")
-	d.Remote(w, r)
-	if w.Code != http.StatusForbidden {
-		t.Fatal(w.Code)
-	}
+
 }
 
 func TestInvocationReadPolicyAfterRestart(t *testing.T) {
@@ -100,7 +91,7 @@ func TestInvocationReadPolicyAfterRestart(t *testing.T) {
 	disabled := "11111111111111111111111111111111/1111111111111111"
 	enabled := "11111111111111111111111111111111/2222222222222222"
 	m := api.Meta{Harness: "pi", Provider: "pi", Version: api.Digest(nil), Count: 1, Readable: true}
-	g := api.Graph{Version: "one", RetentionSeconds: api.DefaultRetention, Sessions: map[string]api.Meta{"a/root": m, "b/shared": m},
+	g := api.Graph{Version: "one", SessionTTLSeconds: api.DefaultRetention, Sessions: map[string]api.Meta{"a/root": m, "b/shared": m},
 		Calls: map[string]api.Invocation{
 			disabled: {Caller: "a/root", Callee: "b/shared", UpstreamDisabled: true},
 			enabled:  {Caller: "a/root", Callee: "b/shared"},

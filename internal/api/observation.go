@@ -70,7 +70,7 @@ func (e Observation) Valid(node string) bool {
 	if !ValidID(e.Session) || !strings.HasPrefix(e.Session, node+"/") || len(e.Links) > MaxLinks {
 		return false
 	}
-	if _, ok := harness.Lookup(e.Harness); !ok && e.Harness != ScriptHarness {
+	if _, ok := harness.Lookup(e.Harness); !ok && !harness.External(e.Harness) && e.Harness != ScriptHarness {
 		return false
 	}
 	if _, err := trace.TraceIDFromHex(e.Trace); err != nil {
@@ -84,7 +84,7 @@ func (e Observation) Valid(node string) bool {
 		if e.Parent == "" {
 			return len(e.Links) == 0
 		}
-	case "publish":
+	case "publish", "finish":
 		if e.Sequence != 0 {
 			return false
 		}

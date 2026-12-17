@@ -61,7 +61,7 @@ run_trial() {
   cd .demo
   printf '%s\n' "$sample" | python3 "$root/scripts/memory-trial.py" configure "$mode" "$effect"
   start server server.cfg
-  start archive archive.cfg
+  start store archive.cfg
   start --socket alice.sock daemon alice.cfg
   start --socket bob.sock daemon bob.cfg
   for i in {1..80}; do

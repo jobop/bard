@@ -26,7 +26,7 @@ func TestIndexVisibilityAndTransactions(t *testing.T) {
 	m := api.Meta{Harness: "pi", Provider: "pi", Count: 1, Readable: true, Version: api.Digest(nil)}
 	id := fmt.Sprintf("%032x/%016x", 1, 1)
 	second := fmt.Sprintf("%032x/%016x", 1, 2)
-	g := api.Graph{RetentionSeconds: 300, Version: "first", Sessions: map[string]api.Meta{"a/root": m, "b/old": m, "a/current": m},
+	g := api.Graph{SessionTTLSeconds: 300, Version: "first", Sessions: map[string]api.Meta{"a/root": m, "b/old": m, "a/current": m},
 		Calls: map[string]api.Invocation{id: {Caller: "a/root", Callee: "a/current", Prior: []string{"b/old"}}}}
 	apply := func(ok bool) {
 		t.Helper()
@@ -132,7 +132,7 @@ func TestIndexRejectsIncompleteCommitAndNamespaceChange(t *testing.T) {
 	}
 	d := open()
 	m := api.Meta{Harness: "pi", Provider: "pi", Version: api.Digest(nil), Count: 1}
-	g := api.Graph{Version: "one", RetentionSeconds: 300, Sessions: map[string]api.Meta{"a/local": m}}
+	g := api.Graph{Version: "one", SessionTTLSeconds: 300, Sessions: map[string]api.Meta{"a/local": m}}
 	var buf bytes.Buffer
 	if err := api.WriteDirectory(&buf, g, nil); err != nil {
 		t.Fatal(err)

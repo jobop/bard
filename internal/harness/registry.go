@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strings"
 )
 
 //go:embed *.json
@@ -100,6 +101,11 @@ func validate(a Adapter) error {
 		}
 	}
 	return nil
+}
+
+// Runtime adapters report portable JSON. A wire ID never selects an executable.
+func External(name string) bool {
+	return len(name) > 2 && strings.HasPrefix(name, "x-") && validName.MatchString(name)
 }
 
 func Lookup(name string) (Adapter, bool) {

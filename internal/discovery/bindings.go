@@ -11,7 +11,7 @@ import (
 type Binding struct{ Session, Harness, NativeID string }
 
 func (b *Buffer) remember(e api.Observation, native string) {
-	if !b.cfg.Publishes() || e.Kind != "open" {
+	if native == "" || !b.cfg.Publishes() || e.Kind != "open" {
 		return
 	}
 	if _, ok := b.cfg.AutoPublish[e.Harness]; !ok {

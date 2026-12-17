@@ -46,7 +46,7 @@ func TestUploadPolicy(t *testing.T) {
 	}
 	m := api.Meta{Size: 129, Count: 1, Provider: "pi", Format: "native-jsonl", Version: api.Digest(nil), Address: "localhost:1234"}
 	// A larger file may still be discovered and fetched directly.
-	call("/register", api.Registration{Address: m.Address, Sessions: map[string]api.Meta{"a/fix": m}}, 200)
+	call("/register", api.Registration{Sessions: map[string]api.Meta{"a/fix": m}}, 200)
 	var g api.Graph
 	if e := json.Unmarshal(call("/topology", nil, 200), &g); e != nil || g.MaxSessionUploadBytes != limit {
 		t.Fatal(g, e)

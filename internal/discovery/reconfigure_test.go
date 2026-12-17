@@ -40,7 +40,7 @@ func TestRestartWithMoreSessions(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				old := map[string]any{"Scope": api.Digest(raw), "Events": b.events, "Starts": b.starts, "RetentionSeconds": 60,
+				old := map[string]any{"Scope": api.Digest(raw), "Events": b.events, "Starts": b.starts, "SessionTTLSeconds": 60,
 					"Pending": []pendingShell{{Trace: e.Trace, Root: e.Span, Span: strings.Repeat("3", 16), Start: 1, Expires: time.Now().Add(time.Minute)}}}
 				data, _ := json.Marshal(old)
 				if err = os.WriteFile(path, data, 0600); err != nil {

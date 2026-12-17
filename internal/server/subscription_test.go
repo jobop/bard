@@ -39,7 +39,6 @@ func TestRelatedVisibility(t *testing.T) {
 	a.Observations = []api.Observation{event("a/root", "open", "root", "", 0)}
 	b.Observations = []api.Observation{event("b/first", "open", "first", "one", 0)}
 	c.Observations = []api.Observation{event("c/end", "open", "end", "two", 0)}
-	b.Address = "source:123"
 	secret := api.Meta{Description: "private", Harness: "pi", Readers: []string{"c"}, Metadata: api.Metadata{"role": "review"}}
 	b.Sessions = map[string]api.Meta{"b/first": secret, "b/other": secret}
 	s.nodes["test/a"], s.nodes["test/b"], s.nodes["test/c"] = a, b, c
@@ -159,7 +158,6 @@ func TestRelatedKeepsExactAncestorInvocation(t *testing.T) {
 	emit("a/root", "dispatch", "side", "root")
 	emit("b/parallel", "open", "parallel", "side")
 	l := s.nodes["test/a"]
-	l.Address = "origin:1234"
 	l.Sessions = map[string]api.Meta{"a/root": {Harness: "pi", Description: "original", Readers: []string{"c"}}}
 	s.nodes["test/a"] = l
 	g := subscribe(t, s, "c", "", api.Query{})

@@ -42,7 +42,7 @@ Windows support is being tested on `main`. The v0.0.3 release has no Windows bin
 bard daemon
 ```
 
-On a trusted single-user machine the daemon embeds a directory. It checks PATH and user configuration directories for Pi, OpenCode and dsh (headless). In an interactive terminal it lists pending plugins and skills. Enter `y` to install the embedded files offline without npm or Git. Identical files are reused and local changes are reported as conflicts.
+On a trusted single-user machine the daemon embeds a directory and a file-backed Session Store. It checks PATH and user configuration directories for Pi, OpenCode and dsh (headless). In an interactive terminal it lists pending plugins and skills. Enter `y` to install the embedded files offline without npm or Git. Identical files are reused and local changes are reported as conflicts.
 
 Leave the daemon running. In another terminal, open your project and run `pi`, `opencode` or `dsh headless "Describe this project"`. Restart any harness already running. You still need to install your harness and configure its model separately.
 
@@ -58,36 +58,38 @@ Noninteractive starts skip installation by default. Other dsh profiles can use t
 
 Set `loadUpstream` and `publishSessions` in the [daemon configuration](docs/reference.md#reading-and-publishing). Both default to `true` and apply to every agent on that daemon.
 
-### Optional separate server
+### Separate server, Session Store and daemon
 
-Use these two commands in separate terminals on the same machine in place of the standalone daemon above. Then launch your harness as usual.
+Applications and plugins use their local daemon. **The daemon publishes and reads snapshots, the server indexes metadata and calls, and the Session Store holds the bytes.** Readers can fetch an unexpired publication after its producer exits. See the [Python and TypeScript SDKs](sdk/README.md) for application integration.
 
-#### 1. Start the server
+Build from the current checkout. Use three terminals on a trusted single-user machine. Review [network and access settings](docs/08-trusted.md) before crossing hosts.
 
-Start the directory service in the first terminal and leave it running.
+#### 1. Start the Session Store
 
 ```sh
-bard server --auth none --listen 127.0.0.1:8080
+bard store --auth none --listen 127.0.0.1:8081 --storage file --path ./bard-store
 ```
 
-A single server keeps live registrations and topology in memory and needs no external database. Online daemons register again after a restart. A local `--catalog` file can preserve archive references. [Multiple server replicas](docs/reference.md) share directory metadata through MySQL. Session content stays on the source host or in the archive.
-
-Set `BARD_WEB_ENABLED=true` in the Server working directory’s `.env` and restart to open the [read-only topology UI](http://127.0.0.1:8080/web/). It is disabled by default. See [Web, recovery and topology retention](docs/reference.md#web-recovery-and-topology-retention).
-
-This configuration uses unauthenticated HTTP. Use it only on a trusted single-user machine. For multiple hosts, review [network and access settings](docs/08-trusted.md) first.
-
-#### 2. Start the daemon on the harness host
-
-In a second terminal, connect the daemon to the server. Keep only the source flags you want to share. These are the default paths for each harness.
+#### 2. Start the directory server
 
 ```sh
-bard daemon --server 127.0.0.1:8080 \
+bard server --auth none --listen 127.0.0.1:8080 --store 127.0.0.1:8081 --catalog ./catalog.json
+```
+
+A single server needs no external database. The catalog retains publication references and associated evidence across restarts. [Replicas](docs/reference.md) share MySQL. To enable the [read-only topology UI](http://127.0.0.1:8080/web/), set `BARD_WEB_ENABLED=true` in the server working directory’s `.env` and restart the server.
+
+#### 3. Start the daemon and open your harness
+
+Keep only the sources you want to publish. SDK-only deployments can omit all source flags.
+
+```sh
+bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 --publisher team \
   --pi-dir "$HOME/.pi/agent/sessions" \
   --opencode-db "$HOME/.local/share/opencode/opencode.db" \
   --dsh-dir "$HOME/.dsh/sessions"
 ```
 
-When teams share a server, add `--namespace payments` to each participating daemon. The default is `default`. Namespaces separate registration and discovery. Unauthenticated clients can choose their own namespace, so use mTLS across trust boundaries. See [Namespace configuration](docs/reference.md#namespace).
+`team` is the publishing identity in `team/alias`. All three services use the `default` namespace. To change it, pass `--namespace payments` to all three. Use mTLS across trust boundaries.
 
 ### Verify the connection
 
@@ -104,10 +106,17 @@ bard topology
 
 ## How it works
 
-![The directory tracks metadata. Session files move directly between daemons or via an optional archive.](book/en/assets/architecture.png)
+```mermaid
+flowchart TB
+  H["Harness plugin / Business SDK"] --> D["Daemon"]
+  D -->|Metadata + events| R["Server"]
+  D -->|Snapshot| S["Session Store / S3"]
+  C["Consumer daemon"] -->|Discover| R
+  C -->|Fetch| S
+```
 
 - **Discover by invocation.** Plugins report OpenTelemetry events. If A receives B’s result before dispatching C, B becomes a candidate for C. Simply starting B first is insufficient.
-- **Fetch on demand.** The daemon caches directory metadata and retrieves a selected snapshot from its source, [S3 or a compatible HTTP service](docs/reference.md#daemon-external-storage). A matching hash allows reuse. Session bodies bypass the directory server.
+- **Fetch on demand.** The daemon caches directory metadata and retrieves a selected snapshot from the [Session Store or S3](docs/reference.md#daemon-external-storage). A matching hash allows reuse. Session bodies bypass the directory server.
 - **Keep control separate.** Historical instructions are evidence. The current agent still needs authority to act. The receiving harness determines which excerpts enter the context window.
 
 > [!IMPORTANT]

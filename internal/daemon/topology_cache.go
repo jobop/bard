@@ -23,7 +23,7 @@ type topologyCache struct {
 
 func (d *Daemon) RecoverTopology(path string) error {
 	c := d.lib.cfg
-	scope := []any{"directory-v3-hb-parents", c.SubscriptionMode, c.Node, c.Namespace, c.Auth, addresses(c), c.Archive, c.TopologyPostprocessors, c.AutoPublish, c.Sessions}
+	scope := []any{"directory-v3-hb-parents", c.SubscriptionMode, c.Node, c.Namespace, c.Auth, addresses(c), c.StoreAddress, c.TopologyPostprocessors, c.AutoPublish, c.Sessions}
 	for _, name := range []string{c.CA, c.Cert} {
 		if name != "" {
 			raw, err := os.ReadFile(name)
@@ -68,10 +68,10 @@ func (d *Daemon) RecoverTopology(path string) error {
 		return nil
 	}
 	g := saved.Graph
-	if g.Unchanged || g.Version == "" || saved.Fetched.IsZero() || saved.Fetched.After(time.Now()) || g.RetentionSeconds < 1 || g.RetentionSeconds > 31536000 {
+	if g.Unchanged || g.Version == "" || saved.Fetched.IsZero() || saved.Fetched.After(time.Now()) || g.SessionTTLSeconds < 1 || g.SessionTTLSeconds > 31536000 {
 		return errors.New("invalid topology cache metadata")
 	}
-	if time.Since(saved.Fetched) >= time.Duration(g.RetentionSeconds)*time.Second {
+	if time.Since(saved.Fetched) >= time.Duration(g.SessionTTLSeconds)*time.Second {
 		return nil
 	}
 	d.graph, _ = g.Active(time.Now().Unix())

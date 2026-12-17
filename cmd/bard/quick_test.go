@@ -22,12 +22,12 @@ func TestLocalAndRemoteDefaults(t *testing.T) {
 	}
 	for h, rel := range map[string]string{"pi": ".pi/agent/sessions", "dsh": ".dsh/sessions", "opencode": ".local/share/opencode/opencode.db"} {
 		s := c.AutoPublish[h]
-		if s.Path != filepath.Join(home, rel) || s.Mode != "evidence" || s.AutoArchive || s.Native {
+		if s.Path != filepath.Join(home, rel) || s.Mode != "evidence" || s.Native {
 			t.Fatal(h, s)
 		}
 	}
 	remote, err := quick("daemon", []string{"--server", "127.0.0.1:8080"})
-	if err != nil || len(remote.AutoPublish) != 0 || remote.Namespace != "default" || remote.Listen != "127.0.0.1:0" {
+	if err != nil || len(remote.AutoPublish) != 0 || remote.Namespace != "default" || remote.Listen != "" {
 		t.Fatal(remote, err)
 	}
 	if _, err := quick("server", []string{"--listen", "127.0.0.1:8080"}); err == nil {
@@ -39,7 +39,7 @@ func TestAdapterFlagsAreOptIn(t *testing.T) {
 	for _, name := range harness.Names() {
 		a, _ := harness.Lookup(name)
 		path := filepath.Join(t.TempDir(), "sessions")
-		c, err := quick("daemon", []string{"--server", "127.0.0.1:8080", "--listen", "127.0.0.1:0", "--" + a.Flag, path})
+		c, err := quick("daemon", []string{"--server", "127.0.0.1:8080", "--store", "127.0.0.1:8081", "--" + a.Flag, path})
 		if err != nil || len(c.AutoPublish) != 1 || c.AutoPublish[name].Path != path || c.AutoPublish[name].Mode != "" {
 			t.Fatalf("%s: unexpected publication namespace %v: %v", name, c.AutoPublish, err)
 		}

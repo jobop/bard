@@ -23,12 +23,18 @@ func supersedes(local, remote rowChange) (bool, error) {
 	}
 	var a, b struct {
 		Stamp int64 `json:"stamp"`
+		Meta  struct {
+			Revision int64 `json:"revision"`
+		} `json:"meta"`
 	}
 	if err := json.Unmarshal(local.data, &a); err != nil {
 		return false, err
 	}
 	if err := json.Unmarshal(remote.data, &b); err != nil {
 		return false, err
+	}
+	if a.Meta.Revision != b.Meta.Revision {
+		return a.Meta.Revision > b.Meta.Revision, nil
 	}
 	return a.Stamp > b.Stamp, nil
 }

@@ -9,7 +9,7 @@ import (
 
 // Starts are checkpointed separately from the bounded observation ring.
 // A receipt, a read and a registration retry never renew a session.
-func (b *Buffer) Starts(now, ttl int64) map[string]int64 {
+func (b *Buffer) Starts(now, ttl int64, callLimit ...int64) map[string]int64 {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if ttl > 0 && b.policy != ttl {
@@ -37,7 +37,11 @@ func (b *Buffer) Starts(now, ttl int64) map[string]int64 {
 		}
 	}
 	if ttl > 0 {
-		if rows := api.TrimObservations(b.events, now-ttl); len(rows) != len(b.events) {
+		callTTL := ttl
+		if len(callLimit) > 0 && callLimit[0] > 0 {
+			callTTL = min(ttl, callLimit[0])
+		}
+		if rows := api.TrimObservations(b.events, now-callTTL); len(rows) != len(b.events) {
 			b.events = rows
 			b.eventKeys = nil
 			b.dirty, b.unsaved = true, true

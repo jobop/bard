@@ -61,7 +61,7 @@ jobs:
           WORKERS: '32'
           CHAOS_ROUNDS: '8'
         run: bash scripts/server-load.sh --chaos
-      - name: Verify all eight request phases and durable replica convergence
+      - name: Verify all seven request phases and durable replica convergence
         if: matrix.suite == 'registration-chaos'
         env:
           WORKERS: '8'

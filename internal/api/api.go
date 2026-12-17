@@ -26,8 +26,9 @@ type Spec struct {
 	Readers        []string
 }
 type Storage struct {
-	MaxBytes                       int64 `json:"maxBytes,omitempty"`
-	MaxSessions                    int   `json:"maxSessions,omitempty"`
+	Path                           string `json:"path,omitempty"`
+	MaxBytes                       int64  `json:"maxBytes,omitempty"`
+	MaxSessions                    int    `json:"maxSessions,omitempty"`
 	Type, Endpoint, Bucket, Region string
 	Insecure                       bool
 }
@@ -46,7 +47,6 @@ type Source struct {
 	Path        string
 	Readers     []string
 	Native      bool
-	AutoArchive bool
 }
 type Auth struct {
 	Mode string `json:"mode"`
@@ -64,40 +64,44 @@ const DefaultNamespace = "default"
 const DefaultRetention int64 = 3 * 24 * 60 * 60
 
 type Config struct {
-	LoadUpstream                                   *bool             `json:"loadUpstream,omitempty"`
-	PublishSessions                                *bool             `json:"publishSessions,omitempty"`
-	RetentionSeconds                               int64             `json:"retentionSeconds,omitempty"`
-	MaxArchiveEvidence                             int               `json:"maxArchiveEvidence,omitempty"`
-	MaxArchivedSessions                            int               `json:"maxArchivedSessions,omitempty"`
-	CacheMaxBytes                                  int64             `json:"cacheMaxBytes,omitempty"`
-	CacheMaxFiles                                  int               `json:"cacheMaxFiles,omitempty"`
-	CacheIdleSeconds                               int64             `json:"cacheIdleSeconds,omitempty"`
-	CallTTLSeconds                                 int64             `json:"callTTLSeconds,omitempty"`
-	CallIdleSeconds                                int64             `json:"callIdleSeconds,omitempty"`
-	ReportPlugins                                  []Plugin          `json:"reportPlugins,omitempty"`
-	SubscriptionMode                               string            `json:"subscriptionMode,omitempty"`
-	TopologyFilters                                []Plugin          `json:"topologyFilters,omitempty"`
-	TopologyPostprocessors                         []Plugin          `json:"topologyPostprocessors,omitempty"`
-	Metadata                                       Metadata          `json:"metadata,omitempty"`
-	Auth                                           Auth              `json:"auth"`
-	AutoPublish                                    map[string]Source `json:"autoPublish,omitempty"`
-	OTLPListen                                     string            `json:"otlpListen,omitempty"`
-	MySQL                                          *MySQL
-	Servers                                        []string
-	MaxSessionUploadBytes                          *int `json:"maxSessionUploadBytes,omitempty"`
-	CacheDir                                       string
-	Archive                                        string
-	Archives                                       map[string]string
-	Catalog                                        string
-	Storage                                        Storage
-	SyncSeconds                                    int
-	Namespace                                      string `json:"namespace,omitempty"`
-	Node, Listen, Advertise, Server, Cert, Key, CA string
-	Sessions                                       map[string]Spec
-	Nodes                                          map[string]string
+	SDKReaders []string `json:"sdkReaders,omitempty"`
+
+	LoadUpstream      *bool `json:"loadUpstream,omitempty"`
+	PublishSessions   *bool `json:"publishSessions,omitempty"`
+	SessionTTLSeconds int64 `json:"sessionTTLSeconds,omitempty"`
+
+	MaxArchiveEvidence  int   `json:"maxArchiveEvidence,omitempty"`
+	MaxArchivedSessions int   `json:"maxArchivedSessions,omitempty"`
+	CacheMaxBytes       int64 `json:"cacheMaxBytes,omitempty"`
+	CacheMaxFiles       int   `json:"cacheMaxFiles,omitempty"`
+	CacheIdleSeconds    int64 `json:"cacheIdleSeconds,omitempty"`
+	CallTTLSeconds      int64 `json:"callTTLSeconds,omitempty"`
+
+	ReportPlugins                 []Plugin          `json:"reportPlugins,omitempty"`
+	SubscriptionMode              string            `json:"subscriptionMode,omitempty"`
+	TopologyFilters               []Plugin          `json:"topologyFilters,omitempty"`
+	TopologyPostprocessors        []Plugin          `json:"topologyPostprocessors,omitempty"`
+	Metadata                      Metadata          `json:"metadata,omitempty"`
+	Auth                          Auth              `json:"auth"`
+	AutoPublish                   map[string]Source `json:"autoPublish,omitempty"`
+	OTLPListen                    string            `json:"otlpListen,omitempty"`
+	MySQL                         *MySQL
+	Servers                       []string
+	MaxSessionUploadBytes         *int `json:"maxSessionUploadBytes,omitempty"`
+	CacheDir                      string
+	StoreAddress                  string `json:"-"`
+	Archives                      map[string]string
+	Catalog                       string
+	Storage                       Storage
+	SyncSeconds                   int
+	Namespace                     string `json:"namespace,omitempty"`
+	Node                          string `json:"publisher,omitempty"`
+	Listen, Server, Cert, Key, CA string
+	Sessions                      map[string]Spec
+	Nodes                         map[string]string
 }
 type Meta struct {
-	LiveAddress    string   `json:"live_address,omitempty"`
+	Revision       int64    `json:"revision,omitempty"`
 	StartedAt      int64    `json:"started_at,omitempty"`
 	ExpiresAt      int64    `json:"expires_at,omitempty"`
 	Metadata       Metadata `json:"metadata,omitempty"`
@@ -118,14 +122,14 @@ type Registration struct {
 	Stamp        int64           `json:"stamp,omitempty"`
 	Recovered    bool            `json:"recovered,omitempty"`
 	Observations []Observation   `json:"observations,omitempty"`
-	Address      string          `json:"address"`
 	Sessions     map[string]Meta `json:"sessions"`
 }
 type Graph struct {
 	Recall                []RecallStep          `json:"recall,omitempty"`
 	UpstreamStatus        string                `json:"upstream_status,omitempty"`
 	Degraded              bool                  `json:"degraded,omitempty"`
-	RetentionSeconds      int64                 `json:"retention_seconds,omitempty"`
+	CallTTLSeconds        int64                 `json:"call_ttl_seconds,omitempty"`
+	SessionTTLSeconds     int64                 `json:"session_ttl_seconds,omitempty"`
 	PendingParents        []string              `json:"pending_parents,omitempty"`
 	Calls                 map[string]Invocation `json:"calls,omitempty"`
 	MaxSessionUploadBytes int                   `json:"max_session_upload_bytes"`

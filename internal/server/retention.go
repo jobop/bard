@@ -1,7 +1,6 @@
 package server
 
 import (
-	"encoding/json"
 	"slices"
 	"strings"
 	"time"
@@ -11,25 +10,10 @@ import (
 
 // Store discovery evidence in the same atomic record as its archive pointer.
 type archived struct {
+	Stamp    int64             `json:"stamp,omitempty"`
 	Open     bool              `json:"unauthenticated,omitempty"`
 	Meta     api.Meta          `json:"meta"`
 	Evidence []api.Observation `json:"evidence,omitempty"`
-}
-
-// Older catalogs and MySQL rows contain the bare metadata.
-func (a *archived) UnmarshalJSON(raw []byte) error {
-	type plain archived
-	var v plain
-	if err := json.Unmarshal(raw, &v); err != nil {
-		return err
-	}
-	if v.Meta.Version == "" {
-		if err := json.Unmarshal(raw, &v.Meta); err != nil {
-			return err
-		}
-	}
-	*a = archived(v)
-	return nil
 }
 
 func (s *Registry) retain(p api.Publication, node, namespace string) (archived, bool) {
@@ -54,9 +38,14 @@ func (s *Registry) retain(p api.Publication, node, namespace string) (archived, 
 	defer s.mu.Unlock()
 	record := archived{Meta: p.Meta, Open: s.cfg.Auth.None()}
 	// Cover an explicit upload racing the publisher's first registration.
-	for _, e := range s.nodes[namespace+"/"+node].Observations {
-		if e.Session == p.Session && e.Kind == "open" && e.Harness == p.Meta.Harness {
-			traces[e.Trace] = true
+	for k, l := range s.nodes {
+		if k != namespace+"/"+node && !strings.HasPrefix(k, namespace+"/"+node+"/") {
+			continue
+		}
+		for _, e := range l.Observations {
+			if e.Session == p.Session && e.Kind == "open" && e.Harness == p.Meta.Harness {
+				traces[e.Trace] = true
+			}
 		}
 	}
 	seen := map[string]int{}
@@ -89,8 +78,8 @@ func (s *Registry) retain(p api.Publication, node, namespace string) (archived, 
 			add(old.Evidence)
 		}
 	}
-	if s.cfg.RetentionSeconds > 0 {
-		record.Evidence = api.TrimObservations(record.Evidence, time.Now().Unix()-s.cfg.RetentionSeconds)
+	if s.cfg.CallTTLSeconds > 0 {
+		record.Evidence = api.TrimObservations(record.Evidence, time.Now().Unix()-s.cfg.CallTTLSeconds)
 	}
 	record.Evidence = related(p.Session, record.Evidence)
 	return record, true

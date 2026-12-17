@@ -16,7 +16,7 @@ func TestReplicaConditionalDelta(t *testing.T) {
 	if err := json.Unmarshal([]byte(firstReport), &prev); err != nil {
 		t.Fatal(err)
 	}
-	next := api.Registration{Address: prev.Address, Stamp: 2, Sessions: map[string]api.Meta{"a/new": {Harness: "pi", Provider: "pi", Version: api.Digest(nil), Count: 1, StartedAt: time.Now().Unix()}}}
+	next := api.Registration{Stamp: 2, Sessions: map[string]api.Meta{"a/new": {Harness: "pi", Provider: "pi", Version: api.Digest(nil), Count: 1, StartedAt: time.Now().Unix()}}}
 	patch, ok := api.DiffRegistration(prev, next)
 	if !ok {
 		t.Fatal("no delta")

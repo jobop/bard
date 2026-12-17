@@ -173,7 +173,7 @@ func TestPrivateSessionKeepsCallWithoutBindingNativeFile(t *testing.T) {
 	off := false
 	cfg := api.Config{
 		Node: "a", Namespace: "t", PublishSessions: &off,
-		AutoPublish: map[string]api.Source{"pi": {Path: "private", AutoArchive: true}},
+		AutoPublish: map[string]api.Source{"pi": {Path: "private"}},
 	}
 	b := New(cfg)
 	path := t.TempDir() + "/state"

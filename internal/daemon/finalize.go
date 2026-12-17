@@ -28,7 +28,7 @@ func (d *Daemon) finalize(parent context.Context, q api.Query) (confirmation, er
 	if !cfg.Publishes() {
 		return result, api.ErrPublishDisabled
 	}
-	if cfg.Archive == "" || !api.ValidID(q.Session) || !strings.HasPrefix(q.Session, cfg.Node+"/") {
+	if cfg.StoreAddress == "" || !api.ValidID(q.Session) || !strings.HasPrefix(q.Session, cfg.Node+"/") {
 		return result, fmt.Errorf("expected a local session and configured archive")
 	}
 	if len(q.Calls) > api.MaxObservations || q.SnapshotOnly != (len(q.Calls) == 0) {
@@ -86,8 +86,9 @@ func (d *Daemon) finalize(parent context.Context, q api.Query) (confirmation, er
 }
 
 func (d *Daemon) confirmOnce(ctx context.Context, check *api.ArchiveCheck) (bool, error) {
-	d.uploadMu.Lock()
-	defer d.uploadMu.Unlock()
+	lock := d.uploadLock(check.Session)
+	lock.Lock()
+	defer lock.Unlock()
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
@@ -124,7 +125,7 @@ func (d *Daemon) confirmHTTP(ctx context.Context, check *api.ArchiveCheck) error
 	cfg := d.lib.cfg
 	cl := identity.ClientFor(cfg, d.tls, "archive."+cfg.Namespace)
 	defer cl.CloseIdleConnections()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cfg.Auth.Scheme()+cfg.Archive+api.Files+check.Session+"?version="+check.Version, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cfg.Auth.Scheme()+cfg.StoreAddress+api.Files+check.Session+"?version="+check.Version, nil)
 	if err != nil {
 		return err
 	}

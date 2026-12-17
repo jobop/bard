@@ -265,7 +265,7 @@ async function check(expected, actors, phase) {
         continue
       }
       assert.equal(m.readable, true)
-      assert.equal(m.retrieval, phase === 'cold' ? 'http' : 'daemon')
+      assert.equal(m.retrieval, 'http')
       const file = invoked(key, node, 'fetch', id, '--version', m.version)
       const data = readFileSync(file.path)
       assert.equal(digest(data), m.version)

@@ -23,7 +23,7 @@ func TestRecoverTopologyIdentityAndAge(t *testing.T) {
 	}
 	d := build("mine")
 	now := time.Now()
-	g := api.Graph{RetentionSeconds: 300, Version: "before", Sessions: map[string]api.Meta{
+	g := api.Graph{SessionTTLSeconds: 300, Version: "before", Sessions: map[string]api.Meta{
 		"a/old": {Harness: "pi", ExpiresAt: 1}, "a/new": {Harness: "pi", ExpiresAt: now.Unix() + 100},
 	}}
 	if err := d.saveTopology(g, now); err != nil {

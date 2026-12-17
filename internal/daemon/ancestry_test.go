@@ -24,7 +24,7 @@ func TestIndexedRecallOrderAndRevocation(t *testing.T) {
 	root, other, current := key(1), key(2), key(3)
 	foreign := fmt.Sprintf("%032x/%016x", 2, 1)
 	m := api.Meta{Harness: "pi", Readable: true, Version: api.Digest(nil)}
-	g := api.Graph{RetentionSeconds: 300, Sessions: map[string]api.Meta{
+	g := api.Graph{SessionTTLSeconds: 300, Sessions: map[string]api.Meta{
 		"a/root": m, "a/other": m, "b/shared": m, "c/peer": m, "d/task": m, "x/foreign": m,
 	}, Calls: map[string]api.Invocation{
 		root:    {Caller: "a/root", Callee: "b/shared"},
@@ -107,7 +107,7 @@ func TestIndexedResumptionBounds(t *testing.T) {
 	key := func(trace, span int) string { return fmt.Sprintf("%032x/%016x", trace, span) }
 	prev, peer, next := key(1, 1), key(1, 2), key(2, 3)
 	m := api.Meta{Harness: "pi", Readable: true, Version: api.Digest(nil)}
-	g := api.Graph{RetentionSeconds: 300, Sessions: map[string]api.Meta{"a/design": m, "b/other": m, "c/product": m, "d/same": m},
+	g := api.Graph{SessionTTLSeconds: 300, Sessions: map[string]api.Meta{"a/design": m, "b/other": m, "c/product": m, "d/same": m},
 		Calls: map[string]api.Invocation{
 			prev: {Caller: "a/design", Callee: "d/same"},
 			peer: {Caller: "b/other", Callee: "d/same"},

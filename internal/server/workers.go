@@ -59,25 +59,38 @@ func (s *Registry) pushLoop(ctx context.Context) {
 		return err
 	})
 }
-func (s *Registry) sweepLoop(ctx context.Context, local bool) {
+
+// Cleanup is demand-driven and never puts the shared DB on the read path.
+func (s *Registry) reclaimLoop(parent context.Context) {
 	c := s.shared
-	if local {
-		c.repeat(ctx, "local expiry", time.Second, nil, func(context.Context) error { return s.expireLocal() })
-		return
-	}
-	c.repeat(ctx, "shared expiry", time.Second, nil, func(ctx context.Context) error {
-		if c.readOnly.Load() {
-			return nil
+	defer c.workers.Done()
+	for {
+		select {
+		case <-parent.Done():
+			return
+		case <-c.gc:
 		}
+		if err := s.expireLocal(); err != nil {
+			log.Printf("local expiry: %v", err)
+		}
+		if c.readOnly.Load() || c.fenced.Load() {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(parent, 4*time.Second)
 		var expired bool
-		if err := c.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM bard_directory WHERE cluster_id=? AND expires_at<=UTC_TIMESTAMP(6))`, c.name).Scan(&expired); err != nil {
-			return err
+		err := c.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM bard_directory WHERE cluster_id=? AND expires_at<=UTC_TIMESTAMP(6))`, c.name).Scan(&expired)
+		if err == nil && expired {
+			err = c.change(ctx, "", nil)
 		}
-		if expired {
-			return c.change(ctx, "", nil)
+		cancel()
+		if errors.Is(err, mismatch) {
+			c.fence()
+			return
 		}
-		return nil
-	})
+		if err != nil && parent.Err() == nil {
+			log.Printf("shared expiry: %v", err)
+		}
+	}
 }
 
 func (s *Registry) pullLoop(ctx context.Context) {

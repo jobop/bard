@@ -2,7 +2,6 @@
 package archive
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -22,32 +21,38 @@ const maxBody = 96 << 20
 
 var quotaExceeded = errors.New("memory archive quota exceeded")
 var oversized = errors.New("object exceeds limit")
-var missing = errors.New("missing snapshot")
+var ErrMissing = errors.New("missing snapshot")
 
 type Store interface {
-	Put(context.Context, string, []byte) error
+	Put(context.Context, string, []byte, api.Meta) error
 	Get(context.Context, string) ([]byte, error)
 }
 type memory struct {
 	mu             sync.RWMutex
+	revisions      map[string]api.Meta
 	expires        map[string]int64
 	entries        map[string][]byte
 	used, maxBytes int64
 	maxSessions    int
 }
 
-func (m *memory) Put(_ context.Context, k string, b []byte) error {
-	return m.put(k, b, 0)
-}
-func (m *memory) put(k string, b []byte, until int64) error {
+func (m *memory) Put(_ context.Context, k string, b []byte, meta api.Meta) error {
+	until := meta.ExpiresAt
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.sweep(time.Now().Unix())
+	if meta.ConflictsWith(m.revisions[k]) {
+		return ErrConflict
+	}
 	old, exists := m.entries[k]
 	next := m.used - int64(len(old)) + int64(len(b))
 	if m.maxBytes > 0 && next > m.maxBytes || !exists && m.maxSessions > 0 && len(m.entries) >= m.maxSessions {
 		return quotaExceeded
 	}
+	if m.revisions == nil {
+		m.revisions = map[string]api.Meta{}
+	}
+	m.revisions[k] = api.Meta{Revision: meta.Revision, Version: meta.Version}
 	m.used = next
 	m.entries[k] = b
 	if until > 0 {
@@ -58,11 +63,14 @@ func (m *memory) put(k string, b []byte, until int64) error {
 	return nil
 }
 func (m *memory) Get(_ context.Context, k string) ([]byte, error) {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if until := m.expires[k]; until > 0 && until <= time.Now().Unix() {
+		m.sweep(time.Now().Unix())
+	}
 	b, ok := m.entries[k]
 	if !ok || m.expires[k] > 0 && m.expires[k] <= time.Now().Unix() {
-		return nil, missing
+		return nil, ErrMissing
 	}
 	return b, nil
 }
@@ -72,10 +80,6 @@ type objectStore struct {
 	bucket string
 }
 
-func (s objectStore) Put(ctx context.Context, key string, b []byte) error {
-	_, err := s.client.PutObject(ctx, s.bucket, key, bytes.NewReader(b), int64(len(b)), minio.PutObjectOptions{ContentType: "application/json", DisableMultipart: true})
-	return err
-}
 func (s objectStore) Get(ctx context.Context, key string) ([]byte, error) {
 	obj, err := s.client.GetObject(ctx, s.bucket, key, minio.GetObjectOptions{})
 	if err != nil {
@@ -84,7 +88,7 @@ func (s objectStore) Get(ctx context.Context, key string) ([]byte, error) {
 	defer obj.Close()
 	data, err := io.ReadAll(io.LimitReader(obj, maxBody+1))
 	if minio.ToErrorResponse(err).Code == "NoSuchKey" {
-		return nil, missing
+		return nil, ErrMissing
 	}
 	if len(data) > maxBody {
 		return nil, oversized
@@ -93,6 +97,8 @@ func (s objectStore) Get(ctx context.Context, key string) ([]byte, error) {
 }
 func Open(c api.Storage) (Store, error) {
 	switch c.Type {
+	case "file":
+		return openFile(c.Path)
 	case "memory":
 		if c.MaxBytes < 0 || c.MaxSessions < 0 {
 			return nil, errors.New("invalid memory archive quota")
@@ -131,25 +137,8 @@ func (m *memory) sweep(now int64) {
 		if at <= now {
 			m.used -= int64(len(m.entries[key]))
 			delete(m.entries, key)
+			delete(m.revisions, key)
 			delete(m.expires, key)
-		}
-	}
-}
-func SweepMemory(ctx context.Context, store Store) {
-	m, ok := store.(*memory)
-	if !ok {
-		return
-	}
-	tick := time.NewTicker(time.Minute)
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case now := <-tick.C:
-			m.mu.Lock()
-			m.sweep(now.Unix())
-			m.mu.Unlock()
 		}
 	}
 }
