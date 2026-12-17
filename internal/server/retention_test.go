@@ -78,3 +78,46 @@ func TestReplayedPublicationCannotExtendLifetime(t *testing.T) {
 		t.Fatal("replay renewed the original event", got.Evidence)
 	}
 }
+
+func TestTakeoverKeepsPublishedInvocationBeforeRegistration(t *testing.T) {
+	const trace = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	open := api.Observation{Trace: trace, Span: "1111111111111111", Parent: "2222222222222222", Kind: "open", Session: "team/job", Harness: "x-worker", RecordedAt: 100}
+	original := api.Meta{Harness: open.Harness, Address: "store:7401", Format: "session-json", Revision: 2, Version: api.Digest([]byte("before")), ExpiresAt: 253402300799}
+	for _, tc := range []struct {
+		name   string
+		change func(*api.Publication, *archived)
+		want   int
+	}{
+		{"same session", func(*api.Publication, *archived) {}, 1},
+		{"expired", func(_ *api.Publication, old *archived) { old.Meta.ExpiresAt = 1 }, 0},
+		{"other store", func(p *api.Publication, _ *archived) { p.Meta.Address = "other:7401" }, 0},
+		{"other harness", func(p *api.Publication, _ *archived) { p.Meta.Harness = "x-other" }, 0},
+		{"new trace", func(p *api.Publication, _ *archived) {
+			next := open
+			next.Trace = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+			p.Evidence = []api.Observation{next}
+		}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			old := archived{Meta: original, Evidence: []api.Observation{open}}
+			pub := api.Publication{Session: open.Session, Meta: old.Meta}
+			pub.Meta.Version, pub.Meta.Revision = api.Digest([]byte("after")), 3
+			tc.change(&pub, &old)
+			// The worker exited after /publish but before its first event batch.
+			reg := Registry{saved: map[string]archived{"demo/team/job": old}}
+			got, ok := reg.retain(pub, "team", "demo")
+			if !ok || len(got.Evidence) != tc.want {
+				t.Fatalf("takeover evidence: %+v", got.Evidence)
+			}
+			if tc.want != 0 {
+				expected := open
+				if len(pub.Evidence) > 0 {
+					expected = pub.Evidence[0]
+				}
+				if !got.Evidence[0].SameEvent(expected) || got.Evidence[0].RecordedAt != expected.RecordedAt {
+					t.Fatalf("unexpected inherited event: %+v", got.Evidence)
+				}
+			}
+		})
+	}
+}

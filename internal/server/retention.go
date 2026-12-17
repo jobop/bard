@@ -72,7 +72,12 @@ func (s *Registry) retain(p api.Publication, node, namespace string) (archived, 
 		}
 	}
 	if old, ok := s.saved[namespace+"/"+p.Session]; ok && !old.Meta.Expired(time.Now().Unix()) && old.Meta.Harness == p.Meta.Harness && old.Meta.Address == p.Meta.Address {
-		if len(traces) == 0 && old.Meta.Version == p.Meta.Version {
+		// A replacement SDK process can advance the same Session before the
+		// previous worker's event batch arrives. Preserve the original timestamps
+		// only when no new trace was supplied. Explicit traces stay scoped below.
+		takeover := old.Meta.Format == "session-json" && p.Meta.Format == "session-json" &&
+			old.Meta.Revision > 0 && p.Meta.Revision > old.Meta.Revision
+		if len(traces) == 0 && (old.Meta.Version == p.Meta.Version || takeover) {
 			record.Evidence = slices.Clone(old.Evidence)
 		} else {
 			add(old.Evidence)
