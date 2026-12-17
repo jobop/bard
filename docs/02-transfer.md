@@ -4,6 +4,12 @@
 
 Daemon 可以[直连 S3 或配置 HTTP 服务](reference.zh-CN.md#daemon-外部存储)。[Python 和 TypeScript SDK](../sdk/direct.md#sdk-直连-s3) 也可独立使用这两种方式。发起读写的客户端负责上传、下载和版本校验。Server 只接收元数据与调用证据。
 
+## Session 地址如何传递
+
+发布端 Daemon 从 `--store` 或 `storage.endpoint` 读取 HTTP 入口，直连 SDK 从 `store` 读取。SDK 先在 `/sdk/prepare` 提交位置和描述。两种客户端都在写入确认后，通过 `/publish` 提交 `meta.retrieval`、`meta.address`、摘要和有效期。注册中心不拼接 URL、不探测存储，也不接收存储凭证。HTTP 地址只含 `host:port`。消费端按本地可信配置确定协议和认证方式，核对地址后使用下文的 GET 路径。一个 Namespace 下不同 Session 可以使用不同 Store。
+
+HTTP 路径是 Bard 的应用协议。后端对象键由 Store 自己管理。使用 [Redis 版本索引](reference.zh-CN.md#session-store-的-redis-版本索引) 时，同一个 Session 始终写同一个 S3 键，客户端仍通过 HTTP Store 回读。
+
 ## S3 直连
 
 发布端和消费端使用本地配置的 S3 客户端。目录中的位置指纹为 `s3:` 加 SHA-256，输入依次为小写布尔值 insecure、小写 endpoint 和 bucket，字段之间以一个 NUL 字节分隔。目录不下发 S3 凭证或可跳转的 URL。
@@ -105,7 +111,7 @@ sleep 3
 ../bard --socket bob.sock fetch alice/fix
 ```
 
-Server 配置 archives（Namespace 到 host:port 的映射），单机模式配置 catalog，集群模式配置 mysql，发布和消费节点配置 archive（对应 host:port）。示例见 [demo.sh](../scripts/demo.sh)。archive.json 中的 storage 可选以下两种。
+注册中心单机持久化可配置 `catalog`，集群模式配置 `mysql`。发布和消费节点分别配置 `storage`。如需限制发布地址，注册中心可选配 `archives`。示例见 [demo.sh](../scripts/demo.sh)。archive.json 中的 storage 可选以下两种。
 
 ```json
 {"type":"memory"}

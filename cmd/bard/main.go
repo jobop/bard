@@ -55,6 +55,9 @@ func decodeConfig(mode string, raw []byte, c *api.Config) error {
 	if dec.Decode(new(any)) != io.EOF {
 		return errors.New("invalid trailing config data")
 	}
+	if mode != "store" && c.Redis != nil {
+		return errors.New("redis is a Store-only setting")
+	}
 	if mode == "daemon" && (c.LoadUpstream == nil || c.PublishSessions == nil) {
 		return errors.New("loadUpstream and publishSessions must be true or false")
 	}
@@ -195,7 +198,7 @@ func serveConfig(parent context.Context, mode string, c api.Config, socket, setu
 		defer client.CloseIdleConnections()
 		handler = server.RemoteWeb(c, client)
 	} else if mode == "store" {
-		store, err := archive.Open(c.Storage)
+		store, err := archive.OpenStore(c)
 		if err != nil {
 			return err
 		}

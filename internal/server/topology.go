@@ -64,7 +64,6 @@ func (s *Registry) buildView(n, t, base string, degraded bool, now int64, live [
 			m.Readable = s.cfg.Auth.None() || l.owner == n || slices.Contains(m.Readers, n)
 			if m.Retrieval == "" {
 				m.Retrieval = "http"
-				m.Address = s.cfg.Archives[t]
 			}
 			if !m.Readable {
 				m.Address = ""

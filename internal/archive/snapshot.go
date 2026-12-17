@@ -38,6 +38,9 @@ func (s Service) Save(ctx context.Context, node, id string, m api.Meta, data []b
 	}
 	doc := stored{Publication: api.Publication{Session: id, Meta: m}, Data: data}
 	err := s.putDocument(ctx, node, s.objectKey(s.Namespace, id), doc)
+	if errors.Is(err, errIndexOffline) {
+		return empty, errIndexOffline
+	}
 	if errors.Is(err, ErrConflict) {
 		// Only the owner can reach this path. A replay must preserve the
 		// stored bytes, readers and metadata, including the original deadline.

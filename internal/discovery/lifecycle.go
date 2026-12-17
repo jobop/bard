@@ -13,8 +13,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// Lifecycle is shared by daemon and direct SDK entry points. Allocate sequence
-// numbers, so concurrent language bindings use one ordering domain per open.
+// Lifecycle describes the operation and its propagation carrier.
 type Lifecycle struct {
 	Op      string                 `json:"op"`
 	Alias   string                 `json:"alias"`
@@ -76,7 +75,7 @@ func (b *Buffer) Lifecycle(req Lifecycle) (Delivery, error) {
 	if req.Op == "open" && e.Parent != "" {
 		// Different replicas receiving the same delivery must report the
 		// same child span, otherwise the registry rejects an ambiguous join.
-		e.Span = api.Digest([]byte("bard.sdk.open\x00" + e.Trace + "/" + e.Parent + "\x00" + e.Session + "\x00" + e.Harness))[:16]
+		e.Span = ChildSpan(e)
 		for _, old := range b.events {
 			if old.Kind != "open" || old.Trace != e.Trace || old.Parent != e.Parent {
 				continue
@@ -84,7 +83,7 @@ func (b *Buffer) Lifecycle(req Lifecycle) (Delivery, error) {
 			if old.Session != e.Session || old.Harness != e.Harness || old.UpstreamDisabled != e.UpstreamDisabled {
 				return result, fmt.Errorf("conflicting delivery for dispatch")
 			}
-			return delivery(old, sc, bag), nil
+			return DeliveryFor(old, sc, bag), nil
 		}
 	}
 	if req.Op != "open" {
@@ -109,7 +108,7 @@ func (b *Buffer) Lifecycle(req Lifecycle) (Delivery, error) {
 					if req.Op == "dispatch" {
 						return result, fmt.Errorf("activation already finished")
 					}
-					return delivery(old, sc, bag), nil
+					return DeliveryFor(old, sc, bag), nil
 				}
 			}
 		}
@@ -120,7 +119,7 @@ func (b *Buffer) Lifecycle(req Lifecycle) (Delivery, error) {
 					continue
 				}
 				if req.Op == "receive" && old.Kind == "receive" && old.Parent == e.Parent {
-					return delivery(old, sc, bag), nil
+					return DeliveryFor(old, sc, bag), nil
 				}
 				e.Sequence = max(e.Sequence, old.Sequence)
 			}
@@ -132,10 +131,10 @@ func (b *Buffer) Lifecycle(req Lifecycle) (Delivery, error) {
 	}
 	b.record(e, native)
 	b.notify()
-	return delivery(e, sc, bag), nil
+	return DeliveryFor(e, sc, bag), nil
 }
 
-func delivery(e api.Observation, sc trace.SpanContext, bag string) Delivery {
+func DeliveryFor(e api.Observation, sc trace.SpanContext, bag string) Delivery {
 	tid, _ := trace.TraceIDFromHex(e.Trace)
 	sid, _ := trace.SpanIDFromHex(e.Span)
 	span := trace.NewSpanContext(trace.SpanContextConfig{TraceID: tid, SpanID: sid, TraceFlags: sc.TraceFlags(), TraceState: sc.TraceState()})
@@ -208,20 +207,7 @@ func (b *Buffer) ImportActivation(q api.Recovery, rows []api.Observation) error 
 	return nil
 }
 
-// RestoreStream loads an immutable registration into a request-local buffer.
-// It must never mutate the directory's backing slice or drop old receipts to
-// admit a new event at the observation limit.
-func RestoreStream(cfg api.Config, session, harness, traceID string, events []api.Observation, cutoff int64) (*Buffer, error) {
-	b := New(cfg)
-	for _, e := range events {
-		if e.Session != session || e.Harness != harness || e.Trace != traceID || !e.Valid(cfg.Node) {
-			return nil, fmt.Errorf("unexpected SDK stream")
-		}
-		b.events = append(b.events, e)
-	}
-	b.events = api.TrimObservations(b.events, cutoff)
-	if len(b.events) >= api.MaxObservations {
-		return nil, fmt.Errorf("SDK event capacity reached")
-	}
-	return b, nil
+// ChildSpan identifies redelivery of the same dispatch across runtimes.
+func ChildSpan(e api.Observation) string {
+	return api.Digest([]byte("bard.sdk.open\x00" + e.Trace + "/" + e.Parent + "\x00" + e.Session + "\x00" + e.Harness))[:16]
 }

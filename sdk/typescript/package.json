@@ -6,7 +6,7 @@
   "homepage": "https://github.com/jobop/bard/tree/main/sdk",
   "type": "module",
   "exports": { "types": "./index.ts", "default": "./index.js" },
-  "files": ["index.ts","index.js","direct.js","direct.d.ts","s3.js","resilience.js"],
+  "files": ["index.ts","index.js","direct.js","direct.d.ts","s3.js","resilience.js","lifecycle.js"],
   "scripts": {"prepack": "node --input-type=module -e \"import { stripTypeScriptTypes } from 'node:module'; import fs from 'node:fs'; fs.writeFileSync('index.js',stripTypeScriptTypes(fs.readFileSync('index.ts','utf8')))\""},
   "peerDependencies": {"@aws-sdk/client-s3": "^3.750.0"},
   "peerDependenciesMeta": {"@aws-sdk/client-s3": {"optional": true}},

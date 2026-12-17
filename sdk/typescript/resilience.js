@@ -7,7 +7,7 @@ const hash = value => createHash('sha256').update(JSON.stringify(value)).digest(
 const now = () => Math.floor(Date.now() / 1000)
 function transient(error) {
   const code = error.status ?? error.$metadata?.httpStatusCode
-  return code === 408 || code === 429 || (code >= 500 && code < 600) ||
+  return code === 202 || code === 408 || code === 429 || (code >= 500 && code < 600) ||
     ['ECONNREFUSED', 'ECONNRESET', 'EPIPE', 'EHOSTUNREACH', 'ENETUNREACH', 'EAI_AGAIN',
       'ENOTFOUND', 'ETIMEDOUT', 'ABORT_ERR'].includes(error.code) || error.name === 'TimeoutError'
 }

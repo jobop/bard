@@ -17,21 +17,28 @@ type versionStore interface {
 }
 
 func (s Service) saveHTTP(r *http.Request, node, id string, m api.Meta, data []byte) (api.StoreReceipt, error) {
+	base, err := requestBase(r)
+	if err != nil {
+		return api.StoreReceipt{}, err
+	}
+	m.StoreBase = &base
+	return s.Save(r.Context(), node, id, m, data)
+}
+func requestBase(r *http.Request) (api.StoreBase, error) {
 	// No precondition is create-only. Never let an older client bypass CAS.
 	base := api.StoreBase{Version: r.Header.Get("Bard-Base-Version")}
 	rev := r.Header.Get("Bard-Base-Revision")
 	if len(r.Header.Values("Bard-Base-Revision")) > 1 || len(r.Header.Values("Bard-Base-Version")) > 1 {
-		return api.StoreReceipt{}, failure(400, "duplicate base precondition")
+		return api.StoreBase{}, failure(400, "duplicate base precondition")
 	}
 	if base.Version != "" || rev != "" {
 		n, err := strconv.ParseInt(rev, 10, 64)
 		if err != nil || n < 0 || !api.Version.MatchString(base.Version) {
-			return api.StoreReceipt{}, failure(400, "invalid base revision or version")
+			return api.StoreBase{}, failure(400, "invalid base revision or version")
 		}
 		base.Revision = n
 	}
-	m.StoreBase = &base
-	return s.Save(r.Context(), node, id, m, data)
+	return base, nil
 }
 
 func (s Service) putDocument(ctx context.Context, node, key string, doc stored) error {
@@ -67,6 +74,9 @@ func (s Service) loadVersion(ctx context.Context, node, id, version string) (sto
 	key := s.objectKey(s.Namespace, id)
 	if backend, ok := s.Store.(versionStore); ok {
 		doc, head, err := backend.getVersion(ctx, key, version)
+		if errors.Is(err, errIndexOffline) {
+			return stored{}, errIndexOffline
+		}
 		if err != nil {
 			return stored{}, storageError(err, "storage read failed")
 		}

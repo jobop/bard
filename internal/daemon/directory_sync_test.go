@@ -352,7 +352,7 @@ func TestSubscriptionSwitchAndKnownID(t *testing.T) {
 	}))
 	defer source.Close()
 	endpoint := strings.TrimPrefix(source.URL, "http://")
-	s, err := server.New(api.Config{Auth: api.Auth{Mode: "none"}, Archives: map[string]string{"demo": endpoint}})
+	s, err := server.New(api.Config{Auth: api.Auth{Mode: "none"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -369,7 +369,7 @@ func TestSubscriptionSwitchAndKnownID(t *testing.T) {
 		defer client.CloseIdleConnections()
 		reg := api.Registration{Sessions: map[string]api.Meta{}}
 		if hasSession {
-			reg.Sessions[name+"/work"] = api.Meta{Provider: "pi", Harness: "pi", Count: 1, Version: api.Digest(data), Size: len(data)}
+			reg.Sessions[name+"/work"] = api.Meta{Address: endpoint, Retrieval: "http", Provider: "pi", Harness: "pi", Count: 1, Version: api.Digest(data), Size: len(data)}
 		}
 		var ok bool
 		if err := api.Call(client, srv.URL+"/register", reg, &ok); err != nil || !ok {

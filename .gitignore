@@ -44,3 +44,5 @@ python-*.sqlite*
 /server.yaml
 /sessions/
 /registry-state/
+/.bard-store/
+/store-state/

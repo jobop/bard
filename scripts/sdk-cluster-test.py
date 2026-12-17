@@ -68,7 +68,10 @@ def run(phase, stack):
     elif phase == "takeover":
         assert host.recover("root", state["receipt"])
         assert host.receive("root", state["job"]) == state["receipt"]
-    elif phase == "offline":
+        Path("sdk-recovered").touch()
+        wait_for("database outage", Path("sdk-offline").exists)
+        phase = "offline"
+    if phase == "offline":
         dispatch = host.dispatch("root", state["root"])
         check = reader.open("check", dispatch["headers"])
         snapshot(reader, check, "worker/job", {"answer": 42}, state["worker"])
@@ -100,7 +103,7 @@ def run(phase, stack):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("seed", "takeover", "offline", "restart", "verify"))
+    parser.add_argument("phase", choices=("seed", "takeover", "restart", "verify"))
     args = parser.parse_args()
     os.environ["PATH"] = ""
     with ExitStack() as stack:

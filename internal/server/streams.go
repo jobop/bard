@@ -65,7 +65,7 @@ func (s *Registry) loadStreams() error {
 			return err
 		}
 		parts := strings.Split(id, "/")
-		if open != s.cfg.Auth.None() || len(parts) < 2 || len(parts) > 3 || len(parts) == 3 && !api.Version.MatchString(parts[2]) {
+		if open != s.cfg.Auth.None() || len(parts) < 2 || len(parts) > 3 || len(parts) == 3 && !api.Version.MatchString(parts[2]) && !isEventKey(id) {
 			return errors.New("invalid stream identity or catalog trust mode")
 		}
 		if !s.accepts(parts[1], parts[0]) {

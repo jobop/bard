@@ -7,8 +7,8 @@ out=$(mkdir -p "$1" && cd "$1" && pwd)
 lab=$(mktemp -d)
 trap 'rm -rf "$lab"' EXIT
 mkdir "$lab/ts" "$lab/py" "$lab/consumer"
-cp sdk/typescript/{package.json,index.ts,direct.js,direct.d.ts,s3.js,resilience.js} "$lab/ts/"
-cp sdk/python/{pyproject.toml,bard_sdk.py,bard_direct.py,bard_s3.py,bard_resilience.py} "$lab/py/"
+cp sdk/typescript/{package.json,index.ts,direct.js,direct.d.ts,s3.js,resilience.js,lifecycle.js} "$lab/ts/"
+cp sdk/python/{pyproject.toml,bard_sdk.py,bard_direct.py,bard_s3.py,bard_resilience.py,bard_lifecycle.py} "$lab/py/"
 cp sdk/typescript/README.md "$lab/ts/README.md"
 cp sdk/python/README.md "$lab/py/README.md"
 if [[ -n ${2:-} ]]; then

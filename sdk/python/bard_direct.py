@@ -1,4 +1,5 @@
 """HTTP transport for hosts without a Bard executable or daemon."""
+from bard_lifecycle import Lifecycle
 from bard_resilience import Hints, HTTPFailure, Outbox
 import hashlib
 import http.client
@@ -77,6 +78,7 @@ class Direct:
             raise ValueError("invalid publisher or namespace")
         self.publisher = publisher
         self.server = _Endpoint(server, publisher, namespace, timeout, tls, "registry.bard")
+        self.clock = Lifecycle(self.server, publisher)
         self.readers = list(readers)
         self.s3 = isinstance(store, dict)
         if self.s3:
@@ -111,7 +113,7 @@ class Direct:
             self.cache = None
 
     def lifecycle(self, op, harness, params):
-        return self.server.post("/sdk/lifecycle", dict(params, op=op, harness=harness))
+        return self.clock.send(op, harness, params)
 
     def write(self, op, harness, alias, revision, body, description, metadata):
         if not self.publish_sessions:
@@ -131,6 +133,8 @@ class Direct:
             descriptor["queued_at"] = created
         if self.s3:
             descriptor["s3"] = self.store.address
+        else:
+            descriptor["address"] = self.store.address
         ticket = self.server.post("/sdk/prepare", descriptor)
         session, meta = ticket["session"], ticket["meta"]
         if (ticket["store"] != ("s3" if self.s3 else self.store.address) or session != f"{self.publisher}/{alias}"

@@ -2,18 +2,12 @@ package server
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
-	"net"
 	"net/http"
-	"os"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -21,6 +15,7 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/jobop/bard/internal/api"
+	"github.com/jobop/bard/internal/mysqlconn"
 )
 
 type cluster struct {
@@ -67,51 +62,7 @@ func clientConfig(c api.MySQL) (*mysql.Config, error) {
 	if c.TombstoneRevisions < 0 {
 		return nil, errors.New("mysql tombstoneRevisions must be nonnegative")
 	}
-	cfg := mysql.NewConfig()
-	cfg.User = c.User
-	cfg.DBName = c.Database
-	cfg.Timeout = 2 * time.Second
-	cfg.ReadTimeout = 4 * time.Second
-	cfg.WriteTimeout = 4 * time.Second
-	cfg.ClientFoundRows = true
-	if c.PasswordEnv != "" {
-		cfg.Passwd = os.Getenv(c.PasswordEnv)
-		if cfg.Passwd == "" {
-			return nil, errors.New("missing database password environment variable")
-		}
-	}
-	if c.Socket != "" {
-		if !filepath.IsAbs(c.Socket) || c.Address != "" {
-			return nil, errors.New("provide one absolute socket or TCP address")
-		}
-		cfg.Net = "unix"
-		cfg.Addr = c.Socket
-	} else {
-		host, port, e := net.SplitHostPort(c.Address)
-		p, err := strconv.Atoi(port)
-		if e != nil || host == "" || err != nil || p < 1 || p > 65535 {
-			return nil, errors.New("invalid MySQL address")
-		}
-		cfg.Net = "tcp"
-		cfg.Addr = c.Address
-		if c.TLS != nil && !*c.TLS {
-			log.Print("WARNING: mysql.tls=false disables MySQL transport encryption")
-			return cfg, nil
-		}
-		cfg.TLS = &tls.Config{MinVersion: tls.VersionTLS12, ServerName: host}
-		if c.CA != "" {
-			pem, e := os.ReadFile(c.CA)
-			if e != nil {
-				return nil, e
-			}
-			roots := x509.NewCertPool()
-			if !roots.AppendCertsFromPEM(pem) {
-				return nil, errors.New("invalid mysql CA")
-			}
-			cfg.TLS.RootCAs = roots
-		}
-	}
-	return cfg, nil
+	return mysqlconn.Config(c)
 }
 
 func (s *Registry) startCluster() error {
@@ -136,7 +87,7 @@ func (s *Registry) startCluster() error {
 	if s.cfg.Auth.None() {
 		policy = append(policy, "none")
 	}
-	policy = append(policy, "writeBehindV2", "sessionTTLSeconds", s.cfg.SessionTTLSeconds, "callTTLSeconds", s.cfg.CallTTLSeconds)
+	policy = append(policy, "writeBehindEventsV3", "sessionTTLSeconds", s.cfg.SessionTTLSeconds, "callTTLSeconds", s.cfg.CallTTLSeconds)
 	if len(s.cfg.TopologyFilters) > 0 {
 		policy = append(policy, s.cfg.TopologyFilters)
 	}
@@ -351,6 +302,9 @@ func (s *Registry) apply(key string, value []byte, rev int64, deleted bool) erro
 			if err := json.Unmarshal(value, &l.Registration); err != nil {
 				return err
 			}
+			if old := s.nodes[suffix]; old.Stamp == l.Stamp {
+				l.report = old.report
+			}
 			s.nodes[suffix] = l
 		}
 	case "archives":
@@ -387,11 +341,12 @@ func (s *Registry) apply(key string, value []byte, rev int64, deleted bool) erro
 }
 
 type rowChange struct {
-	beat  bool
-	until int64
-	key   string
-	rev   int64
-	data  []byte
+	report []api.Observation // local delta base; excluded from the replicated payload
+	beat   bool
+	until  int64
+	key    string
+	rev    int64
+	data   []byte
 }
 
 // An older cursor could have missed a compacted deletion. Rebuild from the

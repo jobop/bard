@@ -25,7 +25,7 @@ bard daemon
 ```sh
 # Run each process in its own terminal.
 bard store --auth none --listen 192.168.1.100:8081 --storage file --path ./store
-bard server --auth none --listen 192.168.1.100:8080 --store 192.168.1.100:8081 --catalog ./catalog.json
+bard server --auth none --listen 192.168.1.100:8080 --catalog ./catalog.json
 ```
 
 消费端需要目录服务和 Session Store 地址。仅接收任务时可省略会话来源。
@@ -50,7 +50,7 @@ bard daemon --server 192.168.1.100:8080 --store 192.168.1.100:8081 \
 
 JSON 配置省略 auth 或使用 `{"auth":{"mode":"mtls"}}` 时继续双向认证。显式选择 `{"auth":{"mode":"none"}}` 时删除 cert、key、ca、nodes 和非空 readers。三类服务都须使用相同模式，连接失败不会自动降级。模式切换应使用独立的 catalog、MySQL cluster ID 和存储空间。对象键前缀分别为 bard/v1/ 与 bard/none/v1/。
 
-无认证模式仍执行会话格式、摘要、上传大小和归档地址检查。单机 Server 加 --store HOST:PORT 和 --catalog PATH，Daemon 加 --store HOST:PORT，再独立运行 `bard store --auth none --listen HOST:PORT`。快速启动使用内存，重启归档进程会丢失正文。持久化和自动上传使用 [JSON 配置](06-auto-publish.md)。
+无认证模式仍执行会话格式、摘要、上传大小和归档地址检查。单机 Server 加 `--catalog PATH`，发布端和消费端 Daemon 加 `--store HOST:PORT`，再独立运行 `bard store --auth none --listen HOST:PORT`。快速启动使用内存，重启归档进程会丢失正文。持久化和自动上传使用 [JSON 配置](06-auto-publish.md)。
 
 ```sh
 bash samples/trusted.sh

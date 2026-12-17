@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"github.com/jobop/bard/internal/api"
 	"maps"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -66,10 +68,40 @@ func save(path string, rows map[string]archived) error {
 	return os.Rename(f.Name(), path)
 }
 
-// A namespace pins its HTTP service or opts into locally configured S3 clients.
-// The registry never resolves an object endpoint or handles cloud credentials.
+var hostnameLabel = regexp.MustCompile(`^[a-zA-Z0-9_]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9_])?$`)
+
+// Publishers supply normalized host:port locators, never credentials or
+// presigned URLs. The registry neither dials nor resolves these addresses.
+func validStoreAddress(addr string) bool {
+	host, port, err := net.SplitHostPort(addr)
+	number, e := strconv.ParseUint(port, 10, 16)
+	if err != nil || e != nil || number == 0 || len(host) == 0 || len(host) > 254 || net.JoinHostPort(host, port) != addr {
+		return false
+	}
+	if net.ParseIP(host) != nil {
+		return true
+	}
+	for _, part := range strings.Split(strings.TrimSuffix(host, "."), ".") {
+		if !hostnameLabel.MatchString(part) {
+			return false
+		}
+	}
+	return true
+}
+
+// An explicit registry allowlist remains an optional deployment restriction.
 func (s *Registry) acceptsArchive(namespace string, m api.Meta) bool {
 	target := s.cfg.Archives[namespace]
+	if len(s.cfg.Archives) == 0 {
+		switch m.Retrieval {
+		case "", "http":
+			return validStoreAddress(m.Address)
+		case "s3":
+			target = "s3"
+		default:
+			return false
+		}
+	}
 	if target == "embedded" {
 		return m.Retrieval == "embedded" && m.Address == target
 	}
@@ -83,6 +115,9 @@ func (s *Registry) acceptsArchive(namespace string, m api.Meta) bool {
 // A retry must not change an existing S3 SDK revision's permissions or metadata.
 func publicationConflict(m, old api.Meta) bool {
 	if m.ConflictsWith(old) {
+		return true
+	}
+	if m.Address != old.Address || m.Retrieval != old.Retrieval {
 		return true
 	}
 	if m.Revision != old.Revision || (!m.S3Blob && !old.S3Blob) {

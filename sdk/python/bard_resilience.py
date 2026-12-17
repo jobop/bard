@@ -20,7 +20,7 @@ class HTTPFailure(RuntimeError):
 
 def transient(error):
     if isinstance(error, HTTPFailure):
-        return error.status in (408, 429) or 500 <= error.status < 600
+        return error.status in (202, 408, 429) or 500 <= error.status < 600
     if isinstance(error, ssl.SSLError):
         return False
     status = getattr(error, "response", {}).get("ResponseMetadata", {}).get("HTTPStatusCode", 0)
@@ -34,7 +34,7 @@ def transient(error):
             "ReadTimeoutError",
             "ConnectionClosedError",
         )
-        or status in (408, 429)
+        or status in (202, 408, 429)
         or 500 <= status < 600
     )
 

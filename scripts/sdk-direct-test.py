@@ -72,9 +72,13 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
                        region="us-east-1", insecure=True)
     else:
         launch("store", "--auth", "none", "--listen", store, "--storage", "file", "--path", "data")
-        endpoints = [server, store]
+        second = address()
+        while second in (server, store):
+            second = address()
+        launch("store", "--auth", "none", "--listen", second, "--storage", "file", "--path", "second")
+        endpoints = [server, store, second]
         storage = dict(type="http", endpoint=store)
-    launch("server", "--auth", "none", "--listen", server, "--store", store, "--catalog", "./state")
+    launch("server", "--auth", "none", "--listen", server, "--catalog", "./state")
     for endpoint in endpoints:
         wait(lambda: socket.create_connection(("127.0.0.1", int(endpoint.split(":")[1])), timeout=1)).close()
 
@@ -103,6 +107,28 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
 
     denied(lambda: direct("host", readers=["reader"]), "HTTPS")
     denied(lambda: direct("host", store_auth=("Authorization", "test")), "TLS")
+    if not S3:
+        clock = direct("clock")
+        active = clock.open("root")
+        job = clock.dispatch("root", active)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            receipts = list(pool.map(lambda _: clock.receive("root", job), range(8)))
+        assert all(row == receipts[0] for row in receipts)
+        clock.close()
+        command = [NODE, "--experimental-strip-types", ROOT / "scripts/sdk-clock-test.mjs"]
+        if INSTALLED:
+            command.append((Path.cwd() / "node_modules/@jobop/bard-sdk/index.js").as_uri())
+        config = dict(origins, publisher="clock", harness="x-clock")
+        outcome = json.loads(subprocess.check_output(command, text=True, timeout=30, input=json.dumps(
+            dict(config=config, root=active, job=job, receipt=receipts[0]))))
+        restored = direct("clock")
+        denied(lambda: restored.dispatch("root", active), "recover")
+        assert restored.recover("root", outcome["finish"])
+        assert restored.receive("root", outcome["job"]) == outcome["receipt"]
+        assert restored.finish("root", active) == outcome["finish"]
+        denied(lambda: restored.dispatch("root", active), "finished")
+        print("Concurrent Python -> Node -> Python caller recovery passed")
+
     host, reader = direct("host"), direct("reader")
     root = host.open("root")
     original = host.publish("root", 1, {"value": 21}, description="需求")
@@ -137,6 +163,19 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
     denied(lambda: direct("host", publish_sessions=False).publish("root", 2, {}), "disabled")
     denied(lambda: host.publish("huge", 1, "x" * 1048576), "413")
     denied(lambda: direct("host", store=wrong).publish("root", 2, {}), "untrusted")
+    if not S3:
+        # Two Sessions from one publisher in the same namespace may use different Stores.
+        endpoint = "http://" + second
+        alternate = direct("host", store=endpoint)
+        client = direct("reader", store=endpoint)
+        session = alternate.open("second")
+        alternate.publish("second", 1, {"location": 2})
+        request = client.open("another", alternate.dispatch("second", session)["headers"])
+        denied(lambda: reader.fetch(request, "host/second"), "untrusted")
+        fetched = client.fetch(request, "host/second")
+        assert json.loads(Path(fetched["path"]).read_bytes()) == {"location": 2}
+        denied(lambda: client.fetch(review, "team/job"), "untrusted")
+        print("Two Stores without a registry mapping: independent routing and trust checks passed")
     other = host.open("root")
     denied(lambda: reader.fetch(delegate("isolated", other), "team/job"), "outside")
     resumed = delegate("linked", other, after=receipt["span"])

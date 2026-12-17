@@ -48,6 +48,10 @@ if [[ ${BARD_TEST_COMPACT:-0} == 1 ]]; then
  jq '.mysql.tombstoneRevisions=2 | .maxArchivedSessions=3' one.json > compact.json
  mv compact.json one.json
 fi
+if [[ ${1:-} == --sdk-direct ]]; then
+  jq 'del(.archives)' one.json > dynamic.json
+  mv dynamic.json one.json
+fi
 jq '.listen="127.0.0.1:18404"' one.json > two.json
 jq '.sessions.fix.metadata={role:"owner"}|.reportPlugins=[{name:"set",options:{harness:"dsh",values:{issue:"B-42"}}}]|.otlpListen="127.0.0.1:18431"|.sessions.fix.nativeId="fix"|.sessions.review.nativeId="review"|del(.server)|.servers=["127.0.0.1:18400","127.0.0.1:18404"]' alice.json > a.json
 jq '.topologyPostprocessors=[{name:"set",options:{match:{namespace:"team"},values:{local:"yes"}}}]|.otlpListen="127.0.0.1:18432"|.sessions.check.nativeId="demo"|del(.server)|.servers=["127.0.0.1:18404","127.0.0.1:18400"]' bob.json > b.json
@@ -77,16 +81,30 @@ if [[ ${1:-} == --sdk-direct ]]; then
   store_up(){ curl -sS --max-time 2 --noproxy '*' http://127.0.0.1:18403/ -o /dev/null; }
   until_ok store_up
   sdk(){ python3 -B "$root/scripts/sdk-cluster-test.py" "$1"; }
+  # Spread one caller across two isolated WALs, then verify convergence.
+  kill "$dbpid"
+  wait "$dbpid"
+  until_ok degraded 18400
+  until_ok degraded 18404
+  python3 -B "$root/scripts/sdk-routing-test.py" send
+  start_database
+  until_ok drained 18400
+  until_ok drained 18404
+  python3 -B "$root/scripts/sdk-routing-test.py" verify
+  sql bard -N -B --raw -e "SELECT payload FROM bard_directory WHERE entry_key LIKE 'nodes/demo/route%/e-%'" | jq -es '
+    length==96 and all(.[]; (.observations|length)==1)'
   sdk seed
   until_ok drained 18400
   until_ok drained 18404
   kill -KILL "$one"
   wait "$one" || true
-  sdk takeover
+  sdk takeover & holder=$!
+  until_ok test -f sdk-recovered
   kill "$dbpid"
   wait "$dbpid"
   until_ok degraded 18404
-  sdk offline
+  touch sdk-offline
+  wait "$holder"
   rpc 18404 syncz --no-fail | jq -e '.synchronized == false and .pending > 0'
   # The surviving replica must recover unflushed SDK events from its own WAL.
   kill -KILL "$two"
@@ -145,7 +163,8 @@ until_ok cache '.sessions["alice/fix"].metadata.local=="yes"'
 sql bard -N -B --raw -e "SELECT payload FROM bard_directory WHERE entry_key='archives/demo/alice/fix'" | jq -e '.meta.metadata=={role:"owner",issue:"B-42"}'
 # Inspect the actual registrations accepted by MySQL, including a fast return.
 sql bard -N -B --raw -e "SELECT payload FROM bard_directory WHERE entry_key LIKE 'nodes/%' AND payload IS NOT NULL" | jq -es '
-  [.[].observations[] | .kind] | sort == ["dispatch","dispatch","open","open","open","receive","receive"]'
+  all(.[]; (.observations|length)<=1) and
+  ([.[].observations[]? | .kind] | sort) == ["dispatch","dispatch","open","open","open","receive","receive"]'
 echo "300 ordinary shells, only 7 collaboration observations registered"
 # Both views can contain the expected calls while newer observations are in flight.
 # Require convergence on a common version and check the reverse direction too.

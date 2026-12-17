@@ -18,6 +18,10 @@ func supersedes(local, remote rowChange) (bool, error) {
 	if remote.data == nil {
 		return true, nil
 	}
+	// Duplicate observations must never extend retention.
+	if isEventKey(local.key) {
+		return local.until < remote.until, nil
+	}
 	if bytes.Equal(local.data, remote.data) {
 		return local.until > remote.until, nil
 	}

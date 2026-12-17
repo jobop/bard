@@ -30,7 +30,7 @@ func components(raw []byte) (map[string]api.Config, error) {
 	options := map[string][]string{
 		"registry": {"mysql", "catalog", "archives", "nodes", "topologyFilters", "callTTLSeconds", "sessionTTLSeconds", "maxSessionUploadBytes", "maxArchivedSessions", "maxArchiveEvidence"},
 		"web":      {"server", "publisher"},
-		"store":    {"storage"},
+		"store":    {"storage", "mysql", "redis"},
 	}
 	configs := map[string]api.Config{}
 	for name, fields := range parts {
@@ -56,6 +56,15 @@ func components(raw []byte) (map[string]api.Config, error) {
 		var c api.Config
 		if err := decodeConfig(name, data, &c); err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		if _, present := fields["mysql"]; present && c.MySQL == nil {
+			return nil, fmt.Errorf("%s.mysql requires a database configuration", name)
+		}
+		if _, present := fields["redis"]; present && (c.Redis == nil || c.Redis.Address == "" || c.MySQL != nil || c.Storage.Type != "s3") {
+			return nil, errors.New("store.redis requires address and S3 storage without store.mysql")
+		}
+		if name == "store" && c.MySQL != nil && c.Storage.Type != "s3" {
+			return nil, errors.New("store.mysql requires storage.type: s3")
 		}
 		if name == "web" {
 			if c.Server == "" {

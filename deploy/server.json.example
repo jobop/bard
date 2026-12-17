@@ -8,13 +8,10 @@
     "alice": "demo",
     "bob": "demo"
   },
-  "archives": {
-    "demo": "archive.internal:7401"
-  },
   "mysql": {
     "cluster": "production",
     "stateDir": "/var/lib/bard/registry",
-    "maxPending": 10000,
+    "maxPending": 16385,
     "generation": 1,
     "address": "mysql-writer.internal:3306",
     "database": "bard",

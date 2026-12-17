@@ -2,7 +2,7 @@
 
 Use Python 3.9+ and the [Bard executable](https://github.com/jobop/bard/releases) for the same version. Put `bard` on PATH. By default the SDK calls the local daemon, which manages storage credentials and session discovery.
 
-If you cannot run a local daemon, use [direct SDK integration](https://github.com/jobop/bard/blob/main/sdk/direct.md#direct-integration) with a matching Server and either an HTTP Session Store or [direct S3](https://github.com/jobop/bard/blob/main/sdk/direct.md#direct-s3). The application host needs no Bard executable. Direct S3 requires v0.1.2 or later. Upgrade clients and services together for HTTP Store conditional writes.
+If you cannot run a local daemon, use [direct SDK integration](https://github.com/jobop/bard/blob/main/sdk/direct.md#direct-integration) with a matching Server and either an HTTP Session Store or [direct S3](https://github.com/jobop/bard/blob/main/sdk/direct.md#direct-s3). The application host needs no Bard executable. Direct S3 requires v0.1.2 or later. Upgrade the direct SDK and Server together. Reuse one client per activation. Direct lifecycle writes can reach any registry replica. Cross-replica reads can lag. Stop the previous writer and wait for convergence before using `recover(alias, delivery)` on another client.
 
 ## Run a handoff with the local daemon
 

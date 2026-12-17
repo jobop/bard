@@ -73,6 +73,8 @@ bard daemon
 
 ### 独立部署 Server、Session Store 和 Daemon
 
+**Store 地址配置在发布方。** Daemon 用 `--store`，直连 SDK 用 `store`。注册中心随 Session 记录这个地址，无需预配 Store。消费端只访问与本地配置匹配的入口。详见[外部存储](docs/reference.zh-CN.md#daemon-外部存储)。
+
 以下示例使用本机 Daemon。**Daemon 负责发布和回读，Server 保存目录和协作关系，Session Store 保存正文。** 发布端退出后，其他 Agent 仍可取回已发布且未过期的内容。接入自己的应用可参考 [Python 和 TypeScript SDK](sdk/README.md)。
 
 #### 1. 按需启动服务
@@ -97,7 +99,7 @@ bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 --publisher team \
   --dsh-dir "$HOME/.dsh/sessions"
 ```
 
-`team` 是发布身份，Session 用 `team/别名` 标识。默认空间为 `default`。要切换到 `payments`，在 Daemon 加上 `--namespace payments`，同步调整 YAML 中的归档映射以及 Web 和 Store 的 `namespace`。无认证模式仅适用于可信环境。
+`team` 是发布身份，Session 用 `team/别名` 标识。默认空间为 `default`。要切换到 `payments`，在 Daemon 加上 `--namespace payments`，同步调整 Web 和 Store 的 `namespace`。无认证模式仅适用于可信环境。
 
 ### 验证接入
 

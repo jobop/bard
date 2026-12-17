@@ -19,7 +19,6 @@ import (
 // Neither this index nor its unredacted addresses may leave the registry.
 type routingIndex struct {
 	ready                  chan struct{}
-	target                 string
 	base                   string
 	next                   int64
 	live                   map[string]api.Registration
@@ -52,9 +51,6 @@ func (x *routingIndex) liveMeta(id string) (api.Meta, bool) {
 	row := x.live[sessionOwner(id)]
 	m, ok := row.Sessions[id]
 	m.Readable = true
-	if m.Address == "" {
-		m.Address = x.target
-	}
 	if m.Retrieval == "" {
 		m.Retrieval = "http"
 	}
@@ -62,8 +58,7 @@ func (x *routingIndex) liveMeta(id string) (api.Meta, bool) {
 }
 
 func (s *Registry) buildRoutes(x *routingIndex, t string, now int64, live []liveInput, saved []archiveInput) {
-	x.target = s.cfg.Archives[t]
-	x.live = make(map[string]api.Registration, len(live))
+	x.live = make(map[string]api.Registration)
 	x.owned = map[string][]string{}
 	x.calls = map[string][]string{}
 	x.incoming = map[string][]string{}

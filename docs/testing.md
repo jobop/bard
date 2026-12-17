@@ -21,7 +21,7 @@
 | `mysql-compact` | 双向 TLS、删除标记回收、失联副本全量补同步、归档容量和策略代次校验 | `BARD_TEST_COMPACT=1 bash scripts/cluster-test.sh` |
 | `registration-chaos` | 32 路并发注册期间随机强杀并重启 Server 共 8 轮，逐条核对已确认的注册、两份 SQLite 和 MySQL。另跑 8 类请求，检查错误数和落盘一致性 | `bash scripts/server-load.sh --chaos`，然后 `WORKERS=8 NODES=64 DURATION=2s bash scripts/server-load.sh` |
 | `scale` | 62,000 份会话的目录订阅、增量与重启，1,000 份会话的 Daemon 强杀恢复 | 见下表“大目录”和“端侧规模和进程故障” |
-| `storage` | 本地 Moto 模拟 S3，验证直传、HTTP 转存、自动归档和冷启动读取，另跑开发小队离线单元测试 | 见下方命令 |
+| `storage` | 使用临时 MySQL 8 和三个 Store 进程竞争写入同一 Session。另用本地 Moto 模拟 S3，验证直传、HTTP 转存、自动归档和冷启动读取，另跑开发小队离线单元测试 | 见下方命令 |
 
 原生测试在各系统内使用回环网络和临时目录，不调用外部模型。Windows 使用 NTFS、当前用户的私有 ACL 和 AF_UNIX。macOS 与 Linux 使用私有目录和 Unix socket。测试覆盖 Bard 进程间通信，不代表每种外部 Harness 均已在三种平台上验证。
 
@@ -34,6 +34,7 @@ python3 -m venv /tmp/bard-ci-venv
 source /tmp/bard-ci-venv/bin/activate
 python -m pip install -r scripts/ci-requirements.txt
 npm install --no-save --ignore-scripts @aws-sdk/client-s3@3.1192.0
+bash scripts/mysql-tcp-test.sh --store
 python scripts/s3-test.py
 go build -o bard ./cmd/bard
 python -B scripts/store/fault.py
@@ -45,6 +46,10 @@ WORKERS=8 DURATION=2 python -B scripts/store/raw.py
 WORKERS=8 DURATION=2 python -B scripts/store/load.py
 python -B -m unittest discover -s samples/dev-squad -v
 ```
+
+`bash scripts/mysql-tcp-test.sh --store` 使用回环 MySQL 和忽略条件写的 Moto 桶。每轮向三个 Store 进程并发提交基于同一旧版本的不同正文，断言 1 次成功、2 次 409，并在每个副本核对当前和前一份正文。还检查独立 TLS、重试回执、故障回滚、S3 拒绝写入时跨副本回读、对象回收、Namespace 隔离和过期。暂停 MySQL 后检查按摘要降级读、PUT 和 POST 的 202 回执，强杀接收副本并断库重启。恢复后核对同一基线三份正文仅提交一份、另两份 409，并验证事件只追加一次。默认运行 32 轮，使用 `BARD_CAS_ROUNDS=200` 可加大并发竞争测试量。
+
+使用 `BARD_INDEX_BENCH=1 WORKERS=8 KIB=64 DURATION=5 bash scripts/mysql-tcp-test.sh --store` 单独测三个 HTTP Store 进程。每个并发客户端更新自己的 Session，在三个副本间轮转。正文取自技术文档。分别统计纯读、九读一写、八读两写和纯写的成功吞吐、P95、P99。200 表示 MySQL 已提交，S3 后台完成时间未计入。断库 202 单列，恢复后必须核对最终回执和正文。MySQL 8.0.30 及以上可加 `BARD_REDO_MIB=512` 对比不同 redo 日志容量。该用例使用本机热数据和模拟 S3，不能据此推断生产容量。
 
 ## 手动运行真实模型端到端测试
 
@@ -187,9 +192,11 @@ EFFECTS="moved shared" ROUNDS=2 bash scripts/memory-test.sh --effects --live
 
 按上方 storage 步骤安装依赖后，可执行 `python scripts/s3-test.py --sdk-only`。先只启动 Server 和本地 Moto，验证 Python 与 TypeScript 直接读写同一桶、追加接管、乱序写入和上游隔离。随后加入 Daemon 验证双向互读、正文损坏、mTLS 和撤销访问。SDK 打包作业以 `BARD_TEST_SDK_S3=1` 复用该用例，检查安装包。
 
-三平台的 [SDK 端到端用例](../scripts/sdk-direct-test.py)先在找不到 CLI 的环境中由 Python 派工、TypeScript 处理、Python 验收。检查回执前后的上游可见性、跨 Trace 续接、命名空间隔离和下载文件。随后接入一个 Daemon，验证退出后仍能回读它发布的内容。
+三平台的 [SDK 端到端用例](../scripts/sdk-direct-test.py)先在找不到 CLI 的环境中由 Python 派工、TypeScript 处理、Python 验收。检查回执前后的上游可见性、跨 Trace 续接、命名空间隔离和下载文件。再验证 Python、Node.js、Python 两次接管同一调用，覆盖并发派工、重复回执和结束后拒绝派工。随后接入一个 Daemon，验证退出后仍能回读它发布的内容。
 
 Linux 的 [双副本用例](../scripts/sdk-cluster-test.py)使用临时 MySQL、两个独立 Server 和一个持续在线的 HTTP Store。运行 `bash scripts/cluster-test.sh --sdk-direct`，或用 `bash scripts/regression-test.sh --mysql` 连同其他 MySQL 测试一起运行。
+
+首先运行[随机路由用例](../scripts/sdk-routing-test.py)。停止 MySQL，同一 SDK 经一个入口向两个 Server 发送 12 条 Trace，强制每次首次派工与 `open` 落在不同副本，重复回执并逆序重放部分事件。恢复后逐条核对两端 36 次调用的目标和前置结果，以及 MySQL 的 96 条独立埋点。然后验证业务进程接管。
 
 1. 两个副本分别接收派工和执行事件。确认回执已经传播，再强杀第一个副本。应用显式切换到第二个副本并调用 `recover`，重复回执的标识必须保持不变。
 2. 停止 MySQL，等待第二个副本报告降级。继续派工、回读和发布，确认存在待补写记录。在断库状态下强杀并重启第二个副本，再核对调用关系、正文和哈希。
@@ -203,6 +210,20 @@ python3 -B scripts/sdk-test.py ./bard
 ```
 
 用 Python 控制端和 TypeScript 运行时模块启动跨进程协作，验证 W3C 上下文、并发隔离、实际回执和跨 Trace 续接。发布方退出后从独立文件型 Session Store 回读。第二个同身份实例重复发布，检查旧修订和同修订不同正文被拒绝。调用关系和 Session 分别保留 10 秒和 20 秒。前者到期后测试按调用召回被拒绝，再验证有独立权限的宿主仍能按 ID 读取。Session 到期后再次拉取必须失败且清理本机缓存。此用例已加入常规回归。
+
+### Store 地址与 Redis 并发验证
+
+`python3 -B scripts/sdk-direct-test.py ./bard` 启动未配置 `archives` 的注册中心。在同一个空间、同一发布身份下将两份 Session 写入两个 HTTP Store，分别验证正确回读和错误地址拒绝。
+
+安装 Redis 7 的 `redis-server` 和 `redis-cli`，使用 storage 作业的 Python 环境。脚本使用临时目录、随机回环端口和本地模拟 S3。默认启动三个 Store 进程并发写入 100 次。可选的百进程测试需要更多内存和文件描述符。
+
+```sh
+go build -o bard ./cmd/bard
+python -B scripts/store/redis_lock.py
+BARD_REDIS_REPLICAS=100 python -B scripts/store/redis_lock.py
+```
+
+断言同一基线的不同写入只有一次成功、一个物理对象。覆盖锁续期、强制失锁、迟到 PUT、摘要校验与修复、Redis 停服和 AOF 恢复、排队重放、命名空间隔离、追加和过期删除。最后用 SDK 经固定入口发布，替换 Store 进程和本地目录，再回读并更新同一 Session。
 
 ### HTTP Store 认证端到端验证
 

@@ -37,7 +37,7 @@ func TestNamespaceIsolation(t *testing.T) {
 		t.Cleanup(source.Close)
 		endpoints[space] = strings.TrimPrefix(source.URL, "http://")
 	}
-	reg, err := server.New(api.Config{Auth: auth, Archives: endpoints})
+	reg, err := server.New(api.Config{Auth: auth})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,6 +68,7 @@ func TestNamespaceIsolation(t *testing.T) {
 			if _, err := stores[d.lib.cfg.Namespace].Save(context.Background(), d.lib.cfg.Node, id, m, d.lib.items[id].data); err != nil {
 				t.Fatal(err)
 			}
+			m.Retrieval, m.Address = "http", endpoint
 			rows[id] = m
 		}
 		var ok bool
@@ -82,7 +83,7 @@ func TestNamespaceIsolation(t *testing.T) {
 		a.lib.items[work] = cacheSample(space)
 		a.lib.items["a/"+space] = cacheSample("only-" + space)
 		b.lib.items["b/result"] = cacheSample("consumer")
-		publish(b, "localhost:8080", api.Observation{Kind: "open", Session: "b/result", Parent: dispatch, Span: "3333333333333333"})
+		publish(b, endpoints[space], api.Observation{Kind: "open", Session: "b/result", Parent: dispatch, Span: "3333333333333333"})
 		if space == "blue" {
 			// A matching dispatch already exists, but only in red.
 			b.syncGraph()

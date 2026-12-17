@@ -28,3 +28,52 @@ func TestArchiveBackendPolicy(t *testing.T) {
 		}
 	}
 }
+
+func TestPublisherStoreLocations(t *testing.T) {
+	reg := Registry{}
+	for _, address := range []string{"one.internal:7401", "other:123", "[::1]:8081", "127.0.0.1:80"} {
+		if !reg.acceptsArchive("test", api.Meta{Retrieval: "http", Address: address}) {
+			t.Fatal(address)
+		}
+	}
+	for _, address := range []string{"", "user:secret@store:123", "http://service:888", "store:8000/path", "store:0", "store:65536", "store:34?token=x", "store\n:80", ":80", "[not-ip]:8081", "embedded"} {
+		if reg.acceptsArchive("test", api.Meta{Retrieval: "http", Address: address}) {
+			t.Fatal(address)
+		}
+	}
+	if !reg.acceptsArchive("test", api.Meta{Retrieval: "s3", Address: "s3:" + api.Digest([]byte("location"))}) {
+		t.Fatal("fingerprint rejected")
+	}
+	if reg.acceptsArchive("test", api.Meta{Retrieval: "embedded", Address: "embedded"}) {
+		t.Fatal("remote embedded reference")
+	}
+	if !publicationConflict(api.Meta{Revision: 1, Address: "second:2"}, api.Meta{Revision: 1, Address: "first:1"}) {
+		t.Fatal("same revision moved")
+	}
+}
+
+func TestViewsPreservePublisherAddress(t *testing.T) {
+	for _, pin := range []string{"", "one.internal:7401"} {
+		reg := Registry{}
+		if pin != "" {
+			reg.cfg.Archives = map[string]string{"demo": pin}
+		}
+		entries := map[string]api.Meta{
+			"alice/published": {Address: "one.internal:7401"},
+			"alice/pending":   {},
+		}
+		rows := []liveInput{{owner: "alice", reg: api.Registration{Sessions: entries}}}
+		view, _, err := reg.buildView("alice", "demo", "base", false, 1, rows, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var routes routingIndex
+		reg.buildRoutes(&routes, "demo", 1, rows, nil)
+		for id, meta := range entries {
+			partial, ok := routes.liveMeta(id)
+			if !ok || partial.Address != meta.Address || view.Sessions[id].Address != meta.Address {
+				t.Fatalf("%s pin %q: full %q related %q", id, pin, view.Sessions[id].Address, partial.Address)
+			}
+		}
+	}
+}

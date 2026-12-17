@@ -1,3 +1,4 @@
+import { Lifecycle } from './lifecycle.js'
 import { Hints, Outbox } from './resilience.js'
 import { S3 } from './s3.js'
 import http from 'node:http'
@@ -80,6 +81,7 @@ export class Direct {
     }
     this.config = { ...config, readers: config.readers?.slice() }
     this.server = new Endpoint(server, publisher, namespace, timeout, tls, 'registry.bard')
+    this.clock = new Lifecycle(this.server, publisher, config.harness)
     this.store = this.s3 ? new S3(store, namespace, publisher, timeout) : new Endpoint(store, publisher, namespace, timeout, storeTLS, 'archive.' + namespace + '.bard', storeAuth)
     this.hints = new Hints(config.topologyCacheSeconds)
     if (config.outboxDir && config.publishSessions !== false) {
@@ -93,7 +95,7 @@ export class Direct {
   }
 
   lifecycle(op, params) {
-    return this.server.post('/sdk/lifecycle', { ...params, op, harness: this.config.harness })
+    return this.clock.send(op, params)
   }
 
   async write(op, alias, revision, body, { description, metadata }) {
@@ -110,7 +112,7 @@ export class Direct {
     const { harness, publisher, readers } = this.config
     const ticket = await this.server.post('/sdk/prepare', {
       alias, harness, revision, size: body.length, version, description, metadata, readers,
-      queued_at: created, s3: this.s3 ? this.store.address : undefined
+      queued_at: created, address: this.s3 ? undefined : this.store.address, s3: this.s3 ? this.store.address : undefined
     })
     const { session, meta } = ticket
     if (ticket.store !== (this.s3 ? 's3' : this.store.address) || session !== publisher + '/' + alias ||

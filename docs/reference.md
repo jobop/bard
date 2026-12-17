@@ -21,9 +21,9 @@ Run `bard server server.yaml` with any combination of sections from the [example
 
 | Section | Service | Configuration |
 | --- | --- | --- |
-| `registry` | Directory | Use memory or persist with either `catalog` or `mysql`. Map namespaces to Store addresses or `s3` under `archives` for external storage |
+| `registry` | Directory | Use memory or persist with either `catalog` or `mysql`. Publishers provide the location. The `archives` allowlist is optional |
 | `web` | [Read-only UI](http://127.0.0.1:8082/web/) | Set `server` to the registry’s `host:port`. No MySQL or Store credentials required |
-| `store` | HTTP Session Store | Set `storage` to use `file`, `memory` or `s3`. Runs independently of the registry |
+| `store` | HTTP Session Store | Set `storage` to use `file`, `memory` or `s3`. Runs independently. Replicas can share a [Redis](#session-store-redis-version-index) or [MySQL version index](#session-store-mysql-version-index) |
 
 **For a MySQL registry alone**, initialize the database with [the cluster instructions](04-cluster.md), set the password environment variable and save the following as `server.yaml` with your database address. Use a separate `stateDir` per replica.
 
@@ -67,7 +67,7 @@ bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 --namespace payments
 | Daemon | `"namespace": "payments"` | Selects the namespace for registration, discovery, direct lookups, caches and archives. A metadata field named namespace cannot change routing |
 | Daemon | `"subscriptionMode": "related"` | Syncs records related to this node by default. Use `full` for the visible directory within this namespace. Read permissions still apply |
 | Server | `"nodes": {"alice":"payments"}` | mTLS maps a node name to one namespace. The client certificate must identify `alice.payments.bard` |
-| Server | `"archives": {"payments":"s3"}` | Maps each namespace to S3 or an HTTP archive. In quick mode, `--namespace` selects the unauthenticated Web view and the mapping for a single `--store` |
+| Server | `"archives": {"payments":"s3"}` | Optional. If configured, only listed namespaces and their locations are accepted. In quick mode, `--namespace` selects the unauthenticated Web view and the mapping for a single `--store` |
 | HTTP Archive | `"namespace": "payments"` | One namespace per instance. The mTLS certificate must identify `archive.payments.bard` |
 
 **Trust boundary.** With `--auth none`, the registry routes by `Bard-Namespace` and `Bard-Node` without provisioning. Any reachable client can claim these labels. Use mTLS across trust boundaries and restrict S3 credentials and native file access. Switching namespaces rebuilds the local directory. Old files may remain until cache expiry. Keep native sources separate when isolation matters.
@@ -134,7 +134,7 @@ Both settings are in seconds, from 1 through 31536000. The server rejects a sess
 | --- | --- |
 | Directory | A call expires from dispatch or its linked open, regardless of receipt. A session expires from recorded participation. Requests trigger reclamation. SQL replicas retire rows asynchronously using tombstones |
 | Daemon | Absolute deadlines also apply offline. Fetches reclaim expired cache files. Sync removes unrelated records |
-| Session Store | Reads reject expired snapshots. Memory and file storage reclaim on access. Configure S3 bucket lifecycle separately |
+| Session Store | Reads reject expired snapshots. Memory and file storage reclaim on access. Use bucket lifecycle rules for native S3. An indexed HTTP Store reclaims its own objects |
 | Harness | The harness owns its native files, workspace and artifacts |
 
 **Expiry is enforced on access even if physical deletion happens later.** Reads, late receipts, replay and reconnects require no heartbeat and cannot prolong a call. A new activation has its own clock. Publish a new business revision for fresh work. A previously published snapshot may have little time remaining when a new call starts.
@@ -249,7 +249,7 @@ bard store --auth none --listen 127.0.0.1:8081
 mkdir -p "$HOME/.bard"
 chmod 700 "$HOME/.bard"
 bard server --auth none --listen 127.0.0.1:8080 \
-  --store 127.0.0.1:8081 --catalog "$HOME/.bard/catalog.json"
+  --catalog "$HOME/.bard/catalog.json"
 ```
 
 **Terminal 3 · Daemon**
@@ -264,7 +264,7 @@ Alternatively, use `--dsh-dir "$HOME/.dsh/sessions"` or `--opencode-db "$HOME/.l
 ## Connect Server replicas to MySQL
 
 1. Create a MySQL 8 database called `bard`. From the repository root, run `mysql bard < deploy/mysql.sql` as an administrator. Give the application user SELECT, INSERT and UPDATE on `bard_clusters` and `bard_directory`.
-2. Copy the [complete server example](../deploy/server.json.example). Set the certificates, nodes and namespaces. Remove `archives` if unused. Remove `catalog` when setting `mysql`. The following fragment belongs in the Server configuration.
+2. Copy the [complete server example](../deploy/server.json.example). Set the certificates, nodes and namespaces. Omit `archives` by default. Remove `catalog` when setting `mysql`. The following fragment belongs in the Server configuration.
 3. Supply `BARD_MYSQL_PASSWORD` to each Server process and start it with `bard server /etc/bard/server.json`. Use the same writer, cluster name and policy on all replicas. Increase `generation` for policy changes and follow the [rolling upgrade guide](04-cluster.md).
 
 ```json
@@ -284,7 +284,7 @@ Alternatively, use `--dsh-dir "$HOME/.dsh/sessions"` or `--opencode-db "$HOME/.l
 
 Set `passwordEnv` to the name of an environment variable. TCP uses TLS with hostname verification by default and uses system roots if `mysql.ca` is omitted. **Only for plaintext MySQL on a trusted network, set `mysql.tls` to `false`.** This ignores `mysql.ca` and leaves database traffic unencrypted. Omitting `tls` or setting it to `true` never permits a fallback to plaintext. For a local database replace `address` with an absolute `socket` path. In the daemon configuration replace `server` with `"servers": ["registry-a.internal:7400", "registry-b.internal:7400"]`. Route traffic using `GET /readyz`. Monitor `GET /syncz` separately. It returns 503 on sync failure and includes `pending` and `last_success` (Unix seconds). Operate MySQL failover and backups separately.
 
-Give each Server a private persistent `mysql.stateDir` (default `.bard-registry`). Registrations become visible after local SQLite commit. Each batch replicates up to 64 nodes. Updates coalesce per node. At `mysql.maxPending` (default 10000), new nodes receive 507 while active nodes can still update. An approved replica can restart offline with the same volume. First startup and policy changes require MySQL. Keep clocks synchronized and increment the policy generation on upgrade. During a shared outage, daemons with multiple addresses asynchronously report to the remaining replicas. Losing the local volume before replication can lose writes. Archive confirmation requires the shared store.
+Give each Server a private persistent `mysql.stateDir` (default `.bard-registry`). Registrations become visible after local SQLite commit. Each batch replicates up to 64 keys. Session descriptors and individual events occupy separate keys. At `mysql.maxPending` (default 16385), requests needing new queue entries receive 507. Existing queued keys can still update. An approved replica can restart offline with the same volume. First startup and policy changes require MySQL. Keep clocks synchronized and increment the policy generation on upgrade. During a shared outage, daemons with multiple addresses asynchronously report to the remaining replicas. Losing the local volume before replication can lose writes. Archive confirmation requires the shared store.
 
 Networked daemons store their subscription in `.topology.db` beside the socket, with `.topology` for whole-graph postprocessors. Restart with matching identity, certificates, sources, filters and addresses to recover an unexpired stale view. Shared snapshots remain in the Session Store.
 
@@ -292,12 +292,14 @@ Networked daemons store their subscription in `.topology.db` beside the socket, 
 
 Configure `storage` or `--store` on publishing and consuming daemons. Configured sources publish automatically. An events-only dispatcher can omit storage. Agents use `bard upstream` and `bard fetch`.
 
-| Backend | Server namespace policy | Session data path |
+**Publishers supply the location.** Set `--store` or `storage.endpoint` on the daemon or `store` in a direct SDK. Use a stable service name and port for replicas. After a confirmed write, clients submit the HTTP `host:port` or S3 fingerprint through `/publish`. The registry stores and forwards metadata. Readers check the location against local configuration before using their credentials.
+
+| Backend | Optional registry allowlist | Session data path |
 | --- | --- | --- |
 | Direct S3 | `"archives":{"demo":"s3"}` | Daemons read and write objects directly. No Archive process is required. |
 | HTTP archive | `"archives":{"demo":"archive.internal:7401"}` | Daemons call `bard store` or a service implementing the [Bard v2 protocol](02-transfer.md). |
 
-The server keeps directory metadata and call evidence only. Set `"catalog":"/var/lib/bard/catalog.json"` on a single server and make the directory writable. Replicas use MySQL. Select one backend per namespace. Switching policies requires republishing archive references and does not migrate objects.
+The server keeps directory metadata and call evidence only. Set `"catalog":"/var/lib/bard/catalog.json"` on a single server and make the directory writable. Replicas use MySQL. Different Sessions in one namespace may use different Stores by default. A live Session cannot switch locations. Keep the endpoint stable or use a new alias during migration.
 
 ### Direct S3
 
@@ -335,7 +337,7 @@ Provide `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and optionally `AWS_SESSION
 
 #### Registry mTLS with a Bearer Store
 
-On the Server set `archives` to `{"demo":"store.internal:7401"}` and map both `alice` and `bob` to `demo` under `nodes`. Run `bard daemon alice.json`. Here `sdkReaders` grants Bob access to SDK publications. Native sources use their own `readers` lists.
+On the Server map both `alice` and `bob` to `demo` under `nodes`. Run `bard daemon alice.json`. Here `sdkReaders` grants Bob access to SDK publications. Native sources use their own `readers` lists.
 
 ```json
 {
@@ -380,7 +382,7 @@ Run `bard store store.json` with a server certificate valid for `store.internal`
 - Both processes load credentials from their environments at startup. Variable names may differ. Bind each credential to one publisher. To rotate, add a second credential for that publisher, restart the Store, update and restart the daemon, then remove the old credential and restart the Store. Keep secrets out of URLs, session files and metadata.
 - Derive publisher and namespace from authenticated credentials. Return 401 for missing, incorrect or duplicate credentials. Enforce owner-only writes and owner or reader access on GET. Return 403 for insufficient permissions. Ignore caller-supplied `Bard-Node` for authenticated identity. With an anonymous registry, directory identities remain untrusted even when the Store enforces its own ACL.
 - For mTLS use `archive.NAMESPACE.bard` and `PUBLISHER.NAMESPACE.bard` identities. Set top-level `cert`, `key` and `ca` on the Store. The daemon can provide all three separately under `storage.auth` or reuse existing registry mTLS certificates. `none` uses cleartext HTTP for isolated tests only and cannot enforce reader lists.
-- Server `archives` always uses `host:port`. With explicit `storage.auth`, daemon `endpoint` also accepts a matching URL, defaulting to 443 for HTTPS or 80 for HTTP. Paths, query strings, embedded credentials and redirects are unsupported.
+- An optional HTTP entry in `archives` uses `host:port`. With explicit `storage.auth`, daemon `endpoint` also accepts a matching URL, defaulting to 443 for HTTPS or 80 for HTTP. Paths, query strings, embedded credentials and redirects are unsupported.
 - Uploads, append prefix reads, downloads, cache checks and `finalize` confirmations use the same credentials. See the [HTTP protocol](02-transfer.md#http-服务) and [end-to-end matrix](../scripts/store-auth-test.py).
 
 ### Compatible HTTP service
@@ -401,6 +403,76 @@ Implement `PUT /v2/sessions/NODE/ALIAS`, versioned GET and conditional GET. Use 
 ```json
 {"version":"<64 hex>","revision":42,"started_at":1800000000,"expires_at":1800259200}
 ```
+
+### Session Store Redis version index
+
+HTTP Store replicas can share one writable Redis endpoint and a private S3 bucket even when the bucket ignores conditional writes. Use either `store.redis` or `store.mysql`. The registry chooses its persistence independently. This loopback example starts only the Store. In production configure authentication, a stable service endpoint and a private persistent volume per replica.
+
+```yaml
+store:
+  listen: 127.0.0.1:8081
+  auth: {mode: none}
+  storage:
+    type: s3
+    endpoint: s3.us-east-1.amazonaws.com
+    region: us-east-1
+    bucket: my-private-bard-bucket
+  redis:
+    address: redis.internal:6379
+    passwordEnv: BARD_STORE_REDIS_PASSWORD
+    tls: true
+    stateDir: ./store-state
+    maxPending: 1000
+```
+
+- **Writes.** A Redis script compares and commits the version per namespace, publisher and alias. HTTP 200 means committed in Redis. A worker acquires a 15-second lease per Session, renews it every five seconds and asynchronously overwrites `bard/index/redis/v1/<digest>`. Only one conflicting update from the same base succeeds. Others receive 409. Keep other writers off this prefix. With bucket versioning enabled, configure lifecycle rules for noncurrent versions.
+- **Outages.** The first boot requires Redis. During a later outage the replica can accept writes into its local SQLite queue and return 202. Poll the receipt on that replica. Publish only after commit. Replay checks the version again. During S3 outages the Store reads from Redis and retries uploads. A worker deletes expired objects.
+- **Capacity and consistency.** Redis holds metadata and up to two compressed bodies per Session, current and previous. Size memory accordingly. Use a persistent single writer with `noeviction`. Choose AOF durability and failover settings for your loss budget. Redis Cluster sharding is unsupported. S3 alone cannot reconstruct a lost index. An in-flight PUT can still overwrite a newer object after lease loss. The Store verifies the digest, falls back to Redis on mismatch and schedules repair. Direct bucket reads lack this protection.
+- **Connection.** Optional `user` and `passwordEnv` select the ACL user and password environment variable. TLS defaults on, with optional `ca`. Reserve `tls: false` for trusted tests. Set AWS credentials in the Store environment and allow GetObject, PutObject and DeleteObject. Direct S3 clients are unaffected.
+
+### Session Store MySQL version index
+
+For multiple HTTP Store replicas on a bucket without conditional writes, use MySQL to serialize updates. Run `bard server server.yaml` with the following section alone or alongside `registry` and `web` in the same [configuration](../deploy/server.yaml.example). This example binds to loopback. Configure [Store authentication](#http-store-authentication) across hosts.
+
+```yaml
+store:
+  listen: 127.0.0.1:8081
+  auth: {mode: none}
+  storage:
+    type: s3
+    endpoint: s3.us-east-1.amazonaws.com
+    region: us-east-1
+    bucket: my-private-bard-bucket
+  mysql:
+    address: index.internal:3306
+    database: bard_index
+    user: bard_store
+    passwordEnv: BARD_STORE_MYSQL_PASSWORD
+    stateDir: ./store-state
+    maxPending: 1000
+    tls: true
+```
+
+1. Create `bard_index` on MySQL 8 and run `mysql bard_index < deploy/store-mysql.sql` as an administrator. Grant the Store account SELECT, INSERT, UPDATE and DELETE on all three [tables](../deploy/store-mysql.sql), set the password environment variable and connect all replicas to the same writer.
+2. Store and registry read independent `mysql` sections. They can share an instance and use separate databases, credentials, password variables and TLS settings. TCP verifies certificates by default. Configure `ca` within the relevant section for a private CA. Use `tls: false` only on an isolated plaintext network. An absolute `socket` path can replace `address`.
+3. Use the same private bucket on all replicas. Provide AWS credentials via the environment and allow GetObject, PutObject and DeleteObject under `bard/index/v1/*`. Keep live objects out of early expiry rules. Configure noncurrent version lifecycle if bucket versioning is enabled. Point publishers and readers at the shared HTTP Store endpoint.
+
+**Writes and recovery**
+
+| HTTP result | Durable state | Client action |
+| --- | --- | --- |
+| 200 | MySQL committed the CAS and compressed body together, or verified an identical write | Publish the receipt. S3 upload runs asynchronously |
+| 202 | The accepting replica committed to its SQLite WAL during an outage or read-only interval | Save `receipt_id` and poll `Location` on that replica before publishing |
+| 409 / 410 | Conflict or expiry | Review the current version or deadline before retrying |
+| 507 | Local queue full | Keep the request and retry later |
+
+The CAS checks the base revision and digest per namespace and full session ID in each bucket and authentication partition. Replicas replay accepted writes with their original preconditions. The index references at most two bodies per session. Workers lease uploads in MySQL, write distinct keys to S3 and clear temporary bytes after acknowledgement. Obsolete bodies can be discarded before upload. Monitor backlog and MySQL disk space during prolonged S3 outages. Size MySQL `max_allowed_packet` for the largest body. Allow at least 160 MiB for a 64 MiB body including compression overhead, escaping and metadata.
+
+**Offline receipts.** Mount a private persistent volume for each replica at `store.mysql.stateDir` (default `.bard-store`). First boot validates the schema online. A validated replica can restart offline with the same configuration. The queue holds up to 1000 pending items by default (`maxPending`) and 1 GiB of bodies and metadata. Losing the volume can lose uncommitted writes. With the original owner credentials, call `GET /v2/sessions/<publisher>/<alias>?receipt=<receipt_id>`. Pending requests return 202, committed ones return 200 with a nested `receipt`, conflicts return 409 and expired requests return 410. Terminal results remain local for 24 hours. Route polls to the accepting replica. Other replicas can return 404. Daemon and SDK clients require 200 for publication. Retry to register the result or flush the SDK outbox.
+
+**Offline reads.** Only owners or trusted `auth.mode: none` callers can read an unexpired body by exact `?version=<sha256>` verified locally within 30 seconds. Responses include `Bard-Degraded: index-offline`. The cache holds at most 1024 entries and 64 MiB of bodies. Offline hits never extend the window. Unversioned reads, ACL-dependent readers, permission errors and schema errors cannot use this fallback.
+
+**Migration.** Only S3-backed HTTP Stores support this index. Omitting the Store’s `mysql` section preserves existing behavior. Local file and memory backends cannot use the index. Native S3 and direct SDK S3 bypass it. Migrate or republish existing sessions before switching. Avoid mixing modes for the same session.
 
 ### S3 behind the standalone Archive service
 
@@ -427,7 +499,7 @@ Run `bard store /etc/bard/archive.json`. Supply the S3 hostname and optional por
 
 | Process | Matching settings |
 | --- | --- |
-| Server | `"archives": {"demo": "archive.internal:7401"}`, plus a writable `catalog` file for a standalone directory or `mysql` for replicas |
+| Server | A writable `catalog` file for a standalone directory or `mysql` for replicas |
 | Source and consumer daemons | `"namespace": "demo"` and `"storage":{"type":"http","endpoint":"archive.internal:7401"}`. Both must be able to reach Archive |
 | Archive | Use the same namespace and a certificate covering `archive.demo.bard`. Only Archive accesses the bucket |
 
@@ -616,7 +688,7 @@ Use [Python or TypeScript without a local daemon](../sdk/direct.md#direct-integr
 
 | Python / TypeScript | Setting |
 | --- | --- |
-| `server`, `store` | Server HTTP(S) origin and either an HTTP(S) Store origin or an [S3 object](../sdk/direct.md#direct-s3). Set the namespace entry in `archives` to the Store host and port or `s3`, respectively. Omit local socket options |
+| `server`, `store` | Server HTTP(S) origin and either an HTTP(S) Store origin or an [S3 object](../sdk/direct.md#direct-s3). The SDK reports the location or fingerprint. Omit local socket options |
 | `publisher`, `namespace`, `harness` | Stable publishing identity, namespace (default `default`) and harness name such as `x-worker`. Session IDs are `publisher/alias` |
 | `tls` | Paths to Server `ca`, `cert`, `key`. With mTLS the expected name defaults to `registry.bard`. Override via `server_name` / `serverName` |
 | `store_tls` / `storeTLS` | Inherits `tls`. mTLS expects `archive.NAMESPACE.bard`. Supply a separate CA-only configuration for an independent HTTPS service to avoid forwarding the registry client certificate |
@@ -625,7 +697,7 @@ Use [Python or TypeScript without a local daemon](../sdk/direct.md#direct-integr
 | `publish_sessions` / `publishSessions`, `load_upstream` / `loadUpstream` | Both default to true. Disable publishing or reading independently. The incoming `bard.load_upstream=false` opt-out still applies |
 | `timeout` | Per HTTP request. Defaults to 15 seconds in Python and 15000 milliseconds in TypeScript |
 
-The Server processes events via `/sdk/lifecycle` and accepts metadata only at `/sdk/prepare`. The client writes directly to the Store and registers the confirmed reference at `/publish`. HTTP Store append requires the [Store POST extension](02-transfer.md#post-v2sessionsnodealias).
+The direct SDK assigns caller order locally. The Server accepts one event per `/sdk/lifecycle` request and accepts metadata only at `/sdk/prepare`. The client writes directly to the Store and registers the confirmed reference at `/publish`. HTTP Store append requires the [Store POST extension](02-transfer.md#post-v2sessionsnodealias).
 
 **Direct S3** accepts `{"type":"s3","endpoint":"s3.us-east-1.amazonaws.com","bucket":"your-private-bucket","region":"us-east-1"}` as `store`. Install `boto3>=1.36,<2` for Python or `@aws-sdk/client-s3@^3.750.0` for TypeScript. Applications use the AWS credential chain directly without a separate HTTP Store. Omit HTTP Store TLS and auth settings. Restrict bucket access and set [lifecycle expiration](../sdk/direct.md#direct-s3). The v0.1.1 direct client supports only HTTP Store.
 
@@ -638,7 +710,15 @@ The Server processes events via `/sdk/lifecycle` and accepts metadata only at `/
 
 An unconfirmed operation still raises an error. Handle it in the application before continuing other work.
 
-Keep lifecycle traffic for one namespace, publisher, session, harness and trace on one Server replica. Wait for replication to converge before switching. Fence old writers, preserve the dispatch handle and use `recover` when needed. A standalone Server with `catalog` persists acknowledged registrations in `<catalog>.streams.sqlite`. Keep both files and any SQLite WAL on a persistent volume. A restart preserves the original deadlines. Without a catalog or MySQL, registrations exist only in memory.
+**Direct lifecycle writes do not require replica affinity.** A opens an activation, dispatches B and C, receives B’s actual result and dispatches D. The caller SDK assigns 1, 2, 3 and 4 to those four operations. D can discover B’s result. C cannot. B’s `finish` never substitutes for A’s `receive`. Agents may run on separate machines. Sequence numbers are comparable only within a caller activation.
+
+Each registry persists individual events by namespace, publisher and event content. Replays do not extend retention. A replica commits to its local SQLite WAL before acknowledging and asynchronously flushes batches to MySQL. Each replica polls committed changes and combines them with its own pending events to build the graph. A missing parent delays the edge. Reads through another replica can lag, so use bounded retries. Losing a replica’s private disk before replication can lose its unflushed events.
+
+**Use one active writer per activation.** Save the original handles. Before changing application processes, fence the old writer and wait for convergence. Call `recover(alias, delivery)` on a fresh client, preferably with the most recent receipt or dispatch. Each client tracks up to 16,384 open and dispatch handles. A new activation can evict a whole least recently used activation. Recover unknown handles explicitly. Dispatch fails at capacity. Recovery only sees available history and cannot arbitrate simultaneous takeovers.
+
+**Upgrading from v0.1.4** requires matching direct clients and Servers. Stop old writes, wait for healthy `/syncz` and zero pending entries on every replica, then increase registry `mysql.generation` across the cluster and switch replicas. Avoid mixed protocol versions. Existing entries keep their original expiry.
+
+A standalone Server with `catalog` persists acknowledged registrations in `<catalog>.streams.sqlite`. Keep both files and any SQLite WAL on a persistent volume. A restart preserves the original deadlines. Without a catalog or MySQL, registrations exist only in memory.
 
 ## SDK failover and external Stores
 

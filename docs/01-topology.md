@@ -86,7 +86,7 @@ Server 以每次会话入口的 Trace ID 和 open Span ID 区分调用轮次，�
 
 ## 登记归档
 
-上传得到版本确认后，发布方调用 /publish。Server 从发布身份确定 Namespace。HTTP 归档的 address 必须匹配 archives[namespace]。直连对象存储时将 archives[namespace] 设为 `s3`，要求 retrieval 为 `s3`，address 为 `s3:` 加 64 位十六进制位置指纹。Server 不下载或校验正文，信任发布节点的元数据声明。
+上传得到版本确认后，Daemon 或直连 SDK 调用 `/publish`。注册中心从发布身份确定 Namespace，保存发布方提供的 `retrieval` 和 `address`。HTTP Store 使用 `http` 和 `host:port`，直连 S3 使用 `s3` 和 `s3:` 加 64 位十六进制位置指纹。默认无需预配地址。如指定 `archives` 白名单，发布位置必须符合对应空间的限制。注册中心只处理元数据。消费端核对本地可信入口，并在下载后校验摘要。
 
 ```json
 {"session":"alice/fix","meta":{"retrieval":"http","address":"127.0.0.1:17403",

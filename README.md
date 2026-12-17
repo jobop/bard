@@ -97,7 +97,9 @@ bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 --publisher team \
   --dsh-dir "$HOME/.dsh/sessions"
 ```
 
-`team` is the publishing identity in `team/alias`. To switch from `default` to `payments`, add `--namespace payments` to the daemon and update the registry archive mapping and the Web and Store namespaces in YAML. Use mTLS across trust boundaries.
+**Configure the Store on the publisher.** Use `--store` on the daemon or `store` in the direct SDK. The registry records the location per Session without a predefined mapping. Readers only contact endpoints matching their [local configuration](docs/reference.md#daemon-external-storage).
+
+`team` is the publishing identity in `team/alias`. To switch from `default` to `payments`, add `--namespace payments` to the daemon and update the Web and Store namespaces in YAML. Use mTLS across trust boundaries.
 
 ### Verify the connection
 

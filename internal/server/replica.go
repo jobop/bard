@@ -23,7 +23,8 @@ func (s *Registry) openReplica() (bool, error) {
 	c, cfg := s.shared, s.cfg.MySQL
 	c.maxPending = cfg.MaxPending
 	if c.maxPending == 0 {
-		c.maxPending = 10000
+		// A complete catch-up report must fit in an empty outbox.
+		c.maxPending = api.MaxObservations + 1
 	}
 	dir := cfg.StateDir
 	if dir == "" {
@@ -151,6 +152,9 @@ func (s *Registry) install(rows []rowChange, full bool) error {
 			return err
 		}
 		if l, ok := s.nodes[id]; node && ok && !deleted {
+			if row.report != nil {
+				l.report = row.report
+			}
 			l.revision = sourceRev
 			l.until = time.UnixMicro(row.until)
 			s.trackLease(l.until)
@@ -217,7 +221,7 @@ func mergeRow(tx *sql.Tx, row rowChange) error {
 		row.key, row.rev, row.data, row.until); err != nil {
 		return err
 	}
-	var p rowChange
+	p := rowChange{key: row.key}
 	err := tx.QueryRow("SELECT rev,payload,until_us FROM pending WHERE k=?", row.key).Scan(&p.rev, &p.data, &p.until)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
@@ -230,7 +234,7 @@ func mergeRow(tx *sql.Tx, row rowChange) error {
 		if err != nil {
 			return err
 		}
-		if ahead && !bytes.Equal(p.data, row.data) {
+		if ahead && (isEventKey(row.key) || !bytes.Equal(p.data, row.data)) {
 			return nil
 		}
 		if ahead {

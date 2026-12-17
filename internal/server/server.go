@@ -16,13 +16,13 @@ import (
 
 type lease struct {
 	revision int64
+	report   []api.Observation // local delta base only, never used for topology
 	api.Registration
 	until time.Time
 }
 type Registry struct {
 	streams     *sql.DB
 	streamWrite sync.Mutex
-	sdkLocks    [128]sync.Mutex
 	routes      map[string]*routingIndex
 	ages        map[string]ageWindow
 	responses   topologyCache
@@ -155,6 +155,9 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			s.mu.Lock()
 			previous := s.nodes[t+"/"+publisher]
 			s.mu.Unlock()
+			if s.shared != nil {
+				previous.Observations = previous.report
+			}
 			var ok bool
 			reg, ok = patch.Apply(previous.Registration)
 			if !ok || !previous.until.After(time.Now()) {
@@ -186,7 +189,7 @@ func (s *Registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			m.StartedAt = min(now, m.StartedAt)
 			m.ExpiresAt = m.StartedAt + s.cfg.SessionTTLSeconds
-			if m.Retrieval != "" && !s.acceptsArchive(t, m) {
+			if (m.Retrieval != "" || m.Address != "") && !s.acceptsArchive(t, m) {
 				http.Error(w, "invalid store", 400)
 				return
 			}
@@ -236,7 +239,13 @@ func (s *Registry) registerStream(w http.ResponseWriter, r *http.Request, publis
 		http.Error(w, api.MissingBase, 409)
 		return
 	}
-	if l.until.After(now) && reg.Stamp > 0 && reg.Stamp < l.Stamp {
+	if isEventKey(publisher) && l.until.After(now) {
+		if reg.Stamp >= l.Stamp {
+			s.mu.Unlock()
+			api.Reply(w, result)
+			return
+		}
+	} else if l.until.After(now) && reg.Stamp > 0 && reg.Stamp < l.Stamp {
 		s.mu.Unlock()
 		http.Error(w, "stale registration", 409)
 		return

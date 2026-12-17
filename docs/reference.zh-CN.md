@@ -21,9 +21,9 @@
 
 | 保留的段 | 启动的服务 | 需要配置的内容 |
 | --- | --- | --- |
-| `registry` | 注册中心 | 可以只用内存，持久化时选 `catalog` 或 `mysql`。使用外部存储时，用 `archives` 按 Namespace 指定 Store 地址或 `s3` |
+| `registry` | 注册中心 | 可以只用内存，持久化时选 `catalog` 或 `mysql`。发布方上报 Store 位置。`archives` 是可选的地址白名单 |
 | `web` | [只读拓扑页面](http://127.0.0.1:8082/web/) | `server` 填已有注册中心的 `host:port`。只读拓扑，无需 MySQL 和 Store 凭据 |
-| `store` | HTTP Session Store | 在 `storage` 下选择 `file`、`memory` 或 `s3`。可独立于注册中心运行 |
+| `store` | HTTP Session Store | 在 `storage` 下选择 `file`、`memory` 或 `s3`。可独立运行。多个 Store 副本可选择 [Redis](#session-store-的-redis-版本索引) 或 [MySQL 版本索引](#session-store-的-mysql-版本索引) |
 
 **仅启动使用 MySQL 的注册中心**时，可以将下面的配置单独保存为 `server.yaml`。先按[集群部署说明](04-cluster.md)初始化数据库，替换地址并设置密码环境变量。各副本使用独立的 `stateDir`。
 
@@ -67,7 +67,7 @@ bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 --namespace payments
 | Daemon | `"namespace": "payments"` | 注册、发现、按 ID 补查、快照缓存与归档使用相同空间。元数据中同名字段不改变路由 |
 | Daemon | `"subscriptionMode": "related"` | 默认只同步本机相关目录。选 `full` 同步本空间可见全图，读取权限不变 |
 | Server | `"nodes": {"alice":"payments"}` | mTLS 下节点名映射到一个空间。客户端证书需匹配 `alice.payments.bard` |
-| Server | `"archives": {"payments":"s3"}` | 每个空间分别指定 S3 或 HTTP 归档地址。快捷启动的 `--namespace` 只选择无认证 Web 展示的空间及单个 `--store` 的映射 |
+| Server | `"archives": {"payments":"s3"}` | 可选。配置后只接受列出的空间和对应位置。快捷启动的 `--namespace` 只选择无认证 Web 展示的空间及单个 `--store` 的映射 |
 | HTTP Archive | `"namespace": "payments"` | 一个实例服务一个空间。mTLS 证书需匹配 `archive.payments.bard` |
 
 **信任边界。** `--auth none` 时 Server 根据 `Bard-Namespace` 和 `Bard-Node` 路由，无需预建空间。可达客户端可以冒用这些标签。跨信任域请启用 mTLS，并限制直接访问 S3 的凭据和原生文件权限。切换空间后 Daemon 重新同步目录，旧缓存文件仍可能保留到过期。不要把同一个原生会话来源同时发布到需要隔离的空间。
@@ -139,7 +139,7 @@ Server 默认保留调用关系和 Session 各 3 天。以下配置让调用关�
 | Server 调用关系 | 从派工开始计算。显式来源交接从对应 open 开始计算 | 到期退出因果召回。未完成的调用同样处理 |
 | Server 会话目录 | 按发布时记录的参与时间加 Session TTL | 请求触发目录清理。集群异步清理本地记录和共享数据库，并用删除标记同步副本 |
 | Daemon | 按目录给出的绝对截止时间过滤调用和快照，离线也适用 | 拉取时顺带清理过期缓存。拓扑同步清理已退出订阅的记录 |
-| Session Store | 过期后拒绝回读 | 内存和文件后端按读写清理，S3 实物删除需配置桶生命周期 |
+| Session Store | 过期后拒绝回读 | 内存和文件后端按读写清理，原生 S3 依赖桶生命周期，启用 MySQL 版本索引时由 Store 回收对象 |
 | Harness | 由各自的运行环境管理 | Bard 不删除原生会话、工作区和产物 |
 
 **过期立即生效，物理删除可以稍后发生。** 读取、迟到的回执和重连不会续期，无需心跳。新一轮派工有独立起点。原生会话重新参与协作时，发布端会更新快照期限。SDK 的同一修订重试沿用原截止时间。新一轮仍需要旧材料时，业务应发布新一轮的有效快照。保留期不保证一份很早发布的旧快照覆盖之后发生的所有新调用。
@@ -254,7 +254,7 @@ bard store --auth none --listen 127.0.0.1:8081
 mkdir -p "$HOME/.bard"
 chmod 700 "$HOME/.bard"
 bard server --auth none --listen 127.0.0.1:8080 \
-  --store 127.0.0.1:8081 --catalog "$HOME/.bard/catalog.json"
+  --catalog "$HOME/.bard/catalog.json"
 ```
 
 **终端三 · Daemon**
@@ -269,7 +269,7 @@ bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 \
 ## 多副本 Server 接入 MySQL
 
 1. 准备 MySQL 8 数据库 `bard`。在仓库根目录用管理员账号执行 `mysql bard < deploy/mysql.sql`。默认配置下应用账号只需对 `bard_clusters` 和 `bard_directory` 拥有 SELECT、INSERT、UPDATE 权限。
-2. 复制[完整 Server 配置](../deploy/server.json.example)，调整证书、节点与 Namespace。不使用外部存储时移除 `archives`。启用 `mysql` 时移除 `catalog`。以下是 Server 配置中的字段。
+2. 复制[完整 Server 配置](../deploy/server.json.example)，调整证书、节点与 Namespace。默认省略 `archives`。启用 `mysql` 时移除 `catalog`。以下是 Server 配置中的字段。
 3. 为每个 Server 进程注入 `BARD_MYSQL_PASSWORD`，再执行 `bard server /etc/bard/server.json`。多个副本使用同一个写入口、集群名和策略。修改策略时递增 `generation`，按[集群指南](04-cluster.md)滚动更新。
 
 ```json
@@ -289,7 +289,7 @@ bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 \
 
 `passwordEnv` 填环境变量名。TCP 默认使用 TLS 并校验主机名，省略 `mysql.ca` 时使用系统信任根。**仅对可信内网的明文 MySQL，将上例的 `mysql.tls` 设为 `false`。** 此时忽略 `mysql.ca`，数据库流量不加密。省略 `tls` 或设为 `true` 时，证书错误不会触发明文降级。本机可用绝对路径 `socket` 替代 `address`。在 Daemon 配置里用 `"servers": ["registry-a.internal:7400", "registry-b.internal:7400"]` 替换 `server`。负载均衡使用 `GET /readyz`。监控使用 `GET /syncz`，数据库同步异常时返回 503，同时报告 `pending` 和 `last_success`。MySQL 自身的主备切换和备份由部署方负责。
 
-每个 Server 使用专属的 `mysql.stateDir` 持久卷，默认 `.bard-registry`。SQLite 本地提交后注册立即可查，后台每批最多 64 个键。待写状态按键合并，`mysql.maxPending` 默认 10000，达到门槛后新键返回 507，已有键可更新。保留本地文件的已验证副本可断库重启。首次启动和策略变更需连接 MySQL。保持节点时钟同步，升级时增加策略代次。断库期间多地址 Daemon 向其他副本异步补报。丢失未同步的本地磁盘可能丢失写入。归档确认仍需共享存储可用，详见[恢复流程](04-cluster.md)。
+每个 Server 使用专属的 `mysql.stateDir` 持久卷，默认 `.bard-registry`。SQLite 本地提交后注册立即可查，后台每批最多 64 个键。会话描述和每条独立埋点分别占用待写键，`mysql.maxPending` 默认 16385，达到门槛后新键返回 507，已有键可更新。保留本地文件的已验证副本可断库重启。首次启动和策略变更需连接 MySQL。保持节点时钟同步，升级时增加策略代次。断库期间多地址 Daemon 向其他副本异步补报。丢失未同步的本地磁盘可能丢失写入。归档确认仍需共享存储可用，详见[恢复流程](04-cluster.md)。
 
 跨机 Daemon 用 `.topology.db` 保存订阅目录，全图后处理器使用 `.topology` 文件。身份、证书、来源、过滤配置和服务地址匹配时，重启可使用未过期视图。共享快照保存在 Session Store。
 
@@ -297,12 +297,14 @@ bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 \
 
 跨机发布和读取都需要配置 `storage` 或 `--store`。已绑定来源自动上传。只上报事件的调度器可省略存储。Agent 使用 `bard upstream` 和 `bard fetch`。
 
-| 方式 | Server 的 Namespace 策略 | 正文传输路径 |
+**地址由发布端提供。** Daemon 用 `--store` 或 `storage.endpoint`，直连 SDK 用 `store`。多副本填写稳定域名和端口。写入成功后，客户端通过 `/publish` 登记 HTTP 的 `host:port` 或 S3 位置指纹。注册中心只保存和转发元数据。消费端核对本地配置后才会使用自己的凭证读取正文。协议细节见[地址传递](02-transfer.md#session-地址如何传递)。
+
+| 方式 | 可选的注册中心地址白名单 | 正文传输路径 |
 | --- | --- | --- |
 | S3 直连 | `"archives":{"demo":"s3"}` | Daemon 直接上传和下载对象，无须启动 Archive |
 | HTTP 归档 | `"archives":{"demo":"archive.internal:7401"}` | Daemon 调用符合 [Bard v2 协议](02-transfer.md) 的自建服务或 `bard store` |
 
-Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `"catalog":"/var/lib/bard/catalog.json"` 并确保目录可写。集群使用 MySQL。每个 Namespace 选择一种方式。切换策略后需重新登记归档，旧对象不会自动迁移。
+Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `"catalog":"/var/lib/bard/catalog.json"` 并确保目录可写。集群使用 MySQL。默认允许同一空间的不同 Session 使用不同 Store。同一个未过期的 Session 不能更换地址。迁移时请保持服务入口稳定或使用新别名。
 
 ### 直连 S3
 
@@ -340,7 +342,7 @@ Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `
 
 #### Server 用 mTLS，Store 用 Bearer
 
-Server 的 `archives` 填 `{"demo":"store.internal:7401"}`，在 `nodes` 中把 `alice` 和 `bob` 绑定到 `demo`。用 `bard daemon alice.json` 启动发布端。下面的 `sdkReaders` 允许 Bob 读取 Alice 通过 SDK 发布的会话。原生来源各自配置 `readers`。
+在 Server 的 `nodes` 中把 `alice` 和 `bob` 绑定到 `demo`。用 `bard daemon alice.json` 启动发布端。下面的 `sdkReaders` 允许 Bob 读取 Alice 通过 SDK 发布的会话。原生来源各自配置 `readers`。
 
 ```json
 {
@@ -385,7 +387,7 @@ Server 的 `archives` 填 `{"demo":"store.internal:7401"}`，在 `nodes` 中把 
 - 进程启动时从环境变量读取凭证。两端变量名可不同，值须匹配。每份凭证只能绑定一个发布身份。轮换时可先为同一身份增加新凭证，重启 Store，再更新 Daemon 并重启，最后删除旧凭证并重启 Store。不要把密钥放入 URL、会话或元数据。
 - 自建服务从已验证的凭证确定发布身份和命名空间。凭证缺失、错误或重复返回 401。只能向自己名下的 Session 写入，读取受所有者和 `readers` 限制，越权返回 403。伪造 `Bard-Node` 不能更改身份。Server 使用 `none` 时目录身份仍不可信，Store 会独立复核正文权限。
 - mTLS 方式沿用 `archive.NAMESPACE.bard` 和 `PUBLISHER.NAMESPACE.bard`。Store 顶层需要 `cert`、`key`、`ca`。Daemon 可以在 `storage.auth` 单独提供整套证书，也可省略三项复用已有 mTLS 证书。`none` 使用明文 HTTP，只适用于隔离测试，不能设置 Store 读者名单。
-- Server 的 `archives` 始终填写 `host:port`。显式配置 `storage.auth` 时，Daemon 的 `endpoint` 也可以使用与认证匹配的 URL，HTTPS 默认 443，HTTP 默认 80。不支持路径前缀、查询参数、用户信息和重定向。
+- Server 如需限制 HTTP 入口，在 `archives` 填写 `host:port`。显式配置 `storage.auth` 时，Daemon 的 `endpoint` 也可以使用与认证匹配的 URL，HTTPS 默认 443，HTTP 默认 80。不支持路径前缀、查询参数、用户信息和重定向。
 - 上传、追加时读取已有事件、下载、缓存复核和 `finalize` 确认都使用相同凭证。自建服务还需实现下文的[读写协议](02-transfer.md#http-服务)。[端到端用例](../scripts/store-auth-test.py)覆盖全部五种方式。
 
 ### 使用兼容 HTTP 服务
@@ -406,6 +408,76 @@ HTTP 服务须支持 `PUT /v2/sessions/NODE/ALIAS`、带版本的 GET 和条件 
 ```json
 {"version":"<64 hex>","revision":42,"started_at":1800000000,"expires_at":1800259200}
 ```
+
+### Session Store 的 Redis 版本索引
+
+多个 HTTP Store 副本共享一个可写 Redis 和一个私有桶。适用于不支持条件写、希望每个 Session 只占一个 S3 键的场景。该模式不需要 MySQL，`store.redis` 与 `store.mysql` 互斥，注册中心独立选择持久化方式。下面的 HTTP 监听仅供本机验证。生产环境应配置认证，副本共用稳定的服务入口，各自挂载独立的持久卷。
+
+```yaml
+store:
+  listen: 127.0.0.1:8081
+  auth: {mode: none}
+  storage:
+    type: s3
+    endpoint: s3.us-east-1.amazonaws.com
+    region: us-east-1
+    bucket: my-private-bard-bucket
+  redis:
+    address: redis.internal:6379
+    passwordEnv: BARD_STORE_REDIS_PASSWORD
+    tls: true
+    stateDir: ./store-state
+    maxPending: 1000
+```
+
+- **写入和并发。** Redis 脚本按空间、发布者和别名比较并更新版本。HTTP 200 表示 Redis 已提交，后台按 Session 获取 15 秒锁，每 5 秒续锁，异步覆盖 `bard/index/redis/v1/<摘要>`。同一旧版本的不同更新只有一个成功，其余返回 409。不要混用其他写入者。桶开启版本控制时，仍需配置历史版本生命周期。
+- **故障。** 首次启动要能访问 Redis。之后 Redis 不可达时，副本可将请求写入本地 SQLite 队列，返回 202 和回执地址。在原副本查询最终结果，提交前不能登记新版本。恢复后重放仍需通过版本检查。S3 故障时从 Redis 回读，恢复后补写。Session 到期后后台删除对象。
+- **容量与一致性。** Redis 保存版本、策略和最多两份压缩正文（当前及前一份），需按实际正文规模规划内存。使用持久化、单写入口和 `noeviction`，根据可接受的丢失窗口配置 AOF 和故障切换。Redis Cluster 分片暂不支持。Redis 数据丢失后无法仅靠桶重建索引。失锁前发出的 PUT 仍可能延迟覆盖物理对象。Store 按摘要核对，发现不符会从 Redis 返回正确正文并安排修复。绕过 Store 直读桶没有此保证。
+- **连接。** `user` 可选，`passwordEnv` 指向环境变量名。TLS 默认开启，私有 CA 用 `ca`，可信测试环境可显式设置 `tls: false`。Store 通过环境读取 S3 凭证，需要 GetObject、PutObject 和 DeleteObject 权限。此配置不改变 SDK 或 Daemon 直连 S3 的行为。
+
+### Session Store 的 MySQL 版本索引
+
+多个 HTTP Store 副本写入同一个桶时，如果对象存储不支持条件写，可以让 MySQL 决定哪个写入生效。仍用一份 [server.yaml](../deploy/server.yaml.example) 和 `bard server server.yaml`。以下示例只启动 Store。需要注册中心或 Web 时，在同一文件保留对应的顶层段。示例仅绑定本机，跨机请配置 [Store 认证](#http-store-认证)。
+
+```yaml
+store:
+  listen: 127.0.0.1:8081
+  auth: {mode: none}
+  storage:
+    type: s3
+    endpoint: s3.us-east-1.amazonaws.com
+    region: us-east-1
+    bucket: my-private-bard-bucket
+  mysql:
+    address: index.internal:3306
+    database: bard_index
+    user: bard_store
+    passwordEnv: BARD_STORE_MYSQL_PASSWORD
+    stateDir: ./store-state
+    maxPending: 1000
+    tls: true
+```
+
+1. 在 MySQL 8 创建数据库 `bard_index`，由管理员执行 `mysql bard_index < deploy/store-mysql.sql`。[建表脚本](../deploy/store-mysql.sql) 创建版本索引、对象记录和补交回执三张表。给 Store 账号授予这三张表的 SELECT、INSERT、UPDATE、DELETE 权限，设置密码环境变量。每个副本连接同一个可写入口。
+2. `store` 和 `registry` 分别读取各自的 `mysql` 段。可共用 MySQL 实例，账号、数据库、密码环境变量和 TLS 设置独立。TCP 默认启用 TLS 并校验证书，私有 CA 可在对应的 `mysql` 下配置 `ca`。仅在隔离网络中将该段的 `tls` 改为 `false` 以使用明文。也可以用绝对路径 `socket` 替代 `address`。
+3. 所有 Store 副本使用同一私有桶。通过环境变量提供 AWS 凭据，允许对 `bard/index/v1/*` 执行 GetObject、PutObject 和 DeleteObject。不要提前过期仍在引用的对象。开启桶版本控制时另配非当前版本的生命周期。发布方和消费方都指向 HTTP Store 的统一入口。
+
+**写入与恢复**
+
+| HTTP 结果 | 持久化位置 | 调用方处理 |
+| --- | --- | --- |
+| 200 | MySQL 已在同一事务内提交 CAS 和压缩正文，或已确认相同写入 | 可以用回执登记目录。S3 上传异步完成 |
+| 202 | MySQL 不可达或只读时，接收副本的 SQLite WAL 已落盘 | 保存 `receipt_id`。按 `Location` 向同一副本查询，暂缓登记 |
+| 409 / 410 | 版本冲突或已过期 | 核对当前版本或有效期，避免自动覆盖 |
+| 507 | 本地队列已满 | 保留原请求，稍后重试 |
+
+同一桶和认证分区内按 Namespace 和完整 Session ID 比较旧修订号及摘要。多个副本可接收不同正文，恢复时逐条用原始前提竞争提交。每个 Session 最多引用当前和上一份正文。后台从 MySQL 领取任务，按独立对象键上传到 S3，确认后清空临时正文。上传前被淘汰的正文可直接回收。S3 持续不可用会增加 MySQL 的空间占用，需监控积压量和磁盘容量。按最大正文配置 MySQL 的 `max_allowed_packet`，64 MiB 正文建议至少 160 MiB，给压缩、转义和元数据留出空间。
+
+**断库回执**。每个副本单独挂载私有持久卷 `store.mysql.stateDir`（默认 `.bard-store`）。首次启动需验证 MySQL 表结构，已验证副本可在同一配置下断库重启。默认上限为 1000 条待提交记录（`maxPending`），正文和元数据合计最多 1 GiB。202 只保证本机持久化，丢失磁盘可能丢失未补交的数据。所有者使用原认证请求 `GET /v2/sessions/<publisher>/<alias>?receipt=<receipt_id>`。202 表示仍在等待，200 的 `receipt` 是提交回执，冲突返回 409，过期返回 410。最终状态在本机保留 24 小时。其他副本可能返回 404。配置负载均衡时需保证查询回到接收副本。Daemon 和 SDK 只认可 200，目录登记需要重试或通过 SDK 发件箱补发。
+
+**断库回读**。仅所有者或可信的 `auth.mode: none` 可以按精确的 `?version=<sha256>` 回读本机最近 30 秒内核验且未过期的正文。响应包含 `Bard-Degraded: index-offline`。缓存最多 1024 条、64 MiB 正文，断库命中不会延长有效期。未指定版本的读取、依赖读者名单的访问、权限或表结构错误均不启用降级。
+
+**切换前请注意。** 该索引只用于 S3 后端的 HTTP Store。省略 Store 的 `mysql` 段沿用原存储方式。独立文件或内存后端无法共用此索引。原生 S3 和 SDK 直连 S3 不经过它。现有对象不会自动迁移，切换时需重新发布或迁移，避免不同模式混写同一 Session。
 
 ### 通过独立 Archive 连接 S3
 
@@ -432,7 +504,7 @@ HTTP 服务须支持 `PUT /v2/sessions/NODE/ALIAS`、带版本的 GET 和条件 
 
 | 进程 | 必须对齐的配置 |
 | --- | --- |
-| Server | `"archives": {"demo": "archive.internal:7401"}`。单机同时提供可写的 `catalog` 路径，集群使用 `mysql` |
+| Server | 单机提供可写的 `catalog` 路径，集群使用 `mysql` |
 | 发布端与消费端 Daemon | `"namespace": "demo"` 和 `"storage":{"type":"http","endpoint":"archive.internal:7401"}`。双方都要能访问该地址 |
 | Archive | 使用相同 Namespace，证书包含 `archive.demo.bard`。只有 Archive 直接访问桶 |
 
@@ -621,7 +693,7 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 
 | Python / TypeScript | 配置含义 |
 | --- | --- |
-| `server`、`store` | Server 的 HTTP(S) 根地址。`store` 可传 HTTP(S) 根地址或 [S3 配置对象](../sdk/direct.md#sdk-直连-s3)。对应命名空间的 `archives` 分别为 Store 主机和端口或 `s3`。不能混用本机 socket |
+| `server`、`store` | Server 的 HTTP(S) 根地址。`store` 可传 HTTP(S) 根地址或 [S3 配置对象](../sdk/direct.md#sdk-直连-s3)。客户端上报地址或位置指纹。不能混用本机 socket |
 | `publisher`、`namespace`、`harness` | 稳定发布身份、命名空间（默认 `default`）、Harness 名。自定义名称可用 `x-worker`。Session 标识为 `publisher/alias` |
 | `tls` | Server 的 `ca`、`cert`、`key` 文件路径。mTLS 服务名默认 `registry.bard`，可通过 `server_name` / `serverName` 指定 |
 | `store_tls` / `storeTLS` | 默认沿用 `tls`。mTLS 服务名默认 `archive.NAMESPACE.bard`。独立 HTTPS 配置应单独提供 CA，避免将 Server 客户端证书发送给其他服务 |
@@ -630,7 +702,7 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 | `publish_sessions` / `publishSessions`、`load_upstream` / `loadUpstream` | 默认都为 true。可分别禁止正文发布或上游读取。流量携带的 `bard.load_upstream=false` 仍生效 |
 | `timeout` | 单次 HTTP 请求超时。Python 默认 15 秒，TypeScript 默认 15000 毫秒 |
 
-生命周期由 Server 的 `/sdk/lifecycle` 处理。`/sdk/prepare` 只接收描述、大小、修订号和摘要等元数据。SDK 向 Store 写入正文，收到回执后向 `/publish` 登记。HTTP Store 追加需要 [POST 扩展](02-transfer.md#post-v2sessionsnodealias)。
+直连 SDK 在本地记录派工和回执顺序，每次通过 `/sdk/lifecycle` 上报一个事件。`/sdk/prepare` 只接收描述、大小、修订号和摘要等元数据。SDK 向 Store 写入正文，收到回执后向 `/publish` 登记。HTTP Store 追加需要 [POST 扩展](02-transfer.md#post-v2sessionsnodealias)。
 
 **直连 S3** 时配置 `store` 为 `{"type":"s3","endpoint":"s3.us-east-1.amazonaws.com","bucket":"your-private-bucket","region":"us-east-1"}`。Python 安装 `boto3>=1.36,<2`，TypeScript 安装 `@aws-sdk/client-s3@^3.750.0`。应用通过 AWS 凭证链读写桶，无需部署 HTTP Store。不要传入 HTTP Store 的 TLS 或认证参数。请限制应用的桶权限，配置[对象生命周期](../sdk/direct.md#sdk-直连-s3)。v0.1.1 仅支持直连 HTTP Store。
 
@@ -643,7 +715,15 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 
 见[离线恢复示例](../sdk/direct.md#直连故障恢复)。队列中含原始正文，按敏感数据保护。排队后仍会报告未确认，宿主应捕获错误并处理降级。
 
-多副本部署时，同一命名空间、发布身份、Session、Harness 和 Trace 的调用事件应固定路由到同一 Server。副本异步同步，切换前应等待数据收敛。业务保证一个调用只有一个活跃写入方，保存派工句柄，必要时使用 `recover`。单机 Server 配置 `catalog` 后使用相邻的 `<catalog>.streams.sqlite` 保存已确认的调用流，重启时恢复原调用和到期时间。目录及 SQLite 文件需在同一持久卷，停服备份时一并保留 WAL 文件。省略 `catalog` 且未配置 MySQL 时只使用内存。
+**直连 SDK 的生命周期写入无需会话保持。** 调用方 A 用同一个客户端执行 `open`，派发 B，再派发 C。收到 B 的实际结果后，A 调用 `receive`，随后派发 D。A 在本次激活内为这四个操作依次编号 1、2、3、4。B 的结果可供 D 召回，C 看不到它。B 的 `finish` 不能代替 A 的 `receive`。其他 Agent 可以运行在不同机器，序号仅在同一次激活内比较。
+
+注册中心按 Namespace、发布方和事件内容独立保存埋点，重复上报不延长原截止时间。副本先提交本地 SQLite WAL，再异步刷入 MySQL。各副本定时拉取已提交的变更，结合本机待写事件构建拓扑。缺少父事件时暂不建立对应关系。跨副本查询可能短暂缺少上游，调用方可限时重试。断库后丢失接收副本和未同步的持久卷，可能丢失该副本独有的埋点。
+
+**同一次激活只允许一个活跃写入方。** 保存原始句柄。切换业务进程前停止旧写入方，等副本收敛，再在新客户端用 `recover(alias, delivery)` 恢复。优先使用最新回执或派工句柄。SDK 最多记住 16,384 个激活及派工句柄，打开新激活时可淘汰最久未用的整组历史。未知句柄需要恢复，容量耗尽时派工会报错。恢复接口只读取已可见的历史，无法仲裁并发接管。
+
+**从 v0.1.4 升级**时直连 SDK 与 Server 需使用同一版协议。停止旧写入，确认所有副本 `/syncz` 正常且 `pending=0`，再统一提高注册中心的 `mysql.generation` 并切换副本。不要混用新旧协议。历史记录仍按原期限到期。
+
+单机 Server 配置 `catalog` 后使用相邻的 `<catalog>.streams.sqlite` 保存已确认的调用流，重启时恢复原调用和到期时间。目录及 SQLite 文件需在同一持久卷，停服备份时一并保留 WAL 文件。省略 `catalog` 且未配置 MySQL 时只使用内存。
 
 ## SDK 接管与外部存储
 

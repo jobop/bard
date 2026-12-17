@@ -6,6 +6,11 @@ umask 077
 tmp=$(mktemp -d)
 cleanup() {
   rc=$?
+  if ((rc)); then
+    for f in "$tmp"/store-*.log; do
+      if [[ -f $f ]]; then tail -n 3 "$f" >&2; fi
+    done
+  fi
   if [[ -n ${registry:-} ]]; then
     kill "$registry" 2>/dev/null || true
     wait "$registry" || true
@@ -23,6 +28,10 @@ base=${MYSQL_BASE:-$(dirname "$(dirname "$(command -v mysqld)")")}
 db=(mysqld --no-defaults --basedir="$base" --datadir="$tmp/data" --socket="$tmp/mysql.sock"
     --pid-file="$tmp/mysql.pid" --secure-file-priv=NULL --mysqlx=OFF --skip-log-bin
     --innodb-buffer-pool-size=64M --skip-name-resolve)
+if [[ -n ${BARD_INDEX_BENCH:-} && -n ${BARD_REDO_MIB:-} ]]; then
+  [[ $BARD_REDO_MIB =~ ^[1-9][0-9]*$ ]] || exit 2
+  db+=("--innodb-redo-log-capacity=${BARD_REDO_MIB}M")
+fi
 sql() { mysql --defaults-file="$tmp/client.cnf" --protocol=SOCKET --socket="$tmp/mysql.sock" -uroot "$@"; }
 start() {
   "${db[@]}" "$@" >>"$tmp/mysql.log" 2>&1 &
@@ -46,6 +55,20 @@ CREATE USER 'bard'@'127.0.0.1' IDENTIFIED BY '$BARD_TEST_DB_PASSWORD';
 GRANT SELECT,INSERT,UPDATE ON bard.* TO 'bard'@'127.0.0.1';
 SQL
 sql bard < deploy/mysql.sql
+if [[ ${1:-} == --store ]]; then
+  BARD_INDEX_PASSWORD=$(openssl rand -hex 24)
+  export BARD_INDEX_PASSWORD
+  sql <<SQL
+CREATE DATABASE bard_index;
+CREATE USER 'idx'@'127.0.0.1' IDENTIFIED BY '$BARD_INDEX_PASSWORD' REQUIRE SSL;
+CREATE USER 'plain'@'127.0.0.1' IDENTIFIED BY '$BARD_INDEX_PASSWORD';
+GRANT SELECT,INSERT,UPDATE,DELETE ON bard_index.* TO 'idx'@'127.0.0.1','plain'@'127.0.0.1';
+SQL
+  sql bard_index < deploy/store-mysql.sql
+  if [[ -n ${BARD_INDEX_BINARY:-} && -n ${BARD_INDEX_BENCH:-} ]]; then
+    sql bard_index -e 'ALTER TABLE bard_store_objects ALTER COLUMN next_work SET DEFAULT 0, ADD INDEX expiry(bucket,cleanup_at)'
+  fi
+fi
 root_password=$(openssl rand -hex 24)
 sql <<<"ALTER USER 'root'@'localhost' IDENTIFIED BY '$root_password';"
 printf 'password=%s\n' "$root_password" >> "$tmp/client.cnf"
@@ -70,7 +93,11 @@ BARD_TEST_MYSQL_ADDR="127.0.0.1:$port" BARD_TEST_MYSQL_CA="$tmp/ca.pem" \
   go test -race -count=1 -v -run '^TestMySQL(TransportPolicy|TCP)$' ./internal/server
 
 # Start only the registry from YAML and verify that it actually joins MySQL.
-go build -o "$tmp/bard" ./cmd/bard
+if [[ -n ${BARD_INDEX_BINARY:-} && -n ${BARD_INDEX_BENCH:-} ]]; then
+  cp "$BARD_INDEX_BINARY" "$tmp/bard"
+else
+  go build -o "$tmp/bard" ./cmd/bard
+fi
 cat > "$tmp/server.yaml" <<YAML
 registry:
   listen: 127.0.0.1:0
@@ -92,6 +119,9 @@ for _ in {1..100}; do
   addr=$(awk '/server listening on/ {print $NF}' "$tmp/registry.log")
   if [[ -n $addr ]] && curl -fsS --max-time 2 "http://$addr/syncz" | grep -q '"directory_revision"'; then
     echo "YAML registry synchronized with MySQL"
+    if [[ ${1:-} == --store ]]; then
+      BARD_TEST_DB_PASSWORD="$BARD_TEST_DB_PASSWORD" python3 -B scripts/store/mysql.py "$tmp" "$port"
+    fi
     exit 0
   fi
   sleep .2

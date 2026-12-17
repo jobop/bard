@@ -1,9 +1,8 @@
 package server
 
 import (
-	"encoding/json"
+	"context"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -13,127 +12,81 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// sdkLifecycle stores the ordering history in an ordinary registration, not
-// in a second SDK-specific database. Isolate simultaneous traces and sessions
-// even when they share a logical publisher with an existing daemon.
+// A lifecycle delivery can reach any replica before its parent. Validate the
+// envelope here and leave cross-event checks to the topology join.
+type sdkEvent struct {
+	discovery.Lifecycle
+	Trace      string `json:"trace"`
+	Span       string `json:"span"`
+	Sequence   int64  `json:"sequence"`
+	RecordedAt int64  `json:"recorded_at"`
+}
+
 func (s *Registry) sdkLifecycle(w http.ResponseWriter, r *http.Request, n, t string) {
-	var req struct {
-		discovery.Lifecycle
-		Invocation string
-	}
+	var req sdkEvent
 	if !api.Decode(w, r, &req) {
 		return
 	}
-	if !api.Name.MatchString(req.Alias) || req.Harness == "" {
-		http.Error(w, "invalid SDK identity", 400)
+	now := time.Now().Unix()
+	e := api.Observation{Kind: req.Op, Session: n + "/" + req.Alias, Harness: req.Harness, Trace: req.Trace,
+		Span: req.Span, Sequence: req.Sequence, RecordedAt: req.RecordedAt, After: req.After, Resume: req.Resume}
+	sc := trace.SpanContextFromContext(propagation.TraceContext{}.Extract(context.Background(), req.Headers))
+	if sc.IsValid() {
+		if sc.TraceID().String() != e.Trace {
+			http.Error(w, "trace mismatch", 400)
+			return
+		}
+		e.Parent = sc.SpanID().String()
+	} else if e.Kind != "open" || req.Headers.Get("traceparent") != "" {
+		http.Error(w, "invalid traceparent", 400)
 		return
 	}
-	cfg := api.Config{Node: n, Namespace: t}
-	id := n + "/" + req.Alias
-	buf := discovery.New(cfg)
-	var result any
-	var traceID string
-	var err error
-	switch req.Op {
-	case "recover":
-		if !api.ValidCall(req.Invocation) {
-			http.Error(w, "invalid recovery anchor", 400)
-			return
+	bag := req.Headers.Get("baggage")
+	if e.Kind == "open" {
+		e.UpstreamDisabled = api.BaggageDisablesReads(bag)
+		if e.Parent != "" {
+			e.Span = discovery.ChildSpan(e)
 		}
-		traceID, _, _ = strings.Cut(req.Invocation, "/")
-	case "open":
-		var first discovery.Delivery
-		first, err = buf.Lifecycle(req.Lifecycle)
-		if err != nil {
-			http.Error(w, err.Error(), 400)
-			return
-		}
-		traceID, _, _ = strings.Cut(first.Span, "/")
-		result = first
-	case "dispatch", "receive", "finish":
-		sc := trace.SpanContextFromContext(propagation.TraceContext{}.Extract(r.Context(), req.Headers))
-		if !sc.IsValid() {
-			http.Error(w, "missing or invalid traceparent", 400)
-			return
-		}
-		traceID = sc.TraceID().String()
-	default:
-		http.Error(w, "invalid lifecycle operation", 400)
+	}
+	if len(bag) > 8192 || !api.Name.MatchString(req.Alias) || e.Kind == "publish" || !e.Valid(n) ||
+		(e.Kind == "dispatch" || e.Kind == "receive") != (e.Sequence > 0) || e.RecordedAt <= 0 || e.RecordedAt > now+60 {
+		http.Error(w, "invalid SDK event", 400)
 		return
 	}
-	stream := api.Digest([]byte("bard.direct/v1/" + id + "/" + req.Harness + "/" + traceID))
-	key := n + "/" + stream
-	stripe, _ := strconv.ParseUint(stream[:2], 16, 8)
-	lock := &s.sdkLocks[int(stripe)%len(s.sdkLocks)]
-	lock.Lock()
-	defer lock.Unlock()
-	now := time.Now()
-	s.mu.Lock()
-	old := s.nodes[t+"/"+key]
-	s.mu.Unlock()
-	base := int64(0)
-	if old.until.After(now) {
-		base = old.Stamp
-		buf, err = discovery.RestoreStream(cfg, id, req.Harness, traceID, old.Observations, now.Unix()-s.cfg.CallTTLSeconds)
-		if err != nil {
-			http.Error(w, err.Error(), 409)
-			return
-		}
-	}
-	switch {
-	case req.Op == "recover":
-		if s.shared != nil && !s.shared.synced() {
-			http.Error(w, "registry not synchronized", 503)
-			return
-		}
-		q := api.Recovery{Session: id, Harness: req.Harness, Anchor: req.Invocation}
-		if !q.Valid(n) {
-			http.Error(w, "invalid recovery request", 403)
-			return
-		}
-		rows, e := s.activationRows(n, t, q)
-		if e != nil {
-			recoveryError(w, e)
-			return
-		}
-		err = buf.ImportActivation(q, rows)
-		result = true
-	case result == nil || base != 0:
-		result, err = buf.Lifecycle(req.Lifecycle)
-	}
-	if err != nil {
-		http.Error(w, err.Error(), 409)
+	if e.RecordedAt <= now-s.cfg.CallTTLSeconds {
+		http.Error(w, "SDK event expired", 410)
 		return
 	}
-	events, changed := buf.Snapshot()
-	if !changed {
-		api.Reply(w, result)
-		return
-	}
-	reg := api.Registration{Observations: events, Stamp: max(now.UnixMicro(), base+1)}
-	if data, e := json.Marshal(reg); e != nil || len(data) > api.MaxRegistration {
-		http.Error(w, "SDK history too large", 413)
-		return
-	}
-	s.registerStream(w, r, key, t, reg, base, result)
+	e.RecordedAt = min(now, e.RecordedAt)
+	key, reg := eventRecord(n, e)
+	s.registerStream(w, r, key, t, reg, 0, discovery.DeliveryFor(e, sc, bag))
 }
 
 // The control plane only receives a descriptor. The client must pin the
 // returned Store to its own configuration before sending bytes or credentials.
 func (s *Registry) sdkPrepare(w http.ResponseWriter, r *http.Request, n, t string) {
 	var in struct {
-		Alias, Harness, Description, Version, S3 string
-		QueuedAt                                 int64 `json:"queued_at"`
-		Revision                                 int64
-		Size                                     int
-		Metadata                                 api.Metadata
-		Readers                                  []string
+		Alias, Harness, Description, Version, S3, Address string
+		QueuedAt                                          int64 `json:"queued_at"`
+		Revision                                          int64
+		Size                                              int
+		Metadata                                          api.Metadata
+		Readers                                           []string
 	}
 	if !api.Decode(w, r, &in) {
 		return
 	}
-	addr := s.cfg.Archives[t]
-	if !s.cfg.Publishes() || addr == "" || addr == "embedded" || (addr == "s3") != (in.S3 != "") {
+	addr := in.Address
+	locator := api.Meta{Retrieval: "http", Address: addr}
+	if in.S3 != "" {
+		if addr != "" {
+			http.Error(w, "ambiguous Store locator", 400)
+			return
+		}
+		addr = "s3"
+		locator.Retrieval, locator.Address = "s3", in.S3
+	}
+	if !s.cfg.Publishes() || !s.acceptsArchive(t, locator) {
 		http.Error(w, "requested Store publication not enabled", 403)
 		return
 	}
@@ -166,7 +119,12 @@ func (s *Registry) sdkPrepare(w http.ResponseWriter, r *http.Request, n, t strin
 	s.mu.Lock()
 	old, ok := s.saved[t+"/"+id]
 	s.mu.Unlock()
-	if addr != "s3" && ok && !old.Meta.Expired(now) && old.Meta.Address == addr {
+	// Changing a still-live Session's Store would break the CAS chain.
+	if ok && !old.Meta.Expired(now) && (old.Meta.Address != locator.Address || old.Meta.Retrieval != locator.Retrieval) {
+		http.Error(w, "untrusted Store for active Session", 409)
+		return
+	}
+	if addr != "s3" && ok && !old.Meta.Expired(now) {
 		ticket["base_version"] = old.Meta.Version
 		ticket["base_revision"] = old.Meta.Revision
 	}

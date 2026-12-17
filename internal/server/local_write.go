@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jobop/bard/internal/api"
@@ -71,7 +72,7 @@ func (s *Registry) writeLoop(ctx context.Context) {
 	}
 }
 
-func (q *localWrite) prepare(old lease, now time.Time, full bool) (rowChange, lease) {
+func (q *localWrite) prepare(old lease, now time.Time) (rowChange, lease) {
 	active := old.until.After(now)
 	if q.base != 0 && (!active || old.Stamp != q.base) {
 		q.code, q.msg = 409, api.MissingBase
@@ -85,17 +86,17 @@ func (q *localWrite) prepare(old lease, now time.Time, full bool) (rowChange, le
 		q.code, q.msg = 400, "invalid registration timestamp"
 		return rowChange{}, lease{}
 	}
-	if active && reg.Stamp <= old.Stamp {
+	if active && isEventKey(q.id) {
+		if reg.Stamp >= old.Stamp {
+			return rowChange{}, old
+		}
+	} else if active && reg.Stamp <= old.Stamp {
 		a, _ := json.Marshal(reg)
 		b, _ := json.Marshal(old.Registration)
 		if !bytes.Equal(a, b) {
 			q.code, q.msg = 409, "stale registration"
 			return rowChange{}, lease{}
 		}
-	}
-	if !active && full {
-		q.code, q.msg = http.StatusInsufficientStorage, "local registration backlog full"
-		return rowChange{}, lease{}
 	}
 	if q.ttl == 0 {
 		q.ttl = api.DefaultRetention
@@ -144,35 +145,83 @@ func (s *Registry) persistGroupWithClock(group []*localWrite, clock func() time.
 	defer update.Close()
 	rows := make([]rowChange, 0, len(group))
 	staged := make(map[string]lease, len(group))
-	s.mu.Lock()
-	for _, q := range group {
-		staged[q.id] = s.nodes[q.id]
+	current := func(id string) lease {
+		if l, ok := staged[id]; ok {
+			return l
+		}
+		s.mu.Lock()
+		l := s.nodes[id]
+		s.mu.Unlock()
+		return l
 	}
-	s.mu.Unlock()
 	pending := c.pending.Load()
 	for _, q := range group {
 		now := clock()
-		row, next := q.prepare(staged[q.id], now, pending >= int64(c.maxPending))
-		if q.code != 0 || (next.Stamp == staged[q.id].Stamp && staged[q.id].until.After(now)) {
+		parts := q.split(now)
+		var changes []rowChange
+		updates := map[string]lease{}
+		for i := range parts {
+			part := &parts[i]
+			old := current(part.id)
+			row, next := part.prepare(old, now)
+			if part.code != 0 {
+				q.code, q.msg = part.code, part.msg
+				break
+			}
+			if next.Stamp == old.Stamp && old.until.After(now) {
+				continue
+			}
+			if part.id == q.id && !isEventKey(q.id) {
+				row.report = q.reg.Observations
+			}
+			updates[part.id] = next
+			changes = append(changes, row)
+		}
+		if q.code != 0 || len(changes) == 0 {
 			continue
 		}
-		result, err := insert.Exec(row.key, row.rev, row.data, row.until, now.UnixNano())
-		if err != nil {
-			return
+		// A report and all of its new observations must fit together. An
+		// update to an already queued key needs no additional space.
+		if pending+int64(len(changes)) > int64(c.maxPending) {
+			needed := pending
+			for _, row := range changes {
+				var exists bool
+				if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM pending WHERE k=?)", row.key).Scan(&exists); err != nil {
+					return
+				}
+				if !exists {
+					needed++
+				}
+				if needed > int64(c.maxPending) {
+					q.code, q.msg = http.StatusInsufficientStorage, "local registration backlog full"
+					break
+				}
+			}
+			if q.code != 0 {
+				continue
+			}
 		}
-		added, err := result.RowsAffected()
-		if err != nil {
-			return
-		}
-		if added == 0 {
-			if _, err = update.Exec(row.rev, row.data, row.until, row.key); err != nil {
+		for _, row := range changes {
+			result, err := insert.Exec(row.key, row.rev, row.data, row.until, now.UnixNano())
+			if err != nil {
 				return
 			}
-		} else {
-			pending++
+			added, err := result.RowsAffected()
+			if err != nil {
+				return
+			}
+			if added == 0 {
+				if _, err = update.Exec(row.rev, row.data, row.until, row.key); err != nil {
+					return
+				}
+			} else {
+				pending++
+			}
 		}
-		staged[q.id] = next
-		rows = append(rows, row)
+		for id, l := range updates {
+			staged[id] = l
+		}
+		rows = append(rows, changes...)
 	}
 	if c.fenced.Load() || tx.Commit() != nil {
 		return
@@ -188,4 +237,36 @@ func (s *Registry) persistGroupWithClock(group []*localWrite, clock func() time.
 		default:
 		}
 	}
+}
+
+// Only session descriptors use the publisher's replaceable registration.
+// Observations survive a newer report, a producer restart or a replica switch.
+func (q localWrite) split(now time.Time) []localWrite {
+	if isEventKey(q.id) || len(q.reg.Observations) == 0 {
+		return []localWrite{q}
+	}
+	events := q.reg.Observations
+	q.reg.Observations = nil
+	ns, stream, _ := strings.Cut(q.id, "/")
+	owner := ns + "/" + sessionOwner(stream)
+	parts := []localWrite{q}
+	seen := map[string]int{}
+	for _, e := range events {
+		if e.RecordedAt == 0 || e.RecordedAt > now.Unix() {
+			e.RecordedAt = now.Unix()
+		}
+		if e.RecordedAt <= now.Unix()-q.callTTL {
+			continue
+		}
+		id, reg := eventRecord(owner, e)
+		if i, ok := seen[id]; ok {
+			if reg.Stamp < parts[i].reg.Stamp {
+				parts[i].reg = reg
+			}
+			continue
+		}
+		seen[id] = len(parts)
+		parts = append(parts, localWrite{id: id, reg: reg, ttl: q.ttl, callTTL: q.callTTL})
+	}
+	return parts
 }

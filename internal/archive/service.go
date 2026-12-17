@@ -93,23 +93,39 @@ func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "invalid metadata", 400)
 			return
 		}
-		b, e := io.ReadAll(http.MaxBytesReader(w, r.Body, int64(m.Size)))
+		// Avoid repeatedly growing and copying a known-size HTTP body.
+		// Bound preallocation when the declared length is untrusted.
+		var b []byte
+		var e error
+		if r.ContentLength == int64(m.Size) && m.Size <= 1<<20 {
+			b = make([]byte, m.Size)
+			_, e = io.ReadFull(r.Body, b)
+		} else {
+			b, e = io.ReadAll(http.MaxBytesReader(w, r.Body, int64(m.Size)))
+		}
 		if e != nil {
 			http.Error(w, "invalid snapshot", 400)
 			return
 		}
-		if r.Method == "POST" {
-			s.appendSDK(w, r, n, id, m, b)
-			return
-		}
-		receipt, err := s.saveHTTP(r, n, id, m, b)
-		if err != nil {
-			writeFailure(w, err)
-			return
-		}
-		api.Reply(w, receipt)
+		s.writeHTTP(w, r, n, id, m, b)
 	case "GET":
-		doc, err := s.loadVersion(r.Context(), n, id, r.URL.Query().Get("version"))
+		if r.URL.Query().Has("receipt") {
+			backend, ok := s.Store.(*indexedStore)
+			if !ok || !owner {
+				http.Error(w, "access denied", 403)
+				return
+			}
+			backend.status(w, r, s.objectKey(s.Namespace, id))
+			return
+		}
+		version := r.URL.Query().Get("version")
+		doc, err := s.loadVersion(r.Context(), n, id, version)
+		if err == errIndexOffline && r.Context().Err() == nil {
+			if cached, ok := s.offlineBody(n, id, version); ok {
+				doc, err = cached, nil
+				w.Header().Set("Bard-Degraded", "index-offline")
+			}
+		}
 		if err != nil {
 			writeFailure(w, err)
 			return

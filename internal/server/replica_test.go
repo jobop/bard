@@ -14,7 +14,12 @@ import (
 // registration, renewal, discovery or restart paths would fail these tests.
 func isolatedReplica(t *testing.T, dir, policy string, wantWarm bool) *Registry {
 	t.Helper()
-	s, err := New(api.Config{Auth: api.Auth{Mode: "none"}, MySQL: &api.MySQL{StateDir: dir, MaxPending: 1}})
+	return replicaWithLimit(t, dir, policy, wantWarm, 1)
+}
+
+func replicaWithLimit(t *testing.T, dir, policy string, wantWarm bool, limit int) *Registry {
+	t.Helper()
+	s, err := New(api.Config{Auth: api.Auth{Mode: "none"}, MySQL: &api.MySQL{StateDir: dir, MaxPending: limit}})
 	if err != nil {
 		t.Fatal(err)
 	}

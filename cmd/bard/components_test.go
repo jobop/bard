@@ -14,7 +14,7 @@ func TestComponents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(all) != 3 || all["web"].Server != all["registry"].Listen || all["web"].Node != "web" || all["store"].Storage.Type != "file" || all["registry"].Archives["default"] != all["store"].Listen {
+	if len(all) != 3 || all["web"].Server != all["registry"].Listen || all["web"].Node != "web" || all["store"].Storage.Type != "file" || len(all["registry"].Archives) != 0 {
 		t.Fatal("inconsistent example")
 	}
 	cfg, err := components([]byte("registry:\n  mysql:\n    tls: false\n    passwordEnv: DB_PASSWORD\n"))
@@ -31,12 +31,52 @@ func TestBadComponents(t *testing.T) {
 	for _, input := range []string{
 		"{}", "web:", "registry: {}", "server: {listen: localhost:8080}", "web: {listen: localhost:8082}",
 		"registry: {mysql.tls: false}", "registry: {mysql: {tll: false}}", "registry: {mysql: {tls: 'false'}}",
-		"store: {mysql: {tls: false}}", "registry: {storage: {type: memory}}", "web: {server: localhost:8080, sessions: {}}",
+		"store: {mysql: null, storage: {type: s3}}",
+		"store: {redis: null, storage: {type: s3}}",
+		"store: {redis: {address: localhost:6379}, storage: {type: file}}",
+		"store: {redis: {address: localhost:6379}, mysql: {}, storage: {type: s3}}",
+		"registry: {redis: {address: localhost:6379}}",
+		"store: {mysql: {tls: false}, storage: {type: file}}",
+		"store: {mysql: {tls: false}, storage: {type: memory}}",
+		"registry: {storage: {type: memory}}", "web: {server: localhost:8080, sessions: {}}",
 		"registry: {auth: {mode: none}}\nregistry: {auth: {mode: none}}",
 		"registry: {auth: {mode: none}}\n---\nstore: {storage: {type: memory}}",
 	} {
 		if _, err := components([]byte(input)); err == nil {
 			t.Errorf("accepted %q", input)
+		}
+	}
+}
+
+func TestStoreMySQLComponents(t *testing.T) {
+	const store = `store:
+  storage: {type: s3, endpoint: objects.internal, bucket: sessions}
+  mysql:
+    address: index.internal:3306
+    database: sessions
+    user: writer
+    passwordEnv: STORE_PASS
+    tls: false
+`
+	for _, extra := range []string{"", `registry:
+  mysql: {address: db.internal:3306, tls: true}
+`} {
+		cfg, err := components([]byte(extra + store))
+		if err != nil {
+			t.Fatal(err)
+		}
+		db := cfg["store"].MySQL
+		if db == nil || db.Address != "index.internal:3306" || db.PasswordEnv != "STORE_PASS" || db.TLS == nil || *db.TLS {
+			t.Fatal("incorrect Store connection")
+		}
+		if extra == "" && len(cfg) != 1 {
+			t.Fatal("unexpected services")
+		}
+		if extra != "" {
+			reg := cfg["registry"].MySQL
+			if reg == nil || reg.TLS == nil || !*reg.TLS || reg.Address == db.Address {
+				t.Fatal("registry connection changed")
+			}
 		}
 	}
 }

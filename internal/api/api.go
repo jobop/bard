@@ -35,6 +35,14 @@ type Storage struct {
 	Type, Endpoint, Bucket, Region string
 	Insecure                       bool
 }
+
+// Redis coordinates fixed-key uploads by replicated HTTP Stores.
+type Redis struct {
+	Address, User, PasswordEnv, CA, StateDir string
+	TLS                                      *bool
+	MaxPending                               int
+}
+
 type MySQL struct {
 	TLS                                                       *bool  `json:"tls,omitempty"`
 	AuditSeconds                                              int    `json:"auditSeconds,omitempty"`
@@ -122,6 +130,7 @@ type Config struct {
 	AutoPublish                   map[string]Source `json:"autoPublish,omitempty"`
 	OTLPListen                    string            `json:"otlpListen,omitempty"`
 	MySQL                         *MySQL
+	Redis                         *Redis
 	Servers                       []string
 	MaxSessionUploadBytes         *int `json:"maxSessionUploadBytes,omitempty"`
 	CacheDir                      string

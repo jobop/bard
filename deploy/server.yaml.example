@@ -5,8 +5,7 @@ registry:
   listen: 127.0.0.1:8080
   auth: {mode: none}
   catalog: ./catalog.json
-  archives:
-    default: 127.0.0.1:8081
+  # Daemons and direct SDKs publish their own Store addresses.
   # For a shared registry, remove catalog and uncomment mysql.
   # Initialize the database with deploy/mysql.sql first.
   # mysql:
@@ -31,3 +30,27 @@ store:
   storage:
     type: file
     path: ./sessions
+  # For a replicated HTTP Store replace the file storage above with
+  # S3 and ONE of redis or mysql. Use the same configuration on all replicas.
+  # storage:
+  #   type: s3
+  #   endpoint: s3.us-east-1.amazonaws.com
+  #   region: us-east-1
+  #   bucket: my-private-bard-bucket
+  # For one fixed S3 key per Session, use a persistent Redis writer.
+  # redis:
+  #   address: redis.internal:6379
+  #   passwordEnv: BARD_STORE_REDIS_PASSWORD
+  #   tls: true
+  #   stateDir: ./store-state
+  #   maxPending: 1000
+  # For independent object keys instead, initialize deploy/store-mysql.sql.
+  # mysql:
+  #   address: index.internal:3306
+  #   database: bard_index
+  #   user: bard_store
+  #   stateDir: ./store-state  # private persistent volume per replica
+  #   maxPending: 1000
+  #   passwordEnv: BARD_STORE_MYSQL_PASSWORD
+  #   tls: true
+  #   ca: /etc/bard/store-mysql-ca.pem
