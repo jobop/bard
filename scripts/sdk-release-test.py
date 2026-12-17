@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from sdk_release import plan, release_notes, stage, versions
+from sdk_release import plan, release_notes, retry_tag, stage, versions
 
 
 class ReleaseTests(unittest.TestCase):
@@ -45,13 +45,43 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 versions(tag)
 
+    def test_retry_source(self):
+        path = "repos/jobop/bard/actions/runs/123"
+        run = {"head_branch": "v0.1.1", "event": "push", "path": ".github/workflows/sdk.yml",
+               "head_repository": {"full_name": "jobop/bard"}, "status": "completed", "head_sha": "abc"}
+        job = {"name": "SDK transports and packages", "conclusion": "success"}
+        data = {path: run, path + "/jobs": {"jobs": [job]},
+                "repos/jobop/bard/commits/refs/tags/v0.1.1": {"sha": "abc"}}
+        self.assertEqual(retry_tag("123", "jobop/bard", data.__getitem__), "v0.1.1")
+        with self.assertRaises(ValueError):
+            retry_tag("123/jobs", "jobop/bard", data.__getitem__)
+        for changes in ({"head_branch": "main"}, {"path": "other"}, {"event": "pull_request"},
+                        {"head_repository": {"full_name": "someone/bard"}}, {"head_sha": "other"},
+                        {"status": "in_progress"}):
+            data[path] = {**run, **changes}
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                retry_tag("123", "jobop/bard", data.__getitem__)
+        data[path] = run
+        job["conclusion"] = "failure"
+        with self.assertRaises(ValueError):
+            retry_tag("123", "jobop/bard", data.__getitem__)
+
     @patch("sdk_release.urlopen")
     def test_registry_checks(self, request):
         request.return_value.__enter__.return_value.status = 200
         absent = HTTPError("", 404, "absent", {}, None)
+        request.side_effect = [absent, absent, request.return_value]
+        self.assertEqual(plan("v0.1.1", "both"),
+                         {"version": "0.1.1", "channel": "latest", "npm": "true", "npm_auth": "token"})
+        self.assertEqual(request.call_args_list[1].args[0], "https://registry.npmjs.org/@jobop%2fbard-sdk")
         request.side_effect = [absent, request.return_value]
-        self.assertEqual(plan("v0.1.0", "both"),
-                         {"version": "0.1.0", "channel": "latest", "npm": "true"})
+        self.assertEqual(plan("v1.2.3-rc.1", "npm"),
+                         {"version": "1.2.3-rc.1", "channel": "next", "npm": "true", "npm_auth": "oidc"})
+        request.side_effect = [request.return_value]
+        self.assertEqual(plan("v0.1.0", "npm"), {"version": "0.1.0", "channel": "latest"})
+        request.side_effect = [absent, HTTPError("", 403, "denied", {}, None)]
+        with self.assertRaises(HTTPError):
+            plan("v0.1.1", "npm")
         request.side_effect = [absent]
         self.assertEqual(plan("v1.2.3-rc.1", "pypi")["pypi"], "true")
         self.assertIn("/1.2.3rc1/json", request.call_args.args[0])

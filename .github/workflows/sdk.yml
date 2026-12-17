@@ -7,11 +7,16 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Retry a release from its version tag (main only verifies packages)
+        description: Registry to retry from a version tag or a verified npm run
         type: choice
         default: none
         options: [none, npm, pypi, both]
+      npm_run:
+        description: On main, reuse the verified package from this SDK tag push run ID (publish=npm)
+        type: string
+        required: false
 permissions:
+  actions: read
   contents: read
 jobs:
   verify:
@@ -21,6 +26,7 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       channel: ${{ steps.plan.outputs.channel }}
       npm: ${{ steps.plan.outputs.npm }}
+      npm_auth: ${{ steps.plan.outputs.npm_auth }}
       pypi: ${{ steps.plan.outputs.pypi }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -34,15 +40,19 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        if: inputs.npm_run == ''
         with:
           go-version: '1.25.x'
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        if: inputs.npm_run == ''
         with:
           node-version: '24'
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        if: inputs.npm_run == ''
         with:
           python-version: '3.12'
-      - run: |
+      - if: inputs.npm_run == ''
+        run: |
           python3 -m pip install grpcio==1.76.0 kafka-python==2.2.15 setuptools wheel
           npm ci --prefix plugins --no-audit --no-fund
           npm install --prefix "$RUNNER_TEMP/check" --ignore-scripts --no-audit --no-fund typescript@5.9.3 @types/node@22
@@ -51,20 +61,27 @@ jobs:
           BARD_TEST_KAFKA=127.0.0.1:9092 python3 -B scripts/sdk-test.py ./bard
           python3 -B scripts/sdk-release-test.py
       - name: Build and test packages with the release version
+        if: inputs.npm_run == ''
         env:
           BARD_TEST_SDK_DOCS: '1'
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: bash scripts/sdk-pack.sh dist "$TAG"
       - id: plan
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' || inputs.npm_run != ''
         env:
+          NPM_RUN: ${{ inputs.npm_run }}
           TARGET: ${{ github.event_name == 'push' && 'both' || inputs.publish }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [[ -n "$NPM_RUN" ]]; then
+            python3 -B scripts/sdk_release.py --npm-run "$NPM_RUN" --publish "$TARGET"
+            exit 0
+          fi
           if [[ "$TARGET" == none ]]; then exit 0; fi
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$GITHUB_REF_NAME" --jq .sha)" = "$(git rev-parse HEAD)"
           python3 -B scripts/sdk_release.py "$GITHUB_REF_NAME" --publish "$TARGET"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: inputs.npm_run == ''
         with:
           name: sdk-packages
           path: dist/*
@@ -75,6 +92,7 @@ jobs:
     if: needs.verify.outputs.npm == 'true'
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
       id-token: write
       contents: read
     steps:
@@ -84,25 +102,37 @@ jobs:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
           name: sdk-packages
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.npm_run || github.run_id }}
+      - name: Verify package identity
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          archive="./jobop-bard-sdk-$VERSION.tgz"
+          tar -xOf "$archive" package/package.json | jq -e --arg version "$VERSION" \
+            '.name == "@jobop/bard-sdk" and .version == $version' >/dev/null
+          sha256sum "$archive"
+          echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
       - name: Publish with npm trusted publishing
-        if: needs.verify.outputs.version != '0.1.0'
+        if: needs.verify.outputs.npm_auth == 'oidc'
         env:
           CHANNEL: ${{ needs.verify.outputs.channel }}
-        run: npm publish --access public --provenance --ignore-scripts --tag "$CHANNEL" ./jobop-bard-sdk-*.tgz
+          NPM_CONFIG_PROVENANCE: ${{ github.ref_type == 'tag' }}
+        run: npm publish --access public --ignore-scripts --tag "$CHANNEL" "$ARCHIVE"
       - name: Bootstrap the first public npm release
-        if: needs.verify.outputs.version == '0.1.0'
+        if: needs.verify.outputs.npm_auth == 'token'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          CHANNEL: ${{ needs.verify.outputs.channel }}
+          NPM_CONFIG_PROVENANCE: ${{ github.ref_type == 'tag' }}
         run: |
           set -euo pipefail
-          : "${NODE_AUTH_TOKEN:?Set the NPM_TOKEN repository secret for first publication}"
-          archive=./jobop-bard-sdk-0.1.0.tgz
-          tar -xOf "$archive" package/package.json | jq -e '.name == "@jobop/bard-sdk" and .version == "0.1.0"' >/dev/null
+          : "${NODE_AUTH_TOKEN:?Set NPM_TOKEN with write access to @jobop and Bypass 2FA}"
           config=$(mktemp)
           trap 'rm -f "$config"' EXIT
           echo '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$config"
           npm publish --userconfig="$config" --registry=https://registry.npmjs.org/ \
-            --ignore-scripts --access public --provenance "$archive"
+            --ignore-scripts --access public --tag "$CHANNEL" "$ARCHIVE"
 
   pypi:
     needs: verify

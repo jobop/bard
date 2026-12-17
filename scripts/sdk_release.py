@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import urlopen
@@ -75,30 +76,66 @@ def missing(url):
         if error.code == 404:
             return True
         raise
-    print(f"Already published, skipping {url}")
     return False
 
 
 def plan(tag, target):
     npm, python, channel = versions(tag)
     outputs = {"version": npm, "channel": channel}
+    package = "https://registry.npmjs.org/@jobop%2fbard-sdk"
     for registry, url in (
-        ("npm", f"https://registry.npmjs.org/@jobop%2fbard-sdk/{npm}"),
+        ("npm", f"{package}/{npm}"),
         ("pypi", f"https://pypi.org/pypi/bard-session-sdk/{python}/json"),
     ):
-        if target in (registry, "both") and missing(url):
-            outputs[registry] = "true"
+        if target not in (registry, "both"):
+            continue
+        if not missing(url):
+            print(f"Already published, skipping {url}")
+            continue
+        outputs[registry] = "true"
+        if registry == "npm":
+            outputs["npm_auth"] = "token" if missing(package) else "oidc"
     return outputs
+
+
+def retry_tag(run_id, repo, api):
+    """Only accept verified artifacts from an original tag push in this repository."""
+    if not re.fullmatch(r"[1-9][0-9]*", run_id):
+        raise ValueError("Expected a numeric SDK run ID")
+    path = f"repos/{repo}/actions/runs/{run_id}"
+    run = api(path)
+    tag = run["head_branch"]
+    versions(tag)
+    if (run["event"] != "push" or run["path"] != ".github/workflows/sdk.yml"
+            or run["head_repository"]["full_name"] != repo or run["status"] != "completed"):
+        raise ValueError("Expected a completed SDK tag push from this repository")
+    if api(f"repos/{repo}/commits/refs/tags/{tag}")["sha"] != run["head_sha"]:
+        raise ValueError("Tag no longer matches the SDK build")
+    jobs = api(path + "/jobs")["jobs"]
+    if not any(job["name"] == "SDK transports and packages" and job["conclusion"] == "success"
+               for job in jobs):
+        raise ValueError("SDK verification did not pass")
+    return tag
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("tag")
+    parser.add_argument("tag", nargs="?")
+    parser.add_argument("--npm-run")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--stage", type=Path)
     mode.add_argument("--publish", choices=("npm", "pypi", "both"))
     mode.add_argument("--notes", action="store_true")
     args = parser.parse_args()
+    if args.npm_run is not None:
+        if (args.tag or args.publish != "npm" or os.environ["GITHUB_REF"] != "refs/heads/main"
+                or os.environ["GITHUB_EVENT_NAME"] != "workflow_dispatch"):
+            parser.error("Retry a previous SDK run only from main with publish=npm")
+        args.tag = retry_tag(args.npm_run, os.environ["GITHUB_REPOSITORY"],
+                             lambda path: json.loads(subprocess.check_output(["gh", "api", path])))
+        print(f"Reusing verified npm package from {args.tag}, run {args.npm_run}")
+    if not args.tag:
+        parser.error("Expected a version tag")
     if args.stage:
         stage(args.stage, args.tag)
     elif args.notes:
