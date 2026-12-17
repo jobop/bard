@@ -249,17 +249,7 @@ Alternatively, use `--dsh-dir "$HOME/.dsh/sessions"` or `--opencode-db "$HOME/.l
 }
 ```
 
-Set `passwordEnv` to the name of an environment variable. **Since v0.1.3, `mysql.tls` controls TCP connections from Server to MySQL.** Daemon authentication and HTTP Store TLS settings are independent.
-
-| MySQL configuration | Transport |
-| --- | --- |
-| Omit `tls` or set `"tls": true` | Requires TLS 1.2 or later and verifies both the certificate chain and hostname. Omitting `ca` selects system roots. Failure never triggers plaintext fallback |
-| `"tls": false` | Only for plaintext MySQL on trusted networks. Set `tls` to `false` and remove `ca`. A nonempty `ca` conflicts with this setting. Server logs a warning because database traffic is exposed to interception and tampering |
-| `socket` | For a local database, replace `address` with an absolute Unix socket path. TCP settings do not apply |
-
-Custom Go stores can opt in by passing the output of [mysqlconn.Config.DriverConfig](../sdk/mysqlconn/config.go) directly to `mysql.NewConnector`.
-
-In the daemon configuration replace `server` with `"servers": ["registry-a.internal:7400", "registry-b.internal:7400"]`. Route traffic using `GET /readyz`. Monitor `GET /syncz` separately. It returns 503 on sync failure and includes `pending` and `last_success` (Unix seconds). Operate MySQL failover and backups separately.
+Set `passwordEnv` to the name of an environment variable. TCP uses TLS with hostname verification by default and uses system roots if `mysql.ca` is omitted. **Only for plaintext MySQL on a trusted network, set `mysql.tls` to `false`.** This ignores `mysql.ca` and leaves database traffic unencrypted. Omitting `tls` or setting it to `true` never permits a fallback to plaintext. For a local database replace `address` with an absolute `socket` path. In the daemon configuration replace `server` with `"servers": ["registry-a.internal:7400", "registry-b.internal:7400"]`. Route traffic using `GET /readyz`. Monitor `GET /syncz` separately. It returns 503 on sync failure and includes `pending` and `last_success` (Unix seconds). Operate MySQL failover and backups separately.
 
 Give each Server a private persistent `mysql.stateDir` (default `.bard-registry`). Registrations become visible after local SQLite commit. Each batch replicates up to 64 nodes. Updates coalesce per node. At `mysql.maxPending` (default 10000), new nodes receive 507 while active nodes can still update. An approved replica can restart offline with the same volume. First startup and policy changes require MySQL. Keep clocks synchronized and increment the policy generation on upgrade. During a shared outage, daemons with multiple addresses asynchronously report to the remaining replicas. Losing the local volume before replication can lose writes. Archive confirmation requires the shared store.
 

@@ -12,10 +12,6 @@ import (
 )
 
 func TestMySQLTransportPolicy(t *testing.T) {
-	off := false
-	if _, err := clientConfig(api.MySQL{Cluster: "tcp", Address: "localhost:3306", Database: "bard", User: "bard", CA: "cert.pem", TLS: &off}); err == nil {
-		t.Fatal("conflicting CA and plaintext settings accepted")
-	}
 	for _, tc := range []struct {
 		field  string
 		secure bool
@@ -55,7 +51,7 @@ func TestMySQLTCP(t *testing.T) {
 	}{
 		{"default", nil, ca, false},
 		{"explicit", &on, ca, false},
-		{"plaintext", &off, "", false},
+		{"plaintext", &off, "unused-ca.pem", false},
 		{"untrusted", nil, "", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

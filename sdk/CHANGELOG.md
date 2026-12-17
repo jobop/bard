@@ -4,9 +4,9 @@
 
 ## [v0.1.3](https://github.com/jobop/bard/releases/tag/v0.1.3)
 
-新增 [MySQL TCP 连接配置](../docs/reference.zh-CN.md#多副本-server-接入-mysql)。默认继续校验证书，只有显式设置 `mysql.tls=false` 才会使用明文 TCP。自建 Go Store 可复用 [mysqlconn](mysqlconn/config.go)。Python 与 TypeScript SDK 接口保持不变。
+新增 [MySQL TCP 连接配置](../docs/reference.zh-CN.md#多副本-server-接入-mysql)。默认继续校验证书，只有显式设置 `mysql.tls=false` 才会使用明文 TCP。Python 与 TypeScript SDK 接口保持不变。
 
-[MySQL TCP settings](../docs/reference.md#connect-server-replicas-to-mysql) retain certificate verification by default. Plaintext TCP requires an explicit `mysql.tls=false`. Custom Go stores can reuse [mysqlconn](mysqlconn/config.go). Python and TypeScript SDK APIs are unchanged.
+[MySQL TCP settings](../docs/reference.md#connect-server-replicas-to-mysql) retain certificate verification by default. Plaintext TCP requires an explicit `mysql.tls=false`. Python and TypeScript SDK APIs are unchanged.
 
 ## [v0.1.2](https://github.com/jobop/bard/releases/tag/v0.1.2)
 

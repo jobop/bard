@@ -2,12 +2,18 @@ package server
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -15,7 +21,6 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/jobop/bard/internal/api"
-	"github.com/jobop/bard/sdk/mysqlconn"
 )
 
 type cluster struct {
@@ -50,8 +55,8 @@ type cluster struct {
 }
 
 func clientConfig(c api.MySQL) (*mysql.Config, error) {
-	if !api.Name.MatchString(c.Cluster) {
-		return nil, errors.New("mysql requires a valid cluster name")
+	if !api.Name.MatchString(c.Cluster) || c.Database == "" || c.User == "" {
+		return nil, errors.New("mysql requires cluster, database and user")
 	}
 	if c.AuditSeconds < 0 || c.AuditSeconds > 86400 {
 		return nil, errors.New("invalid mysql auditSeconds")
@@ -62,10 +67,51 @@ func clientConfig(c api.MySQL) (*mysql.Config, error) {
 	if c.TombstoneRevisions < 0 {
 		return nil, errors.New("mysql tombstoneRevisions must be nonnegative")
 	}
-	return (mysqlconn.Config{
-		Address: c.Address, Socket: c.Socket, Database: c.Database, User: c.User,
-		PasswordEnv: c.PasswordEnv, CA: c.CA, TLS: c.TLS,
-	}).DriverConfig()
+	cfg := mysql.NewConfig()
+	cfg.User = c.User
+	cfg.DBName = c.Database
+	cfg.Timeout = 2 * time.Second
+	cfg.ReadTimeout = 4 * time.Second
+	cfg.WriteTimeout = 4 * time.Second
+	cfg.ClientFoundRows = true
+	if c.PasswordEnv != "" {
+		cfg.Passwd = os.Getenv(c.PasswordEnv)
+		if cfg.Passwd == "" {
+			return nil, errors.New("missing database password environment variable")
+		}
+	}
+	if c.Socket != "" {
+		if !filepath.IsAbs(c.Socket) || c.Address != "" {
+			return nil, errors.New("provide one absolute socket or TCP address")
+		}
+		cfg.Net = "unix"
+		cfg.Addr = c.Socket
+	} else {
+		host, port, e := net.SplitHostPort(c.Address)
+		p, err := strconv.Atoi(port)
+		if e != nil || host == "" || err != nil || p < 1 || p > 65535 {
+			return nil, errors.New("invalid MySQL address")
+		}
+		cfg.Net = "tcp"
+		cfg.Addr = c.Address
+		if c.TLS != nil && !*c.TLS {
+			log.Print("WARNING: mysql.tls=false disables MySQL transport encryption")
+			return cfg, nil
+		}
+		cfg.TLS = &tls.Config{MinVersion: tls.VersionTLS12, ServerName: host}
+		if c.CA != "" {
+			pem, e := os.ReadFile(c.CA)
+			if e != nil {
+				return nil, e
+			}
+			roots := x509.NewCertPool()
+			if !roots.AppendCertsFromPEM(pem) {
+				return nil, errors.New("invalid mysql CA")
+			}
+			cfg.TLS.RootCAs = roots
+		}
+	}
+	return cfg, nil
 }
 
 func (s *Registry) startCluster() error {
@@ -76,9 +122,6 @@ func (s *Registry) startCluster() error {
 	cfg, err := clientConfig(*conf)
 	if err != nil {
 		return err
-	}
-	if cfg.Net == "tcp" && cfg.TLS == nil {
-		log.Print("WARNING: mysql.tls=false disables encryption and server certificate verification for MySQL TCP connections")
 	}
 	connector, err := mysql.NewConnector(cfg)
 	if err != nil {

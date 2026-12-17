@@ -14,8 +14,7 @@ cleanup() {
 }
 trap cleanup EXIT
 cp -R cmd internal skills go.mod go.sum "$lab/"
-mkdir "$lab/plugins" "$lab/sdk"
-cp -R sdk/mysqlconn "$lab/sdk/"
+mkdir "$lab/plugins"
 cp plugins/*.{js,go,json} "$lab/plugins/"
 ln -s "$root/plugins/node_modules" "$lab/plugins/node_modules"
 cd "$lab"
