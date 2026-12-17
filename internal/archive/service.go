@@ -11,9 +11,9 @@ import (
 )
 
 type Service struct {
-	Auth  api.Auth
-	Scope string
-	Store Store
+	Auth      api.Auth
+	Namespace string
+	Store     Store
 }
 
 // Body and ACL are replaced together, including when only readers change.
@@ -25,7 +25,7 @@ type stored struct {
 
 func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	n, t := identity.PeerFor(s.Auth, r)
-	if n == "" || t != s.Scope {
+	if n == "" || t != s.Namespace {
 		http.Error(w, "access denied", 403)
 		return
 	}
@@ -67,13 +67,13 @@ func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unsupported method", 405)
 	}
 }
-func (s Service) objectKey(scope, id string) string {
+func (s Service) objectKey(namespace, id string) string {
 	if s.Auth.None() {
-		return "bard/none/v1/" + scope + "/" + id + ".json"
+		return "bard/none/v1/" + namespace + "/" + id + ".json"
 	}
-	return key(scope, id)
+	return key(namespace, id)
 }
-func key(scope, sid string) string { return "bard/v1/" + scope + "/" + sid + ".json" }
+func key(namespace, sid string) string { return "bard/v1/" + namespace + "/" + sid + ".json" }
 
 func writeFailure(w http.ResponseWriter, err error) {
 	if e, ok := err.(*api.HTTPError); ok {

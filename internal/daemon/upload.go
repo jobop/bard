@@ -112,7 +112,7 @@ func (d *Daemon) storeSnapshot(parent context.Context, id string, meta api.Meta,
 	if d.objects != nil {
 		return d.objects.Save(ctx, c.Node, id, meta, data)
 	}
-	cl := identity.ClientFor(c, d.tls, "archive."+c.Scope)
+	cl := identity.ClientFor(c, d.tls, "archive."+c.Namespace)
 	defer cl.CloseIdleConnections()
 	cl.Timeout = 0 // The request context carries the longer upload deadline.
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, c.Auth.Scheme()+c.Archive+api.Files+id, bytes.NewReader(data))

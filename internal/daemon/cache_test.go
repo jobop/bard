@@ -18,7 +18,7 @@ import (
 
 func testCache(t *testing.T, c api.Config) *Daemon {
 	t.Helper()
-	c.Node, c.Scope, c.Auth.Mode, c.CacheDir = "node", "test", "none", t.TempDir()
+	c.Node, c.Namespace, c.Auth.Mode, c.CacheDir = "node", "test", "none", t.TempDir()
 	if err := os.Chmod(c.CacheDir, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestCacheQuotaReplacement(t *testing.T) {
 		t.Fatal(f, err)
 	}
 }
-func TestCacheRetentionScope(t *testing.T) {
+func TestCacheRetentionNamespace(t *testing.T) {
 	d := testCache(t, api.Config{})
 	dir := d.lib.cfg.CacheDir
 	q := api.Query{Session: "node/s"}

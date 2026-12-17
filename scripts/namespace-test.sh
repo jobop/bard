@@ -31,7 +31,7 @@ for space in default red; do
     {auth:{mode:"none"},node:"alice",server:$server,syncSeconds:1,
      storage:{type:"s3",endpoint:$endpoint,insecure:true,region:"us-east-1",bucket:"bard-test"},
      sessions:{work:{harness:"dsh",native:true,path:($space+".jsonl")}}}
-    | if $space=="default" then . else .scope=$space end' >"$space.json"
+    | if $space=="default" then . else .namespace=$space end' >"$space.json"
   ./bard --socket "$space.sock" daemon "$space.json" --no-install &
 done
 for space in default red; do
@@ -52,10 +52,10 @@ for space in red default red; do
   other=red
   if [[ $space == red ]]; then other=default; fi
   if ./bard --socket reader.sock fetch alice/work --version "$(cat "$other.version")" >rejected 2>&1; then
-    echo "Accepted the other scope's digest" >&2
+    echo "Accepted the other namespace's digest" >&2
     exit 1
   fi
   kill "$reader"
   wait "$reader"
 done
-echo 'Scope isolation passed across registry restart, shared S3 and reader cache reuse'
+echo 'Namespace isolation passed across registry restart, shared S3 and reader cache reuse'

@@ -21,11 +21,11 @@ func TestExplicitModeOnly(t *testing.T) {
 	}
 	req := httptest.NewRequest("POST", "/register", nil)
 	req.Header.Set("Bard-Node", "node")
-	req.Header.Set("Bard-Scope", "scope")
-	if n, scope := PeerFor(api.Auth{}, req); n != "" || scope != "" {
+	req.Header.Set("Bard-Namespace", "namespace")
+	if n, namespace := PeerFor(api.Auth{}, req); n != "" || namespace != "" {
 		t.Fatal("trusted plaintext labels in TLS mode")
 	}
-	if n, scope := PeerFor(open, req); n != "node" || scope != "scope" {
+	if n, namespace := PeerFor(open, req); n != "node" || namespace != "namespace" {
 		t.Fatal("missing routing labels")
 	}
 	req.Header.Set("Bard-Node", "a/b")
@@ -34,15 +34,19 @@ func TestExplicitModeOnly(t *testing.T) {
 	}
 }
 
-func TestScopeHeaders(t *testing.T) {
-	for _, headers := range [][]string{nil, {"Bard-Topic", "red"}, {"Bard-Scope", "red", "Bard-Scope", "blue"}, {"Bard-Topic", "red", "Bard-Scope", "blue"}} {
+func TestNamespaceHeaders(t *testing.T) {
+	for _, headers := range [][]string{
+		nil, {"Bard-Namespace", ""}, {"Bard-Namespace", "a/b"},
+		{"Bard-Namespace", "red", "Bard-Namespace", "blue"},
+		{"Bard-Namespace", "red", "Bard-Node", "a"},
+	} {
 		r := httptest.NewRequest("POST", "/register", nil)
 		r.Header.Set("Bard-Node", "b")
 		for i := 0; i < len(headers); i += 2 {
 			r.Header.Add(headers[i], headers[i+1])
 		}
 		if n, _ := PeerFor(api.Auth{Mode: "none"}, r); n != "" {
-			t.Fatal("ambiguous or missing scope accepted", headers)
+			t.Fatal("ambiguous or missing namespace accepted", headers)
 		}
 	}
 }

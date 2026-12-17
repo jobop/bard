@@ -42,7 +42,7 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 	}
 	c := d.lib.cfg
 	// Serialize selection and replacement for a session without retaining a lock per ID.
-	key := sha256.Sum256([]byte(c.Scope + "/" + c.Node + "/" + q.Session))
+	key := sha256.Sum256([]byte(c.Namespace + "/" + c.Node + "/" + q.Session))
 	lock := &d.fetchLocks[int(key[0])%len(d.fetchLocks)]
 	lock.Lock()
 	defer lock.Unlock()
@@ -274,7 +274,7 @@ func (d *Daemon) download(peer, id string, m api.Meta, cached bool) (io.ReadClos
 	get := func(peer, addr string, timeout time.Duration) (*http.Response, error) {
 		cl, ok := d.peers.Load(peer)
 		if !ok {
-			cl, _ = d.peers.LoadOrStore(peer, identity.ClientFor(c, d.tls, peer+"."+c.Scope))
+			cl, _ = d.peers.LoadOrStore(peer, identity.ClientFor(c, d.tls, peer+"."+c.Namespace))
 		}
 		req, err := http.NewRequest("GET", c.Auth.Scheme()+addr+api.Files+id+"?version="+m.Version, nil)
 		if err != nil {

@@ -54,7 +54,7 @@ func BenchmarkTopologyHTTP(b *testing.B) {
 				path += fmt.Sprintf("?since=%d-0", epoch)
 			}
 			req := httptest.NewRequest("POST", path, nil)
-			req.Header.Set("Bard-Scope", "load")
+			req.Header.Set("Bard-Namespace", "load")
 			req.Header.Set("Bard-Node", "load0")
 			s.ServeHTTP(httptest.NewRecorder(), req)
 			b.ReportAllocs()

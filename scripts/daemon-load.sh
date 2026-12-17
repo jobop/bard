@@ -22,7 +22,7 @@ def port():
         s.bind(("127.0.0.1",0))
         return "127.0.0.1:" + str(s.getsockname()[1])
 server, otlp = port(), port()
-cfg = dict(auth=dict(mode="none"),server=server,listen="127.0.0.1:0",node="scale",scope="test",otlpListen=otlp,syncSeconds=1,
+cfg = dict(auth=dict(mode="none"),server=server,listen="127.0.0.1:0",node="scale",namespace="test",otlpListen=otlp,syncSeconds=1,
            autoPublish=dict(pi=dict(path=str(root),native=True)))
 P("node.json").write_text(json.dumps(cfg))
 def alias(i):

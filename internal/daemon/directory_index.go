@@ -149,7 +149,7 @@ func (c *changes) Put(k api.RecordKey, data []byte) error {
 		}
 		expiry = m.ExpiresAt
 		if len(cfg.TopologyPostprocessors) > 0 {
-			g, err := c.d.post.Apply(cfg.Node, cfg.Scope, api.Graph{Sessions: map[string]api.Meta{k.ID: m}})
+			g, err := c.d.post.Apply(cfg.Node, cfg.Namespace, api.Graph{Sessions: map[string]api.Meta{k.ID: m}})
 			if err != nil {
 				return err
 			}
@@ -216,7 +216,7 @@ func (d *Daemon) ingest(r io.Reader, prev *api.Manifest) error {
 		return err
 	}
 	remote := g.Version
-	g.Version = d.post.Version(d.lib.cfg.Node, d.lib.cfg.Scope, remote)
+	g.Version = d.post.Version(d.lib.cfg.Node, d.lib.cfg.Namespace, remote)
 	calls, parents, err := confirmationKeys(tx)
 	if err != nil {
 		return err

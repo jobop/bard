@@ -18,10 +18,10 @@ cat >server.json <<'JSON'
 {"auth":{"mode":"none"},"listen":"127.0.0.1:29500","archives":{"demo":"127.0.0.1:29503"},"catalog":"catalog.json","retentionSeconds":12,"maxArchivedSessions":1}
 JSON
 cat >archive.json <<'JSON'
-{"auth":{"mode":"none"},"listen":"127.0.0.1:29503","scope":"demo","storage":{"type":"memory","maxSessions":1}}
+{"auth":{"mode":"none"},"listen":"127.0.0.1:29503","namespace":"demo","storage":{"type":"memory","maxSessions":1}}
 JSON
 cat >a.json <<'JSON'
-{"auth":{"mode":"none"},"node":"a","scope":"demo","listen":"127.0.0.1:29501","server":"127.0.0.1:29500","archive":"127.0.0.1:29503","syncSeconds":1,"sessions":{"first":{"harness":"pi","native":true,"path":"native.jsonl"},"second":{"harness":"pi","native":true,"path":"native.jsonl"}}}
+{"auth":{"mode":"none"},"node":"a","namespace":"demo","listen":"127.0.0.1:29501","server":"127.0.0.1:29500","archive":"127.0.0.1:29503","syncSeconds":1,"sessions":{"first":{"harness":"pi","native":true,"path":"native.jsonl"},"second":{"harness":"pi","native":true,"path":"native.jsonl"}}}
 JSON
 jq '.node="b"|.subscriptionMode="full"|.listen="127.0.0.1:29502"|del(.sessions)' a.json >b.json
 echo '{"type":"session","id":"native"}' >native.jsonl

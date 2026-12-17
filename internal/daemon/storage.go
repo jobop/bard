@@ -38,7 +38,7 @@ func configureStorage(c *api.Config) (*archive.Service, error) {
 			return nil, fmt.Errorf("daemon S3 storage: %w", err)
 		}
 		c.Archive = "s3:" + api.Digest([]byte(fmt.Sprintf("%t\x00%s\x00%s", s.Insecure, strings.ToLower(s.Endpoint), s.Bucket)))
-		return &archive.Service{Auth: c.Auth, Scope: c.Scope, Store: store}, nil
+		return &archive.Service{Auth: c.Auth, Namespace: c.Namespace, Store: store}, nil
 	default:
 		return nil, errors.New("daemon storage.type must be http or s3")
 	}

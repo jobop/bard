@@ -65,10 +65,10 @@ func save(path string, rows map[string]archived) error {
 	return os.Rename(f.Name(), path)
 }
 
-// A scope pins its HTTP service or opts into locally configured S3 clients.
+// A namespace pins its HTTP service or opts into locally configured S3 clients.
 // The registry never resolves an object endpoint or handles cloud credentials.
-func (s *Registry) acceptsArchive(scope string, m api.Meta) bool {
-	target := s.cfg.Archives[scope]
+func (s *Registry) acceptsArchive(namespace string, m api.Meta) bool {
+	target := s.cfg.Archives[namespace]
 	if target == "s3" {
 		digest, ok := strings.CutPrefix(m.Address, "s3:")
 		return m.Retrieval == "s3" && ok && api.Version.MatchString(digest)
@@ -176,7 +176,7 @@ func (s *Registry) archives(g *api.Graph, n, t string, events *[]api.Observation
 		// Only include the independently authorized live copy of this exact snapshot.
 		if live, ok := g.Sessions[id]; ok && live.Harness == m.Harness && live.Retrieval == "daemon" {
 			// The fallback can expire before the archive. Track this boundary
-			// for every viewer so the scope-wide window is independent of ACLs.
+			// for every viewer so the namespace-wide window is independent of ACLs.
 			if live.Expired(now) {
 				lastExpired = max(lastExpired, live.ExpiresAt)
 			} else {

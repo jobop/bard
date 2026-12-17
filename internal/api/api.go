@@ -60,7 +60,7 @@ func (a Auth) Scheme() string {
 	return "https://"
 }
 
-const DefaultScope = "default"
+const DefaultNamespace = "default"
 const DefaultRetention int64 = 3 * 24 * 60 * 60
 
 type Config struct {
@@ -91,7 +91,7 @@ type Config struct {
 	Catalog                                        string
 	Storage                                        Storage
 	SyncSeconds                                    int
-	Scope                                          string `json:"scope,omitempty"`
+	Namespace                                      string `json:"namespace,omitempty"`
 	Node, Listen, Advertise, Server, Cert, Key, CA string
 	Sessions                                       map[string]Spec
 	Nodes                                          map[string]string

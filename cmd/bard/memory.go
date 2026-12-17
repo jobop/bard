@@ -15,15 +15,15 @@ func daemonOptions(args []string) (api.Config, bool, error) {
 		key, value, hasValue := strings.Cut(args[i], "=")
 		var target **bool
 		switch key {
-		case "--scope", "-scope":
+		case "--namespace", "-namespace":
 			if !hasValue && i+1 < len(args) {
 				i++
 				value = args[i]
 			}
-			if c.Scope != "" || !api.Name.MatchString(value) {
-				return c, false, fmt.Errorf("expected one valid --scope name")
+			if c.Namespace != "" || !api.Name.MatchString(value) {
+				return c, false, fmt.Errorf("expected one valid --namespace name")
 			}
-			c.Scope = value
+			c.Namespace = value
 			continue
 		case "--load-upstream":
 			target = &c.LoadUpstream
@@ -50,8 +50,8 @@ func daemonOptions(args []string) (api.Config, bool, error) {
 	} else {
 		base, err = quick("daemon", rest)
 	}
-	if c.Scope != "" {
-		base.Scope = c.Scope
+	if c.Namespace != "" {
+		base.Namespace = c.Namespace
 	}
 	base.LoadUpstream, base.PublishSessions = c.LoadUpstream, c.PublishSessions
 	return base, len(rest) == 0, err

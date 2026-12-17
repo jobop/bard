@@ -10,8 +10,8 @@ import (
 
 func TestRecoverTopologyIdentityAndAge(t *testing.T) {
 	path := t.TempDir() + "/d.sock.topology"
-	build := func(scope string) *Daemon {
-		d, err := New(api.Config{Auth: api.Auth{Mode: "none"}, Node: "n", Server: "localhost:90", Scope: scope}, nil)
+	build := func(namespace string) *Daemon {
+		d, err := New(api.Config{Auth: api.Auth{Mode: "none"}, Node: "n", Server: "localhost:90", Namespace: namespace}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -29,7 +29,7 @@ func TestRecoverTopologyIdentityAndAge(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := build("other").topology(); err == nil {
-		t.Fatal("wrong scope")
+		t.Fatal("wrong namespace")
 	}
 	got, err := build("mine").topology()
 	if err != nil || !got.Stale || len(got.Sessions) != 1 || got.Sessions["a/new"].Harness != "pi" {

@@ -17,11 +17,10 @@ func PeerFor(auth api.Auth, r *http.Request) (string, string) {
 	if !auth.None() {
 		return Peer(r)
 	}
-	// Reject ambiguous labels during a coordinated routing protocol upgrade.
-	if len(r.Header.Values("Bard-Scope")) != 1 || len(r.Header.Values("Bard-Topic")) != 0 {
+	if len(r.Header.Values("Bard-Namespace")) != 1 || len(r.Header.Values("Bard-Node")) != 1 {
 		return "", ""
 	}
-	n, t := r.Header.Get("Bard-Node"), r.Header.Get("Bard-Scope")
+	n, t := r.Header.Get("Bard-Node"), r.Header.Get("Bard-Namespace")
 	if !api.Name.MatchString(n) || !api.Name.MatchString(t) {
 		return "", ""
 	}
@@ -54,13 +53,13 @@ func Validate(c api.Config) error {
 
 type labels struct {
 	*http.Transport
-	node, scope string
+	node, namespace string
 }
 
 func (l labels) RoundTrip(r *http.Request) (*http.Response, error) {
 	req := r.Clone(r.Context())
 	req.Header.Set("Bard-Node", l.node)
-	req.Header.Set("Bard-Scope", l.scope)
+	req.Header.Set("Bard-Namespace", l.namespace)
 	return l.Transport.RoundTrip(req)
 }
 
@@ -68,12 +67,12 @@ func ClientFor(c api.Config, t *tls.Config, id string) *http.Client {
 	if !c.Auth.None() {
 		return Client(t, id)
 	}
-	return client(labels{&http.Transport{IdleConnTimeout: 30 * time.Second}, c.Node, c.Scope})
+	return client(labels{&http.Transport{IdleConnTimeout: 30 * time.Second}, c.Node, c.Namespace})
 }
 
 // LocalClient uses the daemon's private Unix socket for registry traffic.
 func LocalClient(c api.Config, socket string) *http.Client {
 	return client(labels{&http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", socket)
-	}}, c.Node, c.Scope})
+	}}, c.Node, c.Namespace})
 }

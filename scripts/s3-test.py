@@ -29,7 +29,7 @@ def main():
         for case in (
             ["scripts/archive-test.sh", "--direct-s3"],
             ["scripts/automatic-test.sh", "--direct-s3"],
-            ["scripts/scope-test.sh"],
+            ["scripts/namespace-test.sh"],
             ["scripts/archive-test.sh"],
         ):
             print("Running", *case, flush=True)

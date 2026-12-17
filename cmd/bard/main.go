@@ -35,28 +35,21 @@ func decodeConfig(mode string, raw []byte, c *api.Config) error {
 		load, publish := true, true
 		c.LoadUpstream, c.PublishSessions = &load, &publish
 	}
-	// Reject retired routing keys even when other unknown fields are allowed.
-	// An ignored key could silently publish a private workspace to default.
-	scope := api.DefaultScope
+	// Only an omitted namespace uses the default. Reject explicit null or empty names.
+	namespace := api.DefaultNamespace
 	input := struct {
 		*api.Config
-		Scope                *string `json:"scope"`
-		Topic, TopologyScope json.RawMessage
-	}{Config: c, Scope: &scope}
+		Namespace *string `json:"namespace"`
+	}{Config: c, Namespace: &namespace}
 	dec := json.NewDecoder(bytes.NewReader(raw))
-	if mode == "server" {
-		dec.DisallowUnknownFields()
-	}
+	dec.DisallowUnknownFields()
 	if e := dec.Decode(&input); e != nil {
 		return e
 	}
-	if input.Topic != nil || input.TopologyScope != nil {
-		return errors.New("replace topic with scope and topologyScope with subscriptionMode (related or full)")
+	if input.Namespace == nil || !api.Name.MatchString(*input.Namespace) {
+		return errors.New("invalid namespace name")
 	}
-	if input.Scope == nil || !api.Name.MatchString(*input.Scope) {
-		return errors.New("invalid scope name")
-	}
-	c.Scope = *input.Scope
+	c.Namespace = *input.Namespace
 	if dec.Decode(new(any)) != io.EOF {
 		return errors.New("invalid trailing config data")
 	}
@@ -124,7 +117,7 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		if mode == "archive" {
 			node = "archive"
 		}
-		if err := identity.CheckScope(t, node, c.Scope); err != nil {
+		if err := identity.CheckNamespace(t, node, c.Namespace); err != nil {
 			return err
 		}
 	}
@@ -174,7 +167,7 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 		gc, stop := context.WithCancel(context.Background())
 		defer stop()
 		go archive.SweepMemory(gc, store)
-		handler = archive.Service{Auth: c.Auth, Scope: c.Scope, Store: store}
+		handler = archive.Service{Auth: c.Auth, Namespace: c.Namespace, Store: store}
 	} else {
 		if err := daemon.ValidateServers(c); err != nil {
 			return err
@@ -217,7 +210,7 @@ func serve(mode, file, socket string, args []string, setupMode string, metadata 
 				if listener.Addr().(*net.TCPAddr).IP.IsUnspecified() && c.Advertise == listener.Addr().String() {
 					return fmt.Errorf("specify --advertise for a wildcard daemon listener")
 				}
-				log.Printf("node=%s scope=%s advertise=%s", c.Node, c.Scope, c.Advertise)
+				log.Printf("node=%s namespace=%s advertise=%s", c.Node, c.Namespace, c.Advertise)
 			}
 		}
 		if c.CacheDir == "" {

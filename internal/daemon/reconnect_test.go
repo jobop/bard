@@ -20,7 +20,7 @@ func TestReconnectReplacesDeletedCalls(t *testing.T) {
 		api.Reply(w, api.Graph{Version: "after", Sessions: map[string]api.Meta{"a/new": {Harness: "pi"}}, Calls: map[string]api.Invocation{"new": {Callee: "a/new"}}})
 	}))
 	defer srv.Close()
-	d, err := New(api.Config{Node: "a", Scope: "test", Server: strings.TrimPrefix(srv.URL, "http://"), Auth: api.Auth{Mode: "none"}}, nil)
+	d, err := New(api.Config{Node: "a", Namespace: "test", Server: strings.TrimPrefix(srv.URL, "http://"), Auth: api.Auth{Mode: "none"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

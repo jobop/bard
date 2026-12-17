@@ -12,7 +12,7 @@ import (
 	"github.com/jobop/bard/internal/api"
 )
 
-func TestWebIsOptInAndScoped(t *testing.T) {
+func TestNamespaceWebVisibility(t *testing.T) {
 	s, err := New(api.Config{Nodes: map[string]string{"a": "demo", "b": "demo", "z": "elsewhere"},
 		TopologyFilters: []api.Plugin{{Name: "filter", Options: []byte(`{"node":"b","mode":"exclude","match":{"project":"excluded"}}`)}}})
 	if err != nil {
@@ -43,7 +43,7 @@ func TestWebIsOptInAndScoped(t *testing.T) {
 	}
 	w := get(web, "b", "GET", "/web/data?node=a")
 	body := w.Body.String()
-	if w.Code != 200 || !strings.Contains(body, `"node":"b"`) || !strings.Contains(body, `"a/public"`) || !strings.Contains(body, `"readable":false`) || !strings.Contains(body, `"recovered":true`) {
+	if w.Code != 200 || !strings.Contains(body, `"namespace":"demo"`) || !strings.Contains(body, `"node":"b"`) || !strings.Contains(body, `"a/public"`) || !strings.Contains(body, `"readable":false`) || !strings.Contains(body, `"recovered":true`) {
 		t.Fatal(body)
 	}
 	for _, word := range []string{"secret", "private:1234", "internal", "readers", "z/other", "a/excluded"} {

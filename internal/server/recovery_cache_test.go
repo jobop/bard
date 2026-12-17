@@ -38,17 +38,17 @@ func TestArchiveRepairChangesCachedVersion(t *testing.T) {
 	}
 }
 
-func TestScopeReuseAfterSweep(t *testing.T) {
+func TestNamespaceReuseAfterSweep(t *testing.T) {
 	s, err := New(api.Config{Auth: api.Auth{Mode: "none"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	create := func(scope string) {
+	create := func(namespace string) {
 		for _, path := range []string{"/register", "/topology"} {
 			w := httptest.NewRecorder()
 			r := httptest.NewRequest("POST", path, strings.NewReader(firstReport))
 			r.Header.Set("Bard-Node", "a")
-			r.Header.Set("Bard-Scope", scope)
+			r.Header.Set("Bard-Namespace", namespace)
 			s.ServeHTTP(w, r)
 			if w.Code != 200 {
 				t.Fatal(w.Code, w.Body)
@@ -62,7 +62,7 @@ func TestScopeReuseAfterSweep(t *testing.T) {
 	old := readTopology(t, s, "a", "")
 	s.expireLeases(time.Now().Add(4 * 24 * time.Hour))
 	if len(s.nodes)+len(s.ages)+len(s.revisions)+len(s.responses.views)+s.responses.bytes != 0 {
-		t.Fatal("orphaned scope state")
+		t.Fatal("orphaned namespace state")
 	}
 	create("test")
 	if readTopology(t, s, "a", old.Version).Unchanged {

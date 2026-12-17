@@ -81,7 +81,7 @@ function render() {
   const sessions = Object.entries(data.sessions).sort(([a],[b])=>a.localeCompare(b))
   const calls = Object.entries(data.calls || {}).sort(([a],[b])=>a.localeCompare(b))
   const matches = calls.filter(([k,c])=>[k,c.caller,c.callee,...(c.prior||[]),...(c.sources||[])].join(' ').toLowerCase().includes(q))
-  $('scope').textContent = data.scope+' / '+data.node
+  $('namespace').textContent = data.namespace+' / '+data.node
   $('calls').textContent = calls.length
   $('sessions').textContent = sessions.length
   $('readable').textContent = sessions.filter(([,m])=>m.readable).length

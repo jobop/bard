@@ -11,14 +11,14 @@ import (
 )
 
 type rule struct {
-	Node    string       `json:"node"`
-	Scope   string       `json:"scope"`
-	Harness string       `json:"harness"`
-	Match   api.Metadata `json:"match"`
+	Node      string       `json:"node"`
+	Namespace string       `json:"namespace"`
+	Harness   string       `json:"harness"`
+	Match     api.Metadata `json:"match"`
 }
 
 func (r rule) applies(c Context) bool {
-	return (r.Node == "" || r.Node == c.Node) && (r.Scope == "" || r.Scope == c.Scope)
+	return (r.Node == "" || r.Node == c.Node) && (r.Namespace == "" || r.Namespace == c.Namespace)
 }
 
 func (r rule) matches(h string, fields api.Metadata) bool {

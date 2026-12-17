@@ -1,7 +1,7 @@
 package server
 
 // A version remains safe for conditional reads only until the next expiry.
-// This index holds one small entry per scope, never per viewer.
+// This index holds one small entry per namespace, never per viewer.
 type ageWindow struct {
 	base, version string
 	next          int64

@@ -199,9 +199,9 @@ func TestCrossTraceHandoffCycle(t *testing.T) {
 	}
 }
 
-// A receipt carried into a new trace must resolve inside the current scope.
-// The controller and worker names are deliberately reused across scopes.
-func TestScopeIsolationOfSpanLinks(t *testing.T) {
+// A receipt carried into a new trace must resolve inside the current namespace.
+// The controller and worker names are deliberately reused across namespaces.
+func TestNamespaceIsolationOfSpanLinks(t *testing.T) {
 	s := testDirectory(t, "none")
 	rows := continuationRows()
 	now := time.Now()

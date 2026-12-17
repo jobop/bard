@@ -233,14 +233,14 @@ func (s *Registry) expireLeases(now time.Time) {
 					continue
 				}
 				delete(s.nodes, id)
-				scope, _, _ := strings.Cut(id, "/")
-				s.bump(scope)
+				namespace, _, _ := strings.Cut(id, "/")
+				s.bump(namespace)
 			} else {
 				s.trackLease(l.until)
 			}
 		}
 		if removed {
-			s.pruneScopes()
+			s.pruneNamespaces()
 		}
 	}
 }

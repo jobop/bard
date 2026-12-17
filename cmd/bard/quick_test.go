@@ -25,7 +25,7 @@ func TestLocalAndRemoteDefaults(t *testing.T) {
 		}
 	}
 	remote, err := quick("daemon", []string{"--server", "127.0.0.1:8080"})
-	if err != nil || len(remote.AutoPublish) != 0 || remote.Scope != "default" || remote.Listen != "127.0.0.1:0" {
+	if err != nil || len(remote.AutoPublish) != 0 || remote.Namespace != "default" || remote.Listen != "127.0.0.1:0" {
 		t.Fatal(remote, err)
 	}
 	if _, err := quick("server", []string{"--listen", "127.0.0.1:8080"}); err == nil {
@@ -39,7 +39,7 @@ func TestAdapterFlagsAreOptIn(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "sessions")
 		c, err := quick("daemon", []string{"--server", "127.0.0.1:8080", "--listen", "127.0.0.1:0", "--" + a.Flag, path})
 		if err != nil || len(c.AutoPublish) != 1 || c.AutoPublish[name].Path != path || c.AutoPublish[name].Mode != "" {
-			t.Fatalf("%s: unexpected publication scope %v: %v", name, c.AutoPublish, err)
+			t.Fatalf("%s: unexpected publication namespace %v: %v", name, c.AutoPublish, err)
 		}
 	}
 }

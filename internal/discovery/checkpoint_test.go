@@ -13,7 +13,7 @@ func TestRestartBeforeRemoteConfirmation(t *testing.T) {
 	const tr = "11111111111111111111111111111111"
 	const root = "1111111111111111"
 	const span = "2222222222222222"
-	cfg := api.Config{Node: "a", Scope: "t", AutoPublish: map[string]api.Source{"pi": {Path: "private"}}}
+	cfg := api.Config{Node: "a", Namespace: "t", AutoPublish: map[string]api.Source{"pi": {Path: "private"}}}
 	path := t.TempDir() + "/state"
 	start := func() *Buffer {
 		b := New(cfg)
@@ -57,9 +57,9 @@ func TestRestartBeforeRemoteConfirmation(t *testing.T) {
 	if rows, _ = b.Snapshot(); len(rows) != 3 {
 		t.Fatal("duplicate after replay")
 	}
-	cfg.Scope = "other"
+	cfg.Namespace = "other"
 	if b = start(); b.Recovered || len(b.Bindings()) != 0 {
-		t.Fatal("leaked state across scopes")
+		t.Fatal("leaked state across namespaces")
 	}
 }
 
@@ -171,7 +171,7 @@ func TestSessionReentryUsesANewDeadline(t *testing.T) {
 func TestPrivateSessionKeepsCallWithoutBindingNativeFile(t *testing.T) {
 	off := false
 	cfg := api.Config{
-		Node: "a", Scope: "t", PublishSessions: &off,
+		Node: "a", Namespace: "t", PublishSessions: &off,
 		AutoPublish: map[string]api.Source{"pi": {Path: "private", AutoArchive: true}},
 	}
 	b := New(cfg)

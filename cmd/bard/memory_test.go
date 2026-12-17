@@ -54,7 +54,7 @@ func TestDaemonSwitchesRequireBooleans(t *testing.T) {
 	}
 }
 
-func TestScopeStartup(t *testing.T) {
+func TestNamespaceStartup(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	for _, tc := range []struct {
 		args  []string
@@ -62,26 +62,30 @@ func TestScopeStartup(t *testing.T) {
 		local bool
 	}{
 		{nil, "default", true},
-		{[]string{"--scope", "red", "--load-upstream=false"}, "red", true},
+		{[]string{"--namespace", "red", "--load-upstream=false"}, "red", true},
 		{[]string{"--server", "127.0.0.1:8080"}, "default", false},
-		{[]string{"--server", "127.0.0.1:8080", "--scope=blue", "--subscription-mode", "full"}, "blue", false},
+		{[]string{"--server", "127.0.0.1:8080", "--namespace=blue", "--subscription-mode", "full"}, "blue", false},
 	} {
 		c, local, err := daemonOptions(tc.args)
-		if err != nil || c.Scope != tc.want || local != tc.local {
-			t.Fatal(tc, local, c.Scope, err)
+		if err != nil || c.Namespace != tc.want || local != tc.local {
+			t.Fatal(tc, local, c.Namespace, err)
 		}
 	}
-	for _, args := range [][]string{{"--scope", "a/b"}, {"--scope="}, {"--scope", "a", "--scope", "b"}, {"--topic", "test"}, {"--topology-scope=topic"}} {
+	for _, args := range [][]string{{"--namespace", "a/b"}, {"--namespace="}, {"--namespace", "a", "--namespace", "b"}, {"--namespce", "test"}} {
 		if _, _, err := daemonOptions(args); err == nil {
 			t.Fatal("accepted", args)
 		}
 	}
 	for _, mode := range []string{"server", "daemon", "archive"} {
-		for raw, want := range map[string]string{`{}`: "default", `{"scope":"blue"}`: "blue", `{"scope":"x","topic":"y"}`: "", `{"Topic":null}`: "", `{"topologyScope":"topic"}`: "", `{"scope":null}`: "", `{"scope":""}`: "", `{"scope":"a/b"}`: ""} {
+		for raw, want := range map[string]string{
+			`{}`: "default", `{"namespace":"blue"}`: "blue",
+			`{"namespce":"red"}`: "", `{"namespace":null}`: "",
+			`{"namespace":""}`: "", `{"namespace":"a/b"}`: "",
+		} {
 			var c api.Config
 			err := decodeConfig(mode, []byte(raw), &c)
-			if (err != nil) != (want == "") || err == nil && c.Scope != want {
-				t.Fatal(mode, raw, c.Scope, err)
+			if (err != nil) != (want == "") || err == nil && c.Namespace != want {
+				t.Fatal(mode, raw, c.Namespace, err)
 			}
 		}
 	}

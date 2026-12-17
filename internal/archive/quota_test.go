@@ -61,12 +61,12 @@ func TestMemoryQuotaHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Service{Auth: api.Auth{Mode: "none"}, Scope: "demo", Store: store}
+	s := Service{Auth: api.Auth{Mode: "none"}, Namespace: "demo", Store: store}
 	put := func(id string, want int) {
 		t.Helper()
 		b := []byte(id)
 		req := httptest.NewRequest("PUT", api.Files+"a/"+id, bytes.NewReader(b))
-		req.Header.Set("Bard-Scope", "demo")
+		req.Header.Set("Bard-Namespace", "demo")
 		req.Header.Set("Bard-Node", "a")
 		raw, _ := json.Marshal(api.Meta{Harness: "pi", Provider: "pi", Version: api.Digest(b), Count: 1, Size: len(b), Format: "native-jsonl"})
 		req.Header.Set("Bard-Meta", string(raw))

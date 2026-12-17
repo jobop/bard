@@ -14,7 +14,7 @@ import (
 	"github.com/jobop/bard/internal/api"
 )
 
-// All viewers share one join per scope revision. Keep immutable registration
+// All viewers share one join per namespace revision. Keep immutable registration
 // references and only materialize metadata touched by a span or an archive.
 // Neither this index nor its unredacted addresses may leave the registry.
 type routingIndex struct {
@@ -250,7 +250,7 @@ func (s *Registry) projectRoutes(x *routingIndex, n, t string, q api.Query, now 
 	return x.selectView(n, q, filtered, func(id string) (api.Meta, bool) { m, ok := filtered.Sessions[id]; return m, ok }), nil
 }
 
-// Hash only the visible records. A revision elsewhere in the scope must
+// Hash only the visible records. A revision elsewhere in the namespace must
 // not initiate a manifest exchange, even after switching registry replicas.
 func projectionVersion(n, t string, g api.Graph) (string, error) {
 	h := sha256.New()

@@ -53,7 +53,7 @@ func quick(mode string, args []string) (api.Config, error) {
 	var c api.Config
 	f := flag.NewFlagSet(mode, flag.ContinueOnError)
 	f.StringVar(&c.Auth.Mode, "auth", "", "none for trusted networks")
-	f.StringVar(&c.Scope, "scope", api.DefaultScope, "collaboration scope")
+	f.StringVar(&c.Namespace, "namespace", api.DefaultNamespace, "collaboration namespace")
 	switch mode {
 	case "server":
 		f.StringVar(&c.Listen, "listen", "127.0.0.1:8080", "HTTP address")
@@ -80,20 +80,11 @@ func quick(mode string, args []string) (api.Config, error) {
 			paths[h] = f.String(name, "", "explicitly share visible text from "+h)
 		}
 	}
-	for _, arg := range args {
-		name, _, _ := strings.Cut(arg, "=")
-		switch name {
-		case "--topic", "-topic":
-			return c, fmt.Errorf("--topic was replaced by --scope")
-		case "--topology-scope", "-topology-scope":
-			return c, fmt.Errorf("--topology-scope was replaced by --subscription-mode related|full")
-		}
-	}
 	if err := f.Parse(args); err != nil {
 		return c, err
 	}
-	if !api.Name.MatchString(c.Scope) {
-		return c, fmt.Errorf("invalid scope name")
+	if !api.Name.MatchString(c.Namespace) {
+		return c, fmt.Errorf("invalid namespace name")
 	}
 	if f.NArg() != 0 {
 		return c, fmt.Errorf("unexpected startup arguments")
@@ -105,7 +96,7 @@ func quick(mode string, args []string) (api.Config, error) {
 		return c, fmt.Errorf("startup flags require --auth none; use a config file for mTLS")
 	}
 	if mode == "server" && c.Archive != "" {
-		c.Archives = map[string]string{c.Scope: c.Archive}
+		c.Archives = map[string]string{c.Namespace: c.Archive}
 	}
 	if mode == "daemon" {
 		if c.Server == "" {
@@ -156,6 +147,6 @@ func localDefaults() (api.Config, error) {
 		a, _ := harness.Lookup(name)
 		sources[name] = api.Source{Mode: mode, Path: a.Source.Resolve(home)}
 	}
-	return api.Config{Auth: api.Auth{Mode: "none"}, Scope: api.DefaultScope, Server: "localhost:0", Advertise: "localhost:0",
+	return api.Config{Auth: api.Auth{Mode: "none"}, Namespace: api.DefaultNamespace, Server: "localhost:0", Advertise: "localhost:0",
 		OTLPListen: "127.0.0.1:19438", SyncSeconds: 1, AutoPublish: sources}, nil
 }

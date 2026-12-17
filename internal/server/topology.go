@@ -19,9 +19,9 @@ type liveInput struct {
 	reg   api.Registration
 }
 
-func (s *Registry) liveRows(scope string) []liveInput {
+func (s *Registry) liveRows(namespace string) []liveInput {
 	var rows []liveInput
-	prefix := scope + "/"
+	prefix := namespace + "/"
 	for id, l := range s.nodes {
 		if owner, ok := strings.CutPrefix(id, prefix); ok {
 			rows = append(rows, liveInput{owner, l.Registration})
@@ -144,7 +144,7 @@ func (s *Registry) topology(w http.ResponseWriter, r *http.Request, n, t string,
 		degraded := s.shared != nil && !s.shared.synced()
 		base := s.directoryVersion(t)
 		window := s.ages[t]
-		key := viewKey{scope: t, degraded: degraded}
+		key := viewKey{namespace: t, degraded: degraded}
 		if window.private || !s.cfg.Auth.None() || len(s.cfg.TopologyFilters) > 0 {
 			key.viewer = n
 		}
@@ -234,7 +234,7 @@ func (s *Registry) renderTopology(w http.ResponseWriter, n, t string, web bool, 
 	if err == nil && window.valid(s.directoryVersion(t), time.Now().Unix()) {
 		s.ages[t] = window
 		if !web {
-			key := viewKey{scope: t, degraded: flight.degraded}
+			key := viewKey{namespace: t, degraded: flight.degraded}
 			if window.private {
 				key.viewer = n
 			}

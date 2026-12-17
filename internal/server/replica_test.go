@@ -40,7 +40,7 @@ func localRequest(t *testing.T, s *Registry, n, path, body string, status int) s
 	t.Helper()
 	r := httptest.NewRequest("POST", path, strings.NewReader(body))
 	r.Header.Set("Bard-Node", n)
-	r.Header.Set("Bard-Scope", "test")
+	r.Header.Set("Bard-Namespace", "test")
 	w := httptest.NewRecorder()
 	s.ServeHTTP(w, r)
 	if w.Code != status {

@@ -235,7 +235,7 @@ func (c *cluster) claim(ctx context.Context) error {
 }
 
 // Serialize only directory changes. A revision cannot become visible before
-// earlier writes commit, even when several replicas update the same scope.
+// earlier writes commit, even when several replicas update the same namespace.
 func (c *cluster) change(ctx context.Context, key string, payload []byte) error {
 	tx, e := c.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if e != nil {
@@ -330,10 +330,10 @@ func (c *cluster) version(t string) string {
 func (s *Registry) apply(key string, value []byte, rev int64, deleted bool) error {
 	c := s.shared
 	kind, suffix, _ := strings.Cut(key, "/")
-	scope, id, _ := strings.Cut(suffix, "/")
+	namespace, id, _ := strings.Cut(suffix, "/")
 	switch kind {
 	case "nodes":
-		if !s.accepts(id, scope) {
+		if !s.accepts(id, namespace) {
 			return nil
 		}
 		if deleted {
@@ -361,20 +361,20 @@ func (s *Registry) apply(key string, value []byte, rev int64, deleted bool) erro
 	default:
 		return nil
 	}
-	if c.mods[scope] == nil {
-		c.mods[scope] = map[string]int64{}
+	if c.mods[namespace] == nil {
+		c.mods[namespace] = map[string]int64{}
 	}
 	if deleted {
-		delete(c.mods[scope], key)
-		if len(c.mods[scope]) == 0 {
-			delete(c.mods, scope)
-			delete(s.ages, scope)
+		delete(c.mods[namespace], key)
+		if len(c.mods[namespace]) == 0 {
+			delete(c.mods, namespace)
+			delete(s.ages, namespace)
 		}
 	} else {
-		c.mods[scope][key] = rev
+		c.mods[namespace][key] = rev
 	}
-	delete(s.routes, scope)
-	delete(c.versions, scope)
+	delete(s.routes, namespace)
+	delete(c.versions, namespace)
 	return nil
 }
 

@@ -122,7 +122,7 @@ func (d *Daemon) confirmOnce(ctx context.Context, check *api.ArchiveCheck) (bool
 func (d *Daemon) confirmHTTP(ctx context.Context, check *api.ArchiveCheck) error {
 	// The archive verifies the stored bytes before replying to a conditional GET.
 	cfg := d.lib.cfg
-	cl := identity.ClientFor(cfg, d.tls, "archive."+cfg.Scope)
+	cl := identity.ClientFor(cfg, d.tls, "archive."+cfg.Namespace)
 	defer cl.CloseIdleConnections()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cfg.Auth.Scheme()+cfg.Archive+api.Files+check.Session+"?version="+check.Version, nil)
 	if err != nil {

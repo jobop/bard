@@ -242,7 +242,7 @@ func (d *Daemon) pullLoop(lease *atomic.Int64, refresh <-chan struct{}) {
 func (d *Daemon) Remote(w http.ResponseWriter, r *http.Request) {
 	n, t := identity.PeerFor(d.lib.cfg.Auth, r)
 	id := strings.TrimPrefix(r.URL.Path, api.Files)
-	if !d.lib.cfg.Publishes() || n == "" || t != d.lib.cfg.Scope || id == r.URL.Path || !api.ValidID(id) || r.Method != "GET" {
+	if !d.lib.cfg.Publishes() || n == "" || t != d.lib.cfg.Namespace || id == r.URL.Path || !api.ValidID(id) || r.Method != "GET" {
 		http.Error(w, "denied", 403)
 		return
 	}
@@ -298,9 +298,9 @@ func (d *Daemon) syncLocked() bool {
 	}
 	if err == nil && !g.Unchanged {
 		c := d.lib.cfg
-		g, err = d.post.Apply(c.Node, c.Scope, g)
+		g, err = d.post.Apply(c.Node, c.Namespace, g)
 		if err == nil {
-			g.Version = d.post.Version(c.Node, c.Scope, remote)
+			g.Version = d.post.Version(c.Node, c.Namespace, remote)
 		}
 	}
 	d.mu.Lock()

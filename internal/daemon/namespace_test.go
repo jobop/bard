@@ -14,7 +14,7 @@ import (
 
 // Use one registry, identical IDs on both sides and a shared cache directory.
 // A lookup or cache keyed by just the node, session or span would return the wrong bytes.
-func TestScopeIsolation(t *testing.T) {
+func TestNamespaceIsolation(t *testing.T) {
 	const (
 		trace      = "12345678123456781234567812345678"
 		root       = "1111111111111111"
@@ -31,9 +31,9 @@ func TestScopeIsolation(t *testing.T) {
 	srv := httptest.NewServer(reg)
 	defer srv.Close()
 	cache := t.TempDir() + "/cache"
-	start := func(scope, node, mode string) *Daemon {
+	start := func(namespace, node, mode string) *Daemon {
 		t.Helper()
-		d, err := New(api.Config{Server: strings.TrimPrefix(srv.URL, "http://"), Node: node, Scope: scope, Auth: auth, CacheDir: cache, SubscriptionMode: mode}, nil)
+		d, err := New(api.Config{Server: strings.TrimPrefix(srv.URL, "http://"), Node: node, Namespace: namespace, Auth: auth, CacheDir: cache, SubscriptionMode: mode}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,7 +70,7 @@ func TestScopeIsolation(t *testing.T) {
 			// A matching dispatch already exists, but only in red.
 			b.syncGraph()
 			if b.failed || b.graph.Calls[invocation].Caller != "" {
-				t.Fatal("joined another scope's pending dispatch", b.graph)
+				t.Fatal("joined another namespace's pending dispatch", b.graph)
 			}
 		}
 		publish(a, source.URL, api.Observation{Kind: "open", Session: work, Span: root}, api.Observation{Kind: "dispatch", Session: work, Parent: root, Span: dispatch, Sequence: 1})

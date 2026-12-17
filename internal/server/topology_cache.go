@@ -10,8 +10,8 @@ const (
 )
 
 type viewKey struct {
-	scope, viewer string
-	degraded      bool
+	namespace, viewer string
+	degraded          bool
 }
 
 type viewBuild struct {

@@ -99,10 +99,10 @@ Agent 用 `bard upstream` 选择会话，随后执行 `bard fetch alice/fix`。D
 
 ## 拓扑缓存与正文独立更新
 
-- 启动注册后首次同步，之后 Daemon 在后台按 `syncSeconds` 检查 Scope 版本。JSON 省略该参数时为 15 秒，本机快速启动为 1 秒，跨机快速启动为 2 秒。版本相同时只返回确认，变化时替换完整可见视图。跨机 Daemon 把已过滤视图存入 socket 旁的 .topology 文件。正文另有本地文件缓存。
+- 启动注册后首次同步，之后 Daemon 在后台按 `syncSeconds` 检查 Namespace 版本。JSON 省略该参数时为 15 秒，本机快速启动为 1 秒，跨机快速启动为 2 秒。版本相同时只返回确认，变化时替换完整可见视图。跨机 Daemon 把已过滤视图存入 socket 旁的 .topology 文件。正文另有本地文件缓存。
 - `topology` 只读内存。`upstream` 带具体调用标识且本地无法解析时可触发一次限频刷新。同步失败或超过两个周期未成功，结果标记 `stale: true` 并保留 `synced_at`。重启后已有匹配的磁盘视图时可离线查询，结果标记 stale，首次重连执行完整同步。没有可用视图时返回尚未同步。Server 仅数据库同步中断时使用 degraded 标记，仍可注册和查询。节点约每 15 秒续租，租约 45 秒。租约过期后移除实时记录，保留已登记的归档及关联调用证据。
 - `upstream` 返回因果上游。`recall` 按最短距离排列，`delegates` 指向委派的接收者，`depends_on` 标明已收到的前序结果或显式来源。先查最近的相关记录，缺少依据时再逐层读取。
-- 关联订阅下，`fetch` 缺少描述符时可向 Server 在当前 Scope 内按 ID 补查。正文直连失败时不经中心中继。在 mTLS 部署中，源端按客户端证书的 Scope、节点和源端 readers 复核权限。中心删除成员只影响目录，不能撤销已有直连凭证。撤权须在源端移除 readers 对应成员并重启源 Daemon。已交付副本无法收回。
+- 关联订阅下，`fetch` 缺少描述符时可向 Server 在当前 Namespace 内按 ID 补查。正文直连失败时不经中心中继。在 mTLS 部署中，源端按客户端证书的 Namespace、节点和源端 readers 复核权限。中心删除成员只影响目录，不能撤销已有直连凭证。撤权须在源端移除 readers 对应成员并重启源 Daemon。已交付副本无法收回。
 - Daemon 周期检查显式配置的文件，修改后重新解析。源端只保留当前快照。若目录同步落后于源端，等待下次同步再取。文件和解压后的内容各限 64 MiB。
 
 ## 在 mTLS 部署中显式绑定真实会话
@@ -129,7 +129,7 @@ Agent 用 `bard upstream` 选择会话，随后执行 `bard fetch alice/fix`。D
 
 **升级**：文件协议 v2 替代旧分页接口和 read 命令。请一起升级 Server、Daemon、Archive 和 Skill。旧配置不自动扩大共享范围。已有 v1 归档可按可见文本 JSON 数组下载。
 
-跨机需要互通地址，例如同一局域网或 VPN。listen 是监听地址，advertise 是对端可达的 host:port，server 为目录地址。使用独立私有 CA 签发单一 DNS SAN 证书，中心为 registry.bard，节点为 NODE.SCOPE.bard。每端只分发 CA 公钥证书、自身证书和私钥。演示 CA 私钥不得分发。当前不支持 NAT 穿透、证书吊销列表、同一节点内的 Agent 权限隔离或动态编排。旧 Python 配置需要按新示例迁移。
+跨机需要互通地址，例如同一局域网或 VPN。listen 是监听地址，advertise 是对端可达的 host:port，server 为目录地址。使用独立私有 CA 签发单一 DNS SAN 证书，中心为 registry.bard，节点为 NODE.NAMESPACE.bard。每端只分发 CA 公钥证书、自身证书和私钥。演示 CA 私钥不得分发。当前不支持 NAT 穿透、证书吊销列表、同一节点内的 Agent 权限隔离或动态编排。旧 Python 配置需要按新示例迁移。
 
 ## 代码与验证
 

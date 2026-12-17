@@ -34,7 +34,7 @@ sql bard < "$root/deploy/mysql.sql"
 # Verify an existing installation can apply the additive schema upgrade.
 sql bard -e "ALTER TABLE bard_directory DROP INDEX beats,DROP COLUMN lease_revision; ALTER TABLE bard_clusters DROP COLUMN lease_revision"
 sql bard < "$root/deploy/mysql-lease-upgrade.sql"
-jq --arg socket "$socket" 'del(.catalog) | .topologyFilters=[{name:"set",options:{node:"bob",match:{role:"owner"},values:{scope:"team"}}}] | .mysql={cluster:"test",generation:1,auditSeconds:4,socket:$socket,database:"bard",user:"bard"}' server.json > one.json
+jq --arg socket "$socket" 'del(.catalog) | .topologyFilters=[{name:"set",options:{node:"bob",match:{role:"owner"},values:{namespace:"team"}}}] | .mysql={cluster:"test",generation:1,auditSeconds:4,socket:$socket,database:"bard",user:"bard"}' server.json > one.json
 if [[ ${BARD_TEST_COMPACT:-0} == 1 ]]; then
  sql bard -e "GRANT DELETE ON bard.bard_directory TO 'bard'@'localhost'"
  jq '.mysql.tombstoneRevisions=2 | .maxArchivedSessions=1' one.json > compact.json
@@ -42,7 +42,7 @@ if [[ ${BARD_TEST_COMPACT:-0} == 1 ]]; then
 fi
 jq '.listen="127.0.0.1:18404"' one.json > two.json
 jq '.sessions.fix.metadata={role:"owner"}|.reportPlugins=[{name:"set",options:{harness:"dsh",values:{issue:"B-42"}}}]|.otlpListen="127.0.0.1:18431"|.sessions.fix.nativeId="fix"|.sessions.review.nativeId="review"|del(.server)|.servers=["127.0.0.1:18400","127.0.0.1:18404"]' alice.json > a.json
-jq '.topologyPostprocessors=[{name:"set",options:{match:{scope:"team"},values:{local:"yes"}}}]|.otlpListen="127.0.0.1:18432"|.sessions.check.nativeId="demo"|del(.server)|.servers=["127.0.0.1:18404","127.0.0.1:18400"]' bob.json > b.json
+jq '.topologyPostprocessors=[{name:"set",options:{match:{namespace:"team"},values:{local:"yes"}}}]|.otlpListen="127.0.0.1:18432"|.sessions.check.nativeId="demo"|del(.server)|.servers=["127.0.0.1:18404","127.0.0.1:18400"]' bob.json > b.json
 if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]];then
  for config in one.json two.json a.json b.json archive.json;do
    jq 'del(.cert,.key,.ca,.nodes) | .auth={mode:"none"} | if .sessions then .sessions |= map_values(del(.readers)) else . end' "$config" > trusted.json
@@ -51,7 +51,7 @@ if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]];then
 fi
 rpc(){
  if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]];then
-   curl -fsS --max-time 5 --noproxy '*' -H 'Bard-Node: bob' -H 'Bard-Scope: demo' "http://127.0.0.1:$1/$2" "${@:3}"
+   curl -fsS --max-time 5 --noproxy '*' -H 'Bard-Node: bob' -H 'Bard-Namespace: demo' "http://127.0.0.1:$1/$2" "${@:3}"
    return
  fi
  curl -fsS --max-time 5 --noproxy '*' --resolve "registry.bard:$1:127.0.0.1" --cacert ca.pem --cert bob.demo.pem --key bob.demo.key "https://registry.bard:$1/$2" "${@:3}"
@@ -97,7 +97,7 @@ node "$root/plugins/fixture.js" 18431 18432
 until_ok cache '.sessions["alice/fix"].count==2 and (.calls|length)==1 and ([.calls[].prior[]?]==["alice/fix"])'
 until_ok graph 18400 '.sessions["alice/fix"].count==2 and (.calls|length)==2 and ([.calls[].prior[]?]==["alice/fix"])'
 until_ok graph 18404 '.sessions["alice/fix"].count==2 and (.calls|length)==2 and ([.calls[].prior[]?]==["alice/fix"])'
-until_ok graph 18404 '.sessions["alice/fix"].metadata=={role:"owner",issue:"B-42",scope:"team"}'
+until_ok graph 18404 '.sessions["alice/fix"].metadata=={role:"owner",issue:"B-42",namespace:"team"}'
 until_ok cache '.sessions["alice/fix"].metadata.local=="yes"'
 sql bard -N -B --raw -e "SELECT payload FROM bard_directory WHERE entry_key='nodes/demo/alice'" | jq -e '.sessions["alice/fix"].metadata=={role:"owner",issue:"B-42"}'
 # Inspect the actual registrations accepted by MySQL, including a fast return.
@@ -135,7 +135,7 @@ if [[ ${BARD_TEST_COMPACT:-0} == 1 ]]; then
   row=$(sql bard -N -B --raw -e "SELECT payload FROM bard_directory WHERE entry_key='archives/demo/alice/fix'")
   pub=$(jq -c '{session:"alice/fix",meta:.meta}' <<<"$row")
   if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]];then
-    post(){ curl -sS -H 'Bard-Node: alice' -H 'Bard-Scope: demo' http://127.0.0.1:18404/publish -d "$1" -o /dev/null -w '%{http_code}'; }
+    post(){ curl -sS -H 'Bard-Node: alice' -H 'Bard-Namespace: demo' http://127.0.0.1:18404/publish -d "$1" -o /dev/null -w '%{http_code}'; }
   else
     post(){ curl -sS --noproxy '*' --resolve registry.bard:18404:127.0.0.1 --cacert ca.pem --cert alice.demo.pem --key alice.demo.key https://registry.bard:18404/publish -d "$1" -o /dev/null -w '%{http_code}'; }
   fi
@@ -163,7 +163,7 @@ cache '.sessions["alice/fix"].retrieval=="http" and .stale==false'
 until_ok cache '(.calls|length)==1 and ([.calls[].prior[]?]==["alice/fix"])'
 file=$(../bard --socket bob.sock fetch alice/fix | jq -er .path)
 grep -q failover "$file"
-cache '.sessions["alice/fix"].metadata=={role:"owner",issue:"B-42",scope:"team",local:"yes"}'
+cache '.sessions["alice/fix"].metadata=={role:"owner",issue:"B-42",namespace:"team",local:"yes"}'
 echo 'Expired live lease fell back to persistent archive'
 
 # Bring back the other replica and give both a common pre-outage view.
@@ -208,7 +208,7 @@ if [[ ${BARD_TEST_LONG_OUTAGE:-0} == 1 ]]; then
 fi
 alice_rpc(){
  if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]];then
-  curl -fsS --max-time 2 --noproxy '*' -H 'Bard-Node: alice' -H 'Bard-Scope: demo' "http://127.0.0.1:$1/$2" -d "$3"
+  curl -fsS --max-time 2 --noproxy '*' -H 'Bard-Node: alice' -H 'Bard-Namespace: demo' "http://127.0.0.1:$1/$2" -d "$3"
  else
   curl -fsS --max-time 2 --noproxy '*' --resolve "registry.bard:$1:127.0.0.1" --cacert ca.pem --cert alice.demo.pem --key alice.demo.key "https://registry.bard:$1/$2" -d "$3"
  fi
@@ -313,7 +313,7 @@ if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]]; then
  sql -e "SET GLOBAL read_only=ON"
  until_ok degraded 18400
  for i in {1..130}; do
-   curl -fsS --noproxy '*' --max-time 2 -H "Bard-Node: burst$i" -H 'Bard-Scope: demo' \
+   curl -fsS --noproxy '*' --max-time 2 -H "Bard-Node: burst$i" -H 'Bard-Namespace: demo' \
      http://127.0.0.1:18400/register -d '{"address":"127.0.0.1:1","sessions":{}}' >/dev/null
  done
  rpc 18400 syncz -o /dev/null 2>/dev/null && exit 1
@@ -323,7 +323,7 @@ if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]]; then
  summary=$(sql bard -N -e "SELECT COUNT(*),COUNT(DISTINCT revision) FROM bard_directory WHERE entry_key LIKE 'nodes/demo/burst%' AND payload IS NOT NULL")
  read -r count batches <<<"$summary"
  [[ $count == 130 && $batches == 3 ]]
- recovered(){ curl -fsS --noproxy '*' --max-time 2 -H 'Bard-Node: burst130' -H 'Bard-Scope: demo' http://127.0.0.1:18404/topology -d null >/dev/null; }
+ recovered(){ curl -fsS --noproxy '*' --max-time 2 -H 'Bard-Node: burst130' -H 'Bard-Namespace: demo' http://127.0.0.1:18404/topology -d null >/dev/null; }
  until_ok recovered
  echo "Recovered $count offline registrations in $batches MySQL batches"
 fi
@@ -341,13 +341,13 @@ until_ok graph 18404 '.sessions["bob/check"].count==2'
 echo "Live Daemon automatically re-registered after loss of its directory entry"
 
 if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]]; then
- # Reuse Bob's ID on the other replica, with a different value in a new scope.
- other_scope(){
-  curl -fsS --noproxy '*' --max-time 2 -H 'Bard-Node: bob' -H 'Bard-Scope: other' "http://127.0.0.1:$1/$2" -d "$3"
+ # Reuse Bob's ID on the other replica, with a different value in a new namespace.
+ other_namespace(){
+  curl -fsS --noproxy '*' --max-time 2 -H 'Bard-Node: bob' -H 'Bard-Namespace: other' "http://127.0.0.1:$1/$2" -d "$3"
  }
- other_scope 18404 register "$(jq -nc '{address:"127.0.0.1:1",sessions:{"bob/check":{harness:"pi",provider:"pi",version:("b"*64),count:77}}}')"
+ other_namespace 18404 register "$(jq -nc '{address:"127.0.0.1:1",sessions:{"bob/check":{harness:"pi",provider:"pi",version:("b"*64),count:77}}}')"
  isolated(){
-  other_scope "$1" topology null | jq -e '(.sessions|keys)==["bob/check"] and .sessions["bob/check"].count==77' >/dev/null
+  other_namespace "$1" topology null | jq -e '(.sessions|keys)==["bob/check"] and .sessions["bob/check"].count==77' >/dev/null
  }
  for port in 18400 18404; do
   until_ok isolated "$port"
@@ -356,7 +356,7 @@ if [[ ${BARD_CLUSTER_AUTH:-mtls} == none ]]; then
    graph "$port" '.sessions["alice/fix"].retrieval=="http"'
   fi
  done
- echo "Both replicas kept same-name sessions and archive views isolated by scope"
+ echo "Both replicas kept same-name sessions and archive views isolated by namespace"
 fi
 
 # A known newer policy still fences the old replicas.

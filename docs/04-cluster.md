@@ -38,7 +38,7 @@ Daemon 优先使用上一次成功的地址。多地址模式单次尝试最多 
 
 ### 两份 SQLite 如何收敛
 
-每个副本将 MySQL 已提交的目录保存在 `directory`，把尚待提交的变更保存在 `pending`。两表按 Scope 和节点合并成可见视图。Server 之间无需互传 SQLite 文件。SQLite WAL 的原子性限于单机，跨机采用最终一致性。
+每个副本将 MySQL 已提交的目录保存在 `directory`，把尚待提交的变更保存在 `pending`。两表按 Namespace 和节点合并成可见视图。Server 之间无需互传 SQLite 文件。SQLite WAL 的原子性限于单机，跨机采用最终一致性。
 
 - MySQL 事务锁定本集群的版本行，同批变更共享一个目录修订号。拉取方在同一个可重复读快照里读取目录与心跳游标、增量和删除标记。两组游标在本地提交和安装视图成功后才推进。重启后执行全量校准。
 - 本地队列合并同一节点的多次更新。MySQL 已有较新注册时，落后的副本采纳较新的内容。提交时碰到下一次注册或续租，回执仅清除已被覆盖的待写状态。全量重建仍保留有效的新写入。
@@ -74,9 +74,9 @@ curl -fsS --connect-to registry.bard:7400:registry-a.internal:7400 \
   --cacert bard-ca.pem --cert probe.pem --key probe.key https://registry.bard:7400/readyz
 ```
 
-单机模式仍用内存租约和本地 catalog，多个单机实例不能共享同一目录文件。切换存储前备份旧目录和归档正文。旧集群的 etcd 配置不再接受，历史元数据不会自动迁移。先导出归档元数据，在新集群中重新登记或上传需要保留的归档，逐项验证后再下线旧服务。没有源文件时，可用原发布者的节点身份按 [登记协议](01-topology.md) 提交旧 catalog 中的 session 和 meta。归档地址、Scope 和所有者必须保持匹配。
+单机模式仍用内存租约和本地 catalog，多个单机实例不能共享同一目录文件。切换存储前备份旧目录和归档正文。旧集群的 etcd 配置不再接受，历史元数据不会自动迁移。先导出归档元数据，在新集群中重新登记或上传需要保留的归档，逐项验证后再下线旧服务。没有源文件时，可用原发布者的节点身份按 [登记协议](01-topology.md) 提交旧 catalog 中的 session 和 meta。归档地址、Namespace 和所有者必须保持匹配。
 
-Server 高可用不覆盖独立 Archive 进程、S3 或源端 Daemon。需要归档高可用时，多个 Archive 实例应共享同一持久桶，使用固定的四层入口和对应的 archive.SCOPE.bard 证书。内存后端仅供测试。
+Server 高可用不覆盖独立 Archive 进程、S3 或源端 Daemon。需要归档高可用时，多个 Archive 实例应共享同一持久桶，使用固定的四层入口和对应的 archive.NAMESPACE.bard 证书。内存后端仅供测试。
 
 ## 本机故障演练
 

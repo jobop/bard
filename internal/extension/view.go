@@ -42,11 +42,11 @@ func NewChain(stage string, specs []api.Plugin) (Chain, error) {
 
 // Version scopes conditional reads to the consumer, pipeline and source revision.
 // Plugins must be deterministic for a fixed input and configuration.
-func (p Chain) Version(node, scope, base string) string {
+func (p Chain) Version(node, namespace, base string) string {
 	if len(p.steps) == 0 {
 		return base
 	}
-	return api.Digest([]byte(p.ctx.Stage + "/" + node + "/" + scope + "/" + p.policy + "/" + base))
+	return api.Digest([]byte(p.ctx.Stage + "/" + node + "/" + namespace + "/" + p.policy + "/" + base))
 }
 
 func project(g api.Graph) View {
@@ -130,9 +130,9 @@ func (v View) apply(g api.Graph) (api.Graph, error) {
 	return out, nil
 }
 
-func (p Chain) Apply(node, scope string, g api.Graph) (api.Graph, error) {
+func (p Chain) Apply(node, namespace string, g api.Graph) (api.Graph, error) {
 	ctx := p.ctx
-	ctx.Node, ctx.Scope = node, scope
+	ctx.Node, ctx.Namespace = node, namespace
 	for _, step := range p.steps {
 		v := project(g)
 		if err := invoke(step.name, func() error { return step.run(ctx, &v) }); err != nil {

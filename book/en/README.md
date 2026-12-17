@@ -617,7 +617,7 @@ This includes the following.
 
 - Node registration and availability.
 - Session metadata.
-- Scope of collaboration.
+- Collaboration namespace.
 - Dynamic call relationships.
 - Locations for retrieving context.
 - Access and system policies.
@@ -979,7 +979,7 @@ Bard supports mutual authentication and read policies.
 
 In trusted local environments or isolated internal test networks, operators can disable authentication to simplify setup.
 
-The boundary must then be explicit. Node identifiers and scopes only organize data. They cannot prevent another reachable node from impersonating a reader.
+The boundary must then be explicit. Node identifiers and namespaces only organize data. They cannot prevent another reachable node from impersonating a reader.
 
 ## Part III · Experiments and validation
 
@@ -1075,7 +1075,7 @@ We focused on five questions.
 
 Two daemons, one directory and a separate archive ran on a single Linux host.
 
-All scenarios shared one scope to expose interference between unrelated tasks.
+All scenarios shared one namespace to expose interference between unrelated tasks.
 
 The Pi SDK created separate native upstream sessions. A live model called approval tools that triggered the corresponding business steps.
 

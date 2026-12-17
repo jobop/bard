@@ -47,7 +47,7 @@ func TestS3PolicyOnCacheHit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Service{Scope: "demo", Store: store}
+	s := Service{Namespace: "demo", Store: store}
 	check := func(p readPolicy, want int) {
 		t.Helper()
 		b, _ := json.Marshal(p)
@@ -76,16 +76,16 @@ func TestS3PolicyOnCacheHit(t *testing.T) {
 }
 
 // HTTP archives and native S3 share the same object key layout.
-func TestScopeIsolationInSharedStore(t *testing.T) {
+func TestNamespaceIsolationInSharedStore(t *testing.T) {
 	store, err := Open(api.Storage{Type: "memory"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	const id = "alice/work"
 	for _, auth := range []api.Auth{{Mode: "none"}, {Mode: "mtls"}} {
-		for _, scope := range []string{"default", "red", "blue"} {
-			service := Service{Auth: auth, Scope: scope, Store: store}
-			data := []byte(auth.Mode + "-" + scope)
+		for _, namespace := range []string{"default", "red", "blue"} {
+			service := Service{Auth: auth, Namespace: namespace, Store: store}
+			data := []byte(auth.Mode + "-" + namespace)
 			m := api.Meta{Provider: "pi", Count: 1, Readers: []string{"bob"}, Format: "native-jsonl", Size: len(data), Version: api.Digest(data)}
 			if err := service.Save(context.Background(), "alice", id, m, data); err != nil {
 				t.Fatal(err)
@@ -93,9 +93,9 @@ func TestScopeIsolationInSharedStore(t *testing.T) {
 		}
 	}
 	for _, auth := range []api.Auth{{Mode: "none"}, {Mode: "mtls"}} {
-		for _, scope := range []string{"default", "red", "blue"} {
-			service := Service{Auth: auth, Scope: scope, Store: store}
-			want := auth.Mode + "-" + scope
+		for _, namespace := range []string{"default", "red", "blue"} {
+			service := Service{Auth: auth, Namespace: namespace, Store: store}
+			want := auth.Mode + "-" + namespace
 			got, err := service.Read(context.Background(), "bob", id, api.Digest([]byte(want)), false)
 			if err != nil || string(got) != want {
 				t.Fatal(want, string(got), err)
