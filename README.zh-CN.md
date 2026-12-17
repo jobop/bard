@@ -25,7 +25,7 @@ Bard 目前支持 **DeepSeek Harness（dsh）、OpenCode 和 Pi**。每个 Agent
 
 从 [GitHub Releases](https://github.com/jobop/bard/releases) 下载 Linux 或 macOS 压缩包。Intel 和 AMD 处理器选 `amd64`，Apple 芯片和 ARM64 Linux 选 `arm64`。用 `SHA256SUMS` 核对文件，解压后将 `bard` 放到 Agent 能找到的 `PATH` 目录中，运行 `bard version` 查看版本。
 
-要使用 `--namespace`，请用 Go 1.23+ 从源码构建。
+v0.0.3 已包含 `--namespace`。也可以用 Go 1.23+ 从源码构建。
 
 ```sh
 git clone https://github.com/jobop/bard.git
@@ -33,6 +33,8 @@ cd bard
 go build -o bard ./cmd/bard
 export PATH="$PWD:$PATH"
 ```
+
+Windows 原生支持目前在 `main` 上验证，v0.0.3 未包含 Windows 安装包。Windows 需要支持 AF_UNIX 的系统和用户私有的 NTFS 目录。在 PowerShell 中从源码运行 `go build -o bard.exe ./cmd/bard`，然后执行 `.\bard.exe daemon --no-install`。三平台的[原生测试与真实模型验收](docs/testing.md)分开运行。
 
 ### 本机启动
 

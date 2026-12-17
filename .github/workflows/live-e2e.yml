@@ -1,0 +1,63 @@
+name: Live model E2E
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Pi workflow to verify
+        required: true
+        type: choice
+        options: [serial, join, swarm, business]
+      live:
+        description: Allow paid SiliconFlow requests (off runs offline checks only)
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bard-live-model
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.25.x'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - name: Prepare an unprivileged worker without Git credentials
+        run: |
+          set -euo pipefail
+          sudo useradd --system --no-create-home --shell /usr/sbin/nologin bard-worker
+          work=$(mktemp -d)
+          echo "BARD_WORK=$work" >> "$GITHUB_ENV"
+          git archive HEAD samples scripts/demo.sh skills plugins internal/harness | tar -x -C "$work"
+          go build -trimpath -o "$work/bard" ./cmd/bard
+          cp "$(command -v node)" "$work/node"
+          npm ci --prefix "$work/plugins" --no-audit --no-fund
+          npm install --prefix "$work/pi" --no-audit --no-fund @mariozechner/pi-coding-agent@0.73.1
+          sudo chown -R bard-worker "$work"
+      - name: Verify CLI, Pi SDK, topology, recovery and negative assertions without a model
+        env:
+          SCENARIO: ${{ inputs.scenario }}
+        run: |
+          node --test samples/consumer.test.mjs
+          python3 -B scripts/live_e2e_test.py
+          python3 scripts/live_e2e.py --offline "$SCENARIO"
+      - name: Run real Pi agents with a bounded model gateway
+        if: inputs.live
+        env:
+          SCENARIO: ${{ inputs.scenario }}
+          SILICONFLOW_API_KEY: ${{ secrets.SILICONFLOW_API_KEY }}
+        run: python3 scripts/live_e2e.py "$SCENARIO"

@@ -234,3 +234,31 @@ func TestPendingOverlaySurvivesRemoteDeletion(t *testing.T) {
 		t.Fatal("rebuild removed pending registration")
 	}
 }
+
+func TestPendingCountWithIdenticalClockReadings(t *testing.T) {
+	s := isolatedReplica(t, t.TempDir(), "policy", false)
+	frozen := time.Now()
+	clock := func() time.Time { return frozen }
+	write := func(requests ...*localWrite) {
+		t.Helper()
+		s.persistGroupWithClock(requests, clock)
+		for _, q := range requests {
+			if q.code != 0 {
+				t.Fatalf("write failed: %d %s", q.code, q.msg)
+			}
+		}
+	}
+	id := "test/a"
+	reg := api.Registration{Stamp: 1, Address: "localhost:9999", Sessions: map[string]api.Meta{}}
+	write(&localWrite{id: id, reg: reg}, &localWrite{id: id, renew: true})
+	reg.Stamp = 2
+	write(&localWrite{id: id, reg: reg})
+	write(&localWrite{id: id, renew: true})
+	var rows int64
+	if err := s.shared.local.QueryRow("SELECT COUNT(*) FROM pending").Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 1 || s.shared.pending.Load() != rows || s.nodes[id].Stamp != 2 {
+		t.Fatalf("pending=%d, persisted=%d, stamp=%d", s.shared.pending.Load(), rows, s.nodes[id].Stamp)
+	}
+}

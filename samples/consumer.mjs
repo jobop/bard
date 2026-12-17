@@ -40,21 +40,31 @@ export async function consume({ name, sink, needs, env, strict = false, task, fo
   request.child.stdin.end()
   const { stdout } = await request
   const messages = readFileSync(sink.path, 'utf8').trim().split('\n').map(JSON.parse).map((r) => r.message).filter(Boolean)
-  const calls = messages.filter((m) => m.role === 'assistant').flatMap((m) => m.content).filter((p) => p.type === 'toolCall')
-  const tools = messages.filter((m) => m.role === 'toolResult').flatMap((m) => m.content).map((p) => p.text || '').join('\n')
   const ops = readFileSync(audit, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse)
   console.log('CLI', name, JSON.stringify(ops))
+  const files = verifyRecall({ name, needs, foreign, strict, task, id, messages, ops, stdout })
+  console.log('LIVE', name, 'verified', roles)
+  return files
+}
+
+// Check recorded operations and evidence separately from the final answer.
+export function verifyRecall({ name, needs, foreign = [], strict, task, id, messages, ops, stdout }) {
+  const calls = messages.filter((m) => m.role === 'assistant').flatMap((m) => m.content).filter((p) => p.type === 'toolCall')
+  const tools = messages.filter((m) => m.role === 'toolResult').flatMap((m) => m.content).map((p) => p.text || '').join('\n')
   const found = ops.filter(o => o.op === 'upstream' && o.exit === 0).flatMap(o => o.sessions)
   const files = ops.filter(o => o.op === 'fetch' && o.exit === 0)
   assert.ok(found.length && files.length, name + ': discovery and fetch required')
   for (const file of files) {
     assert.ok(found.includes(file.session) && !foreign.some(a => a.id === file.session), name + ': outside upstream')
+    assert.match(file.version, /^[a-f0-9]{64}$/)
     assert.equal(file.digest, file.version)
     assert.ok(file.size > 0)
   }
   if (strict) {
     assert.ok(calls.some(c => c.name === 'read' && c.arguments.path?.endsWith('bard/SKILL.md')), name + ': Skill missing')
-    assert.ok(messages.some(m => m.role === 'assistant' && m.provider === 'bridge' && m.model === id))
+    const replies = messages.filter(m => m.role === 'assistant')
+    assert.ok(replies.length && replies.every(m => m.provider === 'bridge' && m.model === id &&
+      !['error', 'aborted'].includes(m.stopReason)), name + ': invalid model response')
     for (const a of needs) {
       assert.ok(files.some(file => file.session === a.id), name + ': no fetch result for ' + a.id)
     }
@@ -75,6 +85,5 @@ export async function consume({ name, sink, needs, env, strict = false, task, fo
     assert.deepEqual(answers, [task.want], task.kind)
     console.log('BUSINESS', name, task.kind, answers[0], 'verified')
   }
-  console.log('LIVE', name, 'verified', roles)
   return files
 }

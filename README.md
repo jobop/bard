@@ -25,7 +25,7 @@ Bard currently integrates with **DeepSeek Harness (dsh), OpenCode and Pi**. Each
 
 Download the archive for Linux or macOS from [GitHub Releases](https://github.com/jobop/bard/releases). Choose `amd64` for Intel or AMD processors and `arm64` for Apple silicon or ARM64 Linux. Verify the archive against `SHA256SUMS`, extract it and put `bard` on the PATH used by your agent. Run `bard version` to check the installed version.
 
-Build from source with Go 1.23+ to use `--namespace`.
+The v0.0.3 release includes `--namespace`. You can also build from source with Go 1.23+.
 
 ```sh
 git clone https://github.com/jobop/bard.git
@@ -33,6 +33,8 @@ cd bard
 go build -o bard ./cmd/bard
 export PATH="$PWD:$PATH"
 ```
+
+Windows support is being tested on `main`. The v0.0.3 release has no Windows binary. Use a Windows system with AF_UNIX and a private NTFS directory. In PowerShell, build with `go build -o bard.exe ./cmd/bard` and run `.\bard.exe daemon --no-install`. [Native CI and live model checks](docs/testing.md) run separately.
 
 ### Run locally
 

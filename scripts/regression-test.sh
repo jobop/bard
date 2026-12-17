@@ -18,6 +18,7 @@ for suite in adapter-test integration archive-test discovery-test automatic-test
 done
 bash scripts/memory-test.sh --baggage
 python3 -B scripts/memory_effects_test.py
+python3 -B scripts/live_e2e_test.py
 EFFECTS="select combine amend review parallel restricted complete unpublished moved shared" bash scripts/memory-test.sh --effects
 bash samples/trusted.sh --local
 bash samples/trusted.sh --hitl

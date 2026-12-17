@@ -22,6 +22,7 @@
 | Server、租约、复制或持久化 | `mysql-outage`、`mysql-compact`、`registration-chaos`，本地命令见 [测试矩阵](docs/testing.md) | 断库、只读、恢复补写、两个副本收敛、并发随机强杀后逐条核对已确认写入 |
 | 拓扑同步、索引、内存或性能 | `scale`，服务端请求路径另跑 `WORKERS=8 NODES=64 DURATION=2s bash scripts/server-load.sh` | 62,000 份会话的增量同步与重启、1,000 份会话的进程故障恢复。记录错误数、吞吐和延迟 |
 | S3、HTTP 归档、上传、下载或外部存储 | 按测试文档准备独立 Python 环境后运行 `python scripts/s3-test.py` | 核对自动归档、冷启动、字节一致性、错误摘要拒绝和共享桶隔离 |
+| 真实模型工作流或验收断言 | `node --test samples/consumer.test.mjs`、`python3 -B scripts/live_e2e_test.py`、`actionlint .github/workflows/live-e2e.yml` | [手动工作流](.github/workflows/live-e2e.yml) 默认关闭付费请求。只有明确授权时才能启用 `live`，离线验证不可写成真实模型成功 |
 | 开发小队样例 | `python -B -m unittest discover -s samples/dev-squad -v` | 离线单测与真实模型实验分开报告。仅在任务需要且已获授权时运行付费模型或沙箱 |
 
 ## 原生测试

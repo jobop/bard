@@ -119,6 +119,10 @@ func (q *localWrite) prepare(old lease, now time.Time, full bool) (rowChange, le
 }
 
 func (s *Registry) persistGroup(group []*localWrite) {
+	s.persistGroupWithClock(group, time.Now)
+}
+
+func (s *Registry) persistGroupWithClock(group []*localWrite, clock func() time.Time) {
 	s.write.Lock()
 	defer s.write.Unlock()
 	c := s.shared
@@ -137,14 +141,19 @@ func (s *Registry) persistGroup(group []*localWrite) {
 		return
 	}
 	defer tx.Rollback()
-	stmt, err := tx.Prepare(`INSERT INTO pending(k,rev,payload,until_us,queued) VALUES(?,?,?,?,?)
-        ON CONFLICT(k) DO UPDATE SET rev=excluded.rev,
-        payload=COALESCE(excluded.payload,pending.payload),until_us=excluded.until_us
-        RETURNING queued`)
+	// Queue timestamps order work but are not unique. Count only inserts,
+	// including when several requests for the same node share a clock tick.
+	insert, err := tx.Prepare(`INSERT INTO pending(k,rev,payload,until_us,queued) VALUES(?,?,?,?,?)
+        ON CONFLICT(k) DO NOTHING`)
 	if err != nil {
 		return
 	}
-	defer stmt.Close()
+	defer insert.Close()
+	update, err := tx.Prepare(`UPDATE pending SET rev=?, payload=COALESCE(?,payload), until_us=? WHERE k=?`)
+	if err != nil {
+		return
+	}
+	defer update.Close()
 	rows := make([]rowChange, 0, len(group))
 	staged := make(map[string]lease, len(group))
 	s.mu.Lock()
@@ -154,16 +163,24 @@ func (s *Registry) persistGroup(group []*localWrite) {
 	s.mu.Unlock()
 	pending := c.pending.Load()
 	for _, q := range group {
-		now := time.Now()
+		now := clock()
 		row, next := q.prepare(staged[q.id], now, pending >= int64(c.maxPending))
 		if q.code != 0 {
 			continue
 		}
-		var first int64
-		if err = stmt.QueryRow(row.key, row.rev, row.data, row.until, now.UnixNano()).Scan(&first); err != nil {
+		result, err := insert.Exec(row.key, row.rev, row.data, row.until, now.UnixNano())
+		if err != nil {
 			return
 		}
-		if first == now.UnixNano() {
+		added, err := result.RowsAffected()
+		if err != nil {
+			return
+		}
+		if added == 0 {
+			if _, err = update.Exec(row.rev, row.data, row.until, row.key); err != nil {
+				return
+			}
+		} else {
 			pending++
 		}
 		staged[q.id] = next

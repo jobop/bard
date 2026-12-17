@@ -44,7 +44,11 @@ if [[ ${1:-} == --isolation ]]; then
   shift
   export SAMPLE_ISOLATION=1
 fi
-go build -buildvcs=false -o "$lab/bin/bard" ./cmd/bard
+if [[ -n ${BARD_SAMPLE_BINARY:-} ]]; then
+  install -Dm755 "$BARD_SAMPLE_BINARY" "$lab/bin/bard"
+else
+  go build -buildvcs=false -o "$lab/bin/bard" ./cmd/bard
+fi
 cd "$lab"
 export PATH="$lab/bin:$PATH" HOME=$lab
 unset BARD_TRACEPARENT DSH_BARD_TRACEPARENT BARD_INVOCATION DSH_BARD_INVOCATION BARD_SOURCE_CONTEXTS BARD_SESSION BARD_SOCKET
