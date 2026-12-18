@@ -92,6 +92,15 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
     origins = dict(server="http://" + server, store=storage if S3 else "http://" + store)
 
     if INSTALLED and not S3:
+        harness = (ROOT / "scripts/sdk-harness-test.mjs").read_text()
+        subprocess.run([NODE, "--input-type=module", "-", origins["server"], origins["store"]],
+                       input=harness, text=True, check=True, timeout=45)
+        readme = Path("node_modules/@jobop/bard-sdk/README.md").read_text()
+        custom = readme.split("```javascript\n")[1].split("```")[0]
+        config_path = Path(lab) / "bard-direct.json"
+        config_path.write_text(json.dumps(dict(origins, publisher="custom")))
+        subprocess.run([NODE, "--input-type=module"], input=custom, text=True, check=True, timeout=15,
+                       env=dict(os.environ, BARD_SDK_CONFIG=str(config_path)))
         # Exercise both documented examples against installed packages only.
         guide = (ROOT / "sdk/direct.md").read_text()
         for language, command, file in (("python", sys.executable, "direct.py"), ("js", NODE, "direct.mjs")):

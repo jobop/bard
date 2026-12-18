@@ -5,9 +5,18 @@
   "repository": {"type":"git","url":"git+https://github.com/jobop/bard.git","directory":"sdk/typescript"},
   "homepage": "https://github.com/jobop/bard/tree/main/sdk",
   "type": "module",
-  "exports": { "types": "./index.ts", "default": "./index.js" },
-  "files": ["index.ts","index.js","direct.js","direct.d.ts","s3.js","resilience.js","lifecycle.js"],
-  "scripts": {"prepack": "node --input-type=module -e \"import { stripTypeScriptTypes } from 'node:module'; import fs from 'node:fs'; fs.writeFileSync('index.js',stripTypeScriptTypes(fs.readFileSync('index.ts','utf8')))\""},
+  "exports": {
+    ".": { "types": "./index.ts", "default": "./index.js" },
+    "./harness": "./harness/runtime.js",
+    "./skill": "./bundle/SKILL.md"
+  },
+  "bin": { "bard-sdk": "./bundle/setup.js" },
+  "files": [
+    "index.ts", "index.js", "direct.js", "direct.d.ts", "s3.js", "resilience.js", "lifecycle.js",
+    "bundle/setup.js", "bundle/pi.js", "bundle/dsh.js", "bundle/opencode.js",
+    "bundle/scripts/*.mjs", "bundle/SKILL.md", "bundle/yaml-LICENSE", "harness/runtime.js"
+  ],
+  "scripts": {"prepack": "node prepack.js"},
   "peerDependencies": {"@aws-sdk/client-s3": "^3.750.0"},
   "peerDependenciesMeta": {"@aws-sdk/client-s3": {"optional": true}},
   "engines": {"node": ">=22.13"}

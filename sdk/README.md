@@ -1,5 +1,7 @@
 # 接入 Bard
 
+**Harness 直连插件**随 SDK 分发。安装 `@jobop/bard-sdk` 后运行 `npx bard-sdk install dsh`，也可把 `dsh` 换成 `pi` 或 `opencode`。按[配置示例](typescript/README.md#install-a-direct-plugin)设置 `BARD_SDK_CONFIG` 的绝对路径后重启宿主。内置 Skill 通过 Node 脚本按需读取，无需本地 Daemon。自动归档默认关闭。仅在可信 Shell 中使用，脚本可访问 HTTP Store 配置和凭证。
+
 [English](#application-integration) · [版本与升级 · SDK versions](CHANGELOG.md) · [配置参考](../docs/reference.zh-CN.md) · [跨语言用例](../samples/sdk/team.py)
 
 **不能部署本机 Daemon 时，可以用 [Python 或 TypeScript 直连](direct.md)。** 业务服务向 Server 登记调用和快照引用，直接访问 HTTP Session Store 或 [S3](direct.md#sdk-直连-s3)。应用侧无需安装 Bard 可执行文件。直连 S3 从 v0.1.2 开始支持。
@@ -155,7 +157,7 @@ SDK 每次只传一条 JSON 事件。直连模式由 Store 处理追加，默认
 | `v1.2.3` | `1.2.3`（latest） | `1.2.3` |
 | `v1.2.4-rc.1` | `1.2.4-rc.1`（next） | `1.2.4rc1` |
 
-预发布支持 `alpha.N`、`beta.N`、`rc.N`、`dev.N`。其他后缀无法保证两个平台的版本对应，SDK 打包会报错。运行 `bash scripts/sdk-pack.sh dist v1.2.3` 可在本地试装，需 npm、pip、setuptools 和 wheel，输出目录应为空。补发时在 Actions 的 SDK 工作流选择原标签，指定 `npm`、`pypi` 或 `both`。默认 `none` 仅验证。
+预发布支持 `alpha.N`、`beta.N`、`rc.N`、`dev.N`。其他后缀无法保证两个平台的版本对应，SDK 打包会报错。先运行 `npm ci --prefix plugins`，再运行 `bash scripts/sdk-pack.sh dist v1.2.3` 可在本地试装，需 npm、pip、setuptools 和 wheel，输出目录应为空。补发时在 Actions 的 SDK 工作流选择原标签，指定 `npm`、`pypi` 或 `both`。默认 `none` 仅验证。
 
 当 npm 上还没有 `@jobop/bard-sdk` 时，首发使用仓库密钥 `NPM_TOKEN`，不限版本。请在 npmjs.com 用有权创建该包的账号生成短期细粒度令牌，将 Packages and scopes 设为 Read and write，授权 `@jobop` 并勾选 Bypass 2FA。首发后在 npm 包设置中配置可信发布，再撤销令牌并删除密钥。后续 npm 和 PyPI 均使用 GitHub Actions 可信发布，设置仓库 `jobop/bard`、工作流 `sdk.yml`，环境名留空。npm 需允许直接执行 `npm publish`。已存在的版本会跳过，可信发布失败不会自动改用令牌。
 
@@ -208,7 +210,7 @@ Use `append(alias, sequence, event)` with consecutive numbers starting at one, s
 
 New [GitHub Releases](https://github.com/jobop/bard/releases) include pinned install commands, documentation for the tag and a link to the registry jobs. See [SDK versions](CHANGELOG.md) for API changes and migration notes.
 
-The [SDK workflow](../.github/workflows/sdk.yml) builds, tests and installs both packages on a new version tag. It publishes only versions missing from each registry. Branch pushes never publish. The build updates temporary copies of the manifests. For a local check, run `bash scripts/sdk-pack.sh dist v1.2.3` with npm, pip, setuptools, wheel and an empty output directory.
+The [SDK workflow](../.github/workflows/sdk.yml) builds, tests and installs both packages on a new version tag. It publishes only versions missing from each registry. Branch pushes never publish. The build updates temporary copies of the manifests. For a local check, run `npm ci --prefix plugins` followed by `bash scripts/sdk-pack.sh dist v1.2.3` with npm, pip, setuptools, wheel and an empty output directory.
 
 Tag `v1.2.3` publishes both SDKs as `1.2.3`. Tag `v1.2.4-rc.1` publishes npm `1.2.4-rc.1` under `next` and PyPI `1.2.4rc1`. Supported prerelease suffixes are `alpha.N`, `beta.N`, `rc.N` and `dev.N`. Other suffixes fail SDK packaging. For a retry, dispatch the SDK workflow on the original tag with `npm`, `pypi` or `both`. The default `none` verifies only.
 

@@ -46,3 +46,4 @@ python-*.sqlite*
 /registry-state/
 /.bard-store/
 /store-state/
+/sdk/typescript/bundle/

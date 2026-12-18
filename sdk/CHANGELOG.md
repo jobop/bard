@@ -2,6 +2,12 @@
 
 [接入指南 · Guide](README.md) · [发布历史 · Releases](https://github.com/jobop/bard/releases) · [发布记录 · Registry jobs](https://github.com/jobop/bard/actions/workflows/sdk.yml)
 
+## [v0.1.8](https://github.com/jobop/bard/releases/tag/v0.1.8)
+
+TypeScript SDK 新增 `npx bard-sdk install dsh`，也支持 `pi` 和 `opencode`。插件随包提供按需查询的 Skill 和脚本，直连 HTTP Store。自动归档默认关闭。请在可信环境中按[配置说明](typescript/README.md#install-a-direct-plugin)设置 `BARD_SDK_CONFIG`。现有 Daemon 安装方式不变。
+
+The TypeScript SDK now bundles direct plugins and an on-demand Skill for DSH, Pi and OpenCode. Use a trusted shell with an HTTP Store and follow the [setup guide](typescript/README.md#install-a-direct-plugin). Archiving is opt-in. Existing daemon installations are unchanged.
+
 ## [v0.1.7](https://github.com/jobop/bard/releases/tag/v0.1.7)
 
 **升级时请同时更新 Server、Daemon 和直连 SDK。** Bard 使用 HTTP，无需客户端证书。远程 HTTP Store 可通过 HTTPS 网关使用 Bearer、API Key 或 Basic。S3 直连使用桶权限，不支持 `readers`。MySQL 注册中心需要[初始化新表并重新登记](../docs/reference.zh-CN.md#server-yaml)。
