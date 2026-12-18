@@ -38,6 +38,9 @@ if __name__ == "__main__":
             time.sleep(0.2)
         else:
             raise TimeoutError("Daemon not ready")
+        harness = Path(__file__).with_name("sdk-harness-test.mjs").read_text()
+        subprocess.run(["node", "--input-type=module", "-", "daemon"], input=harness,
+                       text=True, check=True, timeout=45)
         check([sys.executable, "handoff.py"], "False")
         check(["node", "handoff.mjs"], "false")
     finally:

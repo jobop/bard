@@ -7,16 +7,31 @@ export function config() {
   const file = process.env.BARD_SDK_CONFIG
   if (!file || !isAbsolute(file)) throw Error('Missing absolute SDK config path')
   const c = JSON.parse(readFileSync(file, 'utf8'))
+  if (c.transport === 'daemon') {
+    if (c.server || c.store || c.publisher || c.binary || (c.socket && !isAbsolute(c.socket)))
+      throw Error('Expected local daemon configuration')
+    return { transport: 'daemon', socket: c.socket, timeout: c.timeout ?? 2500,
+      publishSessions: c.publishSessions, skipLocalTools: c.skipLocalTools }
+  }
   if (!c.server || typeof c.store !== 'string') throw Error('Expected direct HTTP configuration')
   return { timeout: 2500, ...c }
 }
 
-export function setup(harness) {
+export function setup(harness, localTools) {
   try {
     const c = config()
-    const { BARD_TRACEPARENT: traceparent, BARD_BAGGAGE: baggage } = process.env
-    return sessions(new Bard({ ...c, harness }), traceparent ? { traceparent, baggage: baggage || '' } : {},
+    // BARD_TRACEPARENT marks a scoped tool shell for the Daemon CLI.
+    // External Daemon hosts must carry inbound dispatches separately.
+    const traceparent = c.transport === 'daemon' ? process.env.BARD_SDK_TRACEPARENT : process.env.BARD_TRACEPARENT
+    const baggage = process.env.BARD_BAGGAGE
+    const hooks = sessions(new Bard({ ...c, harness }), traceparent ? { traceparent, baggage: baggage || '' } : {},
       c.publishSessions === true, harness)
+    const local = name => c.skipLocalTools !== false && localTools.includes(name)
+    function onlyLocal(content, type) {
+      const calls = Array.isArray(content) ? content.filter(block => block?.type === type) : []
+      return calls.length > 0 && calls.every(call => local(call.name))
+    }
+    return { ...hooks, local, onlyLocal }
   } catch {
     return undefined
   }

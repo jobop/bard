@@ -36,17 +36,48 @@ Use a private file accessible to both the Harness and the Node.js scripts.
 ```
 
 Set `export BARD_SDK_CONFIG="$PWD/bard-direct.json"` before starting the
-Harness. These adapters support the HTTP Session Store. The SDK's separate
-S3 integration remains available to application code. Missing or invalid
-configuration disables the plugin. Only enable `publishSessions` when the
-service is allowed to archive visible user and assistant text. The plugin
-keeps about 1 MiB of recent text per activation and publishes changed
-snapshots on dispatch, turn completion or close. It skips oversized messages.
-Each activation gets a new alias. Restarting does not restore prior history.
+Harness. Direct plugins use the HTTP Session Store. Alternatively, with
+`bard` on PATH and a running local daemon, use
+`{"transport":"daemon","publishSessions":true}` and optionally supply an
+absolute `socket` path. Leave native automatic file/database publication
+off for that Harness. The daemon enforces its own publishing and reader
+policy. Do not load the older OTLP plugin alongside this one.
+Before starting the Harness, wait for `bard topology` to report `stale=false`
+and a positive `max_session_upload_bytes`. The socket can accept connections
+before the upload limit arrives, causing early snapshot uploads to fail.
+
+### Full visible history
+
+Archiving is opt-in. With `publishSessions: true`, each eligible assistant
+output publishes all available user and assistant text from the current
+session or branch, including restored history. Tool results, reasoning,
+attachments and system prompts are excluded. Each activation gets a new
+alias. No change detection or history cursor is needed. For each activation,
+one upload can run and one pending read can be replaced by a newer request.
+Temporary serialization buffers still scale with the size of the history.
+
+| Harness | Source and timing | Local tool names |
+| --- | --- | --- |
+| DSH | Read events through the assistant event. Tool preparation waits for the pending publication attempt. | read, write, edit, grep, glob, read_image, apply_patch |
+| Pi | Read the active branch on assistant message_end and include the message awaiting persistence. | read, write, edit, grep, find, ls |
+| OpenCode | Read session messages before nonlocal tools and again at assistant completion. Concurrent pre-tool reads share one request. | read, write, edit, grep, glob, apply_patch |
+
+A nonempty list of only local calls skips history extraction and upload.
+Mixed or unknown calls and text-only answers still publish. The next snapshot
+includes earlier visible messages. Matching uses exact names. Set
+`skipLocalTools: false` if a custom tool reuses one of those names for
+delegation. This filter never suppresses call tracking.
+
+The registry defaults to `maxSessionUploadBytes` of 1 MiB. Raise it for
+larger JSON snapshots, up to 64 MiB. A failed upload logs a warning and
+allows execution to continue. There is no fallback to a truncated history.
+Reads on other replicas may lag. Publication does not pin a version to a dispatch.
 
 DSH and OpenCode use native subagent events. For an external worker, including
 Pi, the caller forwards its SDK dispatch's W3C traceparent and optional baggage
-as `BARD_TRACEPARENT` and `BARD_BAGGAGE` for that worker process. Use one
+as `BARD_TRACEPARENT` and `BARD_BAGGAGE` for a direct worker. For a daemon
+host use `BARD_SDK_TRACEPARENT` instead of `BARD_TRACEPARENT`, which the
+CLI reserves for scoped tool shells. Use one
 incoming delivery per process. The caller records a receipt only after actual
 delivery. Running an arbitrary shell command does not record a handoff.
 
@@ -82,8 +113,11 @@ const shellEnv = { ...process.env, ...hooks.environment('local-session') }
 await hooks.close()
 ```
 
-Forward visible text with `hooks.message(id, role, text)`. Call
-`hooks.archive(id)` on turn end. Use `hooks.child(id, callId, childId)`
+For full snapshots call `await hooks.snapshot(id, read)` after an assistant
+message. The callback returns an iterable of `{role, content}` messages or
+a promise of one. Apply your host's local tool filter before calling it.
+The original `hooks.message` and `hooks.archive` pair remains available for
+hosts that supply individual events and keep a bounded recent transcript. Use `hooks.child(id, callId, childId)`
 for a local subagent or forward the headers from
 `await hooks.dispatch(id, callId)` for a remote worker. Only call
 `await hooks.receive(id, callId)` for a verified result. Use

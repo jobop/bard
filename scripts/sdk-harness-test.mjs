@@ -1,4 +1,4 @@
-// Run in the clean npm consumer by sdk-direct-test.py. PATH contains no bard.
+// Run against the installed package with both HTTP and local Daemon transports.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
@@ -8,9 +8,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Bard } from '@jobop/bard-sdk'
 
 const home = mkdtempSync(join(tmpdir(), 'bard-plugins-'))
-const config = { server: process.argv[2], store: process.argv[3], publisher: 'plugins', publishSessions: true }
+const config = process.argv[2] === 'daemon' ? { transport: 'daemon', publishSessions: true }
+  : { server: process.argv[2], store: process.argv[3], publisher: 'plugins', publishSessions: true }
 const env = process.env
-for (const key of ['BARD_TRACEPARENT', 'BARD_BAGGAGE', 'BARD_SDK_ACTIVE', 'DSH_BARD_SDK_ACTIVE']) delete env[key]
+const carrier = config.transport === 'daemon' ? 'BARD_SDK_TRACEPARENT' : 'BARD_TRACEPARENT'
+for (const key of ['BARD_SDK_TRACEPARENT', 'BARD_TRACEPARENT', 'BARD_BAGGAGE', 'BARD_SDK_ACTIVE', 'DSH_BARD_SDK_ACTIVE']) delete env[key]
 env.BARD_SDK_CONFIG = join(home, 'config.json')
 writeFileSync(env.BARD_SDK_CONFIG, JSON.stringify(config))
 env.DSH_HOME = join(home, 'dsh')
@@ -19,7 +21,7 @@ env.XDG_CONFIG_HOME = home
 const setup = fileURLToPath(new URL('./bundle/setup.js', import.meta.resolve('@jobop/bard-sdk')))
 const load = path => import(pathToFileURL(join(home, path)))
 function run(args, extra = {}, success = true) {
-  const r = spawnSync(process.execPath, args, { env: { ...env, ...extra }, encoding: 'utf8', timeout: 10000 })
+  const r = spawnSync(process.execPath, args, { env: { ...env, ...extra }, encoding: 'utf8', maxBuffer: 3 << 20, timeout: 10000 })
   assert.equal(r.status, success ? 0 : 1, r.stderr + r.stdout)
   return r.stdout
 }
@@ -47,12 +49,37 @@ try {
   let resolver
   const dsh = await load('dsh/profiles/headless/node_modules/bard-otel/dsh.js')
   dsh.apply({ on: (name, fn) => hooks[name] = fn, shellEnv: { register: p => resolver = p.resolve } })
-  const send = (id, type, data) => hooks['session/event']({ id, header: { parentSession: id !== 'a' } }, { type, data })
+  const restored = config.transport ? 'restored from DB' : 'restored from DB' + 'x'.repeat(1 << 20)
+  const history = { a: [], b: [
+    { type: 'user/message', data: { source: { kind: 'user' }, content: restored } },
+    { type: 'user/message', data: { source: { kind: 'runtime-context' }, content: 'private' } },
+  ] }
+  const reads = []
+  function send(id, type, data) {
+    const event = { seq: history[id].length, type, data }
+    history[id].push(event)
+    hooks['session/event']({
+      id, header: { parentSession: id !== 'a' },
+      async readEvents(start, end) {
+        await sleep(5)
+        reads.push([id, start, end])
+        return history[id].slice(start, end)
+      },
+    }, event)
+  }
   send('a', 'user/message', { content: 'root evidence' })
+  const call = name => ({ type: 'tool-call', name })
+  send('a', 'assistant/message', { message: { content: [call('read'), call('grep')] } })
+  await hooks['tools/pre-execute']({ agent: { session: { id: 'a' } } }, () => {})
+  assert.deepEqual(reads, [])
+  send('a', 'assistant/message', { message: { content: [call('write'), call('custom_worker')] } })
   send('a', 'subagent/catalog', { childId: 'b' })
   send('b', 'assistant/message', { message: { content: [
     { type: 'text', text: 'child evidence' }, { type: 'thinking', text: 'secret' },
   ] } })
+  await Promise.all([1, 2].map(() => hooks['tools/pre-execute']({ agent: { session: { id: 'b' } } }, () => {
+    assert.deepEqual(reads, [['a', 0, 3], ['b', 0, 3]])
+  })))
   send('b', 'subagent/catalog', { childId: 'c' })
   send('a', 'subagent/catalog', { childId: 'sibling' })
   const context = id => ready(() => resolver({ agent: { session: { id } } }).DSH_BARD_SDK_ACTIVE)
@@ -63,34 +90,116 @@ try {
   const { sources } = script(active, 'upstream')
   assert.deepEqual(sources.map(s => [s.depth, s.readable]), [[1, true], [2, true]])
   const source = sources[0].session
-  assert.deepEqual(script(active, 'fetch', source), { messages: [{ role: 'assistant', text: 'child evidence' }] })
+  assert.deepEqual(script(active, 'fetch', source), { messages: [
+    { role: 'user', text: restored }, { role: 'assistant', text: 'child evidence' },
+  ] })
   assert.equal(JSON.parse(run([join(home, 'dsh/skills/bard/scripts/fetch.mjs'), source],
     { DSH_BARD_SDK_ACTIVE: await context('sibling') }, false)).status, 'unavailable')
   await hooks.dispose()
+
+  // No materialized backlog while a slow upload is in flight.
+  const { sessions } = await import('@jobop/bard-sdk/harness')
+  const started = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const writes = []
+  const slow = sessions({
+    open: async () => ({}),
+    async publish(alias, revision, { messages }) {
+      writes.push([revision, messages[0].text])
+      started.resolve()
+      await release.promise
+    },
+  }, {}, true)
+  await slow.open('slow').ready
+  let extracted = 0
+  const schedule = n => slow.snapshot('slow', () => {
+    extracted++
+    return [{ role: 'assistant', content: String(n) }]
+  })
+  schedule(1)
+  await started.promise
+  for (let n = 2; n <= 100; n++) schedule(n)
+  assert.equal(extracted, 1)
+  release.resolve()
+  await slow.settled('slow')
+  assert.equal(extracted, 2)
+  assert.deepEqual(writes, [[1, '1'], [2, '100']])
 
   const client = new Bard({ ...config, harness: 'x-demo' })
   const api = await client.install('@jobop/bard-sdk/harness', { harness: 'x-demo', registerBard: api => api })
   await api.open('host').ready
   const job = await api.dispatch('host', 'task')
-  env.BARD_TRACEPARENT = job.headers.traceparent
+  env[carrier] = job.headers.traceparent
   const pi = await load('pi/extensions/bard.js')
   pi.default({ on: (name, fn) => hooks[name] = fn })
-  const ctx = { sessionManager: { getSessionId: () => 'pi' } }
+  let branches = 0
+  const ctx = { sessionManager: {
+    getSessionId: () => 'pi',
+    getBranch() {
+      branches++
+      return [{ type: 'message', message: { role: 'user', content: 'earlier turn' } }]
+    },
+  } }
   hooks.session_start({}, ctx)
+  await hooks.message_end({ message: { role: 'user', content: 'prompt' } }, ctx)
+  const piCalls = (...names) => hooks.message_end({ message: {
+    role: 'assistant', content: names.map(name => ({ type: 'toolCall', name })),
+  } }, ctx)
+  await piCalls('ls', 'find', 'read', 'write')
+  assert.equal(branches, 0)
+  await piCalls('read', 'bash')
+  await piCalls('mcp_read')
+  await piCalls(undefined)
+  assert.equal(branches, 3)
+  await hooks.message_end({ message: { role: 'assistant', content: 'reply' } }, ctx)
+  assert.equal(branches, 4)
   const bash = { toolName: 'bash', input: { command: 'echo test' } }
   await hooks.tool_call(bash, ctx)
   assert.match(bash.input.command, /export BARD_SDK_ACTIVE=[\w-]+; echo test/)
   await hooks.session_shutdown()
   assert.ok(await api.receive('host', 'task'))
   assert.equal(await api.receive('host', 'task'), undefined)
-  env.BARD_TRACEPARENT = (await api.dispatch('host', 'other')).headers.traceparent
-  const oc = await (await load('opencode/plugins/bard.js')).Bard()
+  env[carrier] = (await api.dispatch('host', 'other')).headers.traceparent
+  const queries = []
+  const oc = await (await load('opencode/plugins/bard.js')).Bard({
+    client: { session: { async messages({ path }) {
+      queries.push(path.id)
+      return { data: [{ info: { role: 'assistant' }, parts: [{ type: 'text', text: 'OC' }] }] }
+    } } },
+  })
   const output = { env: {} }
   await oc['shell.env']({ sessionID: 'oc' }, output)
   assert.ok(output.env.BARD_SDK_ACTIVE)
+  const toolPart = (messageID, tool) => oc.event({ event: { type: 'message.part.updated', properties: {
+    part: { type: 'tool', sessionID: 'oc', messageID, tool },
+  } } })
+  const complete = id => oc.event({ event: { type: 'message.updated', properties: {
+    info: { id, sessionID: 'oc', role: 'assistant', time: { completed: 42 } },
+  } } })
+  for (const tool of ['read', 'glob', 'grep']) {
+    await toolPart('local', tool)
+    await oc['tool.execute.before']({ tool, sessionID: 'oc' })
+  }
+  await complete('local')
+  assert.deepEqual(queries, [])
+  await toolPart('mixed', 'read')
+  await toolPart('mixed', 'bash')
+  await toolPart('mixed', 'write')
+  await Promise.all(['a', 'b'].map(callID => oc['tool.execute.before']({ tool: 'bash', callID, sessionID: 'oc' })))
+  assert.deepEqual(queries, ['oc'])
+  await complete('mixed')
+  await complete('final')
+  assert.deepEqual(queries, ['oc', 'oc', 'oc'])
   await oc.event({ event: { type: 'session.deleted', properties: { info: { id: 'oc' } } } })
   assert.ok(await api.receive('host', 'other'))
   await api.close()
+  writeFileSync(env.BARD_SDK_CONFIG, JSON.stringify({ ...config, skipLocalTools: false }))
+  delete env[carrier]
+  pi.default({ on: (name, fn) => hooks[name] = fn })
+  hooks.session_start({}, ctx)
+  await piCalls('grep')
+  assert.equal(branches, 5)
+  await hooks.session_shutdown()
   writeFileSync(env.BARD_SDK_CONFIG, '{}')
   assert.deepEqual(await (await load('opencode/plugins/bard.js')).Bard(), {})
   assert.equal(JSON.parse(run([join(home, 'pi/skills/bard/scripts/upstream.mjs')],

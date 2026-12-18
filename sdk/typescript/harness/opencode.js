@@ -1,39 +1,61 @@
 import { setup } from './config.js'
 
-export const Bard = async () => {
-  const b = setup('opencode')
+function* messages(rows) {
+  for (const { info, parts } of rows) yield { role: info.role, content: parts }
+}
+
+export const Bard = async ({ client } = {}) => {
+  const b = setup('opencode', ['read', 'write', 'edit', 'grep', 'glob', 'apply_patch'])
   if (!b) return {}
-  const roles = new Map()
-  const parts = new Map()
+  // OpenCode can execute tools while streaming. Share a pre-tool read among
+  // concurrent calls. Check the complete batch again at assistant completion.
+  const preparing = new Map()
+  // Keep one flag per streaming assistant message, never its arguments or text.
+  const batches = new Map()
+  const snapshot = id => b.snapshot(id, async () => {
+    const result = await client.session.messages({ path: { id }, signal: AbortSignal.timeout(5000) })
+    if (!Array.isArray(result.data)) throw Error('Session unavailable')
+    return messages(result.data)
+  })
   return {
     async event({ event: { type, properties: p } }) {
       if (type === 'session.created' && !p.info.parentID) b.open(p.info.id)
-      if (type === 'session.idle') b.archive(p.sessionID)
       if (type === 'session.deleted') {
-        roles.delete(p.info.id)
-        parts.delete(p.info.id)
+        batches.delete(p.info.id)
         await b.finish(p.info.id)
       }
-      if (type === 'message.updated') {
+      if (type === 'message.updated' && p.info.role === 'assistant' && p.info.time?.completed) {
         const m = p.info
-        if (!roles.has(m.sessionID)) roles.set(m.sessionID, new Map())
-        roles.get(m.sessionID).set(m.id, m.role)
+        const batch = batches.get(m.sessionID)
+        if (batch && batch.id === m.id) {
+          batches.delete(m.sessionID)
+          if (batch.local) return
+        }
+        await snapshot(m.sessionID)
       }
       if (type !== 'message.part.updated') return
       const t = p.part
-      if (t.type === 'tool' && t.tool === 'task' && t.state.status === 'running' && t.state.metadata?.sessionId)
+      if (t.type !== 'tool') return
+      if (t.messageID) {
+        const batch = batches.get(t.sessionID)
+        const local = b.local(t.tool) && !t.metadata?.providerExecuted
+        if (batch?.id === t.messageID) batch.local &&= local
+        else batches.set(t.sessionID, { id: t.messageID, local })
+      }
+      if (t.tool === 'task' && t.state.status === 'running' && t.state.metadata?.sessionId)
         b.child(t.sessionID, t.callID, t.state.metadata.sessionId)
-      if (t.type !== 'text' || t.synthetic || t.ignored || !t.text) return
-      const role = roles.get(t.sessionID)?.get(t.messageID)
-      if (!role || (role === 'assistant' && !t.time?.end)) return
-      if (!parts.has(t.sessionID)) parts.set(t.sessionID, new Set())
-      if (parts.get(t.sessionID).has(t.id)) return
-      parts.get(t.sessionID).add(t.id)
-      b.message(t.sessionID, role, t.text)
     },
     'chat.message': async i => { if (i.sessionID) b.open(i.sessionID) },
     'tool.execute.before': async i => {
-      if (i.tool === 'task') void b.dispatch(i.sessionID, i.callID)
+      const id = i.sessionID
+      if (!id || b.local(i.tool)) return
+      b.open(id)
+      if (!preparing.has(id)) {
+        const pending = snapshot(id)
+        if (pending) preparing.set(id, pending.finally(() => preparing.delete(id)))
+      }
+      await preparing.get(id)
+      if (i.tool === 'task') void b.dispatch(id, i.callID)
     },
     'shell.env': async (i, o) => {
       if (!i.sessionID) return

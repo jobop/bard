@@ -273,3 +273,27 @@ python3 -B scripts/sdk_release.py v1.2.3 --notes
 ```
 
 SDK 流水线会从两份 README 取出可执行示例，使用刚安装的 wheel 和 npm 包连接临时 Daemon，分别断言输出 `False` 和 `false`。用例覆盖发布、派工、发现和取回，整个过程无需模型。版本测试还会检查打包后的文档链接、安装命令、预发布版本转换和已有版本跳过策略。
+
+## Harness 全量快照压测
+
+使用 Node.js 24 和临时 SQLite 数据库模拟宿主读取历史，连接本机真实 Server 和 Store。先按上文安装插件依赖，再执行
+
+```bash
+go build -o bard ./cmd/bard
+node plugins/sdk-build.js
+WORKERS=24 ROUNDS=5 KIB=512 node scripts/sdk-harness-load.mjs
+TRANSPORT=daemon WORKERS=24 ROUNDS=5 KIB=512 node scripts/sdk-harness-load.mjs
+```
+
+每轮模拟四次纯本地工具输出、一次混合调用和一次最终回复。分别关闭和开启跳过策略，核对历史读取、正文上传和发布次数。Daemon 模式等拓扑同步后开始，测试超时设为 10 秒。P95 包含跳过的输出，不含模型推理。峰值 RSS 只统计 Node 进程，Daemon 模式还包含计数代理，不含 Go 服务。
+
+也可用 `WORKERS=2 ROUNDS=1 TURNS=30 node scripts/sdk-harness-load.mjs` 测中文历史。设置正整数 `TURNS` 后，历史由每轮 100 个汉字的问题和 800 个汉字的回答组成，忽略 `KIB`。脚本核对每组累计上传正文与预期字节数。以下为三个插件在相同可见文本下的单次 JSON 正文，不含传输封装、工具结果、推理过程或宿主历史读取量。
+
+| 对话轮数 | DSH | Pi | OpenCode |
+| --- | ---: | ---: | ---: |
+| 10 | 26.9 KiB | 26.9 KiB | 26.9 KiB |
+| 30 | 80.8 KiB | 80.8 KiB | 80.8 KiB |
+| 100 | 269.3 KiB | 269.3 KiB | 269.3 KiB |
+| 200 | 538.5 KiB | 538.5 KiB | 538.5 KiB |
+
+这些是合成样本。实际大小取决于可见文本长度、编码和分支范围。OpenCode 流式执行可能多次上传。

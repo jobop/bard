@@ -92,8 +92,16 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
     origins = dict(server="http://" + server, store=storage if S3 else "http://" + store)
 
     if INSTALLED and not S3:
+        # The other SDK tests rely on the default 1 MiB limit. Give restored
+        # harness history a separate registry with a larger snapshot budget.
+        large = address()
+        Path(lab, "large.json").write_text(json.dumps({
+            "listen": large, "maxSessionUploadBytes": 2 << 20
+        }))
+        launch("server", "large.json")
+        wait(lambda: socket.create_connection(("127.0.0.1", int(large.split(":")[1])), timeout=1)).close()
         harness = (ROOT / "scripts/sdk-harness-test.mjs").read_text()
-        subprocess.run([NODE, "--input-type=module", "-", origins["server"], origins["store"]],
+        subprocess.run([NODE, "--input-type=module", "-", "http://" + large, origins["store"]],
                        input=harness, text=True, check=True, timeout=45)
         readme = Path("node_modules/@jobop/bard-sdk/README.md").read_text()
         custom = readme.split("```javascript\n")[1].split("```")[0]

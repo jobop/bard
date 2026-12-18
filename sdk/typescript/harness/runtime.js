@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 function visible(content) {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return ''
-  return content.filter(p => p?.type === 'text' && typeof p.text === 'string')
+  return content.filter(p => p?.type === 'text' && !p.synthetic && !p.ignored && typeof p.text === 'string')
     .map(p => p.text).join('\n')
 }
 
@@ -22,6 +22,37 @@ export function sessions(client, incoming = {}, publish = false, harness) {
     live.set(id, state)
     return state
   }
+  // Hold at most one pending reader, never a queue of materialized histories.
+  // The host owns the log. A restored session includes its pre-plugin history.
+  function snapshot(id, read) {
+    const s = live.get(id)
+    if (!publish || !s) return
+    if (s.reader) {
+      s.reader = read
+      return s.tail
+    }
+    s.reader = read
+    s.tail = s.tail.then(async () => {
+      const source = s.reader
+      s.reader = undefined
+      if (!s.active) return
+      const messages = []
+      for (const { role, content } of await source()) {
+        if (role !== 'user' && role !== 'assistant') continue
+        const text = visible(content)
+        if (text) messages.push({ role, text })
+      }
+      return client.publish(s.alias, ++s.revision, { messages }).then(() => undefined)
+    }).catch(error => {
+      // Never log server bodies, credentials or messages in a model-facing process.
+      const oversized = error?.status === 413 || /oversized SDK request|server upload limit/.test(error?.message)
+      console.warn(oversized
+        ? 'Bard snapshot rejected. Check maxSessionUploadBytes. No history was truncated.'
+        : 'Bard snapshot unavailable. Continuing without this update.')
+    })
+    return s.tail
+  }
+  // Compatibility for custom hosts using the original incremental event API.
   function message(id, role, content) {
     if (!publish || !['user', 'assistant'].includes(role)) return
     const text = visible(content)
@@ -100,7 +131,8 @@ export function sessions(client, incoming = {}, publish = false, harness) {
     await Promise.all([...live.keys()].map(finish))
     client.close()
   }
-  return { open, message, archive, dispatch, child, receive, environment, finish, close }
+  const settled = id => publish ? live.get(id)?.tail : undefined
+  return { open, snapshot, settled, message, archive, dispatch, child, receive, environment, finish, close }
 }
 
 export function install(host, client) {
