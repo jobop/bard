@@ -31,12 +31,12 @@ func TestArchiveBackendPolicy(t *testing.T) {
 
 func TestPublisherStoreLocations(t *testing.T) {
 	reg := Registry{}
-	for _, address := range []string{"one.internal:7401", "other:123", "[::1]:8081", "127.0.0.1:80"} {
+	for _, address := range []string{"http://service:888", "https://gateway.example/a/Store", "one.internal:7401", "store:8000/path", "other:123", "[::1]:8081", "127.0.0.1:80"} {
 		if !reg.acceptsArchive("test", api.Meta{Retrieval: "http", Address: address}) {
 			t.Fatal(address)
 		}
 	}
-	for _, address := range []string{"", "user:secret@store:123", "http://service:888", "store:8000/path", "store:0", "store:65536", "store:34?token=x", "store\n:80", ":80", "[not-ip]:8081", "embedded"} {
+	for _, address := range []string{"", "user:secret@store:123", "http://user:secret@service:888", "ftp://service:888", "store:8000/path/../other", "store:8000/path?x", "store:8000//path", "store:0", "store:65536", "store:34?token=x", "store\n:80", ":80", "[not-ip]:8081", "embedded"} {
 		if reg.acceptsArchive("test", api.Meta{Retrieval: "http", Address: address}) {
 			t.Fatal(address)
 		}
@@ -47,8 +47,20 @@ func TestPublisherStoreLocations(t *testing.T) {
 	if reg.acceptsArchive("test", api.Meta{Retrieval: "embedded", Address: "embedded"}) {
 		t.Fatal("remote embedded reference")
 	}
-	if !publicationConflict(api.Meta{Revision: 1, Address: "second:2"}, api.Meta{Revision: 1, Address: "first:1"}) {
-		t.Fatal("same revision moved")
+	original := api.Meta{Retrieval: "http", Revision: 1, Version: api.Digest([]byte("one")), Address: "first:1"}
+	alias := original
+	alias.Address = "second:2"
+	if publicationConflict(alias, original) {
+		t.Fatal("HTTP alias rejected")
+	}
+	alias.Version = api.Digest([]byte("two"))
+	if !publicationConflict(alias, original) {
+		t.Fatal("same revision changed body")
+	}
+	alias.Revision++
+	alias.Retrieval = "s3"
+	if !publicationConflict(alias, original) {
+		t.Fatal("live session switched storage protocol")
 	}
 }
 
@@ -74,6 +86,24 @@ func TestViewsPreservePublisherAddress(t *testing.T) {
 			if !ok || partial.Address != meta.Address || view.Sessions[id].Address != meta.Address {
 				t.Fatalf("%s pin %q: full %q related %q", id, pin, view.Sessions[id].Address, partial.Address)
 			}
+		}
+	}
+}
+
+func TestGatewayStoreAllowlist(t *testing.T) {
+	reg, err := New(api.Config{Archives: map[string]string{"demo": "https://Gateway.example/bard/Store/"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for address, want := range map[string]bool{
+		"https://gateway.example:443/bard/Store": true,
+		"http://gateway.example:443/bard/Store":  false,
+		"gateway.example:443/bard/store":         false,
+		"gateway.example:443":                    false,
+		"gateway.example:443/bard/Store/other":   false,
+	} {
+		if reg.acceptsArchive("demo", api.Meta{Retrieval: "http", Address: address}) != want {
+			t.Fatal(address)
 		}
 	}
 }

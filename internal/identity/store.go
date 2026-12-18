@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path"
 	"regexp"
 	"strings"
 	"time"
@@ -86,7 +87,9 @@ type credentials struct {
 }
 
 func (c credentials) RoundTrip(r *http.Request) (*http.Response, error) {
-	if r.URL.Scheme != c.scheme || r.URL.Host != c.address || r.URL.User != nil || r.Host != "" && r.Host != c.address {
+	host, prefix, routed := strings.Cut(c.address, "/")
+	if r.URL.Scheme != c.scheme || r.URL.Host != host || r.URL.User != nil || r.Host != "" && r.Host != host ||
+		routed && (!strings.HasPrefix(r.URL.EscapedPath(), "/"+prefix+"/") || path.Clean(r.URL.Path) != r.URL.EscapedPath()) {
 		return nil, fmt.Errorf("unexpected Store destination")
 	}
 	req := r.Clone(r.Context())

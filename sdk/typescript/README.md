@@ -4,6 +4,12 @@ Use Node.js 22.13+ with ES modules and the [Bard executable](https://github.com/
 
 If you cannot run a local daemon, use [direct SDK integration](https://github.com/jobop/bard/blob/main/sdk/direct.md#direct-integration) with a matching Server and either an HTTP Session Store or [direct S3](https://github.com/jobop/bard/blob/main/sdk/direct.md#direct-s3). The application host needs no Bard executable. Direct S3 requires v0.1.2 or later. Upgrade the direct SDK and Server together. Reuse one client per activation. Direct lifecycle writes can reach any registry replica. Cross-replica reads can lag. Stop the previous writer and wait for convergence before using `recover(alias, delivery)` on another client.
 
+## Read from a trusted registry
+
+For unauthenticated HTTP(S) reads, omit `store`. Each readable Session supplies its own URL. To publish, configure a write Store. Authenticated HTTP Stores and direct S3 require local credentials.
+
+`const reader = await Bard.create({ server: 'https://registry.example', publisher: 'reader', harness: 'x-app' })`
+
 ## Install a direct plugin
 
 With Node.js 22.13+ and a trusted local shell, install this SDK in your

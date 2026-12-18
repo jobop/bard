@@ -74,7 +74,7 @@ func (d *Daemon) fetch(q api.Query) (File, error) {
 		if q.Version != "" && q.Version != m.Version {
 			return out, fmt.Errorf("stale version")
 		}
-		if m.Retrieval != d.archiveMethod() || m.Address == "" || m.Address != c.StoreAddress {
+		if m.Address == "" || (m.Retrieval != "http" && (m.Retrieval != d.archiveMethod() || m.Address != c.StoreAddress)) {
 			return out, fmt.Errorf("untrusted session store")
 		}
 	}
@@ -227,7 +227,7 @@ func (d *Daemon) cacheDeadline(path string, m api.Meta) error {
 
 // A cache hit still needs authorization by the configured Session Store.
 func (d *Daemon) download(id string, m api.Meta, cached bool) (io.ReadCloser, error) {
-	if d.objects != nil && m.S3Blob {
+	if m.Retrieval == "s3" && d.objects != nil && m.S3Blob {
 		// Content-addressed blobs have no mutable ACL. Recheck even on a cache hit.
 		// The local view has already authorized m, including whole-graph filters.
 		g, err := d.registryView(id, false)
@@ -249,7 +249,7 @@ func (d *Daemon) download(id string, m api.Meta, cached bool) (io.ReadCloser, er
 		}
 		return io.NopCloser(bytes.NewReader(data)), nil
 	}
-	if d.objects != nil {
+	if m.Retrieval != "http" && d.objects != nil {
 		data, err := d.readObject(context.Background(), id, m.Version, cached, 8*time.Second)
 		if err != nil || data == nil {
 			return nil, err
@@ -257,15 +257,29 @@ func (d *Daemon) download(id string, m api.Meta, cached bool) (io.ReadCloser, er
 		return io.NopCloser(bytes.NewReader(data)), nil
 	}
 	c := d.lib.cfg
+	base, client := c.StoreURL(), d.storeClient
+	if strings.Contains(m.Address, "://") {
+		u, err := api.HTTPBase(m.Address)
+		if err != nil {
+			return nil, err
+		}
+		if u.String() != base {
+			// The registry client carries only namespace and publisher labels.
+			// Never forward a locally configured Store credential to another URL.
+			base, client = u.String(), d.control
+		}
+	} else if c.StoreAddress != m.Address || d.archiveMethod() != "http" {
+		return nil, fmt.Errorf("missing Store scheme and no matching local endpoint")
+	}
 	tag := strconv.Quote(m.Version)
-	req, err := http.NewRequest("GET", c.StoreURL()+api.Files+id+"?version="+m.Version, nil)
+	req, err := http.NewRequest("GET", base+api.Files+id+"?version="+m.Version, nil)
 	if err != nil {
 		return nil, err
 	}
 	if cached {
 		req.Header.Set("If-None-Match", tag)
 	}
-	resp, err := d.storeClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}

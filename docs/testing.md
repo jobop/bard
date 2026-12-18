@@ -194,6 +194,16 @@ EFFECTS="moved shared" ROUNDS=2 bash scripts/memory-test.sh --effects --live
 
 三平台的 [SDK 端到端用例](../scripts/sdk-direct-test.py)先在找不到 CLI 的环境中由 Python 派工、TypeScript 处理、Python 验收。检查回执前后的上游可见性、跨 Trace 续接、命名空间隔离和下载文件。再验证 Python、Node.js、Python 两次接管同一调用，覆盖并发派工、重复回执和结束后拒绝派工。随后接入一个 Daemon，验证退出后仍能回读它发布的内容。
 
+运行 `python3 -B scripts/sdk-direct-test.py ./bard` 时，源码模式还会执行[插件上报故障测试](../scripts/sdk-publication-test.mjs)。测试用模拟宿主事件驱动真实 SDK 插件，通过本机 HTTP 代理控制 Store 的写入，使用真实注册中心和文件 Store。无需模型密钥。
+
+| 场景 | 验收条件 |
+| --- | --- |
+| 延迟写入 | DSH、Pi、OpenCode 的对应钩子等待写入。DSH 子任务实际下载本轮交接内容。 |
+| 返回 503 或无响应 | 三个插件的钩子均能返回。DSH 工具继续执行，子任务只能读到上次成功发布的正文。恢复后的下一次正常上报补齐历史。测试将单次请求超时设为 1 秒。 |
+| 跳过 20 轮本地工具后强杀宿主 | 远端只保留强杀前已发布的正文。用模拟宿主保存的事件重启 DSH 插件，下一次上报后逐条验证补齐的内容。宿主历史丢失时，Bard 无法恢复从未上报的内容。 |
+
+网关回归使用 `python3 -B scripts/sdk-direct-test.py ./bard --gateway http` 和 `--gateway https`。两轮都通过同一入口访问注册中心和两个独立 Store，验证 Python、TypeScript、Daemon 消费端省略 Store 后按 Session 路由、跨入口续写、错误后端拒绝 CAS、原生会话归档确认及 `stream`、`since`、`version` 查询参数。Linux 回归脚本使用 OpenSSL 生成仅在临时目录和测试进程内有效的 HTTPS 测试凭据。
+
 Linux 的 [双副本用例](../scripts/sdk-cluster-test.py)使用临时 MySQL、两个独立 Server 和一个持续在线的 HTTP Store。运行 `bash scripts/cluster-test.sh --sdk-direct`，或用 `bash scripts/regression-test.sh --mysql` 连同其他 MySQL 测试一起运行。
 
 首先运行[随机路由用例](../scripts/sdk-routing-test.py)。停止 MySQL，同一 SDK 经一个入口向两个 Server 发送 12 条 Trace，强制每次首次派工与 `open` 落在不同副本，重复回执并逆序重放部分事件。恢复后逐条核对两端 36 次调用的目标和前置结果，以及 MySQL 的 96 条独立埋点。然后验证业务进程接管。
@@ -213,7 +223,7 @@ python3 -B scripts/sdk-test.py ./bard
 
 ### Store 地址与 Redis 并发验证
 
-`python3 -B scripts/sdk-direct-test.py ./bard` 启动未配置 `archives` 的注册中心。在同一个空间、同一发布身份下将两份 Session 写入两个 HTTP Store，分别验证正确回读和错误地址拒绝。
+`python3 -B scripts/sdk-direct-test.py ./bard` 启动未配置 `archives` 的注册中心。在同一个空间、同一发布身份下将两份 Session 写入两个 HTTP Store，验证只读客户端按拓扑分别回读两份正文，向缺少原版本的 Store 续写时返回 409。
 
 安装 Redis 5.0.14 或 Redis 7 的 `redis-server` 和 `redis-cli`。CI 分别使用 Redis 5.0.14 和系统 Redis 运行同一脚本，使用 storage 作业的 Python 环境。脚本使用临时目录、随机回环端口和本地模拟 S3。默认启动三个 Store 进程并发写入 100 次。可选的百进程测试需要更多内存和文件描述符。
 

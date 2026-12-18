@@ -73,7 +73,7 @@ bard daemon
 
 ### 独立部署 Server、Session Store 和 Daemon
 
-**Store 地址配置在发布方。** Daemon 用 `--store`，直连 SDK 用 `store`。注册中心随 Session 记录这个地址，无需预配 Store。消费端只访问与本地配置匹配的入口。详见[外部存储](docs/reference.zh-CN.md#daemon-外部存储)。
+**发布方配置 Store，消费方按 Session 发现。** 使用免认证的 HTTP(S) Store 时，消费方只需连接可信注册中心。上游可以分别使用自建 Store 和 Bard Store，域名及网关路径由业务决定。详见[外部存储](docs/reference.zh-CN.md#daemon-外部存储)。
 
 以下示例使用本机 Daemon。**Daemon 负责发布和回读，Server 保存目录和协作关系，Session Store 保存正文。** 发布端退出后，其他 Agent 仍可取回已发布且未过期的内容。接入自己的应用可参考 [Python 和 TypeScript SDK](sdk/README.md)。
 

@@ -346,7 +346,7 @@ def run(stack, root):
     publisher = direct("owner")
     active = publisher.open("demo")
     pub = publisher.publish("demo", 1, {"value": "before"})
-    assert pub["meta"]["address"] == service
+    assert pub["meta"]["address"] == origins["store"]
     headers = publisher.dispatch("demo", active)["headers"]
     stop(first)
     assert launch("replacement", listen=service)[1] == service

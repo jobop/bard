@@ -22,11 +22,18 @@ class _TLS(http.client.HTTPSConnection):
 
 class _Endpoint:
     def __init__(self, url, publisher, namespace, timeout, tls, auth=None):
+        match = re.fullmatch(r"https?://([^/?#@%\\\s]+)((?:/[a-zA-Z0-9._~-]+)*)/?", url)
+        if not match or match[1].endswith(":") or any(s in (".", "..") for s in match[2].split("/")):
+            raise ValueError("expected an HTTP(S) base URL")
         u = urlsplit(url)
-        if (u.scheme not in ("http", "https") or not u.hostname or u.port == 0
-                or u.path not in ("", "/") or u.username is not None or u.query or u.fragment):
-            raise ValueError("expected an HTTP(S) origin")
-        self.address = u.netloc.lower() if u.port else u.netloc.lower() + (":443" if u.scheme == "https" else ":80")
+        if not u.hostname or u.port == 0:
+            raise ValueError("invalid HTTP endpoint")
+        host = f"[{u.hostname}]" if ":" in u.hostname else u.hostname
+        port = u.port or (443 if u.scheme == "https" else 80)
+        self.authority = f"{host}:{port}"
+        self.prefix = match[2]
+        self.address = self.authority + self.prefix
+        self.url = u.scheme + "://" + self.address
         self.timeout = timeout
         self.headers = {"Bard-Node": publisher, "Bard-Namespace": namespace}
         self.context = None
@@ -46,12 +53,12 @@ class _Endpoint:
 
     def request(self, path, data=None, *, method="POST", headers=None, size=None):
         if self.context:
-            conn = _TLS(self.address, timeout=self.timeout, context=self.context)
+            conn = _TLS(self.authority, timeout=self.timeout, context=self.context)
             conn.identity = self.identity
         else:
-            conn = http.client.HTTPConnection(self.address, timeout=self.timeout)
+            conn = http.client.HTTPConnection(self.authority, timeout=self.timeout)
         try:
-            conn.request(method, path, data, {**self.headers, **(headers or {})})
+            conn.request(method, self.prefix + path, data, {**self.headers, **(headers or {})})
             res = conn.getresponse()
             if res.status != 200:
                 raise HTTPFailure(res.status, f"{path}: HTTP {res.status}: {res.read(512).decode(errors='replace')}")
@@ -81,7 +88,12 @@ class Direct:
         self.clock = Lifecycle(self.server, publisher)
         self.readers = list(readers) or ([publisher] if store_auth else [])
         self.s3 = isinstance(store, dict)
-        if self.s3:
+        self.namespace = namespace
+        if store is None:
+            if store_auth or store_tls or outbox_dir:
+                raise ValueError("Store credentials, TLS overrides and outbox require a Store")
+            self.store = None
+        elif self.s3:
             from bard_s3 import S3
             if store_auth or store_tls:
                 raise ValueError("Store TLS and HTTP credentials cannot be used with S3")
@@ -95,7 +107,7 @@ class Direct:
         self.publish_sessions, self.load_upstream = publish_sessions, load_upstream
         self.cache = None
         self.hints = Hints(topology_cache_seconds)
-        scope = [server, self.store.address, "s3" if self.s3 else store, namespace, publisher, harness, self.readers]
+        scope = [server, self.store.address if self.store else None, "s3" if self.s3 else store, namespace, publisher, harness, self.readers]
         self.outbox = Outbox(outbox_dir, scope) if outbox_dir and publish_sessions else None
 
     def flush(self):
@@ -114,7 +126,7 @@ class Direct:
         return self.clock.send(op, harness, params)
 
     def write(self, op, harness, alias, revision, body, description, metadata):
-        if not self.publish_sessions:
+        if not self.store or not self.publish_sessions:
             raise RuntimeError("session publication disabled")
         if self.outbox:
             if not _NAME.fullmatch(alias):
@@ -132,10 +144,10 @@ class Direct:
         if self.s3:
             descriptor["s3"] = self.store.address
         else:
-            descriptor["address"] = self.store.address
+            descriptor["address"] = self.store.url
         ticket = self.server.post("/sdk/prepare", descriptor)
         session, meta = ticket["session"], ticket["meta"]
-        if (ticket["store"] != ("s3" if self.s3 else self.store.address) or session != f"{self.publisher}/{alias}"
+        if (ticket["store"] != ("s3" if self.s3 else self.store.url) or session != f"{self.publisher}/{alias}"
                 or not _NAME.fullmatch(alias) or meta["version"] != digest or meta["revision"] != revision):
             raise RuntimeError("untrusted Store or invalid upload descriptor")
         if cap:
@@ -159,7 +171,7 @@ class Direct:
                 or receipt["expires_at"] <= receipt["started_at"]):
             raise RuntimeError("invalid Store receipt")
         meta.update(started_at=receipt["started_at"], expires_at=min(receipt["started_at"] + meta["expires_at"] - meta["started_at"], receipt["expires_at"]),
-                    retrieval="s3" if self.s3 else "http", address=self.store.address)
+                    retrieval="s3" if self.s3 else "http", address=self.store.address if self.s3 else self.store.url)
         pub = dict(session=session, meta=meta)
         if self.server.post("/publish", pub) is not True:
             raise RuntimeError("publication not acknowledged")
@@ -182,14 +194,19 @@ class Direct:
         if not meta or not meta.get("readable"):
             raise RuntimeError("session outside readable upstream")
         version = meta["version"]
-        if (meta.get("retrieval") != ("s3" if self.s3 else "http") or meta.get("address") != self.store.address
+        address = meta.get("address")
+        if (meta.get("retrieval") not in ("http", "s3") or not isinstance(address, str) or not address
+                or (meta["retrieval"] == "s3" and (not self.s3 or address != self.store.address))
                 or not re.fullmatch("[0-9a-f]{64}", version) or not 0 < meta["size"] <= _MAX
                 or len(session.split("/")) != 2 or not all(_NAME.fullmatch(x) for x in session.split("/"))):
             raise RuntimeError("untrusted Store or invalid descriptor")
-        if self.s3:
+        if meta["retrieval"] == "s3":
             body = self.store.read(session, meta)
         else:
-            body = self.store.request(f"/v2/sessions/{session}?version={version}", method="GET", size=meta["size"])
+            endpoint = self.store
+            if self.s3 or not endpoint or address not in (endpoint.url, endpoint.address):
+                endpoint = _Endpoint(address, self.publisher, self.namespace, self.server.timeout, None)
+            body = endpoint.request(f"/v2/sessions/{session}?version={version}", method="GET", size=meta["size"])
         if hashlib.sha256(body).hexdigest() != version:
             raise RuntimeError("snapshot digest mismatch")
         if self.cache is None:

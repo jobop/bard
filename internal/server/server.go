@@ -8,6 +8,7 @@ import (
 	"github.com/jobop/bard/internal/api"
 	"github.com/jobop/bard/internal/extension"
 	"github.com/jobop/bard/internal/identity"
+	"maps"
 	"net/http"
 	"strings"
 	"sync"
@@ -44,6 +45,16 @@ type Registry struct {
 func New(c api.Config) (*Registry, error) {
 	if err := identity.Validate(c); err != nil {
 		return nil, err
+	}
+	c.Archives = maps.Clone(c.Archives)
+	for namespace, address := range c.Archives {
+		if strings.Contains(address, "://") {
+			u, err := api.HTTPBase(address)
+			if err != nil {
+				return nil, err
+			}
+			c.Archives[namespace] = u.String()
+		}
 	}
 	if c.MaxArchiveEvidence < 0 {
 		return nil, fmt.Errorf("maxArchiveEvidence must be nonnegative")

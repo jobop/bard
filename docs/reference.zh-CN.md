@@ -22,7 +22,7 @@
 | 保留的段 | 启动的服务 | 需要配置的内容 |
 | --- | --- | --- |
 | `registry` | 注册中心 | 可以只用内存，持久化时选 `catalog` 或 `mysql`。发布方上报 Store 位置。`archives` 是可选的地址白名单 |
-| `web` | [只读拓扑页面](http://127.0.0.1:8082/web/) | `server` 填已有注册中心的 `host:port`。只读拓扑，无需 MySQL 和 Store 凭据 |
+| `web` | [只读拓扑页面](http://127.0.0.1:8082/web/) | `server` 填注册中心的 `host:port` 或含路径前缀的 HTTP(S) URL。只读拓扑，无需 MySQL 和 Store 凭据 |
 | `store` | HTTP Session Store | 在 `storage` 下选择 `file`、`memory` 或 `s3`。可独立运行。多个 Store 副本可选择 [Redis](#session-store-的-redis-版本索引) 或 [MySQL 版本索引](#session-store-的-mysql-版本索引) |
 
 **仅启动使用 MySQL 的注册中心**时，可以将下面的配置单独保存为 `server.yaml`。先按[集群部署说明](04-cluster.md)初始化数据库，替换地址并设置密码环境变量。多个副本使用相同的数据库配置。
@@ -293,16 +293,32 @@ bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 \
 
 ## Daemon 外部存储
 
-跨机发布和读取都需要配置 `storage` 或 `--store`。已绑定来源自动上传。只上报事件的调度器可省略存储。Agent 使用 `bard upstream` 和 `bard fetch`。
+**发布方配置写入地址，消费端按 Session 获取读取地址。** 发布方可以使用 Bard Store 或任何符合 [HTTP 接口规范](02-transfer.md#http-服务) 的服务。注册中心可以独立启动，无需预设 Store。
 
-**地址由发布端提供。** Daemon 用 `--store` 或 `storage.endpoint`，直连 SDK 用 `store`。多副本填写稳定域名和端口。写入成功后，客户端通过 `/publish` 登记 HTTP 的 `host:port` 或 S3 位置指纹。注册中心只保存和转发元数据。消费端核对本地配置后才会使用自己的凭证读取正文。协议细节见[地址传递](02-transfer.md#session-地址如何传递)。
+发布方 Daemon 使用 `--store` 或 `storage.endpoint`，直连 SDK 使用 `store`。上传成功后通过 `/publish` 登记完整 HTTP(S) 基础 URL（含网关前缀）。同一 Namespace 内的不同 Session 可以位于不同域名、端口和路径。
+
+**只读消费端**可运行 `bard daemon --server https://registry.example --publisher reader`，直连 SDK 省略 `store`。读取免认证的 HTTP(S) Store 时，客户端直接访问可读 Session 的 `address`，即使自己另有写入地址也一样。客户端校验版本、大小和 SHA-256。读取失败时返回错误，不改用其他 Store。旧记录只有 `host:port` 时需要匹配的本地配置，或由上游重新发布完整地址。
+
+只连接可信的注册中心，并限制发布方和消费端的网络访问范围。凭证只发送到本地配置匹配的 Store，受保护的服务仍需配置凭证。直连 S3 仍需本地桶配置和访问权限。详见[地址传递](02-transfer.md#session-地址如何传递)。
+
+### 通过网关访问注册中心和 Store
+
+同一域名可以按路径分流。Daemon 的 `server`、`servers` 中的每个地址和 `storage.endpoint`，以及直连 SDK 的 `server` 和 `store`，都支持 HTTP 和 HTTPS。以下命令使用同一网关的两个入口。
+
+```sh
+bard daemon --publisher worker \
+  --server https://gateway.example/bard/registry \
+  --store https://gateway.example/bard/store
+```
+
+填写服务根地址，末尾的斜杠可省略。路径段支持英文字母、数字和 `-._~`，区分大小写，不能是 `.` 或 `..`。网关转发时去掉对应前缀，保留剩余路径和查询参数。例如 `/bard/registry/register?stream=…` 转到 `/register?stream=…`，拓扑查询保留 `since`，Store 读取保留 `version`。使用前缀时请同时升级注册中心和访问它的客户端。Store 后端沿用原接口。
 
 | 方式 | 可选的注册中心地址白名单 | 正文传输路径 |
 | --- | --- | --- |
 | S3 直连 | `"archives":{"demo":"s3"}` | Daemon 直接上传和下载对象，无须启动 Archive |
 | HTTP 归档 | `"archives":{"demo":"archive.internal:7401"}` | Daemon 调用符合 [Bard v2 协议](02-transfer.md) 的自建服务或 `bard store` |
 
-Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `"catalog":"/var/lib/bard/catalog.json"` 并确保目录可写。集群使用 MySQL。默认允许同一空间的不同 Session 使用不同 Store。同一个未过期的 Session 不能更换地址。迁移时请保持服务入口稳定或使用新别名。
+Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `"catalog":"/var/lib/bard/catalog.json"` 并确保目录可写。集群使用 MySQL。默认允许同一空间的不同 Session 使用不同 Store。同一 Session 换 HTTP 入口续写时，新入口必须能对原有版本执行 CAS。切换到无历史的独立存储时请使用新别名。
 
 ### 直连 S3
 
@@ -377,7 +393,7 @@ Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `
 - **远程凭证必须走 HTTPS**。Daemon 默认验证网关域名和系统信任链，也可以设置 `storage.auth.ca`。本机联调可显式使用 `http://127.0.0.1:7401`，此时省略 `ca`。
 - 进程启动时从环境变量读取凭证。两端变量名可不同，值须匹配。每份凭证只能绑定一个发布身份。轮换时可先为同一身份增加新凭证，重启 Store，再更新 Daemon 并重启，最后删除旧凭证并重启 Store。不要把密钥放入 URL、会话或元数据。
 - 自建服务从已验证的凭证确定发布身份和命名空间。凭证缺失、错误或重复返回 401。只能向自己名下的 Session 写入，读取受所有者和 `readers` 限制，越权返回 403。伪造 `Bard-Node` 不能更改身份。Server 使用 `none` 时目录身份仍不可信，Store 会独立复核正文权限。
-- Server 如需限制 HTTP 入口，在 `archives` 填写 `host:port`。免认证或显式配置 `storage.auth` 时，Daemon 的 `endpoint` 也可以使用与认证匹配的 URL，HTTPS 默认 443，HTTP 默认 80。不支持路径前缀、查询参数、用户信息和重定向。
+- Server 如需限制 HTTP 入口，在 `archives` 填写和发布方匹配的 HTTP(S) URL 或 `host:port[/prefix]`。HTTPS 默认 443，HTTP 默认 80。校验包含端口和路径前缀。请勿在配置地址中附带查询参数、片段或用户信息。客户端不跟随重定向。
 - 上传、追加时读取已有事件、下载、缓存复核和 `finalize` 确认都使用相同凭证。自建服务还需实现下文的[读写协议](02-transfer.md#http-服务)。[端到端用例](../scripts/store-auth-test.py)覆盖全部四种方式。
 
 ### 使用兼容 HTTP 服务
@@ -389,7 +405,7 @@ Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `
 }
 ```
 
-HTTP 服务须支持 `PUT /v2/sessions/NODE/ALIAS`、带版本的 GET 和条件 GET。地址可填 `host:port` 或 HTTP(S) 源地址，不能带用户信息、路径、查询参数或片段。
+HTTP 服务须支持 `PUT /v2/sessions/NODE/ALIAS`、带版本的 GET 和条件 GET。地址可填 `host:port` 或 含可选路径前缀的 HTTP(S) 地址，不能带用户信息、查询参数或片段。
 
 **HTTP Store 按 Session 执行 CAS。** 同一个共享后端和认证域中，键为 `Namespace + 发布身份/别名`。Daemon 和直连 SDK 以目录的旧修订号及 SHA-256 为写入条件。不同的新正文竞争同一个版本时只有一份成功，其他请求收到 409。若 Store 写入后目录登记失败，原样重试补报。每个 Session 最多保留两份正文，见[协议与恢复边界](02-transfer.md#按-session-比较并交换cas)。独立的本地库不能跨机协调。新旧客户端混用时，缺少写入条件的请求只能创建或原样重试。
 
@@ -675,7 +691,7 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 
 | Python / TypeScript | 配置含义 |
 | --- | --- |
-| `server`、`store` | Server 的 HTTP(S) 根地址。`store` 可传 HTTP(S) 根地址或 [S3 配置对象](../sdk/direct.md#sdk-直连-s3)。客户端上报地址或位置指纹。不能混用本机 socket |
+| `server`、`store` | Server 的 HTTP(S) 地址（可含前缀）。只读免认证 HTTP(S) 时省略 `store`。发布时传 HTTP(S) 地址（可含前缀）或 [S3 配置对象](../sdk/direct.md#sdk-直连-s3)。客户端上报地址或位置指纹。不能混用本机 socket |
 | `publisher`、`namespace`、`harness` | 稳定发布身份、命名空间（默认 `default`）、Harness 名。自定义名称可用 `x-worker`。Session 标识为 `publisher/alias` |
 | `tls` | HTTPS 网关的可选 CA 文件 `ca` 和域名 `server_name` / `serverName` |
 | `store_tls` / `storeTLS` | HTTP Store 网关的验证选项，默认沿用 `tls` |

@@ -123,8 +123,8 @@ func (s *Registry) sdkPrepare(w http.ResponseWriter, r *http.Request, n, t strin
 	s.mu.Lock()
 	old, ok := s.saved[t+"/"+id]
 	s.mu.Unlock()
-	// Changing a still-live Session's Store would break the CAS chain.
-	if ok && !old.Meta.Expired(now) && (old.Meta.Address != locator.Address || old.Meta.Retrieval != locator.Retrieval) {
+	// Keep the base precondition across HTTP aliases, including after takeover.
+	if ok && !old.Meta.Expired(now) && !sameStorage(old.Meta, locator) {
 		http.Error(w, "untrusted Store for active Session", 409)
 		return
 	}

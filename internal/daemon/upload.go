@@ -188,6 +188,9 @@ func (d *Daemon) publish(ctx context.Context, input Session, confirmed string) (
 	pub = api.Publication{Session: id, Meta: meta}
 	pub.Meta.Retrieval = d.archiveMethod()
 	pub.Meta.Address = c.StoreAddress
+	if pub.Meta.Retrieval == "http" {
+		pub.Meta.Address = c.StoreURL()
+	}
 	if d.Discovery != nil {
 		pub.Evidence = d.Discovery.Evidence(id)
 	}
@@ -233,7 +236,7 @@ func (d *Daemon) storeSnapshot(parent context.Context, id string, meta api.Meta,
 		return receipt, err
 	}
 	base := g.Sessions[id]
-	if base.Address == c.StoreAddress && base.Retrieval == "http" {
+	if base.Retrieval == "http" {
 		req.Header.Set("Bard-Base-Version", base.Version)
 		req.Header.Set("Bard-Base-Revision", strconv.FormatInt(base.Revision, 10))
 	} else {

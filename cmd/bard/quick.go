@@ -54,7 +54,7 @@ func quick(mode string, args []string) (api.Config, error) {
 	c.Auth.Mode = "none"
 	f.StringVar(&c.Namespace, "namespace", api.DefaultNamespace, "collaboration namespace")
 	if mode == "server" || mode == "daemon" {
-		f.StringVar(&store, "store", "", "Session Store host:port (daemon also accepts HTTP(S) origins, server may use s3)")
+		f.StringVar(&store, "store", "", "Session Store host:port or HTTP(S) base URL including gateway path (server may use s3)")
 	}
 	switch mode {
 	case "server":
@@ -66,7 +66,7 @@ func quick(mode string, args []string) (api.Config, error) {
 		f.StringVar(&c.Storage.Path, "path", "", "private directory for file storage")
 	case "daemon":
 		f.StringVar(&c.SubscriptionMode, "subscription-mode", "", "directory subscription: related (default) or full")
-		f.StringVar(&c.Server, "server", "", "registry host:port or HTTP(S) origin")
+		f.StringVar(&c.Server, "server", "", "registry host:port or HTTP(S) base URL including gateway path")
 		f.StringVar(&c.Node, "publisher", "", "stable publishing identity")
 		f.StringVar(&c.OTLPListen, "otlp", "127.0.0.1:4318", "loopback OTLP address")
 		f.IntVar(&c.SyncSeconds, "sync", 2, "directory refresh interval in seconds")
@@ -94,7 +94,7 @@ func quick(mode string, args []string) (api.Config, error) {
 	}
 	if mode == "daemon" {
 		if c.Server == "" {
-			return c, fmt.Errorf("--server host:port required")
+			return c, fmt.Errorf("--server host:port or HTTP(S) base URL required")
 		}
 		if store != "" {
 			c.Storage = api.Storage{Type: "http", Endpoint: store}

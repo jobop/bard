@@ -67,3 +67,29 @@ func TestStoreCredentialDestination(t *testing.T) {
 	}
 
 }
+
+func TestStoreCredentialGatewayPath(t *testing.T) {
+	t.Setenv("STORE_TOKEN", "test-key")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/bard/store/v2/sessions/a/b" || r.Header.Get("Authorization") != "Bearer test-key" {
+			t.Errorf("unexpected Store credential destination %s", r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+	c := api.Config{StoreAddress: srv.Listener.Addr().String() + "/bard/store", Storage: api.Storage{Endpoint: srv.URL + "/bard/store", Type: "http", Auth: &api.StoreAuth{Mode: "bearer", StoreCredential: api.StoreCredential{TokenEnv: "STORE_TOKEN"}}}}
+	cl, err := StoreClient(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cl.CloseIdleConnections()
+	resp, err := cl.Get(srv.URL + "/bard/store/v2/sessions/a/b?version=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	for _, p := range []string{"/bard/other", "/bard/store2/test", "/bard/store/../other", "/bard/store/%2e%2e/other"} {
+		if _, err := cl.Get(srv.URL + p); err == nil {
+			t.Fatal(p)
+		}
+	}
+}

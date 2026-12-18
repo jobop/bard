@@ -29,7 +29,9 @@ python3 -m pip install --force-reinstall dist-direct/*.whl
 npm install dist-direct/*.tgz
 ```
 
-v0.1.5 的直连 SDK 从 `store` 读取服务入口，在 `/sdk/prepare` 声明位置，写入成功后向注册中心 `/publish`。消费端核对本地配置后再发起读取。多副本使用稳定域名。注册中心可选配 `archives` 限制发布地址。请配套升级 Server 和 SDK，v0.1.4 仍需在 Server 上指定 `--store`。
+v0.1.5 的直连 SDK 从 `store` 读取服务入口，在 `/sdk/prepare` 声明位置，写入成功后向注册中心 `/publish`。消费端从可信注册中心获取每个 Session 的完整 URL。只回读免认证 HTTP(S) 时，Python 和 TypeScript 均可省略 `store`。注册中心可选配 `archives` 限制发布地址。请配套升级 Server 和 SDK，v0.1.4 仍需在 Server 上指定 `--store`。
+
+注册中心和 HTTP Store 可共用一个网关。两种 SDK 都支持将 `server` 设为 `https://gateway.example/bard/registry`，将 `store` 设为 `https://gateway.example/bard/store`。可信内网也可使用 `http://`。详见[网关配置](../docs/reference.zh-CN.md#通过网关访问注册中心和-store)。
 
 ## SDK 直连 S3
 
@@ -182,7 +184,9 @@ Both SDKs default to `namespace="default"`. Each namespace maintains its own rev
 
 **Upgrade the Server, SDK, HTTP Store and participating daemons together when upgrading from v0.1.1.** Older clients lack the preconditions required to update existing sessions. Install the matching SDK from npm or PyPI using the commands above. Only the platform needs the Go binary for the Server and HTTP Session Store. Launch the two loopback services for a trusted local test. Run either example with Python 3.9+ or Node.js 22.13+ (save as `.mjs`). Both print `{"retry_503":false}`.
 
-Forward the dispatch headers in your application transport. Record a receipt only after the result arrives. The caller SDK sequences dispatches and actual receipts per activation. Any Server can accept these writes. A read on another replica can lag. Reuse one active client per activation and fence the old writer before recovery. Upgrade the direct SDK and Server together to v0.1.5 for the new lifecycle protocol. The application sends bytes directly to the configured Store. Each fetch checks the active invocation again and verifies size, ETag and SHA-256 before writing a private temporary file. Keep the client alive until the file has been consumed. Call `close()` at the end of the task to remove downloads. See [direct SDK settings](../docs/reference.md#direct-sdk) for credentials, retry semantics and operational limits.
+Forward the dispatch headers in your application transport. Record a receipt only after the result arrives. The caller SDK sequences dispatches and actual receipts per activation. Any Server can accept these writes. A read on another replica can lag. Reuse one active client per activation and fence the old writer before recovery. Upgrade the direct SDK and Server together to v0.1.5 for the new lifecycle protocol. Publishers write to their configured Store. Readers of unauthenticated HTTP(S) Stores can omit `store` and use the full URL for each Session returned by the trusted registry. Each fetch checks the active invocation again and verifies size, ETag and SHA-256 before writing a private temporary file. Keep the client alive until the file has been consumed. Call `close()` at the end of the task to remove downloads. See [direct SDK settings](../docs/reference.md#direct-sdk) for credentials, retry semantics and operational limits.
+
+Both SDKs accept HTTP and HTTPS base URLs with independent gateway prefixes. For example, use `https://gateway.example/bard/registry` for `server` and `https://gateway.example/bard/store` for `store`. See [gateway configuration](../docs/reference.md#registry-and-store-behind-one-gateway).
 
 ### Direct S3
 

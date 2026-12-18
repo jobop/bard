@@ -86,11 +86,18 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
     if not INSTALLED:
         stack.callback(os.chdir, Path.cwd())
         os.chdir(lab)
+    gateway_mode = "--gateway" in sys.argv
+    if gateway_mode:
+        from sdk_gateway import gateway
+        base, check_gateway = gateway(stack, sys.argv[sys.argv.index("--gateway") + 1], server, store, second)
+        storage["endpoint"] = base + "/bard/Store/"
     original_path = os.environ["PATH"]
     os.environ["PATH"] = str(Path(lab) / "no-executables")
     assert shutil.which("bard") is None
     origins = dict(server="http://" + server, store=storage if S3 else "http://" + store)
 
+    if gateway_mode:
+        origins = dict(server=base + "/bard/Registry/", store=base + "/bard/Store")
     if INSTALLED and not S3:
         # The other SDK tests rely on the default 1 MiB limit. Give restored
         # harness history a separate registry with a larger snapshot budget.
@@ -126,6 +133,10 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
     denied(lambda: direct("host", server="https://localhost", tls={"cert": "old"}), "unsupported")
     denied(lambda: direct("host", store="http://example.org", store_auth=("Authorization", "test")), "TLS")
     if not S3:
+        for suffix in ("/../other", "/%2e%2e", "//store", "/store?x", "/store#token"):
+            invalid = "https://gateway.example/base" + suffix
+            denied(lambda: direct("host", store=invalid), "base URL")
+            denied(lambda: direct("host", server=invalid), "base URL")
         clock = direct("clock")
         active = clock.open("root")
         job = clock.dispatch("root", active)
@@ -147,15 +158,24 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
         denied(lambda: restored.dispatch("root", active), "finished")
         print("Concurrent Python -> Node -> Python caller recovery passed")
 
-    host, reader = direct("host"), direct("reader")
+    if not INSTALLED and not S3 and not gateway_mode:
+        subprocess.run([NODE, "--experimental-strip-types", ROOT / "scripts/sdk-publication-test.mjs",
+                        origins["server"], origins["store"]], check=True, timeout=35)
+
+    host = direct("host")
+    reader = direct("reader") if S3 else direct("reader", store=None)
+    if not S3:
+        denied(lambda: reader.publish("missing", 1, {}), "disabled")
     root = host.open("root")
     original = host.publish("root", 1, {"value": 21}, description="需求")
     task = host.dispatch("root", root)
     worker = [NODE, "--experimental-strip-types", ROOT / "samples/sdk/direct-worker.mjs"]
     if INSTALLED:
         worker.append((Path.cwd() / "node_modules/@jobop/bard-sdk/index.js").as_uri())
+    # The worker and caller reach one Store through different service routes.
+    worker_origins = dict(origins, store=base + "/worker/api") if gateway_mode else origins
     pub = json.loads(subprocess.check_output(
-        worker, encoding="utf-8", timeout=30, cwd=lab, input=json.dumps(dict(origins, headers=task["headers"]))))
+        worker, encoding="utf-8", timeout=30, cwd=lab, input=json.dumps(dict(worker_origins, headers=task["headers"]))))
     assert pub["session"] == "team/job"
 
     def delegate(alias, active=root, **links):
@@ -176,23 +196,45 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
     assert reader.upstream(disabled)["upstream_status"] == "disabled"
     denied(lambda: direct("stranger").upstream(review), "400")
     denied(lambda: direct("reader", namespace="other").upstream(review), "404")
-    wrong = dict(storage, bucket="wrong-test") if S3 else origins["server"]
-    denied(lambda: direct("reader", store=wrong).fetch(review, "team/job"), "untrusted")
+    if S3:
+        wrong = dict(storage, bucket="wrong-test")
+    else:
+        wrong = base + "/bard/other" if gateway_mode else "http://" + second
+    if S3:
+        denied(lambda: direct("reader", store=wrong).fetch(review, "team/job"), "untrusted")
     denied(lambda: direct("host", publish_sessions=False).publish("root", 2, {}), "disabled")
     denied(lambda: host.publish("huge", 1, "x" * 1048576), "413")
-    denied(lambda: direct("host", store=wrong).publish("root", 2, {}), "untrusted")
+    denied(lambda: direct("host", store=wrong).publish("root", 2, {}), "untrusted" if S3 else "409")
     if not S3:
         # Two Sessions from one publisher in the same namespace may use different Stores.
-        endpoint = "http://" + second
-        alternate = direct("host", store=endpoint)
-        client = direct("reader", store=endpoint)
+        alternate = direct("host", store=wrong)
+        client = direct("reader", store=wrong)
         session = alternate.open("second")
         alternate.publish("second", 1, {"location": 2})
         request = client.open("another", alternate.dispatch("second", session)["headers"])
-        denied(lambda: reader.fetch(request, "host/second"), "untrusted")
-        fetched = client.fetch(request, "host/second")
+        fetched = reader.fetch(request, "host/second")
         assert json.loads(Path(fetched["path"]).read_bytes()) == {"location": 2}
-        denied(lambda: client.fetch(review, "team/job"), "untrusted")
+        assert client.fetch(review, "team/job")["version"] == pub["meta"]["version"]
+        # One registry-only Node reader follows both publications.
+        probe = """
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+const { Bard } = await import(process.argv[1])
+const { server, review, request } = JSON.parse(readFileSync(0))
+const r = new Bard({ publisher: 'reader', harness: 'x-reader', server })
+try {
+  for (const [call, id, expected] of [[review, 'team/job', {answer:42}], [request, 'host/second', {location:2}]]) {
+    const file = await r.fetch(call, id)
+    assert.deepEqual(JSON.parse(readFileSync(file.path)), expected)
+  }
+  await assert.rejects(r.publish('missing', 1, {}), /disabled/)
+} finally { r.close() }
+"""
+        module = (Path.cwd() / "node_modules/@jobop/bard-sdk/index.js" if INSTALLED
+                  else ROOT / "sdk/typescript/index.ts")
+        subprocess.run([NODE, "--experimental-strip-types", "--input-type=module", "-e", probe, module.as_uri()],
+                       input=json.dumps(dict(server=origins["server"], review=review, request=request)),
+                       check=True, text=True, timeout=20)
         print("Two Stores without a registry mapping: independent routing and trust checks passed")
     other = host.open("root")
     denied(lambda: reader.fetch(delegate("isolated", other), "team/job"), "outside")
@@ -248,8 +290,11 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
     # Only the legacy participant gets a Daemon and an absolute binary path.
     os.environ["PATH"] = original_path
     local = Path(lab) / "local"
-    cfg = dict(server=server, publisher="legacy", syncSeconds=1,
+    cfg = dict(server=origins["server"].rstrip("/") if gateway_mode else server, publisher="legacy", syncSeconds=1,
                storage=storage)
+    if gateway_mode:
+        Path(lab, "native.jsonl").write_text('{"type":"user/message","data":{"role":"user","content":"gateway"}}\n')
+        cfg["sessions"] = dict(native=dict(harness="dsh", native=True, path="native.jsonl"))
     Path(lab, "legacy.json").write_text(json.dumps(cfg))
     daemon = launch("--socket", local, "daemon", "legacy.json", "--no-install")
     legacy = Bard("x-legacy", socket=local, binary=BINARY)
@@ -262,9 +307,33 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
     host.receive("root", incoming)
     check = delegate("mixed")
     wait(lambda: "legacy/worker" in reader.upstream(check).get("sessions", {}))
+    if gateway_mode:
+        # A writer can resume through a different authority. Its base must still match.
+        takeover = direct("legacy", store="http://" + store.replace("127.0.0.1", "localhost"))
+        takeover.publish("worker", 2, {"step": 2})
+        legacy.publish("worker", 3, {"ok": True, "step": 3})
+        status = subprocess.check_output([BINARY, "--socket", local, "finalize", "legacy/native",
+                                          "--snapshot-only"], timeout=15)
+        assert json.loads(status)["confirmed"]
     stop(daemon)
     result = reader.fetch(check, "legacy/worker")
-    assert json.loads(Path(result["path"]).read_bytes()) == {"ok": True}
+    expected = {"ok": True, "step": 3} if gateway_mode else {"ok": True}
+    assert json.loads(Path(result["path"]).read_bytes()) == expected
+    if not S3:
+        # A consuming daemon has no storage setting or publisher credentials.
+        Path(lab, "consumer.json").write_text(json.dumps(dict(
+            publisher="consumer", server=origins["server"], syncSeconds=1)))
+        sock = Path(lab, "consumer")
+        proc = launch("--socket", sock, "daemon", "consumer.json", "--no-install")
+        consumer = Bard("x-consumer", socket=sock, binary=BINARY)
+        for alias, job, name, value in [
+                ("one", host.dispatch("root", root), "team/job", {"answer": 42}),
+                ("two", alternate.dispatch("second", session), "host/second", {"location": 2})]:
+            call = wait(lambda: consumer.open(alias, job["headers"]))
+            fetched = wait(lambda: consumer.fetch(call, name))
+            assert json.loads(Path(fetched["path"]).read_bytes()) == value
+        stop(proc)
+        print("Registry-only Python, TypeScript and Daemon read two independent Stores")
     if S3:
         # The daemon reads an SDK-produced prefix, then the SDK resumes the daemon log.
         shared = direct("legacy")
@@ -283,3 +352,5 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
         denied(lambda: reader.fetch(review, "host/root"), "digest")
         print("Direct S3: cross-runtime append takeover and tampered body rejection passed")
     print("Mixed SDK: direct -> Daemon -> direct, including after Daemon exit passed")
+    if gateway_mode:
+        check_gateway()

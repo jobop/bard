@@ -70,9 +70,15 @@ func save(path string, rows map[string]archived) error {
 
 var hostnameLabel = regexp.MustCompile(`^[a-zA-Z0-9_]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9_])?$`)
 
-// Publishers supply normalized host:port locators, never credentials or
-// presigned URLs. The registry neither dials nor resolves these addresses.
+// Validate the HTTP authority and prefix after parsing the scheme. Never accept
+// credentials or presigned URLs. The registry never dials the address.
 func validStoreAddress(addr string) bool {
+	if i := strings.IndexByte(addr, '/'); i >= 0 {
+		if !api.ValidGatewayPath(addr[i:]) {
+			return false
+		}
+		addr = addr[:i]
+	}
 	host, port, err := net.SplitHostPort(addr)
 	number, e := strconv.ParseUint(port, 10, 16)
 	if err != nil || e != nil || number == 0 || len(host) == 0 || len(host) > 254 || net.JoinHostPort(host, port) != addr {
@@ -92,6 +98,13 @@ func validStoreAddress(addr string) bool {
 // An explicit registry allowlist remains an optional deployment restriction.
 func (s *Registry) acceptsArchive(namespace string, m api.Meta) bool {
 	target := s.cfg.Archives[namespace]
+	if (m.Retrieval == "" || m.Retrieval == "http") && strings.Contains(m.Address, "://") {
+		u, err := api.HTTPBase(m.Address)
+		if err != nil || !validStoreAddress(u.Host+u.Path) {
+			return false
+		}
+		return len(s.cfg.Archives) == 0 || target == u.String() || target == u.Host+u.Path
+	}
 	if len(s.cfg.Archives) == 0 {
 		switch m.Retrieval {
 		case "", "http":
@@ -112,12 +125,18 @@ func (s *Registry) acceptsArchive(namespace string, m api.Meta) bool {
 	return target != "" && (m.Retrieval == "" || m.Retrieval == "http") && m.Address == target
 }
 
+// HTTP clients choose their own route to the same CAS backend. A URL is
+// a publisher's access path, not the identity of the stored data.
+func sameStorage(a, b api.Meta) bool {
+	return a.Retrieval == b.Retrieval && (a.Retrieval == "http" || a.Address == b.Address)
+}
+
 // A retry must not change an existing S3 SDK revision's permissions or metadata.
 func publicationConflict(m, old api.Meta) bool {
 	if m.ConflictsWith(old) {
 		return true
 	}
-	if m.Address != old.Address || m.Retrieval != old.Retrieval {
+	if !sameStorage(m, old) {
 		return true
 	}
 	if m.Revision != old.Revision || (!m.S3Blob && !old.S3Blob) {

@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -37,39 +35,25 @@ func configureStorage(c *api.Config) (*archive.Service, error) {
 			return nil, errors.New("unexpected HTTP Store fields")
 		}
 		endpoint := s.Endpoint
-		scheme := c.StoreAuth().Scheme()
-		explicit := strings.Contains(endpoint, "://")
-		if explicit {
-			if strings.HasPrefix(endpoint, "https://") {
-				scheme = "https://"
-			} else if strings.HasPrefix(endpoint, "http://") {
-				scheme = "http://"
-			} else {
-				return nil, errors.New("invalid HTTP Store scheme")
+		if !strings.Contains(endpoint, "://") {
+			if strings.Contains(endpoint, "/") {
+				return nil, errors.New("Store paths require an HTTP(S) URL")
 			}
-			endpoint = strings.TrimSuffix(strings.TrimPrefix(endpoint, scheme), "/")
+			if s.Auth == nil {
+				if _, _, err := net.SplitHostPort(endpoint); err != nil {
+					return nil, errors.New("HTTP Store requires a port")
+				}
+			}
+			endpoint = c.StoreAuth().Scheme() + endpoint
 		}
-		u, err := url.Parse(scheme + endpoint)
-		if err != nil || u.Host != endpoint || u.Hostname() == "" || strings.ContainsAny(endpoint, "/@?#%") || strings.HasSuffix(endpoint, ":") {
-			return nil, errors.New("HTTP Store requires a host and optional port without credentials or path")
+		u, err := api.HTTPBase(endpoint)
+		if err != nil {
+			return nil, err
 		}
-		if scheme == "http://" && !c.StoreAuth().None() && (!net.ParseIP(u.Hostname()).IsLoopback() || s.Auth.CA != "") {
+		if u.Scheme == "http" && !c.StoreAuth().None() && (!net.ParseIP(u.Hostname()).IsLoopback() || s.Auth.CA != "") {
 			return nil, errors.New("remote Store credentials require HTTPS")
 		}
-		port := u.Port()
-		if port == "" {
-			if s.Auth == nil && !explicit {
-				return nil, errors.New("HTTP Store requires a port")
-			}
-			port = "443"
-			if scheme == "http://" {
-				port = "80"
-			}
-		}
-		if number, err := strconv.ParseUint(port, 10, 16); err != nil || number == 0 {
-			return nil, errors.New("invalid HTTP Store port")
-		}
-		c.StoreAddress = net.JoinHostPort(u.Hostname(), port)
+		c.StoreAddress = u.Host + u.Path
 		return nil, nil
 	case "s3":
 		store, err := archive.Open(s)

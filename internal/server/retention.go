@@ -71,7 +71,7 @@ func (s *Registry) retain(p api.Publication, node, namespace string) (archived, 
 			add(l.Observations)
 		}
 	}
-	if old, ok := s.saved[namespace+"/"+p.Session]; ok && !old.Meta.Expired(time.Now().Unix()) && old.Meta.Harness == p.Meta.Harness && old.Meta.Address == p.Meta.Address {
+	if old, ok := s.saved[namespace+"/"+p.Session]; ok && !old.Meta.Expired(time.Now().Unix()) && old.Meta.Harness == p.Meta.Harness && sameStorage(old.Meta, p.Meta) {
 		// A replacement SDK process can advance the same Session before the
 		// previous worker's event batch arrives. Preserve the original timestamps
 		// only when no new trace was supplied. Explicit traces stay scoped below.

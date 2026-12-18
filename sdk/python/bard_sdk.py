@@ -72,8 +72,8 @@ class Bard:
                  topology_cache_seconds=0, outbox_dir=None):
         self.direct = None
         if server is not None or store is not None:
-            if not server or not store or socket is not None:
-                raise ValueError("direct mode requires server and store without socket")
+            if not server or socket is not None:
+                raise ValueError("direct mode requires server without socket")
             from bard_direct import Direct
             self.direct = Direct(server, store, publisher, namespace, timeout, readers, tls,
                                  store_tls, store_auth, publish_sessions, load_upstream,

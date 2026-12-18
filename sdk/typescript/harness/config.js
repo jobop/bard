@@ -13,7 +13,7 @@ export function config() {
     return { transport: 'daemon', socket: c.socket, timeout: c.timeout ?? 2500,
       publishSessions: c.publishSessions, skipLocalTools: c.skipLocalTools }
   }
-  if (!c.server || typeof c.store !== 'string') throw Error('Expected direct HTTP configuration')
+  if (!c.server || (c.store !== undefined && typeof c.store !== 'string') || (c.publishSessions && !c.store)) throw Error('Expected direct HTTP configuration')
   return { timeout: 2500, ...c }
 }
 

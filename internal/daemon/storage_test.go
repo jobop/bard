@@ -34,7 +34,7 @@ func TestStorageConfig(t *testing.T) {
 	httpStore := api.Storage{Type: "http", Endpoint: "localhost:8081"}
 	bucket := api.Storage{Type: "s3", Endpoint: "s3.us-east-1.amazonaws.com", Bucket: "bard-test", Region: "us-east-1"}
 	for _, bad := range []api.Config{
-		{Storage: api.Storage{Type: "http", Endpoint: "https://untrusted:123/path"}},
+		{Storage: api.Storage{Type: "http", Endpoint: "https://untrusted:123/../path"}},
 		{Storage: api.Storage{Type: "http", Endpoint: "localhost:123", Bucket: "test"}},
 		{Storage: api.Storage{Type: "memory"}},
 		{Storage: api.Storage{Type: "s3", Endpoint: "example.com:9000", Bucket: "test", Insecure: true}},
@@ -105,10 +105,12 @@ func TestDirectS3NeverFallsBack(t *testing.T) {
 func TestNoAuthGatewayOrigins(t *testing.T) {
 	auth := api.Auth{Mode: "none"}
 	for addr, expected := range map[string]string{
-		"https://gateway.internal/": "https://gateway.internal:443",
-		"http://gateway.internal":   "http://gateway.internal:80",
-		"https://[::1]:8443":        "https://[::1]:8443",
-		"localhost:8080":            "http://localhost:8080",
+		"https://gateway.internal/bard/Store/": "https://gateway.internal:443/bard/Store",
+		"http://gateway.internal/bard/v1":      "http://gateway.internal:80/bard/v1",
+		"https://gateway.internal/":            "https://gateway.internal:443",
+		"http://gateway.internal":              "http://gateway.internal:80",
+		"https://[::1]:8443":                   "https://[::1]:8443",
+		"localhost:8080":                       "http://localhost:8080",
 	} {
 		c := api.Config{Server: addr, Auth: auth, Storage: api.Storage{Type: "http", Endpoint: addr}}
 		if err := ValidateServers(c); err != nil {
@@ -121,7 +123,7 @@ func TestNoAuthGatewayOrigins(t *testing.T) {
 			t.Fatal(u)
 		}
 	}
-	for _, addr := range []string{"https://u:p@gateway", "https://gateway/secret", "https://gateway:0", "https://gateway:90000", "http://gateway?x", "https://gateway#y", "ftp://gateway", "https://gateway//"} {
+	for _, addr := range []string{"https://u:p@gateway", "https://gateway/a/../b", "https://gateway/a%2Fb", "https://gateway/a//b", "https://gateway:0", "https://gateway:90000", "http://gateway?x", "https://gateway#y", "ftp://gateway", "https://gateway//"} {
 		c := api.Config{Server: addr, Auth: auth, Storage: api.Storage{Type: "http", Endpoint: addr}}
 		if ValidateServers(c) == nil {
 			t.Error("accepted invalid registry", addr)
@@ -129,5 +131,40 @@ func TestNoAuthGatewayOrigins(t *testing.T) {
 		if _, err := configureStorage(&c); err == nil {
 			t.Error("accepted invalid Store", addr)
 		}
+	}
+}
+
+func TestDiscoveredHTTPStore(t *testing.T) {
+	t.Setenv("LOCAL_STORE_KEY", "local-secret")
+	var localCalls, remoteCalls atomic.Int32
+	local := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		localCalls.Add(1)
+	}))
+	defer local.Close()
+	item := cacheSample("evidence")
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" || r.Header.Get("Bard-Namespace") != "test" ||
+			r.Header.Get("Bard-Node") != "node" || r.URL.Query().Get("version") != item.meta.Version {
+			t.Error("unexpected headers or version")
+		}
+		if remoteCalls.Add(1) == 1 {
+			api.SendFile(w, r, item.meta, item.data)
+			return
+		}
+		http.Redirect(w, r, local.URL, http.StatusTemporaryRedirect)
+	}))
+	defer remote.Close()
+	auth := &api.StoreAuth{Mode: "bearer", StoreCredential: api.StoreCredential{TokenEnv: "LOCAL_STORE_KEY"}}
+	d := testCache(t, api.Config{Storage: api.Storage{Type: "http", Endpoint: local.URL, Auth: auth}})
+	defer d.Close()
+	m := item.meta
+	m.Address, m.Retrieval, m.Readable = remote.URL+"/gateway", "http", true
+	q := api.Query{Session: "remote/job"}
+	d.graph.Sessions = map[string]api.Meta{q.Session: m}
+	if _, err := d.fetch(q); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.fetch(q); err == nil || localCalls.Load() != 0 || remoteCalls.Load() != 2 {
+		t.Fatal("redirect, fallback or cached body bypassed the remote Store")
 	}
 }

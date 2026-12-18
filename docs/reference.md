@@ -22,7 +22,7 @@ Run `bard server server.yaml` with any combination of sections from the [example
 | Section | Service | Configuration |
 | --- | --- | --- |
 | `registry` | Directory | Use memory or persist with either `catalog` or `mysql`. Publishers provide the location. The `archives` allowlist is optional |
-| `web` | [Read-only UI](http://127.0.0.1:8082/web/) | Set `server` to the registry’s `host:port`. No MySQL or Store credentials required |
+| `web` | [Read-only UI](http://127.0.0.1:8082/web/) | Set `server` to the registry’s `host:port` or HTTP(S) base URL with an optional path. No MySQL or Store credentials required |
 | `store` | HTTP Session Store | Set `storage` to use `file`, `memory` or `s3`. Runs independently. Replicas can share a [Redis](#session-store-redis-version-index) or [MySQL version index](#session-store-mysql-version-index) |
 
 **For a MySQL registry alone**, initialize the database with [the cluster instructions](04-cluster.md), set the password environment variable and save the following as `server.yaml` with your database address. Use the same database settings on all replicas.
@@ -288,16 +288,32 @@ Networked daemons store their subscription in `.topology.db` beside the socket, 
 
 ## Daemon external storage
 
-Configure `storage` or `--store` on publishing and consuming daemons. Configured sources publish automatically. An events-only dispatcher can omit storage. Agents use `bard upstream` and `bard fetch`.
+**Publishers choose a write endpoint. Readers discover the read endpoint for each Session.** Use Bard Store or any service implementing the [HTTP protocol](02-transfer.md). The registry can run independently without a Store mapping.
 
-**Publishers supply the location.** Set `--store` or `storage.endpoint` on the daemon or `store` in a direct SDK. Use a stable service name and port for replicas. After a confirmed write, clients submit the HTTP `host:port` or S3 fingerprint through `/publish`. The registry stores and forwards metadata. Readers check the location against local configuration before using their credentials.
+Publishers configure `--store` or `storage.endpoint` on the daemon, or `store` in a direct SDK. After a successful write they register a full HTTP(S) base URL, including the gateway prefix, via `/publish`. Sessions in one namespace may use different hosts, ports and paths.
+
+**Read-only clients** can run `bard daemon --server https://registry.example --publisher reader` or omit `store` in the direct SDK. For unauthenticated HTTP(S), clients use each readable Session’s advertised address even if they have a separate write endpoint. They verify the version, size and SHA-256 and return errors without trying another Store. Older records containing only `host:port` need matching local configuration or republication with a full URL.
+
+Use a trusted registry and restrict publisher access and outbound traffic. Credentials are sent only to the matching locally configured Store. Protected Stores still require credentials. Direct S3 still needs a local bucket configuration and access permissions.
+
+### Registry and Store behind one gateway
+
+Daemon `server`, each entry in `servers`, and `storage.endpoint` accept HTTP and HTTPS base URLs, as do direct SDK options `server` and `store`.
+
+```sh
+bard daemon --publisher worker \
+  --server https://gateway.example/bard/registry \
+  --store https://gateway.example/bard/store
+```
+
+A final slash is optional. Path segments are case-sensitive and accept ASCII letters, digits and `-._~`, excluding the segments `.` and `..`. Strip each prefix at the gateway and forward the remaining path and query intact. For example, route `/bard/registry/register?stream=…` to `/register?stream=…`. Preserve `since` for topology and `version` for Store reads. Upgrade the registry and participating clients together for prefixed routes. The Store backend keeps its existing API.
 
 | Backend | Optional registry allowlist | Session data path |
 | --- | --- | --- |
 | Direct S3 | `"archives":{"demo":"s3"}` | Daemons read and write objects directly. No Archive process is required. |
 | HTTP archive | `"archives":{"demo":"archive.internal:7401"}` | Daemons call `bard store` or a service implementing the [Bard v2 protocol](02-transfer.md). |
 
-The server keeps directory metadata and call evidence only. Set `"catalog":"/var/lib/bard/catalog.json"` on a single server and make the directory writable. Replicas use MySQL. Different Sessions in one namespace may use different Stores by default. A live Session cannot switch locations. Keep the endpoint stable or use a new alias during migration.
+The server keeps directory metadata and call evidence only. Set `"catalog":"/var/lib/bard/catalog.json"` on a single server and make the directory writable. Replicas use MySQL. Different Sessions in one namespace may use different Stores by default. A new HTTP route for an active Session must support CAS against the previous revision. Use a new alias for an empty backend.
 
 ### Direct S3
 
@@ -372,7 +388,7 @@ Run `bard store store.json` behind a local HTTPS gateway serving `store.internal
 - **Remote credentials require HTTPS.** The daemon checks the gateway hostname against system roots or `storage.auth.ca`. On loopback you may explicitly use `http://127.0.0.1:7401` without `ca`.
 - Both processes load credentials from their environments at startup. Variable names may differ. Bind each credential to one publisher. To rotate, add a second credential for that publisher, restart the Store, update and restart the daemon, then remove the old credential and restart the Store. Keep secrets out of URLs, session files and metadata.
 - Derive publisher and namespace from authenticated credentials. Return 401 for missing, incorrect or duplicate credentials. Enforce owner-only writes and owner or reader access on GET. Return 403 for insufficient permissions. Ignore caller-supplied `Bard-Node` for authenticated identity. With an anonymous registry, directory identities remain untrusted even when the Store enforces its own ACL.
-- An optional HTTP entry in `archives` uses `host:port`. With anonymous access or explicit `storage.auth`, daemon `endpoint` also accepts a matching URL, defaulting to 443 for HTTPS or 80 for HTTP. Paths, query strings, embedded credentials and redirects are unsupported.
+- An optional HTTP entry in `archives` accepts an HTTP(S) base URL or `host:port[/prefix]`. The port (443 for HTTPS or 80 for HTTP by default) and path prefix must match. Omit queries, fragments and credentials. Clients do not follow redirects.
 - Uploads, append prefix reads, downloads, cache checks and `finalize` confirmations use the same credentials. See the [HTTP protocol](02-transfer.md#http-服务) and [end-to-end matrix](../scripts/store-auth-test.py).
 
 ### Compatible HTTP service
@@ -384,7 +400,7 @@ Run `bard store store.json` behind a local HTTPS gateway serving `store.internal
 }
 ```
 
-Implement `PUT /v2/sessions/NODE/ALIAS`, versioned GET and conditional GET. Use a host and port or an HTTP(S) origin without credentials, path, query or fragment.
+Implement `PUT /v2/sessions/NODE/ALIAS`, versioned GET and conditional GET. Use a host and port or an HTTP(S) base URL without credentials, query or fragment.
 
 **HTTP Store uses compare-and-swap per session.** Writers sharing a backend and trust domain compete on `namespace + publisher/alias`, regardless of host or trace. Send the directory revision and SHA-256 in `Bard-Base-Revision` and `Bard-Base-Version`. Omitting both permits creation or exact replay only. A stale update receives 409. After a lost directory commit, retry the original publication before advancing. At most two bodies remain accessible. Independent local databases cannot coordinate writers. S3 behind HTTP requires conditional copies and writes. Direct SDK S3 uses its own bucket lifecycle.
 
@@ -670,7 +686,7 @@ Use [Python or TypeScript without a local daemon](../sdk/direct.md#direct-integr
 
 | Python / TypeScript | Setting |
 | --- | --- |
-| `server`, `store` | Server HTTP(S) origin and either an HTTP(S) Store origin or an [S3 object](../sdk/direct.md#direct-s3). The SDK reports the location or fingerprint. Omit local socket options |
+| `server`, `store` | Server HTTP(S) base URL. Omit `store` for unauthenticated HTTP(S) reads. To publish, supply a Store URL or an [S3 object](../sdk/direct.md#direct-s3). The SDK reports the location or fingerprint. Omit local socket options |
 | `publisher`, `namespace`, `harness` | Stable publishing identity, namespace (default `default`) and harness name such as `x-worker`. Session IDs are `publisher/alias` |
 | `tls` | Optional HTTPS gateway CA file `ca` and hostname `server_name` / `serverName` |
 | `store_tls` / `storeTLS` | Verification options for the HTTP Store gateway. Defaults to `tls` |

@@ -88,7 +88,7 @@ Server 以每次会话入口的 Trace ID 和 open Span ID 区分调用轮次，�
 
 ## 登记归档
 
-上传得到版本确认后，Daemon 或直连 SDK 调用 `/publish`。注册中心从发布身份确定 Namespace，保存发布方提供的 `retrieval` 和 `address`。HTTP Store 使用 `http` 和 `host:port`，直连 S3 使用 `s3` 和 `s3:` 加 64 位十六进制位置指纹。默认无需预配地址。如指定 `archives` 白名单，发布位置必须符合对应空间的限制。注册中心只处理元数据。消费端核对本地可信入口，并在下载后校验摘要。
+上传得到版本确认后，Daemon 或直连 SDK 调用 `/publish`。注册中心从发布身份确定 Namespace，保存发布方提供的 `retrieval` 和 `address`。HTTP Store 使用 `http` 和完整 HTTP(S) 基础 URL，直连 S3 使用 `s3` 和 `s3:` 加 64 位十六进制位置指纹。默认无需预配地址。如指定 `archives` 白名单，发布位置必须符合对应空间的限制。注册中心只处理元数据。消费端按可读 Session 下发的 HTTP(S) 地址下载并核对摘要。
 
 ```json
 {"session":"alice/fix","meta":{"retrieval":"http","address":"127.0.0.1:17403",

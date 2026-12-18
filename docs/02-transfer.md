@@ -6,7 +6,7 @@ Daemon 可以[直连 S3 或配置 HTTP 服务](reference.zh-CN.md#daemon-外部�
 
 ## Session 地址如何传递
 
-发布端 Daemon 从 `--store` 或 `storage.endpoint` 读取 HTTP 入口，直连 SDK 从 `store` 读取。SDK 先在 `/sdk/prepare` 提交位置和描述。两种客户端都在写入确认后，通过 `/publish` 提交 `meta.retrieval`、`meta.address`、摘要和有效期。注册中心不拼接 URL、不探测存储，也不接收存储凭证。HTTP 地址只含 `host:port`。消费端按本地可信配置确定协议和认证方式，核对地址后使用下文的 GET 路径。一个 Namespace 下不同 Session 可以使用不同 Store。
+发布端 Daemon 从 `--store` 或 `storage.endpoint` 读取 HTTP 入口，直连 SDK 从 `store` 读取。SDK 先在 `/sdk/prepare` 提交位置和描述。两种客户端都在写入确认后，通过 `/publish` 提交 `meta.retrieval`、`meta.address`、摘要和有效期。注册中心不拼接 URL、不探测存储，也不接收存储凭证。HTTP 地址为完整基础 URL，如 `https://storage.example/team/api`。消费端直接在该地址后追加下文的 GET 路径。仅本地配置匹配该入口时附加相应凭证。一个 Namespace 下不同 Session 可以使用不同 Store。
 
 HTTP 路径是 Bard 的应用协议。后端对象键由 Store 自己管理。使用 [Redis 版本索引](reference.zh-CN.md#session-store-的-redis-版本索引) 时，同一个 Session 始终写同一个 S3 键，客户端仍通过 HTTP Store 回读。
 

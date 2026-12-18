@@ -98,6 +98,12 @@ def exercise(directory, mode):
         launch("server", server)
         service = launch("store", store, secrets_env=values)
         readers = [] if mode == "none" else ["bob"]
+        def store_url(name):
+            url = "http://" + endpoint
+            if mode == "none" and name == "bob":
+                return url.replace("127.0.0.1", "localhost")
+            return url
+
         for name in names:
             store_auth = dict(mode=mode)
             local = {}
@@ -106,7 +112,7 @@ def exercise(directory, mode):
                 if mode == "apiKey":
                     store_auth.update(header=header)
                 local = {variables[name]: values[variables[name]]}
-            url = "http://" + endpoint
+            url = store_url(name)
             cfg = dict(namespace="demo", publisher=name, server=registry, syncSeconds=1,
                        storage=dict(type="http", endpoint=url, auth=store_auth))
             if name == "alice":
@@ -125,7 +131,7 @@ def exercise(directory, mode):
 
         # Direct SDKs use the same identity and ACLs, without a local socket.
         def direct(who):
-            options = dict(server="http://" + registry, store=url, namespace="demo",
+            options = dict(server="http://" + registry, store=store_url(who), namespace="demo",
                            publisher=who, readers=readers if who == "alice" else [])
             if mode in HEADERS:
                 raw = values[variables[who]]

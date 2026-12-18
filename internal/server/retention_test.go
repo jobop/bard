@@ -92,7 +92,15 @@ func TestTakeoverKeepsPublishedInvocationBeforeRegistration(t *testing.T) {
 	}{
 		{"same session", func(*api.Publication, *archived) {}, 1},
 		{"expired", func(_ *api.Publication, old *archived) { old.Meta.ExpiresAt = 1 }, 0},
-		{"other store", func(p *api.Publication, _ *archived) { p.Meta.Address = "other:7401" }, 0},
+		{"HTTP alias", func(p *api.Publication, old *archived) {
+			p.Meta.Retrieval, old.Meta.Retrieval = "http", "http"
+			p.Meta.Address = "gateway:443/api"
+		}, 1},
+		{"different S3 location", func(p *api.Publication, old *archived) {
+			p.Meta.Retrieval, old.Meta.Retrieval = "s3", "s3"
+			p.Meta.Address = "s3:" + api.Digest([]byte("other"))
+			old.Meta.Address = "s3:" + api.Digest([]byte("old"))
+		}, 0},
 		{"other harness", func(p *api.Publication, _ *archived) { p.Meta.Harness = "x-other" }, 0},
 		{"new trace", func(p *api.Publication, _ *archived) {
 			next := open

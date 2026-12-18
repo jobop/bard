@@ -18,6 +18,9 @@ node --test samples/*.test.mjs
   go build -o "$sdk_lab/bard" ./cmd/bard
   python3 -B scripts/sdk-test.py "$sdk_lab/bard"
   python3 -B scripts/sdk-direct-test.py "$sdk_lab/bard"
+  for scheme in http https; do
+    python3 -B scripts/sdk-direct-test.py "$sdk_lab/bard" --gateway "$scheme"
+  done
   python3 -B scripts/store-auth-test.py "$sdk_lab/bard"
   go build -o "$sdk_lab/custom-store" ./samples/sdk/custom-store
   python3 -B scripts/store-auth-test.py "$sdk_lab/bard" "$sdk_lab/custom-store"

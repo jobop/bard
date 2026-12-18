@@ -7,8 +7,6 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"net/url"
-	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -23,15 +21,8 @@ func ValidateServers(c api.Config) error {
 	}
 	for _, a := range addresses(c) {
 		if strings.Contains(a, "://") {
-			u, err := url.Parse(c.Auth.RegistryURL(a))
-			if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" ||
-				strings.ContainsAny(u.Host, "%") || strings.HasSuffix(u.Host, ":") || u.Scheme+"://"+u.Host != c.Auth.RegistryURL(a) {
-				return fmt.Errorf("expected HTTP(S) registry origin without credentials or path")
-			}
-			if u.Port() != "" {
-				if port, err := strconv.ParseUint(u.Port(), 10, 16); err != nil || port == 0 {
-					return fmt.Errorf("invalid registry port")
-				}
+			if _, err := api.HTTPBase(a); err != nil {
+				return err
 			}
 			continue
 		}

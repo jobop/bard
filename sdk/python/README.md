@@ -4,6 +4,12 @@ Use Python 3.9+ and the [Bard executable](https://github.com/jobop/bard/releases
 
 If you cannot run a local daemon, use [direct SDK integration](https://github.com/jobop/bard/blob/main/sdk/direct.md#direct-integration) with a matching Server and either an HTTP Session Store or [direct S3](https://github.com/jobop/bard/blob/main/sdk/direct.md#direct-s3). The application host needs no Bard executable. Direct S3 requires v0.1.2 or later. Upgrade the direct SDK and Server together. Reuse one client per activation. Direct lifecycle writes can reach any registry replica. Cross-replica reads can lag. Stop the previous writer and wait for convergence before using `recover(alias, delivery)` on another client.
 
+## Read from a trusted registry
+
+For unauthenticated HTTP(S) reads, omit `store`. Each readable Session supplies its own URL. To publish, configure a write Store. Authenticated HTTP Stores and direct S3 require local credentials.
+
+`reader = Bard("x-app", server="https://registry.example", publisher="reader")`
+
 ## Run a handoff with the local daemon
 
 Install the [PyPI package](https://pypi.org/project/bard-session-sdk/) in a virtual environment. To reproduce a release, pin the version shown in its release notes.

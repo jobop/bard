@@ -4,6 +4,11 @@ import { readFileSync } from 'node:fs'
 
 const { Bard } = await import(process.argv[2] || '../sdk/typescript/index.ts')
 const { config, root, job, receipt } = JSON.parse(readFileSync(0, 'utf8'))
+for (const suffix of ['/../other', '/%2e%2e', '//store', '/store?x', '/store#token']) {
+  const url = 'https://gateway.example/base' + suffix
+  assert.throws(() => new Bard({ ...config, store: url }), /base URL/)
+  assert.throws(() => new Bard({ ...config, server: url }), /base URL/)
+}
 const client = new Bard(config)
 try {
   await assert.rejects(client.dispatch('root', root), /recover/)

@@ -71,8 +71,8 @@ export class Bard {
   constructor(config: BardConfig) {
     this.config = config
     if ('server' in config || 'store' in config || 'publisher' in config) {
-      if (!config.server || !config.store || config.socket !== undefined || config.binary !== undefined) {
-        throw new Error('direct mode requires server and store without socket or binary')
+      if (!config.server || config.socket !== undefined || config.binary !== undefined) {
+        throw new Error('direct mode requires server without socket or binary')
       }
       this.direct = new Direct(config)
     }
