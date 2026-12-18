@@ -3,7 +3,7 @@ export type { DirectConfig, DirectTLS, S3Store } from './direct.js'
 import { execFile } from 'node:child_process'
 
 export type Headers = Record<string, string>
-export type Delivery = { session: string, span: string, invocation?: string, headers: Headers }
+export type Delivery = { max_session_upload_bytes?: number, session: string, span: string, invocation?: string, headers: Headers }
 export type SessionSource = { get(alias: string): Promise<{ revision: number, snapshot: unknown }> }
 export type SourcePage = { aliases: string[], next?: string | null }
 export type PagedSource = SessionSource & {

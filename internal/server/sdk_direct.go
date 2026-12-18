@@ -59,7 +59,11 @@ func (s *Registry) sdkLifecycle(w http.ResponseWriter, r *http.Request, n, t str
 	}
 	e.RecordedAt = min(now, e.RecordedAt)
 	key, reg := eventRecord(n, e)
-	s.registerStream(w, r, key, t, reg, 0, discovery.DeliveryFor(e, sc, bag))
+	delivery := discovery.DeliveryFor(e, sc, bag)
+	if e.Kind == "open" {
+		delivery.MaxSessionUploadBytes = s.uploadLimit
+	}
+	s.registerStream(w, r, key, t, reg, 0, delivery)
 }
 
 // The control plane only receives a descriptor. The client must pin the

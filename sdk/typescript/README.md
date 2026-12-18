@@ -69,8 +69,12 @@ includes earlier visible messages. Matching uses exact names. Set
 delegation. This filter never suppresses call tracking.
 
 The registry defaults to `maxSessionUploadBytes` of 1 MiB. Raise it for
-larger JSON snapshots, up to 64 MiB. A failed upload logs a warning and
-allows execution to continue. There is no fallback to a truncated history.
+larger JSON snapshots, up to 64 MiB. The SDK reads the byte limit from
+`open` and assumes 1 MiB if absent. Automatic snapshots that exceed it
+keep the newest complete messages and set `truncated: true`. If even the
+latest message is too large, only its suffix is kept. The budget includes
+JSON escaping and UTF-8 encoding. If no text fits, the plugin warns and
+skips publication. Manual `publish` and `append` payloads remain unchanged.
 Reads on other replicas may lag. Publication does not pin a version to a dispatch.
 
 DSH and OpenCode use native subagent events. For an external worker, including

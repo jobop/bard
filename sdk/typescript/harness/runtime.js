@@ -8,6 +8,55 @@ function visible(content) {
     .map(p => p.text).join('\n')
 }
 
+// Count bytes as JSON.stringify encodes them. Stop at the budget without
+// allocating an escaped copy of a potentially much larger message.
+function suffix(text, budget) {
+  let start = text.length
+  while (start > 0) {
+    const c = text.charCodeAt(start - 1)
+    let size, units = 1
+    if (c >= 0xdc00 && c <= 0xdfff && text.codePointAt(start - 2) > 0xffff) {
+      size = 4
+      units = 2
+    } else if (c >= 0xd800 && c <= 0xdfff) size = 6
+    else if (c < 32) size = (c >= 8 && c <= 13 && c !== 11) ? 2 : 6
+    else if (c === 34 || c === 92) size = 2
+    else size = c < 128 ? 1 : c < 2048 ? 2 : 3
+    if (size > budget) break
+    budget -= size
+    start -= units
+  }
+  return { start, budget }
+}
+
+const envelope = Buffer.byteLength(JSON.stringify({ messages: [] }))
+const marker = Buffer.byteLength(',"truncated":true')
+function fit(messages, limit, truncated = false) {
+  const cap = Number.isSafeInteger(limit) && limit > 0 ? Math.min(limit, 64 << 20) : 1 << 20
+  let budget = cap - envelope - (truncated ? marker : 0)
+  let i = messages.length
+  let lastBudget
+  while (i > 0) {
+    const { role, text } = messages[i - 1]
+    const room = budget - Buffer.byteLength(JSON.stringify({ role, text: '' })) - (i < messages.length ? 1 : 0)
+    if (i === messages.length) lastBudget = room
+    const part = suffix(text, room)
+    if (part.start) break
+    budget = part.budget
+    i--
+  }
+  if (i === 0 && budget >= 0) return truncated ? { messages, truncated } : { messages }
+  // Make space for the marker, keeping the newest complete messages first.
+  if (!truncated && budget < marker && i < messages.length) i++
+  if (i < messages.length) return { messages: messages.slice(i), truncated: true }
+  const last = messages.at(-1)
+  if (last) {
+    const { start } = suffix(last.text, lastBudget - (truncated ? 0 : marker))
+    if (start < last.text.length) return { messages: [{ role: last.role, text: last.text.slice(start) }], truncated: true }
+  }
+  throw Error('server upload limit too small for a message')
+}
+
 // Serialize writes per activation. A sibling never inherits another child's carrier.
 export function sessions(client, incoming = {}, publish = false, harness) {
   const live = new Map()
@@ -42,12 +91,12 @@ export function sessions(client, incoming = {}, publish = false, harness) {
         const text = visible(content)
         if (text) messages.push({ role, text })
       }
-      return client.publish(s.alias, ++s.revision, { messages }).then(() => undefined)
+      return client.publish(s.alias, ++s.revision, fit(messages, s.active.max_session_upload_bytes)).then(() => undefined)
     }).catch(error => {
       // Never log server bodies, credentials or messages in a model-facing process.
       const oversized = error?.status === 413 || /oversized SDK request|server upload limit/.test(error?.message)
       console.warn(oversized
-        ? 'Bard snapshot rejected. Check maxSessionUploadBytes. No history was truncated.'
+        ? 'Bard snapshot rejected. Check maxSessionUploadBytes.'
         : 'Bard snapshot unavailable. Continuing without this update.')
     })
     return s.tail
@@ -59,11 +108,16 @@ export function sessions(client, incoming = {}, publish = false, harness) {
     const s = live.get(id)
     if (!text || !s) return
     // Bound the retained transcript even when the Store is offline.
-    const bytes = Buffer.byteLength(text) + 32
-    if (bytes > 1024 * 1024) return
-    s.messages.push({ role, text })
-    s.bytes += bytes
-    while (s.bytes > 1024 * 1024) s.bytes -= Buffer.byteLength(s.messages.shift().text) + 32
+    const cap = 1 << 20
+    const { start } = suffix(text, cap - 32)
+    if (start) s.truncated = true
+    const retained = start ? Buffer.from(text.slice(start)).toString() : text
+    s.messages.push({ role, text: retained })
+    s.bytes += Buffer.byteLength(retained) + 32
+    while (s.bytes > cap) {
+      s.bytes -= Buffer.byteLength(s.messages.shift().text) + 32
+      s.truncated = true
+    }
     s.dirty = true
   }
   function archive(id) {
@@ -74,7 +128,7 @@ export function sessions(client, incoming = {}, publish = false, harness) {
     s.tail = s.tail.then(async () => {
       s.pending = false
       s.dirty = false
-      if (s.active) await client.publish(s.alias, ++s.revision, { messages: s.messages.slice() })
+      if (s.active) await client.publish(s.alias, ++s.revision, fit(s.messages.slice(), s.active.max_session_upload_bytes, s.truncated))
     }).catch(() => {})
   }
   function dispatch(id, key, links = {}) {

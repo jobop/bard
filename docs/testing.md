@@ -297,3 +297,5 @@ TRANSPORT=daemon WORKERS=24 ROUNDS=5 KIB=512 node scripts/sdk-harness-load.mjs
 | 200 | 538.5 KiB | 538.5 KiB | 538.5 KiB |
 
 这些是合成样本。实际大小取决于可见文本长度、编码和分支范围。OpenCode 流式执行可能多次上传。
+
+使用 `WORKERS=8 ROUNDS=2 KIB=1536 node scripts/sdk-harness-load.mjs` 检查单条 ASCII 文本超限时的裁剪。加上 `TRANSPORT=daemon` 可复测本地 Daemon。测试使用默认 1 MiB 上限，按上传次数核对累计正文大小。

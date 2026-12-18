@@ -67,18 +67,19 @@ try {
       },
     }, event)
   }
-  send('a', 'user/message', { content: 'root evidence' })
+  send('a', 'user/message', { content: 'old'.repeat(750000) })
   const call = name => ({ type: 'tool-call', name })
   send('a', 'assistant/message', { message: { content: [call('read'), call('grep')] } })
   await hooks['tools/pre-execute']({ agent: { session: { id: 'a' } } }, () => {})
   assert.deepEqual(reads, [])
+  send('a', 'user/message', { content: 'root evidence' })
   send('a', 'assistant/message', { message: { content: [call('write'), call('custom_worker')] } })
   send('a', 'subagent/catalog', { childId: 'b' })
   send('b', 'assistant/message', { message: { content: [
     { type: 'text', text: 'child evidence' }, { type: 'thinking', text: 'secret' },
   ] } })
   await Promise.all([1, 2].map(() => hooks['tools/pre-execute']({ agent: { session: { id: 'b' } } }, () => {
-    assert.deepEqual(reads, [['a', 0, 3], ['b', 0, 3]])
+    assert.deepEqual(reads, [['a', 0, 4], ['b', 0, 3]])
   })))
   send('b', 'subagent/catalog', { childId: 'c' })
   send('a', 'subagent/catalog', { childId: 'sibling' })
@@ -89,6 +90,9 @@ try {
   const active = await context('c')
   const { sources } = script(active, 'upstream')
   assert.deepEqual(sources.map(s => [s.depth, s.readable]), [[1, true], [2, true]])
+  assert.deepEqual(script(active, 'fetch', sources[1].session), {
+    messages: [{ role: 'user', text: 'root evidence' }], truncated: true,
+  })
   const source = sources[0].session
   assert.deepEqual(script(active, 'fetch', source), { messages: [
     { role: 'user', text: restored }, { role: 'assistant', text: 'child evidence' },
@@ -99,6 +103,44 @@ try {
 
   // No materialized backlog while a slow upload is in flight.
   const { sessions } = await import('@jobop/bard-sdk/harness')
+  // Test the exact UTF-8 and JSON escaping budget independently of transport.
+  const size = value => Buffer.byteLength(JSON.stringify(value))
+  const recent = { role: 'assistant', text: '最新😀\n"\\\u0000' }
+  const prior = { role: 'user', text: 'old'.repeat(30) }
+  const full = { messages: [prior, recent] }
+  async function clipped(limit, messages) {
+    let result
+    const host = sessions({
+      open: async () => ({ max_session_upload_bytes: limit }),
+      async publish(alias, revision, value) {
+        assert.ok(size(value) <= limit)
+        result = value
+      },
+    }, {}, true)
+    await host.open('bounded').ready
+    await host.snapshot('bounded', () => messages.map(({ role, text }) => ({ role, content: text })))
+    return result
+  }
+  assert.deepEqual(await clipped(size(full), full.messages), full)
+  const trimmed = { messages: [recent], truncated: true }
+  assert.deepEqual(await clipped(size(full) - 1, full.messages), trimmed)
+  const huge = [{ ...recent, text: '😀'.repeat(500) + recent.text }]
+  for (let extra = 0; extra < 4; extra++) assert.deepEqual(await clipped(size(trimmed) + extra, huge), trimmed)
+  assert.deepEqual(await clipped(size(trimmed) + 4, huge), {
+    messages: [{ ...recent, text: '😀' + recent.text }], truncated: true,
+  })
+
+  let legacySnapshot
+  const legacy = sessions({
+    open: async () => ({ max_session_upload_bytes: size(trimmed) }),
+    async publish(alias, revision, value) { legacySnapshot = value },
+  }, {}, true)
+  await legacy.open('legacy').ready
+  legacy.message('legacy', 'assistant', 'a'.repeat(1 << 20) + recent.text)
+  legacy.archive('legacy')
+  await legacy.settled('legacy')
+  assert.deepEqual(legacySnapshot, trimmed)
+
   const started = Promise.withResolvers()
   const release = Promise.withResolvers()
   const writes = []
@@ -127,7 +169,7 @@ try {
 
   const client = new Bard({ ...config, harness: 'x-demo' })
   const api = await client.install('@jobop/bard-sdk/harness', { harness: 'x-demo', registerBard: api => api })
-  await api.open('host').ready
+  assert.equal((await api.open('host').ready).max_session_upload_bytes, config.transport ? 1 << 20 : 2 << 20)
   const job = await api.dispatch('host', 'task')
   env[carrier] = job.headers.traceparent
   const pi = await load('pi/extensions/bard.js')

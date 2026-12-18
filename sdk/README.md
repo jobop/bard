@@ -4,7 +4,7 @@
 
 Daemon 模式下，先等 `bard topology` 返回 `stale=false` 且 `max_session_upload_bytes` 大于零，再启动宿主。刚建立本地连接时上传限制可能还未同步，首批快照可能失败。
 
-开启 `publishSessions` 后，插件按模型输出从宿主提取当前会话或分支的全量用户和助手可见文本。纯本地工具调用跳过提取和上传。混合调用、未知工具和最终回复仍归档。工具名被业务覆盖时可设 `"skipLocalTools":false`。OpenCode 支持流式调用，会在非本地工具执行前读取一次，输出结束后补齐。完整快照受 `maxSessionUploadBytes` 限制，默认 1 MiB。[各插件名单和时机](typescript/README.md#full-visible-history)。
+开启 `publishSessions` 后，插件按模型输出从宿主提取当前会话或分支的全量用户和助手可见文本。纯本地工具调用跳过提取和上传。混合调用、未知工具和最终回复仍归档。工具名被业务覆盖时可设 `"skipLocalTools":false`。OpenCode 支持流式调用，会在非本地工具执行前读取一次，输出结束后补齐。会话打开时返回上传上限，旧版未返回时按 1 MiB 处理。自动归档超限时保留最近的完整消息，若最新一条也放不下就保留其末尾，并标记 `truncated: true`。业务手动发布的 JSON 不自动裁剪。[各插件名单和时机](typescript/README.md#full-visible-history)。
 
 [English](#application-integration) · [版本与升级 · SDK versions](CHANGELOG.md) · [配置参考](../docs/reference.zh-CN.md) · [跨语言用例](../samples/sdk/team.py)
 

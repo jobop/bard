@@ -23,10 +23,11 @@ type Lifecycle struct {
 	Resume  string                 `json:"resume,omitempty"`
 }
 type Delivery struct {
-	Session    string                 `json:"session"`
-	Span       string                 `json:"span"`
-	Invocation string                 `json:"invocation,omitempty"`
-	Headers    propagation.MapCarrier `json:"headers"`
+	MaxSessionUploadBytes int                    `json:"max_session_upload_bytes,omitempty"`
+	Session               string                 `json:"session"`
+	Span                  string                 `json:"span"`
+	Invocation            string                 `json:"invocation,omitempty"`
+	Headers               propagation.MapCarrier `json:"headers"`
 }
 
 func randomID(size int) string {

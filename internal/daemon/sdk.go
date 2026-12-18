@@ -85,7 +85,12 @@ func (d *Daemon) sdk(w http.ResponseWriter, r *http.Request) {
 			result = true
 		}
 	case "open", "dispatch", "receive", "finish":
-		result, err = d.Discovery.Lifecycle(in.Lifecycle)
+		var delivery discovery.Delivery
+		delivery, err = d.Discovery.Lifecycle(in.Lifecycle)
+		if in.Op == "open" {
+			delivery.MaxSessionUploadBytes = g.MaxSessionUploadBytes
+		}
+		result = delivery
 		if err == nil {
 			err = d.Discovery.Flush()
 		}

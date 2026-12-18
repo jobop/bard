@@ -160,9 +160,11 @@ async function bench() {
   db.close()
   const expected = workers * rounds * (target === 'opencode' ? (skip ? 3 : 11) : (skip ? 2 : 6))
   assert.deepEqual([reads, puts, published], [expected, expected, expected])
-  assert.equal(bytes, snapshotBytes * puts)
+  // Single-message ASCII histories can fill every remaining byte after clipping.
+  const uploadedBytes = turns ? snapshotBytes : Math.min(snapshotBytes, 1 << 20)
+  assert.equal(bytes, uploadedBytes * puts)
   samples.sort((a, b) => a - b)
-  console.log(JSON.stringify({ target, daemon, skip, workers, snapshotBytes, turns, kib: turns ? undefined : kib, outputs: samples.length, reads, puts, published,
+  console.log(JSON.stringify({ target, daemon, skip, workers, snapshotBytes, uploadedBytes, turns, kib: turns ? undefined : kib, outputs: samples.length, reads, puts, published,
     bodyMiB: +(bytes / 1048576).toFixed(2), p95ms: +samples[Math.ceil(samples.length * 0.95) - 1].toFixed(1),
     peakNodeMiB: +(process.resourceUsage().maxRSS / 1024).toFixed(1) }))
 }
