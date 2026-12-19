@@ -1,47 +1,13 @@
-# Copy to server.yaml, keep only the sections you need, then run:
-# bard server server.yaml
-# Loopback only. No authentication or certificates are needed by default.
+# Run "bard server server.yaml". Keep only the services you need.
+# Loopback only. Configure network controls before exposing these listeners.
 registry:
   listen: 127.0.0.1:8080
-  # catalog: ./catalog.json  # Optional local persistence without MySQL.
-  # Daemons and direct SDKs publish their own Store addresses.
-  # For MySQL, use this block on each server.
-  # Initialize the database with deploy/mysql.sql first.
-  # mysql:
-  #   address: mysql.internal:3306
-  #   database: bard
-  #   user: bard
-  #   passwordEnv: BARD_MYSQL_PASSWORD
-  #   tls: true
-
-web:
-  listen: 127.0.0.1:8082
-  server: 127.0.0.1:8080
-
+  # Without MySQL the catalog defaults to ./catalog.json.
 store:
   listen: 127.0.0.1:8081
   storage:
     type: file
     path: ./sessions
-  # For a replicated HTTP Store replace the file storage above with
-  # S3 and ONE of redis or mysql. Use the same configuration on all replicas.
-  # storage:
-  #   type: s3
-  #   endpoint: s3.us-east-1.amazonaws.com
-  #   region: us-east-1
-  #   bucket: my-private-bard-bucket
-  # For one fixed S3 key per Session, use a persistent Redis writer.
-  # redis:
-  #   address: redis.internal:6379
-  #   passwordEnv: BARD_STORE_REDIS_PASSWORD
-  #   tls: false  # Native Redis 5 on a trusted network. Use true for TLS.
-  #   maxPending: 1000
-  # For independent object keys instead, initialize deploy/store-mysql.sql.
-  # mysql:
-  #   address: index.internal:3306
-  #   database: bard_index
-  #   user: bard_store
-  #   maxPending: 1000
-  #   passwordEnv: BARD_STORE_MYSQL_PASSWORD
-  #   tls: true
-  #   ca: /etc/bard/store-mysql-ca.pem
+web:
+  listen: 127.0.0.1:8082
+  server: 127.0.0.1:8080

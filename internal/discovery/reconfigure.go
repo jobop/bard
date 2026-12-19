@@ -31,7 +31,7 @@ func sourceIDs(c api.Config) map[string]string {
 // when the original digest matches, never infer trust from the aliases.
 func (s *checkpoint) upgrade(c api.Config) bool {
 	matches := func(sessions map[string]api.Spec) bool {
-		raw, err := json.Marshal([]any{1, c.Node, c.Namespace, c.Auth, c.Server, c.Servers, "", "", c.AutoPublish, sessions})
+		raw, err := json.Marshal([]any{1, c.Node, c.Namespace, api.RegistryScope(), c.Server, c.Servers, "", "", c.AutoPublish, sessions})
 		return err == nil && api.Digest(raw) == s.Scope
 	}
 	if !matches(c.Sessions) {

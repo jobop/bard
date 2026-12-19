@@ -54,14 +54,11 @@ func decodeConfig(mode string, raw []byte, c *api.Config) error {
 		return errors.New("invalid namespace name")
 	}
 	c.Namespace = *input.Namespace
-	if input.Auth == nil || auth != nil && auth.Mode == "" {
-		return errors.New("auth requires a mode")
+	if input.Auth == nil || auth != nil && (mode != "store" || (auth.Mode != "bearer" && auth.Mode != "apiKey" && auth.Mode != "basic")) {
+		return errors.New("only the HTTP Store accepts auth with a credential mode")
 	}
 	if auth != nil {
 		c.Auth = *auth
-	}
-	if auth == nil {
-		c.Auth.Mode = "none"
 	}
 	if dec.Decode(new(any)) != io.EOF {
 		return errors.New("invalid trailing config data")
@@ -366,9 +363,18 @@ func run() error {
 		fmt.Println("bard", version)
 		return nil
 	case "doctor", "install", "uninstall":
+		if q.Op == "doctor" && flag.NArg() == 2 && flag.Arg(1) == "--test" {
+			if err := setup("doctor", nil, os.Stdin, os.Stdout); err != nil {
+				return err
+			}
+			return selfTest()
+		}
 		return setup(q.Op, flag.Args()[1:], os.Stdin, os.Stdout)
 	case "daemon", "server", "store":
 		args := flag.Args()[1:]
+		if q.Op == "server" && len(args) == 1 && args[0] == "--all" {
+			return serveComponents([]byte(allComponents))
+		}
 		policy := "prompt"
 		metadata := api.Metadata{}
 		if q.Op == "daemon" {
@@ -474,7 +480,7 @@ func run() error {
 			return fmt.Errorf("unexpected fetch arguments")
 		}
 	default:
-		return fmt.Errorf("usage: bard [--socket PATH] version | receipt | server CONFIG | store CONFIG | upload PUBLISHER/ALIAS | finalize PUBLISHER/ALIAS (--call TRACE/SPAN | --snapshot-only) [--timeout 45s] | daemon [--metadata KEY=VALUE] [--auto-install | --no-install] [CONFIG | [--server HOST:PORT] [--load-upstream=true|false] [--publish-sessions=true|false]] | doctor | install [HARNESS...] | uninstall [HARNESS...] | local | topology [--session PUBLISHER/ALIAS | --since VERSION] | upstream [PUBLISHER/ALIAS [TRACE/SPAN]] | fetch PUBLISHER/ALIAS [--version HASH]")
+		return fmt.Errorf("usage: bard [--socket PATH] version | receipt | server [--all | CONFIG] | store CONFIG | upload PUBLISHER/ALIAS | finalize PUBLISHER/ALIAS (--call TRACE/SPAN | --snapshot-only) [--timeout 45s] | daemon [--metadata KEY=VALUE] [--auto-install | --no-install] [CONFIG | [--server HOST:PORT] [--load-upstream=true|false] [--publish-sessions=true|false]] | doctor [--test] | install [HARNESS...] | uninstall [HARNESS...] | local | topology [--session PUBLISHER/ALIAS | --since VERSION] | upstream [PUBLISHER/ALIAS [TRACE/SPAN]] | fetch PUBLISHER/ALIAS [--version HASH]")
 	}
 	// A shell inside a delegated task should not accidentally enumerate
 	// another task on its daemon. This is a scope default, not authentication.

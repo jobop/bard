@@ -7,13 +7,13 @@ import (
 	"github.com/jobop/bard/internal/api"
 )
 
-func TestExplicitModeOnly(t *testing.T) {
-	open := api.Auth{Mode: "none"}
+func TestAnonymousRoutingLabels(t *testing.T) {
+
 	for _, cfg := range []api.Config{
 		{Auth: api.Auth{Mode: "mtls"}}, {Auth: api.Auth{Mode: "typo"}},
 
-		{Auth: open, Sessions: map[string]api.Spec{"a": {Readers: []string{"b"}}}},
-		{Auth: open, AutoPublish: map[string]api.Source{"pi": {Readers: []string{"b"}}}},
+		{Sessions: map[string]api.Spec{"a": {Readers: []string{"b"}}}},
+		{AutoPublish: map[string]api.Source{"pi": {Readers: []string{"b"}}}},
 	} {
 		if err := Validate(cfg); err == nil {
 			t.Errorf("accepted %v", cfg)

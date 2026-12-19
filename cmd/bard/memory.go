@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/jobop/bard/internal/api"
@@ -54,5 +55,12 @@ func daemonOptions(args []string) (api.Config, bool, error) {
 		base.Namespace = c.Namespace
 	}
 	base.LoadUpstream, base.PublishSessions = c.LoadUpstream, c.PublishSessions
+	if err == nil && base.Storage.Type == "http" && base.OTLPListen != "" && base.Publishes() && len(base.AutoPublish) == 0 {
+		home, e := os.UserHomeDir()
+		if e != nil {
+			return base, false, e
+		}
+		base.AutoPublish = defaultSources(home, "visible")
+	}
 	return base, len(rest) == 0, err
 }

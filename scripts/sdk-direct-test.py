@@ -162,6 +162,13 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
         subprocess.run([NODE, "--experimental-strip-types", ROOT / "scripts/sdk-publication-test.mjs",
                         origins["server"], origins["store"]], check=True, timeout=35)
 
+    if not S3:
+        minimal = Bard(**origins)
+        stack.callback(minimal.close)
+        with minimal.session("probe") as probe:
+            example = minimal.publish("probe", 1, {"check": True})
+            assert example["session"].startswith("app-") and example["session"] == probe["session"]
+        assert minimal.harness == "x-app"
     host = direct("host")
     reader = direct("reader") if S3 else direct("reader", store=None)
     if not S3:
@@ -220,7 +227,15 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const { Bard } = await import(process.argv[1])
-const { server, review, request } = JSON.parse(readFileSync(0))
+const { server, store, review, request } = JSON.parse(readFileSync(0))
+const minimal = new Bard({server,store})
+try {
+  await minimal.withSession('probe', async active => {
+    const pub = await minimal.publish('probe', 1, {check:true})
+    assert.match(pub.session, /^app-/)
+    assert.equal(pub.session, active.session)
+  })
+} finally { minimal.close() }
 const r = new Bard({ publisher: 'reader', harness: 'x-reader', server })
 try {
   for (const [call, id, expected] of [[review, 'team/job', {answer:42}], [request, 'host/second', {location:2}]]) {
@@ -233,7 +248,7 @@ try {
         module = (Path.cwd() / "node_modules/@jobop/bard-sdk/index.js" if INSTALLED
                   else ROOT / "sdk/typescript/index.ts")
         subprocess.run([NODE, "--experimental-strip-types", "--input-type=module", "-e", probe, module.as_uri()],
-                       input=json.dumps(dict(server=origins["server"], review=review, request=request)),
+                       input=json.dumps(dict(**origins, review=review, request=request)),
                        check=True, text=True, timeout=20)
         print("Two Stores without a registry mapping: independent routing and trust checks passed")
     other = host.open("root")

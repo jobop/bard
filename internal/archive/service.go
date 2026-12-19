@@ -53,10 +53,9 @@ type stored struct {
 
 func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var n, t string
-	switch s.Auth.Mode {
-	case "", "none":
+	if s.Auth.None() {
 		n, t = identity.Peer(r)
-	default:
+	} else {
 		if s.Verify != nil {
 			n = s.Verify(r)
 		}

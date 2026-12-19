@@ -20,7 +20,7 @@ import (
 
 func testCache(t *testing.T, c api.Config) *Daemon {
 	t.Helper()
-	c.Node, c.Namespace, c.Auth.Mode, c.CacheDir = "node", "test", "none", t.TempDir()
+	c.Node, c.Namespace, c.CacheDir = "node", "test", t.TempDir()
 	if err := os.Chmod(c.CacheDir, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -118,6 +118,8 @@ func TestCacheRetentionNamespace(t *testing.T) {
 		}
 	}
 	sweep(5)
+	// This test drives sweeps explicitly. Avoid an implicit sweep on a second boundary.
+	d.cacheSweep.Store(time.Now().Unix() + 60)
 	d.lib.cfg.CacheIdleSeconds = 120
 	if f, err := d.fetch(q); err != nil || !f.Cached {
 		t.Fatal(err, f)

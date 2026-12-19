@@ -21,7 +21,7 @@ func TestStorageAuthEndpoint(t *testing.T) {
 			t.Errorf("accepted %s", endpoint)
 		}
 	}
-	c := api.Config{Auth: api.Auth{Mode: "none"}, Storage: api.Storage{Type: "http", Auth: a, Endpoint: "https://example.org"}}
+	c := api.Config{Storage: api.Storage{Type: "http", Auth: a, Endpoint: "https://example.org"}}
 	if _, err := configureStorage(&c); err != nil || c.StoreAddress != "example.org:443" || c.StoreAuth().Scheme() != "https://" || c.Auth.Scheme() != "http://" {
 		t.Fatalf("unexpected endpoint %s: %v", c.StoreAddress, err)
 	}
@@ -103,7 +103,6 @@ func TestDirectS3NeverFallsBack(t *testing.T) {
 }
 
 func TestNoAuthGatewayOrigins(t *testing.T) {
-	auth := api.Auth{Mode: "none"}
 	for addr, expected := range map[string]string{
 		"https://gateway.internal/bard/Store/": "https://gateway.internal:443/bard/Store",
 		"http://gateway.internal/bard/v1":      "http://gateway.internal:80/bard/v1",
@@ -112,19 +111,19 @@ func TestNoAuthGatewayOrigins(t *testing.T) {
 		"https://[::1]:8443":                   "https://[::1]:8443",
 		"localhost:8080":                       "http://localhost:8080",
 	} {
-		c := api.Config{Server: addr, Auth: auth, Storage: api.Storage{Type: "http", Endpoint: addr}}
+		c := api.Config{Server: addr, Storage: api.Storage{Type: "http", Endpoint: addr}}
 		if err := ValidateServers(c); err != nil {
 			t.Fatal(addr, err)
 		}
 		if _, err := configureStorage(&c); err != nil || c.StoreURL() != expected {
 			t.Fatal(addr, c.StoreURL(), err)
 		}
-		if u := auth.RegistryURL(addr); u != strings.TrimSuffix(addr, "/") && u != expected {
+		if u := api.RegistryURL(addr); u != strings.TrimSuffix(addr, "/") && u != expected {
 			t.Fatal(u)
 		}
 	}
 	for _, addr := range []string{"https://u:p@gateway", "https://gateway/a/../b", "https://gateway/a%2Fb", "https://gateway/a//b", "https://gateway:0", "https://gateway:90000", "http://gateway?x", "https://gateway#y", "ftp://gateway", "https://gateway//"} {
-		c := api.Config{Server: addr, Auth: auth, Storage: api.Storage{Type: "http", Endpoint: addr}}
+		c := api.Config{Server: addr, Storage: api.Storage{Type: "http", Endpoint: addr}}
 		if ValidateServers(c) == nil {
 			t.Error("accepted invalid registry", addr)
 		}

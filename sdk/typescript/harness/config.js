@@ -7,13 +7,15 @@ export function config() {
   const file = process.env.BARD_SDK_CONFIG
   if (!file || !isAbsolute(file)) throw Error('Missing absolute SDK config path')
   const c = JSON.parse(readFileSync(file, 'utf8'))
+  if (c.localTools !== undefined && (!Array.isArray(c.localTools) || c.localTools.some(v => typeof v !== 'string')))
+    throw Error('Expected localTools to be a list of names')
   if (c.transport === 'daemon') {
     if (c.server || c.store || c.publisher || c.binary || (c.socket && !isAbsolute(c.socket)))
       throw Error('Expected local daemon configuration')
     return { transport: 'daemon', socket: c.socket, timeout: c.timeout ?? 2500,
-      publishSessions: c.publishSessions, skipLocalTools: c.skipLocalTools }
+      publishSessions: c.publishSessions, skipLocalTools: c.skipLocalTools, localTools: c.localTools }
   }
-  if (!c.server || (c.store !== undefined && typeof c.store !== 'string') || (c.publishSessions && !c.store)) throw Error('Expected direct HTTP configuration')
+  if (!c.server || (c.store !== undefined && typeof c.store !== 'string' && c.store?.type !== 's3') || (c.publishSessions && !c.store)) throw Error('Expected a server and an optional HTTP or S3 Store')
   return { timeout: 2500, ...c }
 }
 
@@ -26,7 +28,7 @@ export function setup(harness, localTools) {
     const baggage = process.env.BARD_BAGGAGE
     const hooks = sessions(new Bard({ ...c, harness }), traceparent ? { traceparent, baggage: baggage || '' } : {},
       c.publishSessions === true, harness)
-    const local = name => c.skipLocalTools !== false && localTools.includes(name)
+    const local = name => c.skipLocalTools !== false && (c.localTools ?? localTools).includes(name)
     function onlyLocal(content, type) {
       const calls = Array.isArray(content) ? content.filter(block => block?.type === type) : []
       return calls.length > 0 && calls.every(call => local(call.name))

@@ -44,7 +44,7 @@ func RemoteWeb(c api.Config, client *http.Client) http.Handler {
 	return webHandler(http.NotFoundHandler(), func(r *http.Request) (string, string, bool) {
 		return c.Node, c.Namespace, true
 	}, func(w http.ResponseWriter, r *http.Request, n, t string) {
-		endpoint := c.Auth.RegistryURL(c.Server) + "/topology"
+		endpoint := api.RegistryURL(c.Server) + "/topology"
 		if since := r.URL.Query().Get("since"); since != "" {
 			endpoint += "?since=" + url.QueryEscape(since)
 		}

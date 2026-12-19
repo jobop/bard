@@ -89,7 +89,7 @@ func (d *Daemon) registry(path string, in, out any) error {
 				return fmt.Errorf("registry timeout: %w", last)
 			}
 		}
-		endpoint := d.lib.cfg.Auth.RegistryURL(servers[idx]) + path
+		endpoint := api.RegistryURL(servers[idx]) + path
 		var err error
 		if pull, ok := in.(*indexRequest); ok {
 			var next api.Graph
@@ -156,7 +156,7 @@ func (d *Daemon) mirrors() func(api.Registration) {
 						continue
 					}
 					var ok bool
-					if err := api.Call(&cl, c.Auth.RegistryURL(addr)+"/register"+d.stream, update.reg, &ok); err != nil {
+					if err := api.Call(&cl, api.RegistryURL(addr)+"/register"+d.stream, update.reg, &ok); err != nil {
 						log.Printf("secondary registration %s: %v", addr, err)
 					}
 				}

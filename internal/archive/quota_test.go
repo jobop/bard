@@ -61,7 +61,7 @@ func TestMemoryQuotaHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Service{Auth: api.Auth{Mode: "none"}, Namespace: "demo", Store: store}
+	s := Service{Namespace: "demo", Store: store}
 	put := func(id string, want int) {
 		t.Helper()
 		b := []byte(id)

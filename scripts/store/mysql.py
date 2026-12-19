@@ -67,7 +67,6 @@ def run(stack, address):
     client = boto3.client("s3", endpoint_url="http://" + address)
     client.create_bucket(Bucket=bucket)
     config = f"""store:
-  auth: {{mode: none}}
   listen: 127.0.0.1:0
   storage:
     type: s3

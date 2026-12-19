@@ -82,7 +82,7 @@ func TestNamespaceIsolationInSharedStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	const id = "alice/work"
-	for _, auth := range []api.Auth{{Mode: "none"}, {Mode: "bearer"}} {
+	for _, auth := range []api.Auth{{}, {Mode: "bearer"}} {
 		for _, namespace := range []string{"default", "red", "blue"} {
 			service := Service{Auth: auth, Namespace: namespace, Store: store}
 			data := []byte(auth.Mode + "-" + namespace)
@@ -92,7 +92,7 @@ func TestNamespaceIsolationInSharedStore(t *testing.T) {
 			}
 		}
 	}
-	for _, auth := range []api.Auth{{Mode: "none"}, {Mode: "bearer"}} {
+	for _, auth := range []api.Auth{{}, {Mode: "bearer"}} {
 		for _, namespace := range []string{"default", "red", "blue"} {
 			service := Service{Auth: auth, Namespace: namespace, Store: store}
 			want := auth.Mode + "-" + namespace

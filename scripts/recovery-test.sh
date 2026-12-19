@@ -34,7 +34,7 @@ graph() { ./bard --socket "$1.sock" topology | jq -e "$2" >/dev/null; }
 web() { curl -fsS --max-time 2 "$url/data" | jq -e "$1" >/dev/null; }
 config() {
   jq -n --arg addr "$addr" --argjson ttl "$1" \
-    '{auth:{mode:"none"},listen:$addr,sessionTTLSeconds:$ttl,callTTLSeconds:$ttl}' >server.json
+    '{listen:$addr,sessionTTLSeconds:$ttl,callTTLSeconds:$ttl}' >server.json
 }
 config 180
 start_server

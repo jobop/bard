@@ -4,7 +4,7 @@
 
 ## 先决定哪些数据需要保留
 
-**应用可选择[SDK 直连](#sdk-直连)或本机 Daemon。** Harness 插件和原生会话采集通过 Daemon 接入。两种路径都将正文放在独立存储中，Server 维护目录和协作关系。详见 [SDK、运行时接入和自定义存储](../sdk/README.md)。
+**应用可选择[SDK 直连](#sdk-直连)或本机 Daemon。** 原生会话采集可通过 Daemon 接入，SDK 插件也可以直连。两种路径都将正文放在独立存储中，Server 维护目录和协作关系。详见 [SDK、运行时接入和自定义存储](../sdk/README.md)。
 
 | 需求 | 目录 | Session 正文 |
 | --- | --- | --- |
@@ -16,6 +16,16 @@
 使用 `--publisher team` 或 JSON 的 `"publisher":"team"` 指定发布身份。`team/design` 在 Namespace 内独立登记。多个 Daemon 可以共享发布身份，必须使用不同的 socket 和观测流文件。发布方退出不会使会话失效。每次读取仍要通过 Store 校验。仅用内存目录时，进程退出会丢失引用。
 
 ## Server YAML
+
+在空目录运行 `bard server --all`，等价于以下 YAML。只保留需要的服务。默认仅监听本机，端口依次为 8080、8081、8082。
+
+```yaml
+registry: {}
+store: {}
+web: {}
+```
+
+YAML 中单机注册中心默认写入 `./catalog.json`，设置 `catalog: ""` 可仅用内存。Store 默认写入 `./sessions`。Web 默认连接同一文件的注册中心，独立时使用 `127.0.0.1:8080`。Daemon 的 `servers` 多地址故障切换仍可用。
 
 用 `bard server server.yaml` 启动。复制[完整示例](../deploy/server.yaml.example)，按部署需要保留任意一段或多段。每段独立监听，同一文件中的服务共用进程。任一服务启动失败，整个进程退出。需要独立重启时，拆成多份文件，分别运行同一条命令。相对路径以进程工作目录为准。
 
@@ -44,7 +54,7 @@ registry:
 
 MySQL TCP 默认校验证书。私有 CA 在 `mysql` 下填写 `ca` 路径。仅当受信网络中的数据库只支持明文时，将上面的 `tls` 改成 `false`。这只影响注册中心到数据库的连接。
 
-**默认免认证。** 当前源码中，注册中心、Web、Session Store 和 Daemon 都可以省略 `auth`，直接使用 HTTP。请限制网络访问，所有可达客户端都能冒用发布身份。v0.1.5 仍需显式设置 `auth: {mode: none}`。
+**默认免认证。** 使用默认配置时，请删除显式关闭认证的配置块。只有 HTTP Store 接受顶层 `auth`，Daemon 访问受保护的 HTTP Store 时使用 `storage.auth`。请限制网络访问，所有可达客户端都能冒用发布身份。
 
 独立 Web 固定使用所配置的 `publisher` 和 `namespace`，默认值分别为 `web` 和 `default`。浏览器参数不能切换身份。
 
@@ -68,7 +78,7 @@ bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 --namespace payments
 | --- | --- | --- |
 | Daemon | `"namespace": "payments"` | 注册、发现、按 ID 补查、快照缓存与归档使用相同空间。元数据中同名字段不改变路由 |
 | Daemon | `"subscriptionMode": "related"` | 默认只同步本机相关目录。选 `full` 同步本空间可见全图，读取权限不变 |
-| Server | `"archives": {"payments":"s3"}` | 可选。配置后只接受列出的空间和对应位置。快捷启动的 `--namespace` 只选择无认证 Web 展示的空间及单个 `--store` 的映射 |
+| Server | `"archives": {"payments":"s3"}` | 可选。配置后只接受列出的空间和对应位置。在 YAML 的 `registry` 下配置白名单。注册中心启动时无需指定 Store |
 | HTTP Archive | `"namespace": "payments"` | 一个实例服务一个空间 |
 
 **信任边界。** Server 根据 `Bard-Namespace` 和 `Bard-Node` 路由，无需预建空间。可达客户端可以冒用这些标签。跨信任域请使用网关鉴权，并限制直接访问 S3 的凭据和原生文件权限。切换空间后 Daemon 重新同步目录，旧缓存文件仍可能保留到过期。不要把同一个原生会话来源同时发布到需要隔离的空间。
@@ -240,31 +250,16 @@ MySQL 副本需要统一 Server 限制。启用删除标记清理还需授予应
 
 ## 在本机试用独立归档
 
-下面三条启动命令分别在三个终端执行，使用回环地址、默认 Namespace 和同一用户。先停掉占用默认 socket 的其他 Daemon。示例只用于可信的单用户机器，默认使用明文 HTTP，任何可达进程都能冒用节点身份。
-
-**终端一 · Archive**
-
 ```sh
-bard store
+# Terminal 1
+bard server --all
+# Terminal 2
+bard daemon --server http://127.0.0.1:8080 --store http://127.0.0.1:8081
 ```
 
-**终端二 · Server**
+在可信的空目录中运行服务。默认注册中心和 Store 的数据保存在当前工作目录。按需用 `--pi-dir`、`--opencode-db` 或 `--dsh-dir` 指定来源，传入任意一个后只使用明确指定的来源。未指定时自动识别插件绑定的本机会话，远程默认只发布可见对话。只读时省略 `--store`。使用 `--otlp=` 关闭事件采集并停止自动发现，仍可通过 SDK 主动推送。
 
-```sh
-mkdir -p "$HOME/.bard"
-chmod 700 "$HOME/.bard"
-bard server --listen 127.0.0.1:8080 \
-  --catalog "$HOME/.bard/catalog.json"
-```
-
-**终端三 · Daemon**
-
-```sh
-bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 \
-  --pi-dir "$HOME/.pi/agent/sessions"
-```
-
-按需将最后一行换成 `--dsh-dir "$HOME/.dsh/sessions"` 或 `--opencode-db "$HOME/.local/share/opencode/opencode.db"`。启动对应 Agent，发一条测试消息。确认插件已加载后执行下文的上传检查。这里的 Archive 只使用内存，进程退出后正文丢失。要跨重启保留正文，请在上传前改用 S3。
+执行 `bard doctor --test` 检查本机安装和独立交接流程。它不会写入正在运行的业务服务。使用 `bard topology` 检查已连接的注册中心。
 
 ## 多副本 Server 接入 MySQL
 
@@ -348,7 +343,7 @@ Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `
 
 | 模式 | Daemon 的 `storage.auth` | 自带 Store 的 `auth` |
 | --- | --- | --- |
-| `none` | `{"mode":"none"}` | `{"mode":"none"}` |
+| 免认证（默认） | 省略 | 省略 |
 | `bearer` | `{"mode":"bearer","tokenEnv":"ALICE_TOKEN"}` | `{"mode":"bearer","clients":[{"publisher":"alice","tokenEnv":"ALICE_TOKEN"}]}` |
 | `apiKey` | `{"mode":"apiKey","header":"X-Company-Key","valueEnv":"ALICE_KEY"}` | `{"mode":"apiKey","header":"X-Company-Key","clients":[{"publisher":"alice","valueEnv":"ALICE_KEY"}]}` |
 | `basic` | `{"mode":"basic","username":"service-alice","passwordEnv":"ALICE_PASS"}` | `{"mode":"basic","clients":[{"publisher":"alice","username":"service-alice","passwordEnv":"ALICE_PASS"}]}` |
@@ -392,7 +387,7 @@ Server 仅保存目录元数据和调用证据。单机在 Server 配置中加 `
 
 - **远程凭证必须走 HTTPS**。Daemon 默认验证网关域名和系统信任链，也可以设置 `storage.auth.ca`。本机联调可显式使用 `http://127.0.0.1:7401`，此时省略 `ca`。
 - 进程启动时从环境变量读取凭证。两端变量名可不同，值须匹配。每份凭证只能绑定一个发布身份。轮换时可先为同一身份增加新凭证，重启 Store，再更新 Daemon 并重启，最后删除旧凭证并重启 Store。不要把密钥放入 URL、会话或元数据。
-- 自建服务从已验证的凭证确定发布身份和命名空间。凭证缺失、错误或重复返回 401。只能向自己名下的 Session 写入，读取受所有者和 `readers` 限制，越权返回 403。伪造 `Bard-Node` 不能更改身份。Server 使用 `none` 时目录身份仍不可信，Store 会独立复核正文权限。
+- 自建服务从已验证的凭证确定发布身份和命名空间。凭证缺失、错误或重复返回 401。只能向自己名下的 Session 写入，读取受所有者和 `readers` 限制，越权返回 403。伪造 `Bard-Node` 不能更改身份。未鉴权时目录身份仍不可信，Store 会独立复核正文权限。
 - Server 如需限制 HTTP 入口，在 `archives` 填写和发布方匹配的 HTTP(S) URL 或 `host:port[/prefix]`。HTTPS 默认 443，HTTP 默认 80。校验包含端口和路径前缀。请勿在配置地址中附带查询参数、片段或用户信息。客户端不跟随重定向。
 - 上传、追加时读取已有事件、下载、缓存复核和 `finalize` 确认都使用相同凭证。自建服务还需实现下文的[读写协议](02-transfer.md#http-服务)。[端到端用例](../scripts/store-auth-test.py)覆盖全部四种方式。
 
@@ -479,7 +474,7 @@ store:
 
 **断库回执**。每个副本单独挂载私有持久卷 `store.mysql.stateDir`（默认 `.bard-store`）。首次启动需验证 MySQL 表结构，已验证副本可在同一配置下断库重启。默认上限为 1000 条待提交记录（`maxPending`），正文和元数据合计最多 1 GiB。202 只保证本机持久化，丢失磁盘可能丢失未补交的数据。所有者使用原认证请求 `GET /v2/sessions/<publisher>/<alias>?receipt=<receipt_id>`。202 表示仍在等待，200 的 `receipt` 是提交回执，冲突返回 409，过期返回 410。最终状态在本机保留 24 小时。其他副本可能返回 404。配置负载均衡时需保证查询回到接收副本。Daemon 和 SDK 只认可 200，目录登记需要重试或通过 SDK 发件箱补发。
 
-**断库回读**。仅所有者或可信的 `auth.mode: none` 可以按精确的 `?version=<sha256>` 回读本机最近 30 秒内核验且未过期的正文。响应包含 `Bard-Degraded: index-offline`。缓存最多 1024 条、64 MiB 正文，断库命中不会延长有效期。未指定版本的读取、依赖读者名单的访问、权限或表结构错误均不启用降级。
+**断库回读**。仅所有者或可信网络内的免认证客户端可以按精确的 `?version=<sha256>` 回读本机最近 30 秒内核验且未过期的正文。响应包含 `Bard-Degraded: index-offline`。缓存最多 1024 条、64 MiB 正文，断库命中不会延长有效期。未指定版本的读取、依赖读者名单的访问、权限或表结构错误均不启用降级。
 
 **切换前请注意。** 该索引只用于 S3 后端的 HTTP Store。省略 Store 的 `mysql` 段沿用原存储方式。独立文件或内存后端无法共用此索引。原生 S3 和 SDK 直连 S3 不经过它。现有对象不会自动迁移，切换时需重新发布或迁移，避免不同模式混写同一 Session。
 
@@ -692,7 +687,7 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 | Python / TypeScript | 配置含义 |
 | --- | --- |
 | `server`、`store` | Server 的 HTTP(S) 地址（可含前缀）。只读免认证 HTTP(S) 时省略 `store`。发布时传 HTTP(S) 地址（可含前缀）或 [S3 配置对象](../sdk/direct.md#sdk-直连-s3)。客户端上报地址或位置指纹。不能混用本机 socket |
-| `publisher`、`namespace`、`harness` | 稳定发布身份、命名空间（默认 `default`）、Harness 名。自定义名称可用 `x-worker`。Session 标识为 `publisher/alias` |
+| `publisher`、`namespace`、`harness` | 默认生成客户端级发布身份，空间为 `default`，Harness 为 `x-app`。跨进程接续、持久化发件箱及 HTTP Store 鉴权需指定稳定的 `publisher`。Session 标识为 `publisher/alias` |
 | `tls` | HTTPS 网关的可选 CA 文件 `ca` 和域名 `server_name` / `serverName` |
 | `store_tls` / `storeTLS` | HTTP Store 网关的验证选项，默认沿用 `tls` |
 | `store_auth` / `storeAuth` | 远程地址要求 HTTPS，本机测试可显式用 `http://127.0.0.1` 或 `http://[::1]`。传入两个元素，分别为 `Authorization` 或 `X-*` 头名和完整头值，例如 Python 的 `("Authorization", "Bearer " + os.environ["STORE_TOKEN"])`。Basic 使用对应的 Basic 头，API Key 使用配置的头名 |
@@ -725,8 +720,8 @@ bard finalize NODE/ALIAS --call TRACE/SPAN --timeout 45s
 
 ## SDK 接管与外部存储
 
-- [调用方接管](../sdk/README.md#派工端跨实例接续)使用 `recover(alias, job)` 恢复同一调用尚有效的派工与回执。应用须停止旧写入方并保留原调用对象。`receive` 仍以真实回执为准。
-- [业务数据源](../sdk/README.md#对接业务数据源)支持 `get`、游标分页 `list` 及变更订阅 `watch`。正文按 SDK 选定的接入方式发布。
+- [调用方接管](../sdk/README.zh-CN.md#派工端跨实例接续)使用 `recover(alias, job)` 恢复同一调用尚有效的派工与回执。应用须停止旧写入方并保留原调用对象。`receive` 仍以真实回执为准。
+- [业务数据源](../sdk/README.zh-CN.md#对接业务数据源)支持 `get`、游标分页 `list` 及变更订阅 `watch`。正文按 SDK 选定的接入方式发布。
 - 自建 Go 后端实现 `store.SessionStore` 的 `Get` 和 `Put`，调用 [store.NewServer](../sdk/store/store.go) 复用四种认证配置。示例见[独立服务](../samples/sdk/custom-store/main.go)。示例使用临时内存，不持久化。
 
 ## 扩展 Harness

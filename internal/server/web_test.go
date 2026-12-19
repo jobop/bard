@@ -64,7 +64,7 @@ func TestRemoteWeb(t *testing.T) {
 		api.Reply(w, api.Graph{Sessions: map[string]api.Meta{"a/work": {Harness: "pi", Address: "private:1234", Description: "secret", Metadata: api.Metadata{"project": "internal"}}}})
 	}))
 	defer upstream.Close()
-	c.Auth.Mode = "none"
+
 	c.Server = strings.TrimPrefix(upstream.URL, "http://")
 	r := httptest.NewRequest(http.MethodGet, "/web/data?since=old&node=spoof&namespace=other", nil)
 	r.Header.Set("Authorization", "Bearer secret")

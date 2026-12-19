@@ -38,17 +38,17 @@ with tempfile.TemporaryDirectory(prefix='bard-sdk-') as tmp, ExitStack() as stac
         return child
 
     store_config = base / "store.json"
-    store_config.write_text(json.dumps(dict(listen=store, auth={"mode": "none"},
+    store_config.write_text(json.dumps(dict(listen=store,
                                              storage=dict(type="file", path="store"))))
     start("store", store_config)
     config = base / 'registry.json'
-    config.write_text(json.dumps(dict(listen=registry, auth={'mode': 'none'}, archives={'default': store},
+    config.write_text(json.dumps(dict(listen=registry, archives={'default': store},
                                       callTTLSeconds=10, sessionTTLSeconds=20)))
     start('server', config)
 
     def launch(name, publisher, sources=None):
         path = base / name
-        config = dict(auth=dict(mode='none'), server=registry, publisher=publisher, syncSeconds=1,
+        config = dict(server=registry, publisher=publisher, syncSeconds=1,
                       storage=dict(type='http', endpoint=store))
         if sources:
             config["autoPublish"] = sources

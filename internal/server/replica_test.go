@@ -19,7 +19,7 @@ func isolatedReplica(t *testing.T, dir, policy string, wantWarm bool) *Registry 
 
 func replicaWithLimit(t *testing.T, dir, policy string, wantWarm bool, limit int) *Registry {
 	t.Helper()
-	s, err := New(api.Config{Auth: api.Auth{Mode: "none"}, MySQL: &api.MySQL{StateDir: dir, MaxPending: limit}})
+	s, err := New(api.Config{MySQL: &api.MySQL{StateDir: dir, MaxPending: limit}})
 	if err != nil {
 		t.Fatal(err)
 	}

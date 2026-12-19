@@ -28,7 +28,7 @@ func (w *topologySink) Write(p []byte) (int, error) { w.size = len(p); return le
 func BenchmarkTopologyHTTP(b *testing.B) {
 	for _, mode := range []string{"full", "since", "events"} {
 		b.Run(mode, func(b *testing.B) {
-			s, err := New(api.Config{Auth: api.Auth{Mode: "none"}})
+			s, err := New(api.Config{})
 			if err != nil {
 				b.Fatal(err)
 			}

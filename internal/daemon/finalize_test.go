@@ -76,7 +76,7 @@ func TestConfirmationRequiresReadBackAndStableSource(t *testing.T) {
 			}))
 			defer srv.Close()
 			addr := strings.TrimPrefix(srv.URL, "http://")
-			d, err := New(api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Namespace: "demo", Server: addr, StoreAddress: addr, Sessions: map[string]api.Spec{"x": {Harness: "pi", Path: path, Native: true}}})
+			d, err := New(api.Config{Node: "a", Namespace: "demo", Server: addr, StoreAddress: addr, Sessions: map[string]api.Spec{"x": {Harness: "pi", Path: path, Native: true}}})
 			if err != nil {
 				t.Fatal(err)
 			}

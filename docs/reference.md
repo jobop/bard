@@ -4,7 +4,7 @@
 
 ## Choose what survives a restart
 
-**Applications can use the [direct SDK](#direct-sdk) or a local daemon.** Plugins and native sources use the daemon. Both paths keep session content separate from directory metadata and call evidence. See [SDKs, runtime integrations and custom storage](../sdk/README.md).
+**Applications can use the [direct SDK](#direct-sdk) or a local daemon.** Use a daemon for native sources or a direct SDK plugin. Both paths keep session content separate from directory metadata and call evidence. See [SDKs, runtime integrations and custom storage](../sdk/README.md).
 
 | Deployment | Directory | Session content |
 | --- | --- | --- |
@@ -16,6 +16,16 @@
 Set `--publisher team` or `"publisher":"team"` to register `team/design` independently in a namespace. Replicas can share the identity with separate sockets and event stream files. Process exit does not expire a session. Reads still require Store verification. An in-memory directory loses references on restart.
 
 ## Server YAML
+
+Run `bard server --all` in an empty directory for the equivalent of this YAML. Keep the sections you need. The loopback ports are 8080, 8081 and 8082 respectively.
+
+```yaml
+registry: {}
+store: {}
+web: {}
+```
+
+With YAML, the single registry saves `./catalog.json` by default. Set `catalog: ""` for memory only. The Store uses `./sessions`. Web defaults to the registry listener in this file or `127.0.0.1:8080` when separate. Daemons support failover with `servers`.
 
 Run `bard server server.yaml` with any combination of sections from the [example](../deploy/server.yaml.example). Each section opens its own listener. All sections in one file run in one process and stop together if startup fails. For independent restarts, run the same command with separate files. Paths resolve from the working directory.
 
@@ -44,7 +54,7 @@ registry:
 
 MySQL TCP verifies certificates by default. For a private CA, set `ca` under `mysql`. Set `tls` to `false` only for a plaintext database on an isolated network. This affects only the database connection.
 
-**Authentication is off by default.** In the current source, the registry, Web, Store and daemon use HTTP when you omit `auth` and credentials. Restrict network access. Any reachable client can impersonate a publisher. With v0.1.5, set `auth: {mode: none}` explicitly.
+**Authentication is off by default.** Remove explicit anonymous authentication blocks when upgrading. Only the HTTP Store accepts top-level `auth`. The daemon uses `storage.auth` to access a protected HTTP Store. Restrict network access. Any reachable client can impersonate a publisher.
 
 Standalone Web uses a fixed `publisher` (default `web`) and `namespace` (default `default`). Browser parameters cannot override them.
 
@@ -68,7 +78,7 @@ bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 --namespace payments
 | --- | --- | --- |
 | Daemon | `"namespace": "payments"` | Selects the namespace for registration, discovery, direct lookups, caches and archives. A metadata field named namespace cannot change routing |
 | Daemon | `"subscriptionMode": "related"` | Syncs records related to this node by default. Use `full` for the visible directory within this namespace. Read permissions still apply |
-| Server | `"archives": {"payments":"s3"}` | Optional. If configured, only listed namespaces and their locations are accepted. In quick mode, `--namespace` selects the unauthenticated Web view and the mapping for a single `--store` |
+| Server | `"archives": {"payments":"s3"}` | Optional. If configured, only listed namespaces and their locations are accepted. Configure this allowlist under `registry` in YAML. The registry needs no Store URL at startup |
 | HTTP Archive | `"namespace": "payments"` | Each instance serves one namespace |
 
 **Trust boundary.** The registry routes by `Bard-Namespace` and `Bard-Node` without provisioning. Any reachable client can claim these labels. Use an authenticated gateway across trust boundaries and restrict S3 credentials and native file access. Switching namespaces rebuilds the local directory. Old files may remain until cache expiry. Keep native sources separate when isolation matters.
@@ -235,31 +245,16 @@ Keep Server limits identical across MySQL replicas. Enabling tombstone cleanup r
 
 ## Try a separate archive on one machine
 
-Use three terminals under the same account. Stop any other daemon using the default socket first. This example uses loopback and the default namespace. Use a trusted single-user machine. Any process with access to these plaintext HTTP endpoints can impersonate a node.
-
-**Terminal 1 · Archive**
-
 ```sh
-bard store
+# Terminal 1
+bard server --all
+# Terminal 2
+bard daemon --server http://127.0.0.1:8080 --store http://127.0.0.1:8081
 ```
 
-**Terminal 2 · Server**
+Start the services in an empty trusted working directory. Both the registry and Store persist data there. Use `--pi-dir`, `--opencode-db` or `--dsh-dir` to publish only explicit sources. Without source flags, remote mode discovers plugin-bound sessions and publishes visible conversations. For read-only use omit `--store`. Set `--otlp=` to disable event collection and automatic discovery while allowing SDK publication.
 
-```sh
-mkdir -p "$HOME/.bard"
-chmod 700 "$HOME/.bard"
-bard server --listen 127.0.0.1:8080 \
-  --catalog "$HOME/.bard/catalog.json"
-```
-
-**Terminal 3 · Daemon**
-
-```sh
-bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 \
-  --pi-dir "$HOME/.pi/agent/sessions"
-```
-
-Alternatively, use `--dsh-dir "$HOME/.dsh/sessions"` or `--opencode-db "$HOME/.local/share/opencode/opencode.db"` on the last line. Start that agent with its plugin and send a test message, then follow the upload checks below. This in-memory archive loses its contents when the process stops. Configure S3 before uploading if the snapshots must survive restarts.
+Run `bard doctor --test` to check local installation files and an isolated handoff. It leaves live services untouched. Run `bard topology` to inspect the connected registry.
 
 ## Connect Server replicas to MySQL
 
@@ -343,7 +338,7 @@ The default is HTTP. Configure matching credentials under `storage.auth` on the 
 
 | Mode | Daemon `storage.auth` | Built-in Store `auth` |
 | --- | --- | --- |
-| `none` | `{"mode":"none"}` | `{"mode":"none"}` |
+| Anonymous (default) | Omit | Omit |
 | `bearer` | `{"mode":"bearer","tokenEnv":"ALICE_TOKEN"}` | `{"mode":"bearer","clients":[{"publisher":"alice","tokenEnv":"ALICE_TOKEN"}]}` |
 | `apiKey` | `{"mode":"apiKey","header":"X-Company-Key","valueEnv":"ALICE_KEY"}` | `{"mode":"apiKey","header":"X-Company-Key","clients":[{"publisher":"alice","valueEnv":"ALICE_KEY"}]}` |
 | `basic` | `{"mode":"basic","username":"service-alice","passwordEnv":"ALICE_PASS"}` | `{"mode":"basic","clients":[{"publisher":"alice","username":"service-alice","passwordEnv":"ALICE_PASS"}]}` |
@@ -474,7 +469,7 @@ The CAS checks the base revision and digest per namespace and full session ID in
 
 **Offline receipts.** Mount a private persistent volume for each replica at `store.mysql.stateDir` (default `.bard-store`). First boot validates the schema online. A validated replica can restart offline with the same configuration. The queue holds up to 1000 pending items by default (`maxPending`) and 1 GiB of bodies and metadata. Losing the volume can lose uncommitted writes. With the original owner credentials, call `GET /v2/sessions/<publisher>/<alias>?receipt=<receipt_id>`. Pending requests return 202, committed ones return 200 with a nested `receipt`, conflicts return 409 and expired requests return 410. Terminal results remain local for 24 hours. Route polls to the accepting replica. Other replicas can return 404. Daemon and SDK clients require 200 for publication. Retry to register the result or flush the SDK outbox.
 
-**Offline reads.** Only owners or trusted `auth.mode: none` callers can read an unexpired body by exact `?version=<sha256>` verified locally within 30 seconds. Responses include `Bard-Degraded: index-offline`. The cache holds at most 1024 entries and 64 MiB of bodies. Offline hits never extend the window. Unversioned reads, ACL-dependent readers, permission errors and schema errors cannot use this fallback.
+**Offline reads.** Only owners or trusted callers on an unauthenticated Store can read an unexpired body by exact `?version=<sha256>` verified locally within 30 seconds. Responses include `Bard-Degraded: index-offline`. The cache holds at most 1024 entries and 64 MiB of bodies. Offline hits never extend the window. Unversioned reads, ACL-dependent readers, permission errors and schema errors cannot use this fallback.
 
 **Migration.** Only S3-backed HTTP Stores support this index. Omitting the Store’s `mysql` section preserves existing behavior. Local file and memory backends cannot use the index. Native S3 and direct SDK S3 bypass it. Migrate or republish existing sessions before switching. Avoid mixing modes for the same session.
 
@@ -687,7 +682,7 @@ Use [Python or TypeScript without a local daemon](../sdk/direct.md#direct-integr
 | Python / TypeScript | Setting |
 | --- | --- |
 | `server`, `store` | Server HTTP(S) base URL. Omit `store` for unauthenticated HTTP(S) reads. To publish, supply a Store URL or an [S3 object](../sdk/direct.md#direct-s3). The SDK reports the location or fingerprint. Omit local socket options |
-| `publisher`, `namespace`, `harness` | Stable publishing identity, namespace (default `default`) and harness name such as `x-worker`. Session IDs are `publisher/alias` |
+| `publisher`, `namespace`, `harness` | Defaults to a per-client publisher, namespace `default` and harness `x-app`. Specify a stable publisher for takeover, a persistent outbox or HTTP Store auth. Session IDs are `publisher/alias` |
 | `tls` | Optional HTTPS gateway CA file `ca` and hostname `server_name` / `serverName` |
 | `store_tls` / `storeTLS` | Verification options for the HTTP Store gateway. Defaults to `tls` |
 | `store_auth` / `storeAuth` | Remote endpoints require HTTPS. Local tests may use `http://127.0.0.1` or `http://[::1]`. Pair of header name and complete value, for example `['Authorization', 'Bearer ' + token]`. Use a Basic authorization value or the configured X-* header for API keys |

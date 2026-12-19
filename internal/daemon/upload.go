@@ -207,7 +207,7 @@ func (d *Daemon) publish(ctx context.Context, input Session, confirmed string) (
 			cl := *d.control
 			cl.Timeout = 2 * time.Second
 			var ok bool
-			_ = api.Call(&cl, c.Auth.RegistryURL(addr)+"/publish", pub, &ok)
+			_ = api.Call(&cl, api.RegistryURL(addr)+"/publish", pub, &ok)
 		}
 	}
 	pub.Evidence = nil

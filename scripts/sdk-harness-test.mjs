@@ -9,7 +9,7 @@ import { Bard } from '@jobop/bard-sdk'
 
 const home = mkdtempSync(join(tmpdir(), 'bard-plugins-'))
 const config = process.argv[2] === 'daemon' ? { transport: 'daemon', publishSessions: true }
-  : { server: process.argv[2], store: process.argv[3], publisher: 'plugins', publishSessions: true }
+  : { server: process.argv[2], store: process.argv[3], publishSessions: true }
 const env = process.env
 const carrier = config.transport === 'daemon' ? 'BARD_SDK_TRACEPARENT' : 'BARD_TRACEPARENT'
 for (const key of ['BARD_SDK_TRACEPARENT', 'BARD_TRACEPARENT', 'BARD_BAGGAGE', 'BARD_SDK_ACTIVE', 'DSH_BARD_SDK_ACTIVE']) delete env[key]

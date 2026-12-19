@@ -4,15 +4,11 @@
 
 **适用于不能运行 Daemon 的业务服务和临时沙箱。** 应用只安装语言包。平台提供 Bard Server。应用通过 HTTP Session Store 或[直连 S3](#sdk-直连-s3)传输正文，Server 只处理目录元数据和调用事件。应用自己负责把派工上下文传给接收方。
 
-**v0.1.5 更新了生命周期协议，请同时升级直连 SDK 和 Server。** 客户端在一次激活内为派工和实际回执编号，可通过一个域名访问多个 Server，无需固定副本。请在同一业务进程复用客户端。跨副本读为最终一致，切换业务进程要先停旧写入、等待收敛，再显式 `recover`。参见[协议与升级步骤](../docs/reference.zh-CN.md#sdk-直连)。
-
-Python 和 TypeScript 的 `namespace` 都默认为 `default`。Server 和 Store 按空间区分同名 Session。切换空间后，发布方在新空间独立维护修订号，已有正文不会随之复制。
-
-**从 v0.1.1 升级时，请同步升级 Server、SDK 及参与协作的 Daemon 和 HTTP Store。** 旧客户端缺少更新已有会话所需的写入条件。按语言选择一条安装命令。
+从 [GitHub Releases](https://github.com/jobop/bard/releases) 选择同一版本的服务与 SDK。常规安装任选一条。
 
 ```sh
-python3 -m pip install bard-session-sdk==0.1.7
-npm install --save-exact @jobop/bard-sdk@0.1.7
+python3 -m pip install bard-session-sdk
+npm install @jobop/bard-sdk
 ```
 
 如需从源码联调，请从同一提交构建 Server 和 SDK。使用 HTTP Store 时一并构建 Store。在仓库根目录执行以下命令。使用空输出目录、Python 虚拟环境、setuptools、wheel 和 Node.js 22.13+。
@@ -29,7 +25,7 @@ python3 -m pip install --force-reinstall dist-direct/*.whl
 npm install dist-direct/*.tgz
 ```
 
-v0.1.5 的直连 SDK 从 `store` 读取服务入口，在 `/sdk/prepare` 声明位置，写入成功后向注册中心 `/publish`。消费端从可信注册中心获取每个 Session 的完整 URL。只回读免认证 HTTP(S) 时，Python 和 TypeScript 均可省略 `store`。注册中心可选配 `archives` 限制发布地址。请配套升级 Server 和 SDK，v0.1.4 仍需在 Server 上指定 `--store`。
+直连 SDK 从 `store` 读取服务入口，在 `/sdk/prepare` 声明位置，写入成功后向注册中心 `/publish`。消费端从可信注册中心获取每个 Session 的完整 URL。只回读免认证 HTTP(S) 时，Python 和 TypeScript 均可省略 `store`。注册中心可选配 `archives` 限制发布地址。
 
 注册中心和 HTTP Store 可共用一个网关。两种 SDK 都支持将 `server` 设为 `https://gateway.example/bard/registry`，将 `store` 设为 `https://gateway.example/bard/store`。可信内网也可使用 `http://`。详见[网关配置](../docs/reference.zh-CN.md#通过网关访问注册中心和-store)。
 

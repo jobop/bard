@@ -16,6 +16,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+const allComponents = "registry: {}\nstore: {}\nweb: {}"
+
 // Each YAML section is an independent listener. Reuse the JSON decoder for
 // the existing field names, namespace defaults and unknown-key checks.
 func components(raw []byte) (map[string]api.Config, error) {
@@ -28,9 +30,9 @@ func components(raw []byte) (map[string]api.Config, error) {
 		return nil, errors.New("expected one YAML document with registry, web or store")
 	}
 	options := map[string][]string{
-		"registry": {"mysql", "catalog", "archives", "nodes", "topologyFilters", "callTTLSeconds", "sessionTTLSeconds", "maxSessionUploadBytes", "maxArchivedSessions", "maxArchiveEvidence"},
+		"registry": {"mysql", "catalog", "archives", "topologyFilters", "callTTLSeconds", "sessionTTLSeconds", "maxSessionUploadBytes", "maxArchivedSessions", "maxArchiveEvidence"},
 		"web":      {"server", "publisher"},
-		"store":    {"storage", "mysql", "redis"},
+		"store":    {"auth", "storage", "mysql", "redis"},
 	}
 	configs := map[string]api.Config{}
 	for name, fields := range parts {
@@ -42,7 +44,7 @@ func components(raw []byte) (map[string]api.Config, error) {
 		}
 		for key := range fields {
 			switch key {
-			case "listen", "namespace", "auth":
+			case "listen", "namespace":
 			default:
 				if !slices.Contains(options[name], key) {
 					return nil, fmt.Errorf("unsupported %s field %q", name, key)
@@ -66,9 +68,29 @@ func components(raw []byte) (map[string]api.Config, error) {
 		if name == "store" && c.MySQL != nil && c.Storage.Type != "s3" {
 			return nil, errors.New("store.mysql requires storage.type: s3")
 		}
+		if name == "registry" && c.MySQL == nil {
+			if _, ok := fields["catalog"]; !ok {
+				c.Catalog = "./catalog.json"
+			}
+		}
+		if name == "store" {
+			if _, ok := fields["storage"]; !ok {
+				c.Storage = api.Storage{Type: "file", Path: "./sessions"}
+			}
+		}
 		if name == "web" {
 			if c.Server == "" {
-				return nil, errors.New("web.server must be a registry host:port")
+				c.Server = "127.0.0.1:8080"
+				if reg := parts["registry"]; reg != nil {
+					if addr, ok := reg["listen"].(string); ok && addr != "" {
+						c.Server = addr
+					}
+					if _, specified := fields["namespace"]; !specified {
+						if ns, ok := reg["namespace"].(string); ok {
+							c.Namespace = ns
+						}
+					}
+				}
 			}
 			if c.Node == "" {
 				c.Node = "web"

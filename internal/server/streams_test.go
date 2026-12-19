@@ -8,7 +8,7 @@ import (
 )
 
 func TestNamespaceStreamRestart(t *testing.T) {
-	cfg := api.Config{Catalog: t.TempDir() + "/catalog", Auth: api.Auth{Mode: "none"}, CallTTLSeconds: 30}
+	cfg := api.Config{Catalog: t.TempDir() + "/catalog", CallTTLSeconds: 30}
 	open := func() *Registry {
 		t.Helper()
 		r, err := New(cfg)

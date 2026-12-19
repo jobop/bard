@@ -64,11 +64,12 @@ def exercise(directory, mode):
 
     server = dict(listen=registry, archives={"demo": endpoint}, catalog="catalog.json")
     auth = dict(mode=mode)
-    store = dict(namespace="demo", listen=endpoint, auth=auth,
+    store = dict(namespace="demo", listen=endpoint,
                  storage=dict(type="file", path="data"))
     if CUSTOM_STORE:
         del store["storage"]
     if mode in HEADERS:
+        store["auth"] = auth
         auth.update(clients=[dict(publisher=p, **credential(p)) for p in names])
         if mode == "apiKey":
             auth.update(header=header)
@@ -97,10 +98,10 @@ def exercise(directory, mode):
 
         launch("server", server)
         service = launch("store", store, secrets_env=values)
-        readers = [] if mode == "none" else ["bob"]
+        readers = [] if mode == "anonymous" else ["bob"]
         def store_url(name):
             url = "http://" + endpoint
-            if mode == "none" and name == "bob":
+            if mode == "anonymous" and name == "bob":
                 return url.replace("127.0.0.1", "localhost")
             return url
 
@@ -114,7 +115,9 @@ def exercise(directory, mode):
                 local = {variables[name]: values[variables[name]]}
             url = store_url(name)
             cfg = dict(namespace="demo", publisher=name, server=registry, syncSeconds=1,
-                       storage=dict(type="http", endpoint=url, auth=store_auth))
+                       storage=dict(type="http", endpoint=url))
+            if mode in HEADERS:
+                cfg["storage"]["auth"] = store_auth
             if name == "alice":
                 cfg.update(sdkReaders=readers, sessions=dict(
                     fix=dict(harness="dsh", native=True, path="dsh.jsonl", readers=readers),
@@ -174,7 +177,7 @@ def exercise(directory, mode):
         assert fetch("fix")["cached"]
         events = wait(lambda: fetch("log"))
         assert json.loads(Path(events["path"]).read_bytes())["events"] == ["first", "second"]
-        if mode != "none":
+        if mode != "anonymous":
             assert not fetch("private")
         if mode in HEADERS:
 
@@ -222,5 +225,5 @@ def exercise(directory, mode):
 
 
 with tempfile.TemporaryDirectory(prefix="bard-auth-") as tmp:
-    for method in ("none", *HEADERS):
+    for method in ("anonymous", *HEADERS):
         exercise(Path(tmp), method)

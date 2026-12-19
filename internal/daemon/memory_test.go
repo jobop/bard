@@ -14,7 +14,7 @@ import (
 
 func TestLoadOptOutBeforeSyncOrCache(t *testing.T) {
 	enabled := false
-	d, err := New(api.Config{Auth: api.Auth{Mode: "none"}, LoadUpstream: &enabled})
+	d, err := New(api.Config{LoadUpstream: &enabled})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestLoadOptOutBeforeSyncOrCache(t *testing.T) {
 }
 
 func TestMixedPublication(t *testing.T) {
-	d, err := New(api.Config{Node: "b", Auth: api.Auth{Mode: "none"}})
+	d, err := New(api.Config{Node: "b"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestMixedPublication(t *testing.T) {
 
 func TestPublishOptOut(t *testing.T) {
 	off := false
-	d, err := New(api.Config{Node: "a", Namespace: "demo", Auth: api.Auth{Mode: "none"}, PublishSessions: &off})
+	d, err := New(api.Config{Node: "a", Namespace: "demo", PublishSessions: &off})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestPublishOptOut(t *testing.T) {
 }
 
 func TestInvocationReadPolicyAfterRestart(t *testing.T) {
-	c := api.Config{Node: "b", Namespace: "test", Auth: api.Auth{Mode: "none"}}
+	c := api.Config{Node: "b", Namespace: "test"}
 	path := filepath.Join(t.TempDir(), "view")
 	disabled := "11111111111111111111111111111111/1111111111111111"
 	enabled := "11111111111111111111111111111111/2222222222222222"

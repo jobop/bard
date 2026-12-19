@@ -36,7 +36,7 @@ func TestRestartWithMoreSessions(t *testing.T) {
 				t.Fatal(err)
 			}
 			if legacy {
-				raw, err := json.Marshal([]any{1, c.Node, c.Namespace, c.Auth, c.Server, c.Servers, "", "", c.AutoPublish, c.Sessions})
+				raw, err := json.Marshal([]any{1, c.Node, c.Namespace, api.RegistryScope(), c.Server, c.Servers, "", "", c.AutoPublish, c.Sessions})
 				if err != nil {
 					t.Fatal(err)
 				}

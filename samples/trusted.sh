@@ -43,7 +43,7 @@ if [[ ${1:-} == --local ]];then
  node "$root/scripts/handoff-test.mjs"
  exit 0
 fi
-registry=(server --listen 127.0.0.1:25400 --store 127.0.0.1:25403 --catalog catalog.json)
+registry=(server --listen 127.0.0.1:25400 --catalog catalog.json)
 client=(daemon --server 127.0.0.1:25400 --sync 1 --store 127.0.0.1:25403)
 ./bard store --listen 127.0.0.1:25403 &
 ./bard "${registry[@]}" & registry_pid=$!

@@ -101,10 +101,7 @@ func (c credentials) RoundTrip(r *http.Request) (*http.Response, error) {
 // supply a credential destination or cause a redirect to another authority.
 func StoreClient(c api.Config) (*http.Client, error) {
 	a := c.Storage.Auth
-	if a == nil || a.Mode == "none" {
-		if a != nil && *a != (api.StoreAuth{Mode: "none"}) {
-			return nil, fmt.Errorf("unexpected credentials for anonymous Store")
-		}
+	if a == nil {
 		return ClientFor(c), nil
 	}
 	header, err := credentialHeader(a.Mode, a.Header)

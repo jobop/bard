@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 
 // Only visible user / assistant text belongs in automatic snapshots.
 function visible(content) {
@@ -61,13 +61,27 @@ function fit(messages, limit, truncated = false) {
 export function sessions(client, incoming = {}, publish = false, harness) {
   const live = new Map()
   const calls = new Map()
-  function open(id, headers = incoming, parent) {
-    if (!id || live.has(id)) return live.get(id)
+  function connect(s) {
+    s.failed = false
+    s.ready = Promise.resolve(s.headers).then(h => client.open(s.alias, h))
+      .then(active => s.active = active).catch(() => { s.failed = true })
+    return s.ready
+  }
+  function open(id, headers, parent) {
+    if (!id) return
+    const previous = live.get(id)
+    const carrier = headers ?? incoming
+    const traceparent = carrier.get?.('traceparent') ?? carrier[Object.keys(carrier).find(k => k.toLowerCase() === 'traceparent')]
+    // Native host callbacks without a new carrier stay on the current activation.
+    if (previous && (headers === undefined || previous.traceparent === traceparent)) {
+      if (previous.failed) previous.tail = Promise.all([previous.tail, connect(previous)])
+      return previous
+    }
+    if (previous) void finish(id)
     const alias = 'agent-' + randomUUID()
-    const state = { alias, parent, messages: [], revision: 0, bytes: 0 }
-    state.ready = Promise.resolve(headers).then(h => client.open(alias, h))
-      .then(active => state.active = active).catch(() => undefined)
-    state.tail = state.ready
+    const state = { alias, parent, headers: carrier, traceparent, messages: [], revision: 0, bytes: 0,
+      fresh: !!previous, previousUser: previous?.lastUser }
+    state.tail = connect(state)
     live.set(id, state)
     return state
   }
@@ -84,12 +98,26 @@ export function sessions(client, incoming = {}, publish = false, harness) {
     s.tail = s.tail.then(async () => {
       const source = s.reader
       s.reader = undefined
+      if (s.failed) await connect(s)
       if (!s.active) return
       const messages = []
       for (const { role, content } of await source()) {
         if (role !== 'user' && role !== 'assistant') continue
         const text = visible(content)
         if (text) messages.push({ role, text })
+      }
+      // Keep a bounded marker, never the previous transcript. After a carrier
+      // change wait for a new user turn, then keep later turns from that point.
+      const user = messages.findLastIndex(m => m.role === 'user')
+      const marker = i => i + ':' + createHash('sha256').update(messages[i].text).digest('hex')
+      if (user >= 0) s.lastUser = marker(user)
+      if (s.fresh) {
+        if (user < 0 || s.lastUser === s.previousUser) return
+        if (messages[s.start]?.role !== 'user' || marker(s.start) !== s.anchor) {
+          s.start = user
+          s.anchor = s.lastUser
+        }
+        messages.splice(0, s.start)
       }
       return client.publish(s.alias, ++s.revision, fit(messages, s.active.max_session_upload_bytes)).then(() => undefined)
     }).catch(error => {
@@ -128,6 +156,7 @@ export function sessions(client, incoming = {}, publish = false, harness) {
     s.tail = s.tail.then(async () => {
       s.pending = false
       s.dirty = false
+      if (s.failed) await connect(s)
       if (s.active) await client.publish(s.alias, ++s.revision, fit(s.messages.slice(), s.active.max_session_upload_bytes, s.truncated))
     }).catch(() => {})
   }
@@ -138,7 +167,10 @@ export function sessions(client, incoming = {}, publish = false, harness) {
     if (!byKey) calls.set(id, byKey = new Map())
     if (!byKey.has(key)) {
       archive(id)
-      const sent = s.tail.then(() => s.active && client.dispatch(s.alias, s.active, links))
+      const sent = s.tail.then(async () => {
+        if (s.failed) await connect(s)
+        return s.active && client.dispatch(s.alias, s.active, links)
+      })
         .catch(() => undefined)
       byKey.set(key, sent)
     }

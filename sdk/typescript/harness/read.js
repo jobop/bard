@@ -23,7 +23,7 @@ export async function run(download) {
     if (!encoded) return console.log(JSON.stringify({ status: 'no_upstream' }))
     const active = JSON.parse(Buffer.from(encoded, 'base64url'))
     const c = config()
-    if (c.transport !== 'daemon') client = new Bard({ ...c, harness: active.harness, publishSessions: false })
+    if (c.transport !== 'daemon') client = new Bard({ ...c, publisher: c.publisher ?? active.session.split('/')[0], harness: active.harness, publishSessions: false })
     if (download) {
       const snapshot = client ? await client.fetch(active, args[0]) : await local(c, active, ['fetch', args[0]])
       console.log(await readFile(snapshot.path, 'utf8'))

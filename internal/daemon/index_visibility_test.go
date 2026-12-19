@@ -10,7 +10,7 @@ import (
 )
 
 func TestIndexVisibilityAndTransactions(t *testing.T) {
-	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Namespace: "team",
+	cfg := api.Config{Node: "a", Namespace: "team",
 		TopologyPostprocessors: []api.Plugin{
 			{Name: "filter", Options: json.RawMessage(`{"mode":"exclude","match":{"hidden":"yes"}}`)},
 			{Name: "set", Options: json.RawMessage(`{"values":{"local":"yes"}}`)},
@@ -118,7 +118,7 @@ func TestIndexVisibilityAndTransactions(t *testing.T) {
 }
 
 func TestIndexRejectsIncompleteCommitAndNamespaceChange(t *testing.T) {
-	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Namespace: "demo"}
+	cfg := api.Config{Node: "a", Namespace: "demo"}
 	path := t.TempDir() + "/view"
 	open := func() *Daemon {
 		d, err := New(cfg)

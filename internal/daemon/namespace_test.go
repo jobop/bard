@@ -24,7 +24,7 @@ func TestNamespaceIsolation(t *testing.T) {
 		invocation = trace + "/" + dispatch
 		work       = "a/work"
 	)
-	auth := api.Auth{Mode: "none"}
+
 	endpoints := map[string]string{}
 	stores := map[string]archive.Service{}
 	for _, space := range []string{"red", "blue", "default"} {
@@ -32,12 +32,12 @@ func TestNamespaceIsolation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		stores[space] = archive.Service{Auth: auth, Namespace: space, Store: mem}
+		stores[space] = archive.Service{Namespace: space, Store: mem}
 		source := httptest.NewServer(stores[space])
 		t.Cleanup(source.Close)
 		endpoints[space] = strings.TrimPrefix(source.URL, "http://")
 	}
-	reg, err := server.New(api.Config{Auth: auth})
+	reg, err := server.New(api.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestNamespaceIsolation(t *testing.T) {
 	cache := t.TempDir() + "/cache"
 	start := func(namespace, node, mode string) *Daemon {
 		t.Helper()
-		d, err := New(api.Config{Server: strings.TrimPrefix(srv.URL, "http://"), Node: node, Namespace: namespace, Auth: auth, StoreAddress: endpoints[namespace], CacheDir: cache, SubscriptionMode: mode})
+		d, err := New(api.Config{Server: strings.TrimPrefix(srv.URL, "http://"), Node: node, Namespace: namespace, StoreAddress: endpoints[namespace], CacheDir: cache, SubscriptionMode: mode})
 		if err != nil {
 			t.Fatal(err)
 		}

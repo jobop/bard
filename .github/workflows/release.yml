@@ -49,7 +49,7 @@ jobs:
         run: |
           go vet ./...
           go test -race ./...
-      - name: Package Linux and macOS binaries
+      - name: Package Linux, macOS and Windows binaries
         run: bash scripts/release.sh "$GITHUB_REF_NAME" dist
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -90,4 +90,4 @@ jobs:
             flags+=(--prerelease --latest=false)
           fi
           gh release create "$tag" --verify-tag --title "Bard $tag" --generate-notes --notes "$SDK_NOTES" \
-            "${flags[@]}" bard_*.tar.gz SHA256SUMS
+            "${flags[@]}" bard_*.tar.gz bard_*.zip SHA256SUMS

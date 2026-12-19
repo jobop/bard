@@ -75,3 +75,16 @@ func TestReceiptCarrier(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoteSourceDefaults(t *testing.T) {
+	args := []string{"--server", "https://example.org/registry", "--store", "https://example.org/store"}
+	for _, tc := range []struct {
+		extra []string
+		count int
+	}{{nil, len(harness.Names())}, {[]string{"--pi-dir", t.TempDir()}, 1}, {[]string{"--publish-sessions=false"}, 0}, {[]string{"--otlp="}, 0}} {
+		c, local, err := daemonOptions(append(args, tc.extra...))
+		if err != nil || local || len(c.AutoPublish) != tc.count {
+			t.Fatal(c, err)
+		}
+	}
+}

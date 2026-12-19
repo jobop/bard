@@ -13,7 +13,7 @@ func TestStoreAuthValidation(t *testing.T) {
 	t.Setenv("BAD_SECRET", "x\r\ny")
 	for _, a := range []api.StoreAuth{
 		{}, {Mode: "bearerr"}, {Mode: "mtls"},
-		{Mode: "none", CA: "invalid"},
+		{Mode: "none"},
 		{Mode: "bearer", StoreCredential: api.StoreCredential{TokenEnv: "BAD_SECRET"}},
 		{Mode: "bearer", StoreCredential: api.StoreCredential{TokenEnv: "STORE_KEY", Username: "alice"}},
 		{Mode: "basic", StoreCredential: api.StoreCredential{Username: "bad:name", PasswordEnv: "STORE_KEY"}},
@@ -32,7 +32,7 @@ func TestStoreAuthValidation(t *testing.T) {
 	if err := Validate(api.Config{Auth: api.Auth{Mode: "bearer"}}); err == nil {
 		t.Fatal("accepted Store auth for registry")
 	}
-	if err := Validate(api.Config{SDKReaders: []string{"bob"}, Storage: api.Storage{Type: "http", Auth: &api.StoreAuth{Mode: "none"}}}); err == nil {
+	if err := Validate(api.Config{SDKReaders: []string{"bob"}, Storage: api.Storage{Type: "http"}}); err == nil {
 		t.Fatal("anonymous Store accepted reader ACL")
 	}
 }

@@ -4,15 +4,17 @@
 
 ## 本机快速启动
 
-使用 Go 1.23+ 和 Node.js 22+。在仓库根目录构建，按[安装指南](../plugins/README.md)选择所用的 Harness，安装插件和 Skill。启动 Daemon 后再打开 Agent，确保启动 Agent 的终端也能从 PATH 找到 bard。
+按[快速开始](../README.zh-CN.md#快速开始)安装 Bard。运行 `bard daemon`，按提示安装插件后再启动 Harness。使用发行包无需安装 Go 或 npm。
 
-```bash
-go build -o bard ./cmd/bard
-export PATH="$PWD:$PATH"
-bard daemon
-```
+## 常见接入问题
 
-本机模式内置目录，按插件事件自动定位 dsh、OpenCode、Pi 的默认会话，无需证书、角色表、端口变量或单独启动 Server。仅在本机提供可见文本。跨机共享需显式选择来源。参阅[本机与可信网络](08-trusted.md)。
+| 现象 | 先检查什么 |
+| --- | --- |
+| `doctor --test` 通过但看不到业务会话 | 自检使用独立环境。执行 `bard topology` 检查真实连接和 `stale`，再用 `bard local` 检查来源绑定 |
+| 能看到会话但没有上游 | 独立启动的窗口没有派工关系。检查请求是否传递了本次派工的 `traceparent` 和 `baggage` |
+| 只需回读却上传了本地会话 | 免认证 HTTP(S) 回读只需要 `--server`。需要配置凭证时加 `--publish-sessions=false` |
+| Agent 重启后发布身份变化 | 保留 socket 旁的 `.node` 文件，或在启动时显式指定 `--publisher`。SDK 跨实例接续也需要稳定发布身份 |
+| 远程下载失败 | 在消费端检查发布方登记的完整地址是否可达，尤其注意回环地址、网关前缀和凭证 |
 
 ## 运行协作拓扑样例
 
@@ -110,7 +112,7 @@ Agent 用 `bard upstream` 选择会话，随后执行 `bard fetch alice/fix`。D
 - 启动注册后首次同步，之后 Daemon 在后台按 `syncSeconds` 检查 Namespace 版本。JSON 省略该参数时为 15 秒，本机快速启动为 1 秒，跨机快速启动为 2 秒。版本相同时只返回确认，变化时替换完整可见视图。跨机 Daemon 把已过滤视图存入 socket 旁的 .topology 文件。正文另有本地文件缓存。
 - `topology` 只读内存。`upstream` 带具体调用标识且本地无法解析时可触发一次限频刷新。同步失败或超过两个周期未成功，结果标记 `stale: true` 并保留 `synced_at`。重启后已有匹配的磁盘视图时可离线查询，结果标记 stale，首次重连执行完整同步。没有可用视图时返回尚未同步。Server 仅数据库同步中断时使用 degraded 标记，仍可注册和查询。Session 与调用默认各保留三天，按绝对截止时间过滤。可单独延长 Session 保留期。
 - `upstream` 返回因果上游。`recall` 按最短距离排列，`delegates` 指向委派的接收者，`depends_on` 标明已收到的前序结果或显式来源。先查最近的相关记录，缺少依据时再逐层读取。
-- 关联订阅下，缺失描述符时 Daemon 可以按 ID 补查。正文只从配置的 Session Store 或 S3 获取。读者变更后须重新发布权限。已下载的副本无法收回。
+- 关联订阅下，缺失描述符时 Daemon 可以按 ID 补查。免认证 HTTP(S) 回读跟随注册中心下发的地址。受保护的 Store 与 S3 需要本机凭证。读者变更后须重新发布权限。已下载的副本无法收回。
 - Daemon 周期检查显式配置的文件，修改后重新解析。源端只保留当前快照。若目录同步落后于源端，等待下次同步再取。文件和解压后的内容各限 64 MiB。
 
 ## 显式绑定真实会话
@@ -135,7 +137,7 @@ Agent 用 `bard upstream` 选择会话，随后执行 `bard fetch alice/fix`。D
 
 `bard fetch alice/fix` 只输出路径、格式、版本等元数据。缓存默认位于 socket 路径加 .cache 的目录，可通过 Daemon 的 cacheDir 指定。Agent 必须能访问同一路径，沙箱可将该私有目录只读挂载到相同位置。每个会话使用固定路径。内容相同则复用，变化时校验通过后原子覆盖。旧版按哈希命名的缓存需自行清理。再次 fetch 仍会向来源复核权限，已经交付的文件可以直接离线阅读。
 
-跨机时，每个 Daemon 都要能访问注册中心和同一 Namespace 的 Session Store。Daemon 之间无需互相开放入站端口。配置中用 `publisher` 指定发布身份，用 `server` 指定注册中心地址，用 `storage` 指定正文存储。限制服务的网络访问。
+跨机时，消费端要能访问注册中心和所需 Session 的 Store。Daemon 之间无需互相开放入站端口。配置中用 `publisher` 指定发布身份，用 `server` 指定注册中心地址，用 `storage` 指定正文存储。限制服务的网络访问。
 
 ## 代码与验证
 
@@ -159,6 +161,6 @@ sh scripts/integration.sh
 
 ## 设置单次 Session 上报上限
 
-在 server.json 顶层设置 `"maxSessionUploadBytes": 1048576`，单位为字节。省略时默认 1 MiB，可设为 1 至 67108864。修改后重启 Server，Daemon 下次同步拓扑时自动更新。用 `bard topology | jq .max_session_upload_bytes` 核对当前值。
+在 server.yaml 的 `registry` 段设置 `maxSessionUploadBytes: 1048576`，单位为字节。省略时默认 1 MiB，可设为 1 至 67108864。修改后重启 Server，Daemon 下次同步拓扑时自动更新。用 `bard topology | jq .max_session_upload_bytes` 核对当前值。
 
 Daemon 按实际上传的文件大小检查，等于上限允许上传。超限时拒绝整份上传并报告大小，不截断。尚未同步或策略过期时暂停上传。自动发布、显式上传及业务 SDK 通过同一个 Daemon 执行大小检查。

@@ -12,6 +12,7 @@ go vet ./...
 go test -race -shuffle=on -count=2 ./...
 (cd plugins && npm test && npm run test:package)
 node --test samples/*.test.mjs
+node --experimental-strip-types scripts/sdk-simplified-test.mjs
 (
   sdk_lab=$(mktemp -d)
   trap 'rm -rf "$sdk_lab"' EXIT

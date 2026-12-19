@@ -94,7 +94,7 @@ func TestIncrementalRegistrationRecovery(t *testing.T) {
 	var full, deltas, lastSize atomic.Int64
 	var current atomic.Pointer[server.Registry]
 	reset := func() {
-		s, err := server.New(api.Config{Auth: api.Auth{Mode: "none"}})
+		s, err := server.New(api.Config{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -122,7 +122,7 @@ func TestIncrementalRegistrationRecovery(t *testing.T) {
 		current.Load().ServeHTTP(w, r)
 	}))
 	defer srv.Close()
-	cfg := api.Config{Node: "a", Namespace: "t", Auth: api.Auth{Mode: "none"}, Server: strings.TrimPrefix(srv.URL, "http://")}
+	cfg := api.Config{Node: "a", Namespace: "t", Server: strings.TrimPrefix(srv.URL, "http://")}
 	d, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)

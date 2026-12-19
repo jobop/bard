@@ -23,7 +23,6 @@ for mode in ("http", "s3"):
         binary = str(Path("bard").resolve())
         sock = Path(t.tmp, "cache.sock")
         cfg = dict(
-            auth=dict(mode="none"),
             server=t.address,
             publisher="worker",
             syncSeconds=1,

@@ -32,7 +32,7 @@ func TestComponents(t *testing.T) {
 
 func TestBadComponents(t *testing.T) {
 	for _, input := range []string{
-		"{}", "web:", "registry:", "server: {listen: localhost:8080}", "web: {listen: localhost:8082}",
+		"{}", "web:", "registry:", "server: {listen: localhost:8080}",
 		"registry: {mysql: {cluster: old}}", "registry: {mysql: {generation: 3}}", "registry: {mysql.tls: false}", "registry: {mysql: {tll: false}}", "registry: {mysql: {tls: 'false'}}",
 		"store: {mysql: null, storage: {type: s3}}",
 		"store: {redis: null, storage: {type: s3}}",
@@ -42,8 +42,10 @@ func TestBadComponents(t *testing.T) {
 		"store: {mysql: {tls: false}, storage: {type: file}}",
 		"store: {mysql: {tls: false}, storage: {type: memory}}",
 		"registry: {storage: {type: memory}}", "web: {server: localhost:8080, sessions: {}}",
-		"registry: {auth: {mode: none}}\nregistry: {auth: {mode: none}}",
-		"registry: {auth: {mode: none}}\n---\nstore: {storage: {type: memory}}",
+		"registry: {}\nregistry: {}",
+		"registry: {auth: {mode: none}}",
+		"store: {auth: {mode: none}, storage: {type: memory}}",
+		"registry: {}\n---\nstore: {storage: {type: memory}}",
 	} {
 		if _, err := components([]byte(input)); err == nil {
 			t.Errorf("accepted %q", input)
@@ -108,5 +110,25 @@ func TestAuthenticationDefaults(t *testing.T) {
 				t.Fatalf("%s: accepted %s", mode, raw)
 			}
 		}
+	}
+}
+
+func TestMinimalServices(t *testing.T) {
+	all, err := components([]byte(allComponents))
+	if err != nil || len(all) != 3 || all["registry"].Catalog != "./catalog.json" || all["web"].Server != "127.0.0.1:8080" || all["store"].Storage.Path != "./sessions" {
+		t.Fatal(all, err)
+	}
+	for _, name := range []string{"registry", "store", "web"} {
+		cfg, e := components([]byte(name + ": {}"))
+		if e != nil || len(cfg) != 1 {
+			t.Fatal(name, cfg, e)
+		}
+	}
+	cfg, e := components([]byte("web: {}\nregistry: {listen: '127.0.0.1:9999', namespace: demo}"))
+	if e != nil || cfg["web"].Server != "127.0.0.1:9999" || cfg["web"].Namespace != "demo" {
+		t.Fatal(cfg, e)
+	}
+	if e = selfTest(); e != nil {
+		t.Fatal(e)
 	}
 }

@@ -1,8 +1,8 @@
 # Bard TypeScript SDK
 
-Use Node.js 22.13+ with ES modules and the [Bard executable](https://github.com/jobop/bard/releases) for the same version. Put `bard` on PATH. By default the SDK calls the local daemon, which manages storage credentials and session discovery.
+Node.js 22.13+ with ES modules. [Direct integration](https://github.com/jobop/bard/blob/main/sdk/direct.md#direct-integration) needs only the SDK on the application host. Specify `server` and a write `store` (HTTP or S3). Omit both to use a local daemon with the matching [Bard executable](https://github.com/jobop/bard/releases) on PATH.
 
-If you cannot run a local daemon, use [direct SDK integration](https://github.com/jobop/bard/blob/main/sdk/direct.md#direct-integration) with a matching Server and either an HTTP Session Store or [direct S3](https://github.com/jobop/bard/blob/main/sdk/direct.md#direct-s3). The application host needs no Bard executable. Direct S3 requires v0.1.2 or later. Upgrade the direct SDK and Server together. Reuse one client per activation. Direct lifecycle writes can reach any registry replica. Cross-replica reads can lag. Stop the previous writer and wait for convergence before using `recover(alias, delivery)` on another client.
+Direct clients default to `x-app` and a per-client publisher. Set `publisher` explicitly for authenticated HTTP Stores, persistent outboxes or cross-process recovery. Stop the old writer and wait for convergence before takeover.
 
 ## Read from a trusted registry
 
@@ -42,7 +42,7 @@ Use a private file accessible to both the Harness and the Node.js scripts.
 ```
 
 Set `export BARD_SDK_CONFIG="$PWD/bard-direct.json"` before starting the
-Harness. Direct plugins use the HTTP Session Store. Alternatively, with
+Harness. Direct plugins accept an HTTP Store URL or an S3 configuration object. Install `@aws-sdk/client-s3` for S3. Set `localTools` to an array of tool names to override the local-only list. Alternatively, with
 `bard` on PATH and a running local daemon, use
 `{"transport":"daemon","publishSessions":true}` and optionally supply an
 absolute `socket` path. Leave native automatic file/database publication
@@ -58,7 +58,10 @@ Archiving is opt-in. With `publishSessions: true`, each eligible assistant
 output publishes all available user and assistant text from the current
 session or branch, including restored history. Tool results, reasoning,
 attachments and system prompts are excluded. Each activation gets a new
-alias. No change detection or history cursor is needed. For each activation,
+alias. A host that passes a different traceparent to `open` on the same live
+session starts a fresh activation. Snapshots resume at the latest new user
+turn. This heuristic assumes an append-only history. After a restart or a
+branch rewrite, supply a task-scoped history when isolation is required. For each activation,
 one upload can run and one pending read can be replaced by a newer request.
 Temporary serialization buffers still scale with the size of the history.
 

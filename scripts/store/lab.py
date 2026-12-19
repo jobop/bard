@@ -56,8 +56,6 @@ class Lab:
                 "server",
                 *common,
                 self.address,
-                "--store",
-                "s3" if mode == "s3" else self.target,
                 "--catalog",
                 "./catalog.json",
             ],
@@ -98,7 +96,6 @@ class Lab:
                     ns,
                 ]
             config = dict(
-                auth={"mode": "none"},
                 listen=self.address,
                 catalog="./catalog.json",
                 archives=archives,

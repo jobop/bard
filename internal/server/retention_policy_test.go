@@ -61,7 +61,7 @@ func TestSeparateRetentionAndLazyCollection(t *testing.T) {
 	if _, err := New(api.Config{CallTTLSeconds: 21, SessionTTLSeconds: 20}); err == nil {
 		t.Fatal("shorter session TTL accepted")
 	}
-	r, err := New(api.Config{Auth: api.Auth{Mode: "none"}, CallTTLSeconds: 5, SessionTTLSeconds: 20, Archives: map[string]string{"test": "store"}})
+	r, err := New(api.Config{CallTTLSeconds: 5, SessionTTLSeconds: 20, Archives: map[string]string{"test": "store"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestSeparateRetentionAndLazyCollection(t *testing.T) {
 }
 
 func TestPublicationRespectsStoreDeadline(t *testing.T) {
-	s, err := New(api.Config{Auth: api.Auth{Mode: "none"}, CallTTLSeconds: 10, SessionTTLSeconds: 100, Archives: map[string]string{"test": "store"}})
+	s, err := New(api.Config{CallTTLSeconds: 10, SessionTTLSeconds: 100, Archives: map[string]string{"test": "store"}})
 	if err != nil {
 		t.Fatal(err)
 	}

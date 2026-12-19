@@ -22,7 +22,7 @@ def port():
         s.bind(("127.0.0.1",0))
         return "127.0.0.1:" + str(s.getsockname()[1])
 server, otlp, store = port(), port(), port()
-cfg = dict(auth=dict(mode="none"),server=server,storage=dict(type="http",endpoint=store),publisher="scale",namespace="test",otlpListen=otlp,syncSeconds=1,
+cfg = dict(server=server,storage=dict(type="http",endpoint=store),publisher="scale",namespace="test",otlpListen=otlp,syncSeconds=1,
            autoPublish=dict(pi=dict(path=str(root),native=True)))
 P("node.json").write_text(json.dumps(cfg))
 def alias(i):
@@ -63,7 +63,7 @@ with ExitStack() as cleanup:
     def daemon():
         return start("--socket","test.sock","daemon","--no-install","node.json")
     start("store","--listen",store,"--namespace","test")
-    start("server","--listen",server,"--namespace","test","--store",store)
+    start("server","--listen",server,"--namespace","test")
     d=daemon()
     wait(lambda: not cli("topology")["stale"])
     start_at=time.monotonic()

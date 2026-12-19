@@ -17,15 +17,15 @@ import (
 // Fail after the Store has accepted the bytes but before any directory row
 // exists. A different process must be able to retry without a fresh TTL.
 func TestRetryAfterLostRegistration(t *testing.T) {
-	auth := api.Auth{Mode: "none"}
+
 	store, err := archive.Open(api.Storage{Type: "memory"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	files := httptest.NewServer(archive.Service{Auth: auth, Namespace: "team", Store: store})
+	files := httptest.NewServer(archive.Service{Namespace: "team", Store: store})
 	defer files.Close()
 	address := strings.TrimPrefix(files.URL, "http://")
-	reg, err := server.New(api.Config{Auth: auth, Archives: map[string]string{"team": address}, CallTTLSeconds: 10, SessionTTLSeconds: 60})
+	reg, err := server.New(api.Config{Archives: map[string]string{"team": address}, CallTTLSeconds: 10, SessionTTLSeconds: 60})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestRetryAfterLostRegistration(t *testing.T) {
 	}))
 	defer proxy.Close()
 	replica := func() *Daemon {
-		d, err := New(api.Config{Auth: auth, Namespace: "team", Node: "app", Server: strings.TrimPrefix(proxy.URL, "http://"), Storage: api.Storage{Type: "http", Endpoint: address}})
+		d, err := New(api.Config{Namespace: "team", Node: "app", Server: strings.TrimPrefix(proxy.URL, "http://"), Storage: api.Storage{Type: "http", Endpoint: address}})
 		if err != nil {
 			t.Fatal(err)
 		}

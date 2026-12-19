@@ -15,7 +15,7 @@ import (
 )
 
 func TestNamespaceDirectSDK(t *testing.T) {
-	s, err := New(api.Config{Auth: api.Auth{Mode: "none"}, Archives: map[string]string{"prod": "store:7401"}})
+	s, err := New(api.Config{Archives: map[string]string{"prod": "store:7401"}})
 	if err != nil {
 		t.Fatal(err)
 	}

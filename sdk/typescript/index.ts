@@ -1,5 +1,6 @@
 import { Direct, type DirectConfig } from './direct.js'
 export type { DirectConfig, DirectTLS, S3Store } from './direct.js'
+import { randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
 
 export type Headers = Record<string, string>
@@ -57,7 +58,7 @@ export function kafkaHeaders(dispatch: Delivery, base: Iterable<HeaderPair> = []
 }
 
 export type BardConfig = DirectConfig | {
-  harness: string, socket?: string, binary?: string, timeout?: number, server?: never, store?: never
+  harness?: string, socket?: string, binary?: string, timeout?: number, server?: never, store?: never
 }
 
 export class Bard {
@@ -68,11 +69,16 @@ export class Bard {
     return new Bard(config)
   }
 
-  constructor(config: BardConfig) {
+  constructor(config: BardConfig = {}) {
+    config = { harness: 'x-app', ...config }
     this.config = config
     if ('server' in config || 'store' in config || 'publisher' in config) {
       if (!config.server || config.socket !== undefined || config.binary !== undefined) {
         throw new Error('direct mode requires server without socket or binary')
+      }
+      if (config.publisher === undefined) {
+        if (config.outboxDir || config.storeAuth) throw Error('persistent outbox or Store credentials require an explicit publisher')
+        config = { ...config, publisher: 'app-' + randomUUID().replaceAll('-', '') }
       }
       this.direct = new Direct(config)
     }
@@ -98,6 +104,19 @@ export class Bard {
 
   open(alias: string, headers: Carrier = {}) {
     return this.request<Delivery>('open', {alias, headers: extractHeaders(headers)})
+  }
+
+  async withSession<T>(alias: string, run: (active: Delivery) => T | Promise<T>, headers: Carrier = {}): Promise<T> {
+    const active = await this.open(alias, headers)
+    let result: T
+    try {
+      result = await run(active)
+    } catch (error) {
+      await this.finish(alias, active).catch(() => undefined)
+      throw error
+    }
+    await this.finish(alias, active)
+    return result
   }
 
   dispatch(alias: string, activation: Delivery, links: {after?: string, resume?: string} = {}) {

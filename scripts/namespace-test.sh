@@ -13,7 +13,7 @@ go build -buildvcs=false -o "$tmp/bard" ./cmd/bard
 cd "$tmp"
 unset BARD_INVOCATION BARD_SESSION BARD_TRACEPARENT BARD_SOCKET BARD_BAGGAGE
 address=127.0.0.1:28531
-jq -n --arg addr "$address" '{auth:{mode:"none"},listen:$addr,catalog:"catalog.json",archives:{default:"s3",red:"s3"}}' >server.json
+jq -n --arg addr "$address" '{listen:$addr,catalog:"catalog.json",archives:{default:"s3",red:"s3"}}' >server.json
 poll() {
   local socket=$1 condition=$2
   for _ in {1..100}; do
@@ -28,7 +28,7 @@ poll() {
 for space in default red; do
   printf '{"type":"user/message","data":{"role":"user","content":"%s"}}\n' "$space" >"$space.jsonl"
   jq -n --arg space "$space" --arg server "$address" --arg endpoint "$BARD_TEST_S3" '
-    {auth:{mode:"none"},publisher:"alice",server:$server,syncSeconds:1,
+    {publisher:"alice",server:$server,syncSeconds:1,
      storage:{type:"s3",endpoint:$endpoint,insecure:true,region:"us-east-1",bucket:"bard-test"},
      sessions:{work:{harness:"dsh",native:true,path:($space+".jsonl")}}}
     | if $space=="default" then . else .namespace=$space end' >"$space.json"

@@ -51,10 +51,10 @@ func quick(mode string, args []string) (api.Config, error) {
 	var c api.Config
 	var store string
 	f := flag.NewFlagSet(mode, flag.ContinueOnError)
-	c.Auth.Mode = "none"
+
 	f.StringVar(&c.Namespace, "namespace", api.DefaultNamespace, "collaboration namespace")
-	if mode == "server" || mode == "daemon" {
-		f.StringVar(&store, "store", "", "Session Store host:port or HTTP(S) base URL including gateway path (server may use s3)")
+	if mode == "daemon" {
+		f.StringVar(&store, "store", "", "Session Store host:port or HTTP(S) base URL including gateway path")
 	}
 	switch mode {
 	case "server":
@@ -89,9 +89,6 @@ func quick(mode string, args []string) (api.Config, error) {
 		return c, fmt.Errorf("unexpected startup arguments")
 	}
 
-	if mode == "server" && store != "" {
-		c.Archives = map[string]string{c.Namespace: store}
-	}
 	if mode == "daemon" {
 		if c.Server == "" {
 			return c, fmt.Errorf("--server host:port or HTTP(S) base URL required")
@@ -126,11 +123,15 @@ func localDefaults() (api.Config, error) {
 	if mode != "visible" && mode != "evidence" {
 		return api.Config{}, fmt.Errorf("BARD_LOCAL_MODE must be visible or evidence")
 	}
+	return api.Config{Namespace: api.DefaultNamespace, Server: "localhost:0",
+		OTLPListen: "127.0.0.1:19438", SyncSeconds: 1, AutoPublish: defaultSources(home, mode)}, nil
+}
+
+func defaultSources(home, mode string) map[string]api.Source {
 	sources := map[string]api.Source{}
 	for _, name := range harness.Names() {
 		a, _ := harness.Lookup(name)
 		sources[name] = api.Source{Mode: mode, Path: a.Source.Resolve(home)}
 	}
-	return api.Config{Auth: api.Auth{Mode: "none"}, Namespace: api.DefaultNamespace, Server: "localhost:0",
-		OTLPListen: "127.0.0.1:19438", SyncSeconds: 1, AutoPublish: sources}, nil
+	return sources
 }

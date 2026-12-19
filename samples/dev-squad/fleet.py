@@ -210,7 +210,7 @@ class Fleet:
             if i == 1:
                 self.start(node, "store", "./bard store --listen 127.0.0.1:28701 --storage file --path store")
                 self.start(
-                    node, "server", "./bard server --listen 127.0.0.1:28700 --store 127.0.0.1:28701 --catalog catalog.json"
+                    node, "server", "./bard server --listen 127.0.0.1:28700 --catalog catalog.json"
                 )
         for i, node in enumerate(NODES, 1):
             box = self.boxes[node]
@@ -218,7 +218,6 @@ class Fleet:
             if node not in daemons:
                 continue
             cfg = dict(
-                auth={"mode": "none"},
                 publisher=node,
                 namespace="default",
                 storage=dict(type="http", endpoint="127.0.0.1:28701"),

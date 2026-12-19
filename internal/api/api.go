@@ -60,6 +60,11 @@ type Source struct {
 	Readers     []string
 	Native      bool
 }
+
+// RegistryScope keeps the original on-disk cache key stable across upgrades.
+// It is never decoded as configuration or used for access decisions.
+func RegistryScope() json.RawMessage { return json.RawMessage(`{"mode":"none"}`) }
+
 type Auth struct {
 	Mode    string           `json:"mode"`
 	Header  string           `json:"header,omitempty"`
@@ -94,7 +99,7 @@ func (c Config) StoreAuth() Auth {
 	return c.Auth
 }
 
-func (a Auth) None() bool { return a.Mode == "" || a.Mode == "none" }
+func (a Auth) None() bool { return a.Mode == "" }
 func (a Auth) Scheme() string {
 	if a.None() {
 		return "http://"
@@ -103,11 +108,11 @@ func (a Auth) Scheme() string {
 }
 
 // Gateway clients can use ordinary HTTPS without a client certificate.
-func (a Auth) RegistryURL(addr string) string {
-	if a.None() && (strings.HasPrefix(addr, "https://") || strings.HasPrefix(addr, "http://")) {
+func RegistryURL(addr string) string {
+	if strings.HasPrefix(addr, "https://") || strings.HasPrefix(addr, "http://") {
 		return strings.TrimSuffix(addr, "/")
 	}
-	return a.Scheme() + addr
+	return "http://" + addr
 }
 
 func (c Config) StoreURL() string {

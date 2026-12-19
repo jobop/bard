@@ -28,13 +28,13 @@ bard store --listen 192.168.1.100:8081 --storage file --path ./store
 bard server --listen 192.168.1.100:8080 --catalog ./catalog.json
 ```
 
-消费端需要目录服务和 Session Store 地址。仅接收任务时可省略会话来源。
+只读免认证 HTTP(S) 会话时仅指定注册中心。
 
 ```sh
-bard daemon --server 192.168.1.100:8080 --store 192.168.1.100:8081
+bard daemon --server 192.168.1.100:8080
 ```
 
-源端可选择一个或多个目录或数据库。下面的命令在相应主机替代上一条命令。
+远程 Daemon 同时传入 `--server` 和 `--store` 后，默认探测上表所列来源，发布插件绑定会话的可见文本。指定任意来源参数后只使用显式来源。只想通过 SDK 写入时，添加 `--otlp=`，也可以用 Daemon 配置文件省略 `autoPublish`。
 
 ```sh
 bard daemon --server 192.168.1.100:8080 --store 192.168.1.100:8081 \
@@ -52,7 +52,7 @@ bard daemon --server 192.168.1.100:8080 --store 192.168.1.100:8081 \
 
 升级前请先看[注册中心升级说明](reference.zh-CN.md#server-yaml)。默认 Store 不检查读取者，请移除 `readers` 和 `sdkReaders`，或为 HTTP Store 配置[请求头认证](reference.zh-CN.md#http-store-认证)。
 
-无认证模式仍执行会话格式、摘要、上传大小和归档地址检查。单机 Server 加 `--catalog PATH`，发布端和消费端 Daemon 加 `--store HOST:PORT`，再独立运行 `bard store --listen HOST:PORT`。快速启动使用内存，重启归档进程会丢失正文。持久化和自动上传使用 [JSON 配置](06-auto-publish.md)。
+无认证模式仍执行会话格式、摘要、上传大小和归档地址检查。单机 Server 加 `--catalog PATH`，发布端 Daemon 加 `--store HOST:PORT`，再独立运行 `bard store --listen HOST:PORT`。快速启动使用内存，重启归档进程会丢失正文。持久化和自动上传使用 [JSON 配置](06-auto-publish.md)。
 
 ```sh
 bash samples/trusted.sh
@@ -60,3 +60,15 @@ bash scripts/cluster-test.sh
 ```
 
 前者不使用证书或模型。后者在临时 MySQL 上测试双副本和恢复，复用测试配置生成脚本，依赖见[集群说明](04-cluster.md)。
+
+
+## 安装与检查
+
+| 命令 | 用途 |
+| --- | --- |
+| `bard doctor` | 查看插件和 Skill 文件 |
+| `bard doctor --test` | 另用临时服务测试上报、因果关系和回读，结束后删除测试数据 |
+| `bard install pi` | 单独安装，也可选择 `opencode` 或 `dsh` |
+| `bard daemon --auto-install` | 无人值守环境安装后启动 |
+| `bard daemon --no-install` | 跳过安装 |
+| `bard uninstall pi` | 移除由 Bard 管理且内容未变的文件 |

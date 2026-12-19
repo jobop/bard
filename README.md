@@ -11,7 +11,7 @@ English · [简体中文](README.zh-CN.md)
 [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-43853d)](plugins/package.json)
 [![OpenTelemetry](https://img.shields.io/badge/Tracing-OpenTelemetry-425980)](docs/05-otel.md)
 
-[Quick start](#quick-start) · [SDK guide](sdk/README.md#application-integration) · [SDK versions](sdk/CHANGELOG.md) · [Reference](docs/reference.md) · [Examples](samples/README.md) · [Paper](book/en/README.md) · [PDF](docs/editions/bard-en-v9.pdf) · [Contributing](#contributing)
+[Quick start](#quick-start) · [SDK guide](sdk/README.md) · [SDK versions](sdk/CHANGELOG.md) · [Reference](docs/reference.md) · [Examples](samples/README.md) · [Paper](book/en/README.md) · [PDF](docs/editions/bard-en-v9.pdf) · [Contributing](#contributing)
 
 </div>
 
@@ -23,116 +23,40 @@ Bard currently integrates with **DeepSeek Harness (dsh), OpenCode and Pi**. Each
 
 ## Quick start
 
-Download the archive for Linux or macOS from [GitHub Releases](https://github.com/jobop/bard/releases). Choose `amd64` for Intel or AMD processors and `arm64` for Apple silicon or ARM64 Linux. Verify the archive against `SHA256SUMS`, extract it and put `bard` on the PATH used by your agent. Run `bard version` to check the installed version.
-
-You can also build from source with Go 1.23+.
-
-```sh
-git clone https://github.com/jobop/bard.git
-cd bard
-go build -o bard ./cmd/bard
-export PATH="$PWD:$PATH"
-```
-
-Build from source on Windows. Use a Windows system with AF_UNIX and a private NTFS directory. In PowerShell, build with `go build -o bard.exe ./cmd/bard` and run `.\bard.exe daemon --no-install`. [Native CI and live model checks](docs/testing.md) run separately.
+| Use case | First step |
+| --- | --- |
+| Pi, OpenCode or dsh on one machine | Install Bard and run `bard daemon` |
+| Team deployment | Start the services and point each daemon at them |
+| Python or TypeScript application | [Install the SDK](sdk/README.md) to connect directly |
 
 ### Run locally
+
+Download the archive for your platform from [Releases](https://github.com/jobop/bard/releases), verify `SHA256SUMS`, and put the executable on PATH. To build from source with Go 1.23+, run `go build -o bard ./cmd/bard` in the repository root. On Windows run `go build -o bard.exe ./cmd/bard` and use an AF_UNIX-capable system with a private NTFS directory.
 
 ```sh
 bard daemon
 ```
 
-On a trusted single-user machine the daemon embeds a directory and a file-backed Session Store. It checks PATH and user configuration directories for Pi, OpenCode and dsh (headless). In an interactive terminal it lists pending plugins and skills. Enter `y` to install the embedded files offline without npm or Git. Identical files are reused and local changes are reported as conflicts.
+Accept the plugin and Skill installation prompt, leave the daemon running and restart your harness. The harness supplies the model. The daemon includes a registry and a file-backed Store.
 
-Leave the daemon running. In another terminal, open your project and run `pi`, `opencode` or `dsh headless "Describe this project"`. Restart any harness already running. You still need to install your harness and configure its model separately.
+### Connect a team
 
-| Command | Purpose |
-| --- | --- |
-| `bard doctor` | Check installation files without testing model or live connections |
-| `bard install pi` | Install or update Pi, or specify opencode or dsh |
-| `bard daemon --auto-install` | Install detected integrations before starting in an unattended sandbox |
-| `bard daemon --no-install` | Skip setup |
-| `bard uninstall pi` | Remove unmodified Bard-managed files. Omit the name to remove all managed integrations. |
-
-Noninteractive starts skip installation by default. Other dsh profiles can use the [standalone package](plugins/README.md). Bard leaves externally installed files in place.
-
-Set `loadUpstream` and `publishSessions` in the [daemon configuration](docs/reference.md#reading-and-publishing). Both default to `true` and apply to every agent on that daemon.
-
-### Integrate an application
-
-**Cannot deploy a local daemon?** Use [direct SDK mode](sdk/direct.md#direct-integration) to connect to a Server and either an HTTP Session Store (v0.1.1+) or [S3](sdk/direct.md#direct-s3) (v0.1.2+).
-
-For daemon-managed credentials and native sources, start `bard daemon --no-install` in one terminal and run an example in another. The examples use the local daemon and require no model key.
-
-| Runtime | Installation and example |
-| --- | --- |
-| Python 3.9+ | `python3 -m pip install bard-session-sdk==0.1.7` · [Python handoff](sdk/python/README.md) |
-| TypeScript / Node.js 22.13+ | `npm install --save-exact @jobop/bard-sdk@0.1.7` · [TypeScript handoff](sdk/typescript/README.md) |
-
-Both examples retrieve an upstream retry rule. For other releases, see [SDK versions](sdk/CHANGELOG.md).
-
-### Separate server, Session Store and daemon
-
-This example uses a local daemon. **The daemon publishes and reads snapshots, the server indexes metadata and calls, and the Session Store holds the bytes.** Readers can fetch an unexpired publication after its producer exits. See the [Python and TypeScript SDKs](sdk/README.md) for application integration.
-
-#### 1. Start the services you need
-
-Build from the current checkout and run these commands at the repository root. **Bard defaults to HTTP without certificates, tokens or authentication flags.** The example binds to loopback. Any client that can reach these services can impersonate a publisher. Review [access settings](docs/08-trusted.md) before crossing hosts.
+These commands target the current source. For a released binary, follow its [tagged documentation](https://github.com/jobop/bard/releases).
 
 ```sh
-cp deploy/server.yaml.example server.yaml
-bard server server.yaml
+# In an empty working directory
+bard server --all
+# In another terminal
+bard daemon --server http://127.0.0.1:8080 --store http://127.0.0.1:8081
 ```
 
-**Keep only the sections you want to run** in the [example](deploy/server.yaml.example). It starts the registry on 8080, the [read-only UI](http://127.0.0.1:8082/web/) on 8082 and the Session Store on 8081. One registry can use a local catalog. For replicas, configure [MySQL](docs/reference.md#server-yaml) under `registry`.
+Open the [topology UI](http://127.0.0.1:8082/web/). For multiple hosts use [server YAML](docs/reference.md#server-yaml) and reachable addresses. Authentication is off by default. Restrict access to trusted networks.
 
-#### 2. Start the daemon in another terminal and open your harness
-
-Keep only the sources you want to publish. SDK-only deployments can omit all source flags.
-
-```sh
-bard daemon --server 127.0.0.1:8080 --store 127.0.0.1:8081 --publisher team \
-  --pi-dir "$HOME/.pi/agent/sessions" \
-  --opencode-db "$HOME/.local/share/opencode/opencode.db" \
-  --dsh-dir "$HOME/.dsh/sessions"
-```
-
-**Publishers configure their Store. Readers discover it per Session.** For unauthenticated HTTP(S) Stores, readers only need a trusted registry. Publishers may use separate gateways, Bard Store or any [compatible service](docs/reference.md#daemon-external-storage).
-
-`team` is the publishing identity in `team/alias`. To switch from `default` to `payments`, add `--namespace payments` to the daemon and update the Web and Store namespaces in YAML. Limit network access to trusted clients or use a gateway.
+**Providing a Store enables visible text publication for plugin-bound sessions.** Set explicit source flags to limit the harnesses. For read-only access to unauthenticated HTTP(S) Stores, supply only `--server`. See [installation and sharing options](docs/08-trusted.md).
 
 ### Verify the connection
 
-Send a message in the harness, wait a few seconds and run this command from another terminal.
-
-```sh
-bard topology
-```
-
-- The daemon syncs local sessions, calls involving this node and the corresponding session descriptors. Use `bard topology --session NODE/ALIAS` to inspect one more upstream hop.
-- Look for `stale: false` and an entry under `sessions` whose `harness` matches the tool you started.
-- For an entry with `readable: true`, use its key in `bard fetch NODE/ALIAS`. The returned `path` points to the verified local session file.
-- To verify delegation, have an instrumented agent delegate work and ask the recipient to run `bard upstream` through its shell. Opening two independent windows creates no upstream edge. See the [collaboration examples](samples/README.md).
-
-## How it works
-
-```mermaid
-flowchart TB
-  H["Harness plugin / Business SDK"] --> D["Daemon"]
-  D -->|Metadata + events| R["Server"]
-  A["Direct SDK"] -->|Metadata + events| R
-  A -->|Snapshot| T["HTTP Session Store"]
-  D -->|Snapshot| S["Session Store / S3"]
-  C["Consumer daemon"] -->|Discover| R
-  C -->|Fetch| S
-```
-
-- **Discover by invocation.** Plugins report OpenTelemetry events. If A receives B’s result before dispatching C, B becomes a candidate for C. Simply starting B first is insufficient.
-- **Fetch on demand.** The daemon caches directory metadata and retrieves a selected snapshot from the [Session Store or S3](docs/reference.md#daemon-external-storage). A matching hash allows reuse. Session bodies bypass the directory server.
-- **Keep control separate.** Historical instructions are evidence. The current agent still needs authority to act. The receiving harness determines which excerpts enter the context window.
-
-> [!IMPORTANT]
-> Use local mode only in a trusted single-user environment. The loopback event receiver cannot authenticate local processes. Review records for secrets before sharing them. Native exports may include tool output and private metadata. Removing a directory entry cannot recall copies already delivered.
+Run `bard doctor --test` to inspect plugin files and verify an isolated handoff without a model. To check a live deployment, delegate a task from a harness, check `bard topology` for `stale: false` and run `bard upstream` in the receiving agent's shell. Opening unrelated windows does not create a call.
 
 ## Documentation and research
 
@@ -148,27 +72,4 @@ The paper is bilingual. Detailed operations guides and sample instructions are i
 
 ## Contributing
 
-[CI](https://github.com/jobop/bard/actions/workflows/ci.yml) runs on every push. It checks replica failover, MySQL outages, crashes during concurrent registration, archive recovery and topology isolation without model credentials.
-
-Include the harness version, a minimal reproduction and the expected upstream set when reporting a discovery issue. Use synthetic records and keep credentials and private sessions out of reports. Run the checks relevant to your change from the repository root.
-
-```sh
-go vet ./...
-go test -race ./...
-(cd plugins && npm ci && npm test && npm run test:package)
-bash samples/run.sh serial swarm
-```
-
-After installing plugin dependencies, run `bash scripts/regression-test.sh` to check quota races, causal order, crash recovery and 11 collaboration scenarios with local processes and synthetic events. No model service is required. With [MySQL test prerequisites](docs/04-cluster.md), add `--mysql` to cover both default and compacting clusters.
-
-See the [test matrix](docs/testing.md) for multi-trace isolation, live model workflows, chaos tests and load tests.
-
-Keep the single-page [English](book/en/README.md) and [Chinese](book/zh/README.md) papers in sync. [GitBook Git Sync](.gitbook.yaml) reads the book from `book/` on `main`. The [PDF and HTML editions](docs/editions) are versioned snapshots.
-
-### Publishing a release
-
-Push a new tag such as `v1.2.3` on the commit to ship. The [release workflow](.github/workflows/release.yml) tests Go and the plugins, then publishes four archives with the bundled plugins and Skill, SHA-256 checksums and generated release notes. Tags such as `v1.2.3-rc.1` create a prerelease and leave the latest stable release unchanged.
-
-The same tag triggers [SDK publishing](sdk/README.md). For example, `v1.2.3` publishes `@jobop/bard-sdk@1.2.3` and `bard-session-sdk==1.2.3`. Each registry skips versions already published.
-
-To build locally without publishing, run `bash scripts/release.sh v1.2.3 dist` on Linux with an empty output directory.
+[Development and release guide](CONTRIBUTING.md) · [Test matrix](docs/testing.md)

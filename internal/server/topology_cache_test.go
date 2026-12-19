@@ -220,7 +220,7 @@ func TestParallelTopologyRefresh(t *testing.T) {
 
 func TestCacheFilterNamespaceAndWebProjection(t *testing.T) {
 	s, err := New(api.Config{
-		Auth: api.Auth{Mode: "none"}, Namespace: "test",
+		Namespace:       "test",
 		TopologyFilters: []api.Plugin{{Name: "set", Options: json.RawMessage(`{"node":"b","values":{"view":"b"}}`)}},
 	})
 	if err != nil {

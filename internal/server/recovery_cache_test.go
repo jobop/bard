@@ -39,7 +39,7 @@ func TestArchiveRepairChangesCachedVersion(t *testing.T) {
 }
 
 func TestNamespaceReuseAfterSweep(t *testing.T) {
-	s, err := New(api.Config{Auth: api.Auth{Mode: "none"}})
+	s, err := New(api.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

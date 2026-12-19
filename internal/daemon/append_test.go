@@ -19,14 +19,14 @@ func TestAppendStore(t *testing.T) {
 	}
 	for _, storage := range stores {
 		t.Run(storage.Type, func(t *testing.T) {
-			auth := api.Auth{Mode: "none"}
-			registry, err := server.New(api.Config{Auth: auth, Archives: map[string]string{"test": storage.Type}, Catalog: t.TempDir() + "/catalog"})
+
+			registry, err := server.New(api.Config{Archives: map[string]string{"test": storage.Type}, Catalog: t.TempDir() + "/catalog"})
 			if err != nil {
 				t.Fatal(err)
 			}
 			srv := httptest.NewServer(registry)
 			defer srv.Close()
-			d, err := New(api.Config{Node: "app", Namespace: "test", Auth: auth, Server: strings.TrimPrefix(srv.URL, "http://"), Storage: storage})
+			d, err := New(api.Config{Node: "app", Namespace: "test", Server: strings.TrimPrefix(srv.URL, "http://"), Storage: storage})
 			if err != nil {
 				t.Fatal(err)
 			}

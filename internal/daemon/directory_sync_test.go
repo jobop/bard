@@ -43,7 +43,7 @@ func (w measuredReply) Write(b []byte) (int, error) {
 }
 
 func TestLargeDirectorySync(t *testing.T) {
-	s, err := server.New(api.Config{Auth: api.Auth{Mode: "none"}})
+	s, err := server.New(api.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestLargeDirectorySync(t *testing.T) {
 		s.ServeHTTP(w, r)
 	}))
 	defer srv.Close()
-	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "node0", Namespace: "demo", SubscriptionMode: "full", Server: strings.TrimPrefix(srv.URL, "http://")}
+	cfg := api.Config{Node: "node0", Namespace: "demo", SubscriptionMode: "full", Server: strings.TrimPrefix(srv.URL, "http://")}
 	d, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -210,7 +210,7 @@ func TestLargeDirectorySync(t *testing.T) {
 }
 
 func TestRegistrationPagesWithoutHeartbeat(t *testing.T) {
-	s, err := server.New(api.Config{Auth: api.Auth{Mode: "none"}})
+	s, err := server.New(api.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestRegistrationPagesWithoutHeartbeat(t *testing.T) {
 		s.ServeHTTP(w, r)
 	}))
 	defer srv.Close()
-	d, err := New(api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Namespace: "demo", Server: strings.TrimPrefix(srv.URL, "http://")})
+	d, err := New(api.Config{Node: "a", Namespace: "demo", Server: strings.TrimPrefix(srv.URL, "http://")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +268,7 @@ func TestDirectoryConsumer(t *testing.T) {
 		t.Skip("started by TestLargeDirectorySync")
 	}
 
-	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "node0", Namespace: "demo", SubscriptionMode: "full", Server: endpoint}
+	cfg := api.Config{Node: "node0", Namespace: "demo", SubscriptionMode: "full", Server: endpoint}
 	d, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -352,13 +352,13 @@ func TestSubscriptionSwitchAndKnownID(t *testing.T) {
 	}))
 	defer source.Close()
 	endpoint := strings.TrimPrefix(source.URL, "http://")
-	s, err := server.New(api.Config{Auth: api.Auth{Mode: "none"}})
+	s, err := server.New(api.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(s)
 	defer srv.Close()
-	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Node: "a", Namespace: "demo", Server: strings.TrimPrefix(srv.URL, "http://"), CacheDir: t.TempDir() + "/cache", StoreAddress: endpoint}
+	cfg := api.Config{Node: "a", Namespace: "demo", Server: strings.TrimPrefix(srv.URL, "http://"), CacheDir: t.TempDir() + "/cache", StoreAddress: endpoint}
 	if _, err := New(api.Config{SubscriptionMode: "typo"}); err == nil {
 		t.Fatal("invalid subscription mode accepted")
 	}

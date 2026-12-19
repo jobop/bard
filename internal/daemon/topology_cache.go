@@ -23,7 +23,7 @@ type topologyCache struct {
 
 func (d *Daemon) RecoverTopology(path string) error {
 	c := d.lib.cfg
-	scope := []any{"directory-v3-hb-parents", c.SubscriptionMode, c.Node, c.Namespace, c.Auth, addresses(c), c.StoreAddress, c.TopologyPostprocessors, c.AutoPublish, c.Sessions}
+	scope := []any{"directory-v3-hb-parents", c.SubscriptionMode, c.Node, c.Namespace, api.RegistryScope(), addresses(c), c.StoreAddress, c.TopologyPostprocessors, c.AutoPublish, c.Sessions}
 	encoded, err := json.Marshal(scope)
 	if err != nil {
 		return err

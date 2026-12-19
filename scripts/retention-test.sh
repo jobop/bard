@@ -15,13 +15,13 @@ cd "$tmp"
 export HOME="$tmp"
 unset BARD_SOCKET BARD_INVOCATION BARD_TRACEPARENT BARD_SOURCE_CONTEXTS BARD_WEB_ENABLED
 cat >server.json <<'JSON'
-{"auth":{"mode":"none"},"listen":"127.0.0.1:29500","archives":{"demo":"127.0.0.1:29503"},"catalog":"catalog.json","sessionTTLSeconds":12,"callTTLSeconds":12,"maxArchivedSessions":1}
+{"listen":"127.0.0.1:29500","archives":{"demo":"127.0.0.1:29503"},"catalog":"catalog.json","sessionTTLSeconds":12,"callTTLSeconds":12,"maxArchivedSessions":1}
 JSON
 cat >archive.json <<'JSON'
-{"auth":{"mode":"none"},"listen":"127.0.0.1:29503","namespace":"demo","storage":{"type":"memory","maxSessions":1}}
+{"listen":"127.0.0.1:29503","namespace":"demo","storage":{"type":"memory","maxSessions":1}}
 JSON
 cat >a.json <<'JSON'
-{"auth":{"mode":"none"},"publisher":"a","namespace":"demo","server":"127.0.0.1:29500","storage":{"type":"http","endpoint":"127.0.0.1:29503"},"syncSeconds":1,"sessions":{"first":{"harness":"pi","native":true,"path":"native.jsonl"},"second":{"harness":"pi","native":true,"path":"native.jsonl"}}}
+{"publisher":"a","namespace":"demo","server":"127.0.0.1:29500","storage":{"type":"http","endpoint":"127.0.0.1:29503"},"syncSeconds":1,"sessions":{"first":{"harness":"pi","native":true,"path":"native.jsonl"},"second":{"harness":"pi","native":true,"path":"native.jsonl"}}}
 JSON
 jq '.publisher="b"|.subscriptionMode="full"|del(.sessions)' a.json >b.json
 echo '{"type":"session","id":"native"}' >native.jsonl

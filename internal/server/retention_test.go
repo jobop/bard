@@ -43,7 +43,7 @@ func TestArchiveEvidenceScope(t *testing.T) {
 
 func TestCatalogSeparatesTrustModes(t *testing.T) {
 	path := t.TempDir() + "/catalog.json"
-	cfg := api.Config{Auth: api.Auth{Mode: "none"}, Archives: map[string]string{"default": "localhost:8081"}, Catalog: path}
+	cfg := api.Config{Archives: map[string]string{"default": "localhost:8081"}, Catalog: path}
 	s, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)

@@ -2,6 +2,28 @@
 
 [接入指南 · Guide](README.md) · [发布历史 · Releases](https://github.com/jobop/bard/releases) · [发布记录 · Registry jobs](https://github.com/jobop/bard/actions/workflows/sdk.yml)
 
+[发布维护 · Release maintenance](RELEASING.md)
+
+## [v0.1.11](https://github.com/jobop/bard/releases/tag/v0.1.11)
+
+直连 SDK 默认使用 `x-app` 和临时发布身份。跨实例接续、持久化发件箱及 HTTP Store 鉴权请显式指定 `publisher`。Python 的 `session` 与 TypeScript 的 `withSession` 可自动打开和结束调用。
+
+**升级前**删除显式免认证配置块和注册中心的 `--store` 参数。远程 Daemon 同时配置 `--server`、`--store` 时会自动发现并发布插件绑定会话的可见文本。仅回读时省略 `--store` 或指定 `--publish-sessions=false`。
+
+Direct SDKs default to `x-app` and a per-client publisher. Set `publisher` for takeover, durable outboxes or HTTP Store credentials. Python's `session` and TypeScript's `withSession` open and finish activations automatically.
+
+**Before upgrading**, remove explicit anonymous authentication blocks and the registry's `--store` flag. Remote daemons with both `--server` and `--store` now discover and publish visible text from plugin-bound sessions. For read-only use, omit `--store` or pass `--publish-sessions=false`.
+
+## [v0.1.10](https://github.com/jobop/bard/releases/tag/v0.1.10)
+
+支持带路径的 HTTP(S) 网关。只读客户端可从注册中心发现每个 Session 的免认证 HTTP(S) Store。
+
+HTTP(S) gateway prefixes and per-session discovery for anonymous HTTP(S) reads are supported.
+
+## [v0.1.9](https://github.com/jobop/bard/releases/tag/v0.1.9)
+
+自动快照使用注册中心公布的上传大小限制。Automatic snapshots respect the upload limit advertised by the registry.
+
 ## [v0.1.8](https://github.com/jobop/bard/releases/tag/v0.1.8)
 
 TypeScript SDK 新增 `npx bard-sdk install dsh`，也支持 `pi` 和 `opencode`。插件随包提供按需查询的 Skill 和脚本，直连 HTTP Store。自动归档默认关闭。请在可信环境中按[配置说明](typescript/README.md#install-a-direct-plugin)设置 `BARD_SDK_CONFIG`。现有 Daemon 安装方式不变。

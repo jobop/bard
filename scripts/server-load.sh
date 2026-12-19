@@ -38,7 +38,7 @@ sql -e "CREATE DATABASE bard; CREATE USER 'bard'@'localhost'; GRANT SELECT,INSER
 sql bard < "$root/deploy/mysql.sql"
 pids=()
 for port in 28600 28604;do
- jq -n --arg addr "127.0.0.1:$port" --arg sock "$socket" '{listen:$addr,archives:{chaos:"127.0.0.1:28608"},auth:{mode:"none"},mysql:{socket:$sock,database:"bard",user:"bard"}}' > "$port.json"
+ jq -n --arg addr "127.0.0.1:$port" --arg sock "$socket" '{listen:$addr,archives:{chaos:"127.0.0.1:28608"},mysql:{socket:$sock,database:"bard",user:"bard"}}' > "$port.json"
  if [[ ${1:-} == --chaos ]]; then continue; fi
  ./bard server "$port.json" >"$port.log" 2>&1 & pid=$!
  pids+=("$pid")

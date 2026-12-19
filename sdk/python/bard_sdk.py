@@ -1,5 +1,7 @@
 """Bard SDK with local daemon and direct HTTP transports."""
 import base64
+from contextlib import contextmanager
+from uuid import uuid4
 import importlib
 import json
 import subprocess
@@ -66,7 +68,7 @@ def kafka_headers(dispatch, base=()):
 
 
 class Bard:
-    def __init__(self, harness, *, socket=None, binary="bard", timeout=15,
+    def __init__(self, harness="x-app", *, socket=None, binary="bard", timeout=15,
                  server=None, store=None, publisher=None, namespace="default", readers=(),
                  tls=None, store_tls=None, store_auth=None, publish_sessions=True, load_upstream=True,
                  topology_cache_seconds=0, outbox_dir=None):
@@ -74,6 +76,10 @@ class Bard:
         if server is not None or store is not None:
             if not server or socket is not None:
                 raise ValueError("direct mode requires server without socket")
+            if publisher is None:
+                if outbox_dir or store_auth:
+                    raise ValueError("persistent outbox or Store credentials require an explicit publisher")
+                publisher = "app-" + uuid4().hex
             from bard_direct import Direct
             self.direct = Direct(server, store, publisher, namespace, timeout, readers, tls,
                                  store_tls, store_auth, publish_sessions, load_upstream,
@@ -103,6 +109,21 @@ class Bard:
 
     def open(self, alias, headers=None):
         return self._request("open", alias=alias, headers=extract_headers(headers or {}))
+
+    @contextmanager
+    def session(self, alias, headers=None):
+        """Open one activation and finish it when the block exits."""
+        active = self.open(alias, headers)
+        try:
+            yield active
+        except BaseException:
+            try:
+                self.finish(alias, active)
+            except Exception:
+                pass  # Preserve the application exception.
+            raise
+        else:
+            self.finish(alias, active)
 
     def dispatch(self, alias, activation, *, after="", resume=""):
         return self._request("dispatch", alias=alias, headers=activation["headers"],

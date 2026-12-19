@@ -59,7 +59,7 @@ func TestMySQLTCP(t *testing.T) {
 				Address: addr, Database: "bard", User: "bard",
 				PasswordEnv: "BARD_TEST_DB_PASSWORD", CA: tc.ca, TLS: tc.tls, StateDir: t.TempDir(),
 			}
-			s, err := New(api.Config{Auth: api.Auth{Mode: "none"}, MySQL: &c})
+			s, err := New(api.Config{MySQL: &c})
 			if err != nil {
 				t.Fatal(err)
 			}

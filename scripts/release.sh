@@ -18,17 +18,24 @@ fi
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 tar -xOzf plugins/bard-otel-0.1.0.tgz package/THIRD_PARTY.txt > "$stage/THIRD_PARTY.txt"
-for os in linux darwin; do
+cp deploy/server.yaml.example "$stage/server.yaml"
+for os in linux darwin windows; do
+  binary=bard
+  if [[ $os == windows ]]; then binary=bard.exe; fi
   for arch in amd64 arm64; do
     echo "Building $os/$arch"
     CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -mod=readonly -trimpath \
-      -ldflags="-s -w -X main.version=$tag" -o "$stage/bard" ./cmd/bard
+      -ldflags="-s -w -X main.version=$tag" -o "$stage/$binary" ./cmd/bard
     if [[ $os == "$(go env GOHOSTOS)" && $arch == "$(go env GOHOSTARCH)" ]]; then
-      [[ $("$stage/bard" version) == "bard $tag" ]]
+      [[ $("$stage/$binary" version) == "bard $tag" ]]
     fi
-    tar -czf "$out/bard_${tag}_${os}_${arch}.tar.gz" -C "$stage" bard THIRD_PARTY.txt
+    if [[ $os == windows ]]; then
+      zip -qj "$out/bard_${tag}_${os}_${arch}.zip" "$stage/$binary" "$stage/server.yaml" "$stage/THIRD_PARTY.txt"
+    else
+      tar -czf "$out/bard_${tag}_${os}_${arch}.tar.gz" -C "$stage" "$binary" server.yaml THIRD_PARTY.txt
+    fi
   done
 done
 cd "$out"
-sha256sum ./*.tar.gz > SHA256SUMS
+sha256sum ./*.tar.gz ./*.zip > SHA256SUMS
 sha256sum -c SHA256SUMS

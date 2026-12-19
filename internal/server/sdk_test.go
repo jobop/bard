@@ -26,7 +26,7 @@ func TestNamespaceSDKRecovery(t *testing.T) {
 	otherJob.Span, otherJob.Parent = "6666666666666666", other.Span
 	trace2 := root
 	trace2.Trace = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-	s, err := New(api.Config{Auth: api.Auth{Mode: "none"}, Archives: map[string]string{"prod": "store"}, CallTTLSeconds: 60})
+	s, err := New(api.Config{Archives: map[string]string{"prod": "store"}, CallTTLSeconds: 60})
 	if err != nil {
 		t.Fatal(err)
 	}

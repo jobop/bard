@@ -37,7 +37,8 @@ func TestNamespaceOfflineIndexBoundaries(t *testing.T) {
 	service.Namespace = "dev"
 	check("owner", m.Version, false)
 	service.Namespace = "prod"
-	service.Auth.Mode = "none"
+	service.Auth = api.Auth{}
+
 	check("reader", m.Version, false)
 	backend.cache.remember(service.objectKey("prod", id), doc, m, time.Now())
 	check("reader", m.Version, true)
