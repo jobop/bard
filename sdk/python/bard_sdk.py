@@ -4,7 +4,13 @@ from contextlib import contextmanager
 from uuid import uuid4
 import importlib
 import json
+import http.client
+import os
+import socket
 import subprocess
+import threading
+import time
+from pathlib import Path
 from typing import Callable, Optional, Protocol, TypedDict
 
 
@@ -67,11 +73,76 @@ def kafka_headers(dispatch, base=()):
     return headers
 
 
+class _DaemonConnection(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(self.path)
+
+
+class Session(dict):
+    """A scoped delivery. Failed operations return None unless strict."""
+    def __init__(self, client, alias):
+        super().__init__()
+        self.client, self.alias = client, alias
+        self.error = None
+        self.active = None
+
+    def _attempt(self, op, action):
+        try:
+            return action()
+        except Exception as exc:
+            if self.client.strict:
+                raise
+            self.error = exc
+            if self.client.on_error:
+                try:
+                    self.client.on_error(op, exc)
+                except Exception:
+                    pass
+            return None
+
+    def publish(self, snapshot, *, revision=None, **options):
+        if self.active is None:
+            return None
+        def send():
+            if revision is not None:
+                return self.client.publish(self.alias, revision, snapshot, **options)
+            with self.client._locks[hash(self.alias) % len(self.client._locks)]:
+                with self.client._clock:
+                    number = max(time.time_ns() // 1000, self.client._last + 1)
+                    self.client._last = number
+                return self.client.publish(self.alias, number, snapshot, **options)
+        return self._attempt("publish", send)
+
+    def upstream(self):
+        if self.active is not None:
+            return self._attempt("upstream", lambda: self.client.upstream(self.active))
+
+    def fetch(self, session):
+        if self.active is not None:
+            return self._attempt("fetch", lambda: self.client.fetch(self.active, session))
+
+    def dispatch(self, **links):
+        if self.active is not None:
+            return self._attempt("dispatch", lambda: self.client.dispatch(self.alias, self.active, **links))
+
+    def receive(self, delivery):
+        if self.active is not None and delivery is not None:
+            return self._attempt("receive", lambda: self.client.receive(self.alias, delivery))
+
+
 class Bard:
     def __init__(self, harness="x-app", *, socket=None, binary="bard", timeout=15,
                  server=None, store=None, publisher=None, namespace="default", readers=(),
                  tls=None, store_tls=None, store_auth=None, publish_sessions=True, load_upstream=True,
-                 topology_cache_seconds=0, outbox_dir=None):
+                 topology_cache_seconds=0, outbox_dir=None, strict=False, on_error=None):
+        self.strict, self.on_error = strict, on_error
+        self._last, self._clock = 0, threading.Lock()
+        self._locks = [threading.Lock() for _ in range(32)]
+        self._socket = socket
+        self._bridge = None
+        self._bridge_lock = threading.Lock()
         self.direct = None
         if server is not None or store is not None:
             if not server or socket is not None:
@@ -98,14 +169,62 @@ class Bard:
         if self.direct:
             self.direct.close()
 
+        with self._bridge_lock:
+            self._stop_bridge()
+
+    def _stop_bridge(self):
+        proc, self._bridge = self._bridge, None
+        if proc is not None:
+            proc.kill()
+            proc.wait()
+            proc.stdin.close()
+            proc.stdout.close()
+
+    def _exchange(self, body):
+        with self._bridge_lock:
+            if self._bridge is None:
+                self._bridge = subprocess.Popen(self.command + ["--stream"], stdin=subprocess.PIPE,
+                                                stdout=subprocess.PIPE)
+            proc = self._bridge
+            timer = threading.Timer(self.timeout, proc.kill)
+            timer.start()
+            try:
+                proc.stdin.write(body + b"\n")
+                proc.stdin.flush()
+                reply = json.loads(proc.stdout.readline((8 << 20) + 1))
+            except (OSError, ValueError) as exc:
+                self._stop_bridge()
+                raise RuntimeError("daemon bridge unavailable") from exc
+            finally:
+                timer.cancel()
+            if "error" in reply:
+                raise RuntimeError(reply["error"])
+            return reply["result"]
+
     def _request(self, op, **params):
         if self.direct:
             return self.direct.lifecycle(op, self.harness, params)
         body = json.dumps(dict(params, op=op, harness=self.harness)).encode()
-        result = subprocess.run(self.command, input=body, capture_output=True, timeout=self.timeout)
-        if result.returncode:
-            raise RuntimeError(result.stderr.decode(errors="replace").strip())
-        return json.loads(result.stdout)
+        if any(os.getenv(key) for key in ("BARD_INVOCATION", "BARD_TRACEPARENT",
+                                          "DSH_BARD_INVOCATION", "DSH_BARD_TRACEPARENT")):
+            raise RuntimeError("SDK calls require a host integration")
+        if not hasattr(socket, "AF_UNIX"):
+            return self._exchange(body)
+        conn = _DaemonConnection("localhost", timeout=self.timeout)
+        conn.path = str(self._socket or os.getenv("BARD_SOCKET") or Path.home() / ".bard" / "agent.sock")
+        try:
+            conn.request("POST", "/v1/sdk", body, {"Content-Type": "application/json"})
+            with conn.getresponse() as response:
+                if response.status != 200:
+                    raise RuntimeError("daemon: " + response.read(512).decode(errors="replace").strip())
+                data = response.read((8 << 20) + 1)
+                if len(data) > 8 << 20:
+                    raise RuntimeError("oversized daemon response")
+                return json.loads(data)
+        except (OSError, http.client.HTTPException) as exc:
+            raise RuntimeError("daemon unavailable") from exc
+        finally:
+            conn.close()
 
     def open(self, alias, headers=None):
         return self._request("open", alias=alias, headers=extract_headers(headers or {}))
@@ -113,17 +232,22 @@ class Bard:
     @contextmanager
     def session(self, alias, headers=None):
         """Open one activation and finish it when the block exits."""
-        active = self.open(alias, headers)
+        scope = Session(self, alias)
+        scope.active = scope._attempt("open", lambda: self.open(alias, headers))
+        if scope.active is not None:
+            scope.update(scope.active)
         try:
-            yield active
+            yield scope
         except BaseException:
-            try:
-                self.finish(alias, active)
-            except Exception:
-                pass  # Preserve the application exception.
+            if scope.active is not None:
+                try:
+                    self.finish(alias, scope.active)
+                except Exception:
+                    pass  # Preserve the application exception.
             raise
         else:
-            self.finish(alias, active)
+            if scope.active is not None:
+                scope._attempt("finish", lambda: self.finish(alias, scope.active))
 
     def dispatch(self, alias, activation, *, after="", resume=""):
         return self._request("dispatch", alias=alias, headers=activation["headers"],

@@ -49,7 +49,7 @@ func assets() (map[string][]byte, error) {
 	if len(out) != len(wanted) {
 		return nil, fmt.Errorf("incomplete plugin bundle")
 	}
-	// Keep the profile manifest identical to the one written by bard-setup.
+	// Only dsh needs the plugin manifest.
 	var pkg struct {
 		Name    string            `json:"name"`
 		Version string            `json:"version"`

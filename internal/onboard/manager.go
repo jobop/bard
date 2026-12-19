@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/jobop/bard/internal/harness"
@@ -17,6 +19,7 @@ type target struct {
 	name, root string
 	files      map[string]string
 	adapter    harness.Adapter
+	profile    string
 }
 
 func targets(home string) []target {
@@ -30,15 +33,17 @@ func targets(home string) []target {
 		if a.Package != "" {
 			files[a.Package] = "package.json"
 		}
-		list = append(list, target{name, a.Config.Resolve(home), files, a})
+		list = append(list, target{name, a.Config.Resolve(home), files, a, ""})
 	}
 	return list
 }
 
 type receipt struct {
-	Root   string
-	Hashes map[string]string
-	Backup string
+	Root     string
+	Hashes   map[string]string
+	Backup   string
+	Backups  map[string]string
+	Profiles []string
 }
 type change struct {
 	path          string
@@ -67,7 +72,48 @@ func hash(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
 
 func same(a, b []byte) bool { return (a == nil) == (b == nil) && bytes.Equal(a, b) }
 
-// State records file digests only. Destinations always come from the adapter.
+var validProfile = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
+
+// Only expand validated profile names within the adapter's fixed paths.
+// A single receipt owns the shared Skill across all profiles.
+func (t target) expand(r *receipt, explicit bool) error {
+	if t.adapter.Profile == "" {
+		return nil
+	}
+	if r.Backups == nil {
+		r.Backups = map[string]string{}
+	}
+	if r.Backup != "" {
+		r.Backups[t.adapter.Profile] = r.Backup
+		r.Backup = ""
+	}
+	if len(r.Profiles) == 0 && len(r.Hashes) != 0 {
+		r.Profiles = []string{"headless"}
+	}
+	profile := t.profile
+	if profile == "" && (explicit || len(r.Profiles) == 0) {
+		profile = "headless"
+	}
+	if profile != "" && !slices.Contains(r.Profiles, profile) {
+		r.Profiles = append(r.Profiles, profile)
+	}
+	for _, name := range r.Profiles {
+		if !validProfile.MatchString(name) {
+			return fmt.Errorf("invalid profile")
+		}
+	}
+	for _, rel := range []string{t.adapter.Profile, t.adapter.Package, t.adapter.Plugin} {
+		key := t.files[rel]
+		if strings.HasPrefix(rel, "profiles/headless/") {
+			delete(t.files, rel)
+			for _, name := range r.Profiles {
+				t.files[strings.Replace(rel, "profiles/headless/", "profiles/"+name+"/", 1)] = key
+			}
+		}
+	}
+	return nil
+}
+
 func inspect(home string, t target, bundle map[string][]byte, remove, explicit bool) (Plan, error) {
 	p := Plan{Name: t.name, Root: t.root}
 	state := filepath.Join(home, ".bard", "integrations", t.name+".json")
@@ -92,6 +138,9 @@ func inspect(home string, t target, bundle map[string][]byte, remove, explicit b
 		}
 	}
 
+	if err := t.expand(&r, explicit && !remove); err != nil {
+		return p, err
+	}
 	add := func(path string, old, new []byte) {
 		p.Changes = append(p.Changes, change{path, old, new})
 	}
@@ -110,10 +159,10 @@ func inspect(home string, t target, bundle map[string][]byte, remove, explicit b
 				continue
 			}
 			var original []byte
-			if key == "profile" && r.Backup != "" {
+			if key == "profile" && r.Backups[rel] != "" {
 				backup := path + ".before-bard"
 				original, err = regular(backup)
-				if err != nil || original == nil || hash(original) != r.Backup {
+				if err != nil || original == nil || hash(original) != r.Backups[rel] {
 					return p, fmt.Errorf("missing or modified backup: %s", backup)
 				}
 				add(backup, original, nil)
@@ -135,7 +184,7 @@ func inspect(home string, t target, bundle map[string][]byte, remove, explicit b
 					return p, fmt.Errorf("cannot reserve backup: %s", backup)
 				}
 				add(backup, nil, old)
-				r.Backup = hash(old)
+				r.Backups[rel] = hash(old)
 			}
 		} else if !owned && old != nil && !same(old, next) {
 			return p, fmt.Errorf("existing file: %s", path)
@@ -178,6 +227,14 @@ func Plans(names []string, remove bool) ([]Plan, error) {
 	if err != nil {
 		return nil, err
 	}
+	profile := ""
+	if !remove && len(names) == 3 && names[1] == "--profile" {
+		a, ok := harness.Lookup(names[0])
+		if !ok || a.Profile == "" || !validProfile.MatchString(names[2]) {
+			return nil, fmt.Errorf("invalid harness or profile")
+		}
+		profile, names = names[2], names[:1]
+	}
 	requested := map[string]bool{}
 	for _, n := range names {
 		requested[n] = true
@@ -188,6 +245,7 @@ func Plans(names []string, remove bool) ([]Plan, error) {
 			continue
 		}
 		delete(requested, t.name)
+		t.profile = profile
 		plan, err := inspect(home, t, bundle, remove, len(names) > 0)
 		if err != nil {
 			plan.Changes = nil

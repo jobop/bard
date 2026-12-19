@@ -69,6 +69,7 @@ bash scripts/cluster-test.sh
 | `bard doctor` | 查看插件和 Skill 文件 |
 | `bard doctor --test` | 另用临时服务测试上报、因果关系和回读，结束后删除测试数据 |
 | `bard install pi` | 单独安装，也可选择 `opencode` 或 `dsh` |
+| `bard install dsh --profile tui` | 仅为选定的 dsh profile 添加插件。默认使用 headless，多个 profile 共用 Skill，`bard uninstall dsh` 移除全部受管安装 |
 | `bard daemon --auto-install` | 无人值守环境安装后启动 |
 | `bard daemon --no-install` | 跳过安装 |
 | `bard uninstall pi` | 移除由 Bard 管理且内容未变的文件 |

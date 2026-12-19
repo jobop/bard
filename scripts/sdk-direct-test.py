@@ -166,7 +166,8 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
         minimal = Bard(**origins)
         stack.callback(minimal.close)
         with minimal.session("probe") as probe:
-            example = minimal.publish("probe", 1, {"check": True})
+            example = probe.publish({"check": True})
+            assert probe.publish({"check": False})["meta"]["revision"] > example["meta"]["revision"]
             assert example["session"].startswith("app-") and example["session"] == probe["session"]
         assert minimal.harness == "x-app"
     host = direct("host")
@@ -231,7 +232,8 @@ const { server, store, review, request } = JSON.parse(readFileSync(0))
 const minimal = new Bard({server,store})
 try {
   await minimal.withSession('probe', async active => {
-    const pub = await minimal.publish('probe', 1, {check:true})
+    const [pub, next] = await Promise.all([active.publish({check:true}), active.publish({check:false})])
+    assert.ok(next.meta.revision > pub.meta.revision)
     assert.match(pub.session, /^app-/)
     assert.equal(pub.session, active.session)
   })
@@ -319,6 +321,21 @@ try {
     assert json.loads(Path(cached["path"]).read_bytes()) == {"answer": 42}
     legacy.publish("worker", 1, {"ok": True})
     legacy.finish("worker", active)
+    if not S3 and not gateway_mode:
+        subprocess.run([NODE, "--experimental-strip-types", "--input-type=module", "-e", """
+import assert from 'node:assert/strict'
+const {Bard} = await import(process.argv[1])
+const b = new Bard({socket:process.argv[2], binary:process.argv[3], strict:true})
+try {
+  await b.withSession('native', async scope => {
+    const a = await scope.publish({step:1})
+    const next = await scope.publish({step:2})
+    assert.ok(next.meta.revision > a.meta.revision)
+    if (process.platform !== 'win32') assert.equal(b.bridge, undefined)
+  })
+} finally { b.close() }
+""", module.as_uri(), local, BINARY], check=True, timeout=25)
+    stack.callback(legacy.close)
     host.receive("root", incoming)
     check = delegate("mixed")
     wait(lambda: "legacy/worker" in reader.upstream(check).get("sessions", {}))
@@ -341,6 +358,7 @@ try {
         sock = Path(lab, "consumer")
         proc = launch("--socket", sock, "daemon", "consumer.json", "--no-install")
         consumer = Bard("x-consumer", socket=sock, binary=BINARY)
+        stack.callback(consumer.close)
         for alias, job, name, value in [
                 ("one", host.dispatch("root", root), "team/job", {"answer": 42}),
                 ("two", alternate.dispatch("second", session), "host/second", {"location": 2})]:

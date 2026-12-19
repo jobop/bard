@@ -18,8 +18,10 @@
 from bard_sdk import Bard
 
 bard = Bard(server="http://127.0.0.1:8080", store="http://127.0.0.1:8081")
-with bard.session("plan") as active:
-    print(bard.publish("plan", 1, {"ready": True})["session"])
+with bard.session("plan") as scope:
+    result = scope.publish({"ready": True})
+    if result is not None:
+        print(result["session"])
 bard.close()
 ```
 
@@ -27,13 +29,22 @@ bard.close()
 import { Bard } from '@jobop/bard-sdk'
 
 const bard = new Bard({ server: 'http://127.0.0.1:8080', store: 'http://127.0.0.1:8081' })
-await bard.withSession('plan', async () => {
-  console.log((await bard.publish('plan', 1, { ready: true })).session)
+await bard.withSession('plan', async scope => {
+  const result = await scope.publish({ ready: true })
+  if (result) console.log(result.session)
 })
 bard.close()
 ```
 
-默认 Harness 是 `x-app`，每个直连客户端生成独立的临时发布身份。跨进程接续、持久化发件箱和 HTTP Store 鉴权需要显式指定相同的 `publisher`。同一会话后续更新要增加修订号。使用 `session` 或 `withSession` 自动打开、结束调用。结果实际返回后才记录 `receive`。
+默认 Harness 是 `x-app`，每个直连客户端生成独立的临时发布身份。跨进程接续、持久化发件箱和 HTTP Store 鉴权需要显式指定相同的 `publisher`。使用 `session` 或 `withSession` 自动打开、结束调用。结果实际返回后才记录 `receive`。
+
+## 会话接口与失败处理
+
+`scope` 已绑定本次调用。用 `scope.dispatch()` 派工，拿到实际结果后再调用 `scope.receive(job)`。消费端用 `scope.upstream()` 查目录，用 `scope.fetch(sessionID)` 获取正文。
+
+* 默认情况下，打开失败也会执行业务一次，此时 `scope.active` 为空。会话方法失败返回 Python 的 `None` 或 TypeScript 的 `undefined`，最近一次错误见 `scope.error`。结束失败不覆盖业务结果或异常。可传 `on_error` 或 `onError` 接收操作名和异常。同步等待仍受超时影响。
+* 需要确认才继续的业务，请设置 `strict=True` 或 `strict: true`。直接调用 `bard.open`、`bard.publish` 等底层接口始终抛出错误。未确认时不能当作已交付，队列和重试规则见[故障恢复](direct.md)。
+* 单写者使用 `scope.publish(snapshot)`，SDK 按本地时间生成递增修订号，同一客户端对同一别名串行发布。多副本、跨进程接管、时钟回拨后重启或精确重试时，请从第一笔写入起使用共享业务序列。Python 调用 `scope.publish(snapshot, revision=n)`，TypeScript 调用 `scope.publish(snapshot, {revision: n})`。同一别名不要混用两套编号。`append` 仍要求连续事件序号。
 
 ## 插件
 
@@ -94,7 +105,7 @@ export async function worker(headers: Record<string, string>, revision: number, 
 
 **复用旧 Session。** 如果新一轮调用还需要之前的正文，派工前用更高的业务修订号重新发布快照并等待确认。即使正文相同，也应区分新一轮发布和失败重试。同修订重试、读取和重连都不会延长原期限。旧调用到期后不能借新快照恢复召回权限。
 
-**失败处理。** SDK 通过子进程调用 `bard sdk`，默认等待 15 秒。事件成功表示本机已接收并检查点保存，目录异步可见。发布成功表示存储确认和目录登记都已返回。两者之间没有分布式事务。Store 写入成功但目录登记失败时，同一发布身份的其他 Daemon 可以用原修订、正文和元数据重试。有效期内 Store 返回首次写入的回执。发布失败时保留源数据并重试，确认前不要销毁唯一来源。业务自行捕获错误并决定降级。SDK 仅供可信宿主使用，Agent 工具通过 `bard upstream` 和 `bard fetch` 工作。
+**失败处理。** SDK 通过私有 Unix Socket 访问 Daemon。Windows Node.js 及缺少 AF_UNIX 的 Python 复用同版本的 `bard sdk --stream` 子进程。默认超时为 15 秒。事件成功表示本机已接收并检查点保存，目录异步可见。发布成功表示存储确认和目录登记都已返回。两者之间没有分布式事务。Store 写入成功但目录登记失败时，同一发布身份的其他 Daemon 可以用原修订、正文和元数据重试。有效期内 Store 返回首次写入的回执。发布失败时保留源数据并重试，确认前不要销毁唯一来源。底层调用由业务处理错误。SDK 仅供可信宿主使用，Agent 工具通过 `bard upstream` 和 `bard fetch` 工作。
 
 ## 异步派工与回执
 

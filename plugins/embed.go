@@ -1,4 +1,4 @@
-// Package plugins embeds the same prebuilt distribution used by npx.
+// Package plugins embeds the offline Daemon plugin distribution.
 package plugins
 
 import _ "embed"

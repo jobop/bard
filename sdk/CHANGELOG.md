@@ -4,6 +4,12 @@
 
 [发布维护 · Release maintenance](RELEASING.md)
 
+## [v0.1.12](https://github.com/jobop/bard/releases/tag/v0.1.12)
+
+会话接口默认降级，可用 `strict` 恢复严格报错。需要完整 Delivery 时先检查会话对象的 `active`。单写者支持自动修订号。升级本地 SDK 时同步更新 Bard，原生 Daemon 插件统一使用 `bard install`，SDK 独立插件继续使用 `npx bard-sdk install`。
+
+Scoped helpers now tolerate Bard failures by default. Set `strict` to propagate errors. Check the scope’s `active` delivery before using low-level calls. Single writers can omit revisions. Upgrade the local binary alongside the SDK. Use `bard install` for native Daemon plugins or `npx bard-sdk install` for standalone SDK plugins.
+
 ## [v0.1.11](https://github.com/jobop/bard/releases/tag/v0.1.11)
 
 直连 SDK 默认使用 `x-app` 和临时发布身份。跨实例接续、持久化发件箱及 HTTP Store 鉴权请显式指定 `publisher`。Python 的 `session` 与 TypeScript 的 `withSession` 可自动打开和结束调用。

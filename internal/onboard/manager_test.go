@@ -165,3 +165,29 @@ func TestEmbeddedSkill(t *testing.T) {
 		t.Fatal("rebuild the embedded plugin package")
 	}
 }
+
+func TestSharedSkillAndProfileBackups(t *testing.T) {
+	home := sandbox(t)
+	root := filepath.Join(home, ".dsh")
+	for _, profile := range []string{"tui", "headless"} {
+		patch := filepath.Join(root, "profiles", profile, "cordis.patch.yml")
+		put(t, patch, []byte("# "+profile+"\n"))
+		plans, err := Plans([]string{"dsh", "--profile", profile}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := plans[0].Apply(); err != nil {
+			t.Fatal(err)
+		}
+		check(t, patch+".before-bard", []byte("# "+profile+"\n"))
+	}
+	if err := getPlan(t, "dsh", true).Apply(); err != nil {
+		t.Fatal(err)
+	}
+	for _, profile := range []string{"tui", "headless"} {
+		patch := filepath.Join(root, "profiles", profile, "cordis.patch.yml")
+		check(t, patch, []byte("# "+profile+"\n"))
+		check(t, patch+".before-bard", nil)
+	}
+	check(t, filepath.Join(root, "skills/bard/SKILL.md"), nil)
+}

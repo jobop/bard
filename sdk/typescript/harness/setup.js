@@ -5,11 +5,10 @@ import { dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isSeq, parseDocument } from 'yaml'
 
-const direct = typeof BARD_DIRECT !== 'undefined' && BARD_DIRECT
 const dist = dirname(fileURLToPath(import.meta.url))
 const read = name => readFileSync(join(dist, name), 'utf8')
 const yamlEntry = '- insert:\n    - id: bard-otel\n      name: bard-otel\n'
-const usage = 'Usage: ' + (direct ? 'bard-sdk install ' : 'bard-setup ') + BARD_ADAPTERS.map(a => a.name + (a.profile ? ' [profile]' : '')).join(' | ')
+const usage = 'Usage: bard-sdk install ' + BARD_ADAPTERS.map(a => a.name + (a.profile ? ' [profile]' : '')).join(' | ')
 const home = homedir()
 const env = process.env
 
@@ -52,19 +51,13 @@ function install(target, profile = 'headless') {
   const patch = a.profile && resolve(a.profile)
   const files = new Map()
   if (a.package) {
-    const { name, version, type, main, engines } = direct
-      ? { name: 'bard-otel', version: JSON.parse(read('../package.json')).version,
-          type: 'module', main: 'dsh.js', engines: { dsh: '*' } }
-      : JSON.parse(read('package.json'))
-    delete engines.node
-    files.set(resolve(a.package), JSON.stringify({ name, version, type, main, engines }))
+    files.set(resolve(a.package), JSON.stringify({ name: 'bard-otel', version: JSON.parse(read('../package.json')).version,
+      type: 'module', main: 'dsh.js', engines: { dsh: '*' } }))
   }
   files.set(plugin, read(target + '.js'))
   files.set(resolve(a.skill), read('SKILL.md'))
-  if (direct) {
-    for (const script of ['upstream', 'fetch']) {
-      files.set(join(dirname(resolve(a.skill)), 'scripts', script + '.mjs'), read('scripts/' + script + '.mjs'))
-    }
+  for (const script of ['upstream', 'fetch']) {
+    files.set(join(dirname(resolve(a.skill)), 'scripts', script + '.mjs'), read('scripts/' + script + '.mjs'))
   }
   const original = patch && existing(patch)
   const next = patch && patchProfile(patch, original)
@@ -89,13 +82,12 @@ function install(target, profile = 'headless') {
   console.log('Bard plugin: ' + plugin)
   console.log('Bard skill: ' + resolve(a.skill))
   if (patch) console.log('Bard profile: ' + patch)
-  if (direct) console.log('Set BARD_SDK_CONFIG to the absolute configuration path and restart ' + target + '.')
-  else console.log('Start the Bard daemon before starting or restarting ' + target + '.')
+  console.log('Set BARD_SDK_CONFIG to the absolute configuration path and restart ' + target + '.')
 }
 
 try {
   const args = process.argv.slice(2)
-  if (direct && args.shift() !== 'install') throw new Error(usage)
+  if (args.shift() !== 'install') throw new Error(usage)
   const [target, profile, ...rest] = args
   const adapter = BARD_ADAPTERS.find(a => a.name === target)
   if (!adapter || rest.length || (profile !== undefined && !adapter.profile)) throw new Error(usage)

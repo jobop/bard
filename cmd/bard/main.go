@@ -351,7 +351,7 @@ func run() error {
 	f := flag.NewFlagSet(q.Op, flag.ContinueOnError)
 	switch q.Op {
 	case "sdk":
-		return sdkRequest(sock)
+		return sdkRequest(sock, flag.NArg() == 2 && flag.Arg(1) == "--stream")
 	case "receipt":
 		parent, _ := harness.Carrier()
 		if flag.NArg() != 1 || !validCarrier(parent) {
@@ -480,7 +480,7 @@ func run() error {
 			return fmt.Errorf("unexpected fetch arguments")
 		}
 	default:
-		return fmt.Errorf("usage: bard [--socket PATH] version | receipt | server [--all | CONFIG] | store CONFIG | upload PUBLISHER/ALIAS | finalize PUBLISHER/ALIAS (--call TRACE/SPAN | --snapshot-only) [--timeout 45s] | daemon [--metadata KEY=VALUE] [--auto-install | --no-install] [CONFIG | [--server HOST:PORT] [--load-upstream=true|false] [--publish-sessions=true|false]] | doctor [--test] | install [HARNESS...] | uninstall [HARNESS...] | local | topology [--session PUBLISHER/ALIAS | --since VERSION] | upstream [PUBLISHER/ALIAS [TRACE/SPAN]] | fetch PUBLISHER/ALIAS [--version HASH]")
+		return fmt.Errorf("usage: bard [--socket PATH] version | receipt | server [--all | CONFIG] | store CONFIG | upload PUBLISHER/ALIAS | finalize PUBLISHER/ALIAS (--call TRACE/SPAN | --snapshot-only) [--timeout 45s] | daemon [--metadata KEY=VALUE] [--auto-install | --no-install] [CONFIG | [--server HOST:PORT] [--load-upstream=true|false] [--publish-sessions=true|false]] | doctor [--test] | install [HARNESS...] | install dsh --profile NAME | uninstall [HARNESS...] | local | topology [--session PUBLISHER/ALIAS | --since VERSION] | upstream [PUBLISHER/ALIAS [TRACE/SPAN]] | fetch PUBLISHER/ALIAS [--version HASH]")
 	}
 	// A shell inside a delegated task should not accidentally enumerate
 	// another task on its daemon. This is a scope default, not authentication.

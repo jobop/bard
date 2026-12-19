@@ -10,13 +10,13 @@ const adapters = readdirSync(dir).filter(f => f.endsWith('.json'))
   .map(f => JSON.parse(readFileSync(join(dir, f))))
 const outdir = join(root, 'sdk/typescript/bundle')
 const options = {
-  absWorkingDir: root, outdir, platform: 'node', target: 'node22', format: 'esm',
+  nodePaths: [join(root, "plugins/node_modules")], absWorkingDir: root, outdir, platform: 'node', target: 'node22', format: 'esm',
   bundle: true, external: ['@aws-sdk/client-s3'],
   banner: { js: "import { createRequire as makeRequire } from 'node:module'; const require = makeRequire(import.meta.url);" },
 }
 await build({
-  ...options, entryPoints: ['plugins/setup.js'],
-  define: { BARD_ADAPTERS: JSON.stringify(adapters), BARD_DIRECT: 'true' },
+  ...options, entryPoints: ['sdk/typescript/harness/setup.js'],
+  define: { BARD_ADAPTERS: JSON.stringify(adapters) },
 })
 await build({
   ...options,

@@ -12,8 +12,10 @@ The short forms below target this checkout. [Build the SDK from the same commit]
 from bard_sdk import Bard
 
 bard = Bard(server="http://127.0.0.1:8080", store="http://127.0.0.1:8081")
-with bard.session("plan") as active:
-    print(bard.publish("plan", 1, {"ready": True})["session"])
+with bard.session("plan") as scope:
+    result = scope.publish({"ready": True})
+    if result is not None:
+        print(result["session"])
 bard.close()
 ```
 
@@ -21,21 +23,30 @@ bard.close()
 import { Bard } from '@jobop/bard-sdk'
 
 const bard = new Bard({ server: 'http://127.0.0.1:8080', store: 'http://127.0.0.1:8081' })
-await bard.withSession('plan', async () => {
-  console.log((await bard.publish('plan', 1, { ready: true })).session)
+await bard.withSession('plan', async scope => {
+  const result = await scope.publish({ ready: true })
+  if (result) console.log(result.session)
 })
 bard.close()
 ```
 
-The default harness is `x-app`. A direct client gets a random publisher for its lifetime. Set a stable `publisher` for takeover, a persistent outbox or HTTP Store credentials. Increase the revision for each new snapshot. The helpers open and finish the activation around the block. Record `receive` only after the actual result arrives.
+The default harness is `x-app`. A direct client gets a random publisher for its lifetime. Set a stable `publisher` for takeover, a persistent outbox or HTTP Store credentials. The helpers open and finish the activation around the block. Record `receive` only after the actual result arrives.
+
+## Scoped calls
+
+Use `scope.dispatch()`, then `scope.receive(job)` only after delivery. Use `scope.upstream()` and `scope.fetch(sessionID)` to read evidence.
+
+* The application runs once even if opening fails. Check `scope.active` for the delivery and `scope.error` for the latest failure. Failed scoped methods return Python `None` or TypeScript `undefined`. Finish failures preserve the application result or exception. Pass `on_error` or `onError` to observe operation names and errors. Calls may still wait for a timeout.
+* For required acknowledgements set `strict=True` or `strict: true`. Low-level calls such as `bard.publish` always propagate errors. An unconfirmed operation does not establish delivery.
+* For a single writer, `scope.publish(snapshot)` serializes writes per alias and allocates increasing clock-based revisions within the client. For replicas, takeover, clock rollback across restarts or exact retries use a shared sequence from the start. Use `scope.publish(snapshot, revision=n)` in Python or `scope.publish(snapshot, {revision: n})` in TypeScript. Keep one numbering scheme per alias. Append still requires contiguous sequence numbers.
 
 ## Application integration
 
-For services without a local daemon use [direct HTTP integration](direct.md#direct-integration) or [direct S3](direct.md#direct-s3). In the default mode the Python and TypeScript bindings call the local daemon through `bard sdk` over a private socket. See [installation](#first-publication), [Python](python/README.md), [TypeScript](typescript/README.md) and [version history](CHANGELOG.md). Configure the daemon with a stable publisher, namespace, readers and storage. The application supplies a session alias and a monotonically increasing revision. A publication succeeds after the Store confirms the digest and the directory acknowledges the reference. Preserve the source on failure. A lower revision or any change to the bytes, readers or metadata at the same SDK revision is rejected. If registration fails after storage succeeds, another daemon sharing the publisher can retry the exact input and receive the original deadline while the stored snapshot remains valid. Use a shared source sequence across replicas.
+For services without a local daemon use [direct HTTP integration](direct.md#direct-integration) or [direct S3](direct.md#direct-s3). In the default mode the Python and TypeScript bindings call the local daemon over a private Unix socket. On Windows Node.js and Python without AF_UNIX, each client reuses a matching `bard sdk --stream` bridge. See [installation](#first-publication), [Python](python/README.md), [TypeScript](typescript/README.md) and [version history](CHANGELOG.md). Configure the daemon with a stable publisher, namespace, readers and storage. The application supplies a session alias and a monotonically increasing revision. A publication succeeds after the Store confirms the digest and the directory acknowledges the reference. Preserve the source on failure. A lower revision or any change to the bytes, readers or metadata at the same SDK revision is rejected. If registration fails after storage succeeds, another daemon sharing the publisher can retry the exact input and receive the original deadline while the stored snapshot remains valid. Use a shared source sequence across replicas.
 
 When a new invocation relies on an older session, publish a higher revision before dispatch and wait for confirmation, even if the bytes are unchanged. Retrying the same revision, reading and reconnecting preserve the existing deadline. A new publication cannot reactivate an expired invocation.
 
-Open an activation, dispatch with its W3C headers, forward those headers in the actual transport and record a receipt only after the caller receives the result. A worker finishing does not establish a receipt. Save the receipt span for explicit cross-trace continuation. The SDK exposes upstream discovery and scoped fetch by invocation. Event visibility is asynchronous. The default subprocess timeout is 15 seconds. Catch integration errors at the application boundary.
+Open an activation, dispatch with its W3C headers, forward those headers in the actual transport and record a receipt only after the caller receives the result. A worker finishing does not establish a receipt. Save the receipt span for explicit cross-trace continuation. The SDK exposes upstream discovery and scoped fetch by invocation. Event visibility is asynchronous. The default Daemon timeout is 15 seconds. Catch integration errors at the application boundary.
 
 Load a trusted `install(host, client)` module at runtime to adapt business events using an `x-` harness name. For custom storage implement the HTTP protocol or use [store.Handler](store/store.go) behind a mutually authenticated TLS listener. Storage plugins run in a separate service. Keep storage credentials out of agents. See the [reference](../docs/reference.md) and [two-language example](../samples/sdk/team.py).
 

@@ -13,7 +13,7 @@ const host = sessions({
     if (++attempts === 1) throw Error('offline')
     return { session: alias, invocation: h.traceparent }
   },
-  async publish(alias, rev, value) { writes.push({alias, rev, value}) },
+  async publishSnapshot(alias, value) { writes.push({alias, value}) },
   async finish(alias) { finished.push(alias) },
   close() {}
 }, {}, true)
@@ -51,3 +51,30 @@ try {
   await plugin.close()
 } finally { rmSync(dir, {recursive:true,force:true}) }
 console.log('SDK retry, trace change, local tool override and S3 plugin settings passed')
+
+const failures = []
+const safe = new Bard({socket:join(tmpdir(),'missing-bard.sock'), onError:op=>failures.push(op)})
+let ran = 0
+assert.equal(await safe.withSession('down', async scope => {
+  ran++
+  assert.ok(scope.error)
+  assert.equal(scope.active, undefined)
+  assert.equal(await scope.publish({}), undefined)
+  assert.equal(await scope.dispatch(), undefined)
+  return 42
+}), 42)
+assert.equal(ran, 1)
+assert.deepEqual(failures, ['open'])
+const strict = new Bard({strict:true, socket:join(tmpdir(),'missing-bard.sock')})
+await assert.rejects(strict.withSession('down', () => ran++))
+assert.equal(ran, 1)
+assert.equal(await b.withSession('test', () => 17), 17)
+safe.open = async () => ({session:'p/test'})
+safe.finish = async () => { throw Error('finish') }
+safe.publish = async () => { throw Error('offline') }
+await safe.withSession('test', async scope => {
+  assert.equal(await scope.publish({}), undefined)
+  assert.match(scope.error.message, /offline/)
+})
+assert.deepEqual(failures, ['open','publish','finish'])
+console.log('SDK fail-open, strict mode and application errors passed')

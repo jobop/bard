@@ -4,6 +4,8 @@ Python 3.9+. [Direct integration](https://github.com/jobop/bard/blob/main/sdk/di
 
 Direct clients default to `x-app` and a per-client publisher. Set `publisher` explicitly for authenticated HTTP Stores, persistent outboxes or cross-process recovery. Stop the old writer and wait for convergence before takeover.
 
+Use `with bard.session("plan") as scope:` and call `scope.publish(snapshot)` inside the block. On failure, check for `None` and inspect `scope.error`. Pass `strict=True` to propagate errors. The callback or block runs once even if Bard is unavailable in the default mode. Low-level APIs still throw. Use automatic revisions for single writers only. See [scoped calls](https://github.com/jobop/bard/blob/main/sdk/README.md#scoped-calls).
+
 ## Read from a trusted registry
 
 For unauthenticated HTTP(S) reads, omit `store`. Each readable Session supplies its own URL. To publish, configure a write Store. Authenticated HTTP Stores and direct S3 require local credentials.

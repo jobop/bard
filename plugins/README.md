@@ -1,20 +1,21 @@
 # Bard plugins · 插件与 Skill
 
-[English guide](../README.md#quick-start) · [中文快速开始](../README.zh-CN.md#快速开始) · [Download the npm package](https://github.com/jobop/bard/raw/refs/heads/main/plugins/bard-otel-0.1.0.tgz)
+[English guide](../README.md#quick-start) · [中文快速开始](../README.zh-CN.md#快速开始)
 
-The repository ships a prebuilt npm tarball for Pi, OpenCode and DeepSeek Harness. It includes the Bard skill and the plugin dependencies. Use Node.js 22+ and npm. From the repository root, run one command for each harness you use.
+For the native Daemon, run `bard daemon` and accept the prompt, or install explicitly with the Bard binary. No npm installation step is needed. Restart the Harness afterwards.
 
-仓库中的 npm 包包含三个预构建插件、依赖和 Bard Skill，无需构建源码。从仓库根目录按需执行，每个 Harness 安装一次。
+使用原生 Daemon 时，启动 `bard daemon` 按提示安装，或选择下方一条命令。插件和 Skill 已内嵌，安装后重启 Harness。
 
 ```sh
-npx --yes "file:$PWD/plugins/bard-otel-0.1.0.tgz" pi
-npx --yes "file:$PWD/plugins/bard-otel-0.1.0.tgz" opencode
-npx --yes "file:$PWD/plugins/bard-otel-0.1.0.tgz" dsh
+bard install pi
+bard install opencode
+bard install dsh
+bard install dsh --profile tui
 ```
 
-To use a different dsh profile, append its name, for example `dsh tui`. Start the daemon before restarting the harness. The installer leaves model settings and credentials alone.
+The default dsh profile is `headless`. For SDK-managed plugins use the [SDK installer](../sdk/typescript/README.md#install-a-direct-plugin) instead. Choose one integration per Harness.
 
-dsh 默认接入 `headless`，也可以在命令末尾指定其他 profile，例如 `dsh tui`。先启动 Daemon，再重启 Harness。模型与账号由各 Harness 管理。
+dsh 默认使用 `headless`。应用自行管理会话时可选择 [SDK 插件](../sdk/README.zh-CN.md#插件)。同一个 Harness 只安装一种，避免重复上报。原有 npm 安装请先按下文手动移除，再切换到 CLI 管理。
 
 | Harness | Default root · 默认目录 | Plugin · 插件 | Skill |
 | --- | --- | --- | --- |
@@ -34,9 +35,13 @@ After a synchronous worker delivers its result, end the same shell response with
 
 ## Removal · 卸载
 
-Remove the files installed for the target harness using the paths printed by the installer. For dsh, remove the `bard-otel` insert entry from the selected profile’s `cordis.patch.yml`. Keep the shared dsh skill if another profile still uses it. Restart the harness.
+Use `bard uninstall pi`, `bard uninstall opencode` or `bard uninstall dsh` for CLI installations. The dsh command covers all managed profiles.
 
-根据安装时输出的路径移除插件与 Skill。dsh 还需从相应 profile 的 `cordis.patch.yml` 移除 `bard-otel` 插入项。其他 profile 仍在使用时请保留共享的 Skill。最后重启 Harness。
+CLI 安装使用 `bard uninstall <Harness>`。dsh 会移除所有由 CLI 管理的 profile 中的 Bard 插件并恢复备份。
+
+For external installations, remove the files installed for the target harness using the paths printed by the installer. For dsh, remove the `bard-otel` insert entry from the selected profile’s `cordis.patch.yml`. Keep the shared dsh skill if another profile still uses it. Restart the harness.
+
+外部安装请根据安装时输出的路径移除插件与 Skill。dsh 还需从相应 profile 的 `cordis.patch.yml` 移除 `bard-otel` 插入项。其他 profile 仍在使用时请保留共享的 Skill。最后重启 Harness。
 
 ## Rebuild and verify · 重新打包与验证
 

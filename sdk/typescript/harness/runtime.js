@@ -79,7 +79,7 @@ export function sessions(client, incoming = {}, publish = false, harness) {
     }
     if (previous) void finish(id)
     const alias = 'agent-' + randomUUID()
-    const state = { alias, parent, headers: carrier, traceparent, messages: [], revision: 0, bytes: 0,
+    const state = { alias, parent, headers: carrier, traceparent, messages: [], bytes: 0,
       fresh: !!previous, previousUser: previous?.lastUser }
     state.tail = connect(state)
     live.set(id, state)
@@ -119,7 +119,7 @@ export function sessions(client, incoming = {}, publish = false, harness) {
         }
         messages.splice(0, s.start)
       }
-      return client.publish(s.alias, ++s.revision, fit(messages, s.active.max_session_upload_bytes)).then(() => undefined)
+      return client.publishSnapshot(s.alias, fit(messages, s.active.max_session_upload_bytes)).then(() => undefined)
     }).catch(error => {
       // Never log server bodies, credentials or messages in a model-facing process.
       const oversized = error?.status === 413 || /oversized SDK request|server upload limit/.test(error?.message)
@@ -157,7 +157,7 @@ export function sessions(client, incoming = {}, publish = false, harness) {
       s.pending = false
       s.dirty = false
       if (s.failed) await connect(s)
-      if (s.active) await client.publish(s.alias, ++s.revision, fit(s.messages.slice(), s.active.max_session_upload_bytes, s.truncated))
+      if (s.active) await client.publishSnapshot(s.alias, fit(s.messages.slice(), s.active.max_session_upload_bytes, s.truncated))
     }).catch(() => {})
   }
   function dispatch(id, key, links = {}) {

@@ -1,7 +1,11 @@
 import { Direct, type DirectConfig } from './direct.js'
 export type { DirectConfig, DirectTLS, S3Store } from './direct.js'
 import { randomUUID } from 'node:crypto'
-import { execFile } from 'node:child_process'
+import { request as httpRequest } from 'node:http'
+import { homedir } from 'node:os'
+import type { Socket } from 'node:net'
+import { join } from 'node:path'
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 
 export type Headers = Record<string, string>
 export type Delivery = { max_session_upload_bytes?: number, session: string, span: string, invocation?: string, headers: Headers }
@@ -57,8 +61,17 @@ export function kafkaHeaders(dispatch: Delivery, base: Iterable<HeaderPair> = []
   return fields
 }
 
-export type BardConfig = DirectConfig | {
+export type BardConfig = (DirectConfig | {
   harness?: string, socket?: string, binary?: string, timeout?: number, server?: never, store?: never
+}) & { strict?: boolean, onError?: (operation: string, error: unknown) => void }
+
+export type Session = Partial<Delivery> & {
+  active?: Delivery, error?: unknown
+  publish(snapshot: unknown, options?: Options & {revision?: number}): Promise<Publication | undefined>
+  upstream(): Promise<View | undefined>
+  fetch(session: string): Promise<Snapshot | undefined>
+  dispatch(links?: {after?: string, resume?: string}): Promise<Delivery | undefined>
+  receive(sent?: Delivery): Promise<Delivery | undefined>
 }
 
 export class Bard {
@@ -86,19 +99,90 @@ export class Bard {
 
   flush() { return this.direct?.flush() ?? Promise.resolve(0) }
 
-  close() { this.direct?.close() }
+  private bridge?: ChildProcessWithoutNullStreams
+  private tail = Promise.resolve()
+  close() {
+    this.direct?.close()
+    this.bridge?.kill()
+    this.bridge = undefined
+  }
+
+  private exchange<T>(body: string, binary: string, socket: string | undefined, timeout: number) {
+    const next = this.tail.then(() => new Promise<T>((resolve, reject) => {
+      const args = socket ? ['--socket', socket] : []
+      const proc = this.bridge ??= spawn(binary, [...args, 'sdk', '--stream'])
+      const pipes = [proc.stdin, proc.stdout, proc.stderr] as Socket[]
+      proc.ref()
+      for (const pipe of pipes) pipe.ref()
+      const timer = setTimeout(() => fail(Error('daemon timeout')), timeout)
+      const chunks: Buffer[] = []
+      let size = 0
+      const cleanup = () => {
+        clearTimeout(timer)
+        proc.off('error', fail).off('close', exit).unref()
+        proc.stdout.off('data', read)
+        for (const pipe of pipes) { pipe.off('error', fail); pipe.unref() }
+      }
+      const fail = (err: Error) => {
+        cleanup()
+        if (this.bridge === proc) this.bridge = undefined
+        proc.kill()
+        reject(err)
+      }
+      const exit = () => fail(Error('daemon bridge stopped'))
+      const read = (chunk: Buffer) => {
+        size += chunk.length
+        if (size > 8 << 20) return fail(Error('oversized daemon response'))
+        chunks.push(chunk)
+        if (chunk.at(-1) !== 10) return
+        let reply
+        try { reply = JSON.parse(Buffer.concat(chunks).toString()) }
+        catch { return fail(Error('invalid daemon response')) }
+        cleanup()
+        if (reply.error) reject(Error(reply.error))
+        else resolve(reply.result)
+      }
+      proc.on('error', fail).on('close', exit)
+      for (const pipe of pipes) pipe.on('error', fail)
+      proc.stdout.on('data', read)
+      proc.stdin.write(body + '\n')
+    }))
+    this.tail = next.then(() => {}, () => {})
+    return next
+  }
 
   private request<T>(op: string, params: object): Promise<T> {
     if (this.direct) return this.direct.lifecycle<T>(op, params)
     const {binary = 'bard', socket, timeout = 15000, harness} = this.config
     return new Promise((resolve, reject) => {
       const body = JSON.stringify({...params, op, harness})
-      const child = execFile(binary, socket ? ['--socket', socket, 'sdk'] : ['sdk'],
-        {timeout, maxBuffer: 8 << 20, encoding: 'utf8'}, (error, stdout, stderr) => {
-          if (error) return reject(new Error(stderr || error.message))
-          try { resolve(JSON.parse(stdout)) } catch (e) { reject(e) }
+      if (['BARD_INVOCATION', 'BARD_TRACEPARENT', 'DSH_BARD_INVOCATION', 'DSH_BARD_TRACEPARENT']
+          .some(key => process.env[key])) return reject(Error('SDK calls require a host integration'))
+      if (process.platform !== 'win32') {
+        const socketPath = socket || process.env.BARD_SOCKET || join(homedir(), '.bard', 'agent.sock')
+        const req = httpRequest({ socketPath, path: '/v1/sdk', method: 'POST', agent: false,
+          headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }
+        }, res => {
+          const parts: Buffer[] = []
+          let size = 0
+          res.on('error', reject)
+          res.on('data', (part: Buffer) => {
+            size += part.length
+            if (size > 8 << 20) res.destroy(Error('oversized daemon response'))
+            else parts.push(part)
+          })
+          res.on('end', () => {
+            const text = Buffer.concat(parts).toString()
+            if (res.statusCode !== 200) return reject(Error('daemon: ' + text.slice(0, 512).trim()))
+            try { resolve(JSON.parse(text)) } catch (e) { reject(e) }
+          })
         })
-      child.stdin!.on('error', reject).end(body)
+        const timer = setTimeout(() => req.destroy(Error('daemon timeout')), timeout)
+        req.on('error', reject).on('close', () => clearTimeout(timer))
+        req.end(body)
+        return
+      }
+      resolve(this.exchange<T>(body, binary, socket, timeout))
     })
   }
 
@@ -106,16 +190,53 @@ export class Bard {
     return this.request<Delivery>('open', {alias, headers: extractHeaders(headers)})
   }
 
-  async withSession<T>(alias: string, run: (active: Delivery) => T | Promise<T>, headers: Carrier = {}): Promise<T> {
-    const active = await this.open(alias, headers)
+  private lastRevision = 0
+  private pending = new Map<string, Promise<Publication>>()
+
+  // One in-flight snapshot per alias. A failed write must not poison later snapshots.
+  publishSnapshot(alias: string, snapshot: unknown, options: Options = {}) {
+    const send = () => {
+      this.lastRevision = Math.max(Date.now() * 1000, this.lastRevision + 1)
+      return this.publish(alias, this.lastRevision, snapshot, options)
+    }
+    const next = (this.pending.get(alias) ?? Promise.resolve()).then(send, send)
+    this.pending.set(alias, next)
+    const clear = () => { if (this.pending.get(alias) === next) this.pending.delete(alias) }
+    next.then(clear, clear)
+    return next
+  }
+
+  async withSession<T>(alias: string, run: (scope: Session) => T | Promise<T>, headers: Carrier = {}): Promise<T> {
+    const attempt = async <R>(op: string, action: () => Promise<R>) => {
+      try { return await action() }
+      catch (error) {
+        if (this.config.strict) throw error
+        scope.error = error
+        try { await this.config.onError?.(op, error) } catch { /* Protect the host. */ }
+        return undefined
+      }
+    }
+    const scoped = async <R>(op: string, action: (a: Delivery) => Promise<R>) =>
+      active ? attempt(op, () => action(active)) : undefined
+    const scope: Session = {
+      publish: (value, {revision, ...options} = {}) => scoped('publish', () => revision === undefined
+        ? this.publishSnapshot(alias, value, options) : this.publish(alias, revision, value, options)),
+      upstream: () => scoped('upstream', a => this.upstream(a)),
+      fetch: id => scoped('fetch', a => this.fetch(a, id)),
+      dispatch: links => scoped('dispatch', a => this.dispatch(alias, a, links)),
+      receive: async sent => sent ? scoped('receive', () => this.receive(alias, sent)) : undefined,
+    }
+    const active = await attempt('open', () => this.open(alias, headers))
+    if (active) Object.assign(scope, active, {active})
     let result: T
-    try {
-      result = await run(active)
-    } catch (error) {
-      await this.finish(alias, active).catch(() => undefined)
+    try { result = await run(scope) }
+    catch (error) {
+      if (active) {
+        try { await this.finish(alias, active) } catch { /* Preserve the application exception. */ }
+      }
       throw error
     }
-    await this.finish(alias, active)
+    if (active) await attempt('finish', () => this.finish(alias, active))
     return result
   }
 

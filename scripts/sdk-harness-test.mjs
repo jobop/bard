@@ -112,7 +112,7 @@ try {
     let result
     const host = sessions({
       open: async () => ({ max_session_upload_bytes: limit }),
-      async publish(alias, revision, value) {
+      async publishSnapshot(alias, value) {
         assert.ok(size(value) <= limit)
         result = value
       },
@@ -133,7 +133,7 @@ try {
   let legacySnapshot
   const legacy = sessions({
     open: async () => ({ max_session_upload_bytes: size(trimmed) }),
-    async publish(alias, revision, value) { legacySnapshot = value },
+    async publishSnapshot(alias, value) { legacySnapshot = value },
   }, {}, true)
   await legacy.open('legacy').ready
   legacy.message('legacy', 'assistant', 'a'.repeat(1 << 20) + recent.text)
@@ -146,8 +146,8 @@ try {
   const writes = []
   const slow = sessions({
     open: async () => ({}),
-    async publish(alias, revision, { messages }) {
-      writes.push([revision, messages[0].text])
+    async publishSnapshot(alias, { messages }) {
+      writes.push(messages[0].text)
       started.resolve()
       await release.promise
     },
@@ -165,7 +165,7 @@ try {
   release.resolve()
   await slow.settled('slow')
   assert.equal(extracted, 2)
-  assert.deepEqual(writes, [[1, '1'], [2, '100']])
+  assert.deepEqual(writes, ['1', '100'])
 
   const client = new Bard({ ...config, harness: 'x-demo' })
   const api = await client.install('@jobop/bard-sdk/harness', { harness: 'x-demo', registerBard: api => api })
