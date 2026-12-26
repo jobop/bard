@@ -1,0 +1,1422 @@
+{
+  "sessions": [
+    {
+      "case": "retail-2017q3",
+      "inline": [
+        "retail-2017q3-w0/work",
+        "retail-2017q3-w1/work",
+        "retail-2017q3-w2/work"
+      ],
+      "discovered": [
+        "retail-2017q3-w0/work",
+        "retail-2017q3-w1/work",
+        "retail-2017q3-w2/work"
+      ],
+      "versions": [
+        "3a8d9330d1c6294a11b666294beba2f8572343a42d95ccc1b24331edd544f513",
+        "784cf53d18df49e207f6a866aaf2de7d3c6bae145e2e698760efd8f276125d2d",
+        "3334f38ce8bd673c8c38c164181d68ace35e2e77c94d5069feb7eb3c1fb9e20a"
+      ]
+    },
+    {
+      "case": "retail-2017q4",
+      "inline": [
+        "retail-2017q4-w0/work",
+        "retail-2017q4-w1/work",
+        "retail-2017q4-w2/work"
+      ],
+      "discovered": [
+        "retail-2017q4-w0/work",
+        "retail-2017q4-w1/work",
+        "retail-2017q4-w2/work"
+      ],
+      "versions": [
+        "6d15716061cd348ceca5acc007e989c862713c3f0a05bb0b3548bd2694d7ad04",
+        "3adcf16efe3a6edb2e6a4ea57259badd659b3c95094bdc4eda83f9a38b71e2e4",
+        "2b9028797263bab5a8eebed5061fade48565643030b90ab0d42ab11dd84512a4"
+      ]
+    },
+    {
+      "case": "retail-2018q1",
+      "inline": [
+        "retail-2018q1-w0/work",
+        "retail-2018q1-w1/work",
+        "retail-2018q1-w2/work"
+      ],
+      "discovered": [
+        "retail-2018q1-w0/work",
+        "retail-2018q1-w1/work",
+        "retail-2018q1-w2/work"
+      ],
+      "versions": [
+        "9874e2801c48c381672f494722d2360993a75fdad01ea1626aa7b566e09eee79",
+        "df57c95c125720b16f42d913b106a7c3227488500e50538d02a5dcd9f7dbe575",
+        "80de7444fa2a06c5e5def5d1b09acc860fa43de3be9091c9e6821787f1693b7b"
+      ]
+    },
+    {
+      "case": "retail-2018q2",
+      "inline": [
+        "retail-2018q2-w0/work",
+        "retail-2018q2-w1/work",
+        "retail-2018q2-w2/work"
+      ],
+      "discovered": [
+        "retail-2018q2-w0/work",
+        "retail-2018q2-w1/work",
+        "retail-2018q2-w2/work"
+      ],
+      "versions": [
+        "5dfeaf09cdbf3b677c4a77fbce60bda145c1ad052f6cc750f67697462664527e",
+        "f27f28ea100d5427be59813675f0b9fb4b5ac9c56a56699c629ec373227b0e5a",
+        "471d88516352cb6041bc3330c047f2fe5bf071d43d7ed032b04d757c63338e6f"
+      ]
+    },
+    {
+      "case": "flights-2013-q1",
+      "inline": [
+        "flights-2013-q1-w0/work",
+        "flights-2013-q1-w1/work",
+        "flights-2013-q1-w2/work"
+      ],
+      "discovered": [
+        "flights-2013-q1-w0/work",
+        "flights-2013-q1-w1/work",
+        "flights-2013-q1-w2/work"
+      ],
+      "versions": [
+        "4c93763c09ce1b4203eb69443c4e0f6c35e2880ee0637f6438df43ab1e5475be",
+        "398eaa793460132190770f5842ce5074c54d052cb1bd49c2fb0f6ce705bc788d",
+        "f074b38bd38cde40b63c33d1d1abff8f1303ebddc7765d8e3901cb81ed1eadb1"
+      ]
+    },
+    {
+      "case": "flights-2013-q2",
+      "inline": [
+        "flights-2013-q2-w0/work",
+        "flights-2013-q2-w1/work",
+        "flights-2013-q2-w2/work"
+      ],
+      "discovered": [
+        "flights-2013-q2-w0/work",
+        "flights-2013-q2-w1/work",
+        "flights-2013-q2-w2/work"
+      ],
+      "versions": [
+        "e82c8f52390e06460d46bfccf54a2d7b85aa8f9002ac75bca18c5a698ef9cc20",
+        "3df7cf120cba79429baeeb2120575df5b8e7d04ce8cafed71d79d65848a9d276",
+        "408f1fc67b35ae424215bc4668e95df7bb42266f4fb27cd8e513cc904ae37b06"
+      ]
+    },
+    {
+      "case": "flights-2013-q3",
+      "inline": [
+        "flights-2013-q3-w0/work",
+        "flights-2013-q3-w1/work",
+        "flights-2013-q3-w2/work"
+      ],
+      "discovered": [
+        "flights-2013-q3-w0/work",
+        "flights-2013-q3-w1/work",
+        "flights-2013-q3-w2/work"
+      ],
+      "versions": [
+        "4af5e5d9789afbdcf230d22ce1fbe65cbacd2cea7dd72ab022f6750d2f42dbd3",
+        "c324559d281b26a732820324573cdf382d5234a5e5e7d3ea7f33c4cc6d68f3ab",
+        "1318eda311b981bfb311f37fd454dfcbdc8f989bd227f1aa58b1ea9eee74d659"
+      ]
+    },
+    {
+      "case": "flights-2013-q4",
+      "inline": [
+        "flights-2013-q4-w0/work",
+        "flights-2013-q4-w1/work",
+        "flights-2013-q4-w2/work"
+      ],
+      "discovered": [
+        "flights-2013-q4-w0/work",
+        "flights-2013-q4-w1/work",
+        "flights-2013-q4-w2/work"
+      ],
+      "versions": [
+        "0f6a3575592c46a717976cfe51c0ed15c488996b6a5695b2d1c29df4ea90bd6f",
+        "aadeb633a86187409f8357b124b8785e82f4bf2816c81090657d61243a71153f",
+        "09dadcef0253b156c87380ea9f1af8d2524549fa85542b6b1a4cca35662091b7"
+      ]
+    },
+    {
+      "case": "release-0-1-5",
+      "inline": [
+        "release-0-1-5-w0/work",
+        "release-0-1-5-w1/work",
+        "release-0-1-5-w2/work"
+      ],
+      "discovered": [
+        "release-0-1-5-w0/work",
+        "release-0-1-5-w1/work",
+        "release-0-1-5-w2/work"
+      ],
+      "versions": [
+        "7c26442b7fe32d2e44f5e81e2ab6039b63a71e97d1748a1bfa219e098cd26407",
+        "cbabde5a0ef7faa13abea8b404ebc5f4f2641fddcb4b60ffff85dd4dd72a3d13",
+        "0fc66fc25954d9b816ff11de8003b525d8c54a846bec2620784ae17006c6f74b"
+      ]
+    },
+    {
+      "case": "release-0-1-6",
+      "inline": [
+        "release-0-1-6-w0/work",
+        "release-0-1-6-w1/work",
+        "release-0-1-6-w2/work"
+      ],
+      "discovered": [
+        "release-0-1-6-w0/work",
+        "release-0-1-6-w1/work",
+        "release-0-1-6-w2/work"
+      ],
+      "versions": [
+        "50c66c90b849ccef86878a5c0af57beee0280b440d42d74b8104b92f0496482f",
+        "5a49a7f446e41db45dbf0958b4f2bb3e858d7c5d19c1df1825a1d25498c7cd76",
+        "a95601943469f089e320975038459f2263aa00824eb8e1be752c21b11786f748"
+      ]
+    },
+    {
+      "case": "release-0-1-11",
+      "inline": [
+        "release-0-1-11-w0/work",
+        "release-0-1-11-w1/work",
+        "release-0-1-11-w2/work"
+      ],
+      "discovered": [
+        "release-0-1-11-w0/work",
+        "release-0-1-11-w1/work",
+        "release-0-1-11-w2/work"
+      ],
+      "versions": [
+        "8ebdb5ddc5922ce82e6aecff457163209559770a4958bd388e7deee9f85f7ae0",
+        "aa1e4fc45a08cb6846115197f1e7afe8b3a15b2658a6017bffae2d4f60a7b113",
+        "916ebe6fe132c91cebfbc69e002cf7475bb6111437df3e454d066d5b975711dc"
+      ]
+    },
+    {
+      "case": "release-0-1-12",
+      "inline": [
+        "release-0-1-12-w0/work",
+        "release-0-1-12-w1/work",
+        "release-0-1-12-w2/work"
+      ],
+      "discovered": [
+        "release-0-1-12-w0/work",
+        "release-0-1-12-w1/work",
+        "release-0-1-12-w2/work"
+      ],
+      "versions": [
+        "ef403770bcdb8b8f0368977274c33ffc3c0f6190090fdf44e572c62694b498a6",
+        "bbb2f1cc02e6c9d682cadda6c676efa13e85de26212deae1880e13f1cf0e3fba",
+        "16fd9ca66b59967646beb77b04271a6deb54febbabf953cafdd44182e393a91f"
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "id": "D01-1",
+      "case": "retail-2017q3",
+      "selected": 2,
+      "session": "retail-2017q3-w2/work",
+      "words": {
+        "brief": 65,
+        "fields": 61,
+        "excerpt": 61,
+        "lookup": 207,
+        "all": 465
+      },
+      "sha256": {
+        "brief": "3fb809157a5923acef534d9b2ce6d3f40fdb2ccef03025751ca66dcdaa8985da",
+        "fields": "5f037870dd08fc72dc67a509fe309610a2a629159e488fc7693e2cc847e826d9",
+        "excerpt": "8586a0f8f6559169799c7099bcf1bf7e1516411cbb495c3cfa2eb365e37de3e2",
+        "lookup": "56b60501024146677ff8c2c096170b06385a6dae911deb1f49acc253dbb35eea",
+        "all": "781cffbb96380fe1c9d3933608d2641b09656926ff0e8d99ec942b3407d5d935"
+      }
+    },
+    {
+      "id": "D01-2",
+      "case": "retail-2017q3",
+      "selected": 1,
+      "session": "retail-2017q3-w1/work",
+      "words": {
+        "brief": 65,
+        "fields": 61,
+        "excerpt": 61,
+        "lookup": 200,
+        "all": 465
+      },
+      "sha256": {
+        "brief": "3fb809157a5923acef534d9b2ce6d3f40fdb2ccef03025751ca66dcdaa8985da",
+        "fields": "5f037870dd08fc72dc67a509fe309610a2a629159e488fc7693e2cc847e826d9",
+        "excerpt": "5d1ff066dd7a43d5c6be00b833f7cd09b30d05873bb7a62c9ebde394f67e93e9",
+        "lookup": "bf195fa6b5cec556a10bfb37b5decedcbbf50402a11fd168d93db86ec1c085fb",
+        "all": "781cffbb96380fe1c9d3933608d2641b09656926ff0e8d99ec942b3407d5d935"
+      }
+    },
+    {
+      "id": "P01-1",
+      "case": "retail-2017q3",
+      "selected": 0,
+      "session": "retail-2017q3-w0/work",
+      "words": {
+        "brief": 65,
+        "fields": 61,
+        "excerpt": 61,
+        "lookup": 188,
+        "all": 465
+      },
+      "sha256": {
+        "brief": "3fb809157a5923acef534d9b2ce6d3f40fdb2ccef03025751ca66dcdaa8985da",
+        "fields": "5f037870dd08fc72dc67a509fe309610a2a629159e488fc7693e2cc847e826d9",
+        "excerpt": "a74e9e33ce7985b7bf35d4ac56fb58d60f443c1369991f35e109ce951ebf98b9",
+        "lookup": "f115a6b13a82b3d9adb268ee344c70cf7068de14c7c0d4c34169345516edd66d",
+        "all": "781cffbb96380fe1c9d3933608d2641b09656926ff0e8d99ec942b3407d5d935"
+      }
+    },
+    {
+      "id": "P01-2",
+      "case": "retail-2017q3",
+      "selected": 0,
+      "session": "retail-2017q3-w0/work",
+      "words": {
+        "brief": 65,
+        "fields": 61,
+        "excerpt": 61,
+        "lookup": 188,
+        "all": 465
+      },
+      "sha256": {
+        "brief": "3fb809157a5923acef534d9b2ce6d3f40fdb2ccef03025751ca66dcdaa8985da",
+        "fields": "5f037870dd08fc72dc67a509fe309610a2a629159e488fc7693e2cc847e826d9",
+        "excerpt": "a74e9e33ce7985b7bf35d4ac56fb58d60f443c1369991f35e109ce951ebf98b9",
+        "lookup": "f115a6b13a82b3d9adb268ee344c70cf7068de14c7c0d4c34169345516edd66d",
+        "all": "781cffbb96380fe1c9d3933608d2641b09656926ff0e8d99ec942b3407d5d935"
+      }
+    },
+    {
+      "id": "P01-3",
+      "case": "retail-2017q3",
+      "selected": 2,
+      "session": "retail-2017q3-w2/work",
+      "words": {
+        "brief": 65,
+        "fields": 61,
+        "excerpt": 61,
+        "lookup": 207,
+        "all": 465
+      },
+      "sha256": {
+        "brief": "3fb809157a5923acef534d9b2ce6d3f40fdb2ccef03025751ca66dcdaa8985da",
+        "fields": "5f037870dd08fc72dc67a509fe309610a2a629159e488fc7693e2cc847e826d9",
+        "excerpt": "8586a0f8f6559169799c7099bcf1bf7e1516411cbb495c3cfa2eb365e37de3e2",
+        "lookup": "56b60501024146677ff8c2c096170b06385a6dae911deb1f49acc253dbb35eea",
+        "all": "781cffbb96380fe1c9d3933608d2641b09656926ff0e8d99ec942b3407d5d935"
+      }
+    },
+    {
+      "id": "D02-1",
+      "case": "retail-2017q4",
+      "selected": 1,
+      "session": "retail-2017q4-w1/work",
+      "words": {
+        "brief": 63,
+        "fields": 67,
+        "excerpt": 63,
+        "lookup": 197,
+        "all": 442
+      },
+      "sha256": {
+        "brief": "b431df601f91fa88f904e1ec566732e1c391e2f9d91a5d02214bf81459c2068d",
+        "fields": "2219e9131e3b55f9d4d3251383f6b8237235fd4bec8aa15eff2f1f1f472058a8",
+        "excerpt": "212d601036928e3033fa25b8a4414bec543e87e858046dc20e22a45251f9087a",
+        "lookup": "4d705da81fec00dc3b26bea475c23383b832714a31beed19cc5361de77c6329a",
+        "all": "7a35955b445b0dff87d2e4c0f49c21a4039b466089a1a0828b8f2fd6d56f811d"
+      }
+    },
+    {
+      "id": "D02-2",
+      "case": "retail-2017q4",
+      "selected": 0,
+      "session": "retail-2017q4-w0/work",
+      "words": {
+        "brief": 63,
+        "fields": 67,
+        "excerpt": 63,
+        "lookup": 188,
+        "all": 442
+      },
+      "sha256": {
+        "brief": "b431df601f91fa88f904e1ec566732e1c391e2f9d91a5d02214bf81459c2068d",
+        "fields": "2219e9131e3b55f9d4d3251383f6b8237235fd4bec8aa15eff2f1f1f472058a8",
+        "excerpt": "1550b5ed68fbe969482a3ea5ec5e13641233617e5e9407e394a804a0bd22d89c",
+        "lookup": "ab0486e292e16d100867c9d1eb63dd8aba36bb5b9df66b94d43c43c6d4595a91",
+        "all": "7a35955b445b0dff87d2e4c0f49c21a4039b466089a1a0828b8f2fd6d56f811d"
+      }
+    },
+    {
+      "id": "P02-1",
+      "case": "retail-2017q4",
+      "selected": 0,
+      "session": "retail-2017q4-w0/work",
+      "words": {
+        "brief": 63,
+        "fields": 67,
+        "excerpt": 63,
+        "lookup": 188,
+        "all": 442
+      },
+      "sha256": {
+        "brief": "b431df601f91fa88f904e1ec566732e1c391e2f9d91a5d02214bf81459c2068d",
+        "fields": "2219e9131e3b55f9d4d3251383f6b8237235fd4bec8aa15eff2f1f1f472058a8",
+        "excerpt": "1550b5ed68fbe969482a3ea5ec5e13641233617e5e9407e394a804a0bd22d89c",
+        "lookup": "ab0486e292e16d100867c9d1eb63dd8aba36bb5b9df66b94d43c43c6d4595a91",
+        "all": "7a35955b445b0dff87d2e4c0f49c21a4039b466089a1a0828b8f2fd6d56f811d"
+      }
+    },
+    {
+      "id": "P02-2",
+      "case": "retail-2017q4",
+      "selected": 0,
+      "session": "retail-2017q4-w0/work",
+      "words": {
+        "brief": 63,
+        "fields": 67,
+        "excerpt": 63,
+        "lookup": 188,
+        "all": 442
+      },
+      "sha256": {
+        "brief": "b431df601f91fa88f904e1ec566732e1c391e2f9d91a5d02214bf81459c2068d",
+        "fields": "2219e9131e3b55f9d4d3251383f6b8237235fd4bec8aa15eff2f1f1f472058a8",
+        "excerpt": "1550b5ed68fbe969482a3ea5ec5e13641233617e5e9407e394a804a0bd22d89c",
+        "lookup": "ab0486e292e16d100867c9d1eb63dd8aba36bb5b9df66b94d43c43c6d4595a91",
+        "all": "7a35955b445b0dff87d2e4c0f49c21a4039b466089a1a0828b8f2fd6d56f811d"
+      }
+    },
+    {
+      "id": "P02-3",
+      "case": "retail-2017q4",
+      "selected": 0,
+      "session": "retail-2017q4-w0/work",
+      "words": {
+        "brief": 63,
+        "fields": 67,
+        "excerpt": 63,
+        "lookup": 188,
+        "all": 442
+      },
+      "sha256": {
+        "brief": "b431df601f91fa88f904e1ec566732e1c391e2f9d91a5d02214bf81459c2068d",
+        "fields": "2219e9131e3b55f9d4d3251383f6b8237235fd4bec8aa15eff2f1f1f472058a8",
+        "excerpt": "1550b5ed68fbe969482a3ea5ec5e13641233617e5e9407e394a804a0bd22d89c",
+        "lookup": "ab0486e292e16d100867c9d1eb63dd8aba36bb5b9df66b94d43c43c6d4595a91",
+        "all": "7a35955b445b0dff87d2e4c0f49c21a4039b466089a1a0828b8f2fd6d56f811d"
+      }
+    },
+    {
+      "id": "D03-1",
+      "case": "retail-2018q1",
+      "selected": 1,
+      "session": "retail-2018q1-w1/work",
+      "words": {
+        "brief": 64,
+        "fields": 70,
+        "excerpt": 64,
+        "lookup": 197,
+        "all": 442
+      },
+      "sha256": {
+        "brief": "015c2bbb8af8e57f6a4413e7de1ca3aa1bd9e5441fcd7e201750e01542e9ffcc",
+        "fields": "7f2f7c4389f49d9df340e7bc3b32ceebd641e3808f73b30649fbf67cdea7a8b1",
+        "excerpt": "aaa70edcd94ba03ccbee7cea388c253fd745a5362410273b3ecb7bcee54923e7",
+        "lookup": "f6f9fb2f2564c4a2150e3f3856612041f12cd63d20adb0313c077fb1a9b41f15",
+        "all": "82305c63093b2899ea706816bb72d49e6603b153f1f7d89f21c71c249d56ba07"
+      }
+    },
+    {
+      "id": "D03-2",
+      "case": "retail-2018q1",
+      "selected": 0,
+      "session": "retail-2018q1-w0/work",
+      "words": {
+        "brief": 64,
+        "fields": 70,
+        "excerpt": 64,
+        "lookup": 187,
+        "all": 442
+      },
+      "sha256": {
+        "brief": "015c2bbb8af8e57f6a4413e7de1ca3aa1bd9e5441fcd7e201750e01542e9ffcc",
+        "fields": "7f2f7c4389f49d9df340e7bc3b32ceebd641e3808f73b30649fbf67cdea7a8b1",
+        "excerpt": "1889891f497a1cc20c4e345876bb98cda10ae55c93933adabec55fec56b4e074",
+        "lookup": "c97194bdf868d66b7e64c4426de564bd04718ffe75e8d40278bad15349027392",
+        "all": "82305c63093b2899ea706816bb72d49e6603b153f1f7d89f21c71c249d56ba07"
+      }
+    },
+    {
+      "id": "P03-1",
+      "case": "retail-2018q1",
+      "selected": 0,
+      "session": "retail-2018q1-w0/work",
+      "words": {
+        "brief": 64,
+        "fields": 70,
+        "excerpt": 64,
+        "lookup": 187,
+        "all": 442
+      },
+      "sha256": {
+        "brief": "015c2bbb8af8e57f6a4413e7de1ca3aa1bd9e5441fcd7e201750e01542e9ffcc",
+        "fields": "7f2f7c4389f49d9df340e7bc3b32ceebd641e3808f73b30649fbf67cdea7a8b1",
+        "excerpt": "75ff2a970976a0d479a66d1336696ba6473908cf1bc16778e502549ee77c7cd2",
+        "lookup": "c97194bdf868d66b7e64c4426de564bd04718ffe75e8d40278bad15349027392",
+        "all": "82305c63093b2899ea706816bb72d49e6603b153f1f7d89f21c71c249d56ba07"
+      }
+    },
+    {
+      "id": "P03-2",
+      "case": "retail-2018q1",
+      "selected": 0,
+      "session": "retail-2018q1-w0/work",
+      "words": {
+        "brief": 64,
+        "fields": 70,
+        "excerpt": 64,
+        "lookup": 187,
+        "all": 442
+      },
+      "sha256": {
+        "brief": "015c2bbb8af8e57f6a4413e7de1ca3aa1bd9e5441fcd7e201750e01542e9ffcc",
+        "fields": "7f2f7c4389f49d9df340e7bc3b32ceebd641e3808f73b30649fbf67cdea7a8b1",
+        "excerpt": "1889891f497a1cc20c4e345876bb98cda10ae55c93933adabec55fec56b4e074",
+        "lookup": "c97194bdf868d66b7e64c4426de564bd04718ffe75e8d40278bad15349027392",
+        "all": "82305c63093b2899ea706816bb72d49e6603b153f1f7d89f21c71c249d56ba07"
+      }
+    },
+    {
+      "id": "P03-3",
+      "case": "retail-2018q1",
+      "selected": 2,
+      "session": "retail-2018q1-w2/work",
+      "words": {
+        "brief": 64,
+        "fields": 70,
+        "excerpt": 64,
+        "lookup": 186,
+        "all": 442
+      },
+      "sha256": {
+        "brief": "015c2bbb8af8e57f6a4413e7de1ca3aa1bd9e5441fcd7e201750e01542e9ffcc",
+        "fields": "7f2f7c4389f49d9df340e7bc3b32ceebd641e3808f73b30649fbf67cdea7a8b1",
+        "excerpt": "b71ebccbe3d84dbe6c3bec0725f2594451588fc428681120668b2ba2f86831af",
+        "lookup": "530b7a0b42aeb37f6123d26c0e9453d57c6536e588783016b35649514fef828c",
+        "all": "82305c63093b2899ea706816bb72d49e6603b153f1f7d89f21c71c249d56ba07"
+      }
+    },
+    {
+      "id": "D04-1",
+      "case": "retail-2018q2",
+      "selected": 1,
+      "session": "retail-2018q2-w1/work",
+      "words": {
+        "brief": 62,
+        "fields": 69,
+        "excerpt": 62,
+        "lookup": 193,
+        "all": 442
+      },
+      "sha256": {
+        "brief": "2c281a60bea51695256f1442d9c603b9f5d8cbf134c65960411ca5f201d23a4d",
+        "fields": "3c54383d298890d93bde71f586b782472b3f409fb9bcce7f3731348cb5f5180b",
+        "excerpt": "c9ebd198b7b639bb9802495de13bd188089f8d403470927469e5de87efe0de23",
+        "lookup": "866bf70546a6081a23713c4d5a5c81133c57658de618563afbab51610b8cddab",
+        "all": "edc6e60b59d72967abcab3b88a33dcd6b753a6c35bb4a0bb87debe50d0af212e"
+      }
+    },
+    {
+      "id": "D04-2",
+      "case": "retail-2018q2",
+      "selected": 1,
+      "session": "retail-2018q2-w1/work",
+      "words": {
+        "brief": 62,
+        "fields": 69,
+        "excerpt": 62,
+        "lookup": 193,
+        "all": 442
+      },
+      "sha256": {
+        "brief": "2c281a60bea51695256f1442d9c603b9f5d8cbf134c65960411ca5f201d23a4d",
+        "fields": "3c54383d298890d93bde71f586b782472b3f409fb9bcce7f3731348cb5f5180b",
+        "excerpt": "ce8350b73569cd00f20ded7d3ce92e4b74261ee3eaed3203b7603401ad629dab",
+        "lookup": "866bf70546a6081a23713c4d5a5c81133c57658de618563afbab51610b8cddab",
+        "all": "edc6e60b59d72967abcab3b88a33dcd6b753a6c35bb4a0bb87debe50d0af212e"
+      }
+    },
+    {
+      "id": "P04-1",
+      "case": "retail-2018q2",
+      "selected": 0,
+      "session": "retail-2018q2-w0/work",
+      "words": {
+        "brief": 62,
+        "fields": 69,
+        "excerpt": 62,
+        "lookup": 191,
+        "all": 442
+      },
+      "sha256": {
+        "brief": "2c281a60bea51695256f1442d9c603b9f5d8cbf134c65960411ca5f201d23a4d",
+        "fields": "3c54383d298890d93bde71f586b782472b3f409fb9bcce7f3731348cb5f5180b",
+        "excerpt": "172bf23e922d3ca09984f9b80e1155576e60e7a62d9eda81d19a697167e41a93",
+        "lookup": "354fe6da36fb67a009366ea09a59b871ac08d77acf3af9426ad22032f6832305",
+        "all": "edc6e60b59d72967abcab3b88a33dcd6b753a6c35bb4a0bb87debe50d0af212e"
+      }
+    },
+    {
+      "id": "P04-2",
+      "case": "retail-2018q2",
+      "selected": 0,
+      "session": "retail-2018q2-w0/work",
+      "words": {
+        "brief": 62,
+        "fields": 69,
+        "excerpt": 62,
+        "lookup": 191,
+        "all": 442
+      },
+      "sha256": {
+        "brief": "2c281a60bea51695256f1442d9c603b9f5d8cbf134c65960411ca5f201d23a4d",
+        "fields": "3c54383d298890d93bde71f586b782472b3f409fb9bcce7f3731348cb5f5180b",
+        "excerpt": "172bf23e922d3ca09984f9b80e1155576e60e7a62d9eda81d19a697167e41a93",
+        "lookup": "354fe6da36fb67a009366ea09a59b871ac08d77acf3af9426ad22032f6832305",
+        "all": "edc6e60b59d72967abcab3b88a33dcd6b753a6c35bb4a0bb87debe50d0af212e"
+      }
+    },
+    {
+      "id": "P04-3",
+      "case": "retail-2018q2",
+      "selected": 0,
+      "session": "retail-2018q2-w0/work",
+      "words": {
+        "brief": 62,
+        "fields": 69,
+        "excerpt": 62,
+        "lookup": 191,
+        "all": 442
+      },
+      "sha256": {
+        "brief": "2c281a60bea51695256f1442d9c603b9f5d8cbf134c65960411ca5f201d23a4d",
+        "fields": "3c54383d298890d93bde71f586b782472b3f409fb9bcce7f3731348cb5f5180b",
+        "excerpt": "172bf23e922d3ca09984f9b80e1155576e60e7a62d9eda81d19a697167e41a93",
+        "lookup": "354fe6da36fb67a009366ea09a59b871ac08d77acf3af9426ad22032f6832305",
+        "all": "edc6e60b59d72967abcab3b88a33dcd6b753a6c35bb4a0bb87debe50d0af212e"
+      }
+    },
+    {
+      "id": "D05-1",
+      "case": "flights-2013-q1",
+      "selected": 1,
+      "session": "flights-2013-q1-w1/work",
+      "words": {
+        "brief": 62,
+        "fields": 50,
+        "excerpt": 50,
+        "lookup": 185,
+        "all": 436
+      },
+      "sha256": {
+        "brief": "812a142ff30d3275f6a25dc33c55a543135917701faf461d0bb998b0a68fc56c",
+        "fields": "d681c4a1ade90c06115e1bcc3c2b1e59e275699de0c214e91d0175830a606ff4",
+        "excerpt": "ab645193cbba86415a64385ff4479c35aa02d60a0c59dbc8dc8dd513e59138c4",
+        "lookup": "81798fba9df51d673a35b8815dc53b82b49ce18eab7ab2536b709d0db8a065dd",
+        "all": "063a36a408f4e205d225f24ffa0ed90e85739427aa58d5c31be22c31c2672e19"
+      }
+    },
+    {
+      "id": "D05-2",
+      "case": "flights-2013-q1",
+      "selected": 1,
+      "session": "flights-2013-q1-w1/work",
+      "words": {
+        "brief": 62,
+        "fields": 50,
+        "excerpt": 50,
+        "lookup": 185,
+        "all": 436
+      },
+      "sha256": {
+        "brief": "812a142ff30d3275f6a25dc33c55a543135917701faf461d0bb998b0a68fc56c",
+        "fields": "d681c4a1ade90c06115e1bcc3c2b1e59e275699de0c214e91d0175830a606ff4",
+        "excerpt": "4240be9ecd96ba6899500369c0be3fde8c77f9a23e104b7f974c1160a8261b34",
+        "lookup": "81798fba9df51d673a35b8815dc53b82b49ce18eab7ab2536b709d0db8a065dd",
+        "all": "063a36a408f4e205d225f24ffa0ed90e85739427aa58d5c31be22c31c2672e19"
+      }
+    },
+    {
+      "id": "P05-1",
+      "case": "flights-2013-q1",
+      "selected": 0,
+      "session": "flights-2013-q1-w0/work",
+      "words": {
+        "brief": 62,
+        "fields": 50,
+        "excerpt": 50,
+        "lookup": 201,
+        "all": 436
+      },
+      "sha256": {
+        "brief": "812a142ff30d3275f6a25dc33c55a543135917701faf461d0bb998b0a68fc56c",
+        "fields": "d681c4a1ade90c06115e1bcc3c2b1e59e275699de0c214e91d0175830a606ff4",
+        "excerpt": "bd235cc8432ce807312b416554ce10db7b0dff9728a2e5064221cf39d3ad7e4a",
+        "lookup": "facc6b5efa6af5150c3e27a7f7da0128478f04cdc66245b1e5c3291b71e24314",
+        "all": "063a36a408f4e205d225f24ffa0ed90e85739427aa58d5c31be22c31c2672e19"
+      }
+    },
+    {
+      "id": "P05-2",
+      "case": "flights-2013-q1",
+      "selected": 0,
+      "session": "flights-2013-q1-w0/work",
+      "words": {
+        "brief": 62,
+        "fields": 50,
+        "excerpt": 50,
+        "lookup": 201,
+        "all": 436
+      },
+      "sha256": {
+        "brief": "812a142ff30d3275f6a25dc33c55a543135917701faf461d0bb998b0a68fc56c",
+        "fields": "d681c4a1ade90c06115e1bcc3c2b1e59e275699de0c214e91d0175830a606ff4",
+        "excerpt": "fa521b9aa4205fb384a43dfeb76cfb01d3d009d6340d0d84a18f9b49646563d2",
+        "lookup": "facc6b5efa6af5150c3e27a7f7da0128478f04cdc66245b1e5c3291b71e24314",
+        "all": "063a36a408f4e205d225f24ffa0ed90e85739427aa58d5c31be22c31c2672e19"
+      }
+    },
+    {
+      "id": "P05-3",
+      "case": "flights-2013-q1",
+      "selected": 0,
+      "session": "flights-2013-q1-w0/work",
+      "words": {
+        "brief": 62,
+        "fields": 50,
+        "excerpt": 50,
+        "lookup": 201,
+        "all": 436
+      },
+      "sha256": {
+        "brief": "812a142ff30d3275f6a25dc33c55a543135917701faf461d0bb998b0a68fc56c",
+        "fields": "d681c4a1ade90c06115e1bcc3c2b1e59e275699de0c214e91d0175830a606ff4",
+        "excerpt": "fa521b9aa4205fb384a43dfeb76cfb01d3d009d6340d0d84a18f9b49646563d2",
+        "lookup": "facc6b5efa6af5150c3e27a7f7da0128478f04cdc66245b1e5c3291b71e24314",
+        "all": "063a36a408f4e205d225f24ffa0ed90e85739427aa58d5c31be22c31c2672e19"
+      }
+    },
+    {
+      "id": "D06-1",
+      "case": "flights-2013-q2",
+      "selected": 1,
+      "session": "flights-2013-q2-w1/work",
+      "words": {
+        "brief": 61,
+        "fields": 48,
+        "excerpt": 48,
+        "lookup": 170,
+        "all": 424
+      },
+      "sha256": {
+        "brief": "471ccb5a6e602166f85eab6c9ad922311526c0a50b3dff734933233bce812788",
+        "fields": "c70c7675969c2b88c0e4a8bd462c2f5622bb69e41e804a26261d65a6bdcec3ca",
+        "excerpt": "8202138842f4e7770249ffbe50e766b0003db374487d8b314e5eeca88f8ecb97",
+        "lookup": "75e5b020794133be62398375ccea68cae6274da35bc46a1bc9cb5ff7010c33dd",
+        "all": "d041fbfa500f80ba7aa2cf55e9e92c6842bdebe59f7c9c126befb12e6d897789"
+      }
+    },
+    {
+      "id": "D06-2",
+      "case": "flights-2013-q2",
+      "selected": 1,
+      "session": "flights-2013-q2-w1/work",
+      "words": {
+        "brief": 61,
+        "fields": 48,
+        "excerpt": 48,
+        "lookup": 170,
+        "all": 424
+      },
+      "sha256": {
+        "brief": "471ccb5a6e602166f85eab6c9ad922311526c0a50b3dff734933233bce812788",
+        "fields": "c70c7675969c2b88c0e4a8bd462c2f5622bb69e41e804a26261d65a6bdcec3ca",
+        "excerpt": "8202138842f4e7770249ffbe50e766b0003db374487d8b314e5eeca88f8ecb97",
+        "lookup": "75e5b020794133be62398375ccea68cae6274da35bc46a1bc9cb5ff7010c33dd",
+        "all": "d041fbfa500f80ba7aa2cf55e9e92c6842bdebe59f7c9c126befb12e6d897789"
+      }
+    },
+    {
+      "id": "P06-1",
+      "case": "flights-2013-q2",
+      "selected": 0,
+      "session": "flights-2013-q2-w0/work",
+      "words": {
+        "brief": 61,
+        "fields": 48,
+        "excerpt": 48,
+        "lookup": 196,
+        "all": 424
+      },
+      "sha256": {
+        "brief": "471ccb5a6e602166f85eab6c9ad922311526c0a50b3dff734933233bce812788",
+        "fields": "c70c7675969c2b88c0e4a8bd462c2f5622bb69e41e804a26261d65a6bdcec3ca",
+        "excerpt": "8204c0bcf69032d9ffe8641fa8bac0081e5dc619159ea85930be7803a23f4eb0",
+        "lookup": "18e16a74e75dc7148db7fdb2d105868d2bf938f0c2bb5992b5e086f4da01f032",
+        "all": "d041fbfa500f80ba7aa2cf55e9e92c6842bdebe59f7c9c126befb12e6d897789"
+      }
+    },
+    {
+      "id": "P06-2",
+      "case": "flights-2013-q2",
+      "selected": 0,
+      "session": "flights-2013-q2-w0/work",
+      "words": {
+        "brief": 61,
+        "fields": 48,
+        "excerpt": 48,
+        "lookup": 196,
+        "all": 424
+      },
+      "sha256": {
+        "brief": "471ccb5a6e602166f85eab6c9ad922311526c0a50b3dff734933233bce812788",
+        "fields": "c70c7675969c2b88c0e4a8bd462c2f5622bb69e41e804a26261d65a6bdcec3ca",
+        "excerpt": "8204c0bcf69032d9ffe8641fa8bac0081e5dc619159ea85930be7803a23f4eb0",
+        "lookup": "18e16a74e75dc7148db7fdb2d105868d2bf938f0c2bb5992b5e086f4da01f032",
+        "all": "d041fbfa500f80ba7aa2cf55e9e92c6842bdebe59f7c9c126befb12e6d897789"
+      }
+    },
+    {
+      "id": "P06-3",
+      "case": "flights-2013-q2",
+      "selected": 0,
+      "session": "flights-2013-q2-w0/work",
+      "words": {
+        "brief": 61,
+        "fields": 48,
+        "excerpt": 48,
+        "lookup": 196,
+        "all": 424
+      },
+      "sha256": {
+        "brief": "471ccb5a6e602166f85eab6c9ad922311526c0a50b3dff734933233bce812788",
+        "fields": "c70c7675969c2b88c0e4a8bd462c2f5622bb69e41e804a26261d65a6bdcec3ca",
+        "excerpt": "8204c0bcf69032d9ffe8641fa8bac0081e5dc619159ea85930be7803a23f4eb0",
+        "lookup": "18e16a74e75dc7148db7fdb2d105868d2bf938f0c2bb5992b5e086f4da01f032",
+        "all": "d041fbfa500f80ba7aa2cf55e9e92c6842bdebe59f7c9c126befb12e6d897789"
+      }
+    },
+    {
+      "id": "D07-1",
+      "case": "flights-2013-q3",
+      "selected": 1,
+      "session": "flights-2013-q3-w1/work",
+      "words": {
+        "brief": 66,
+        "fields": 58,
+        "excerpt": 58,
+        "lookup": 184,
+        "all": 441
+      },
+      "sha256": {
+        "brief": "5a1fe1d33d4dd27486a0cd2d87274d5855ac2731255f7eeb782d2e1196b50607",
+        "fields": "7c792323fc83dfcca5de0e9bb520ad8984284fcf348248c2de71c384facf0037",
+        "excerpt": "cfd2cef0840bfc1f5c10a26477b0cad20be198fb623b4dd3edeb8d7fa06f3991",
+        "lookup": "6e98ff7a2091006428a2c075a81005e5c304a558297733d4aaaeaa7ef99661bb",
+        "all": "f7cd2b573f316b9d3b00f6bde49d32b1fc36b88febd75330945b06fc14fd1f76"
+      }
+    },
+    {
+      "id": "D07-2",
+      "case": "flights-2013-q3",
+      "selected": 1,
+      "session": "flights-2013-q3-w1/work",
+      "words": {
+        "brief": 66,
+        "fields": 58,
+        "excerpt": 58,
+        "lookup": 184,
+        "all": 441
+      },
+      "sha256": {
+        "brief": "5a1fe1d33d4dd27486a0cd2d87274d5855ac2731255f7eeb782d2e1196b50607",
+        "fields": "7c792323fc83dfcca5de0e9bb520ad8984284fcf348248c2de71c384facf0037",
+        "excerpt": "cfd2cef0840bfc1f5c10a26477b0cad20be198fb623b4dd3edeb8d7fa06f3991",
+        "lookup": "6e98ff7a2091006428a2c075a81005e5c304a558297733d4aaaeaa7ef99661bb",
+        "all": "f7cd2b573f316b9d3b00f6bde49d32b1fc36b88febd75330945b06fc14fd1f76"
+      }
+    },
+    {
+      "id": "P07-1",
+      "case": "flights-2013-q3",
+      "selected": 0,
+      "session": "flights-2013-q3-w0/work",
+      "words": {
+        "brief": 66,
+        "fields": 58,
+        "excerpt": 58,
+        "lookup": 207,
+        "all": 441
+      },
+      "sha256": {
+        "brief": "5a1fe1d33d4dd27486a0cd2d87274d5855ac2731255f7eeb782d2e1196b50607",
+        "fields": "7c792323fc83dfcca5de0e9bb520ad8984284fcf348248c2de71c384facf0037",
+        "excerpt": "573cb192980ca7e577d43acdf84613661b9472c367df3ea6525fa28a502ccbc3",
+        "lookup": "ff16d76125f4ac35c5bfdb84b65768a300f3424260cd191686b79086bc730498",
+        "all": "f7cd2b573f316b9d3b00f6bde49d32b1fc36b88febd75330945b06fc14fd1f76"
+      }
+    },
+    {
+      "id": "P07-2",
+      "case": "flights-2013-q3",
+      "selected": 0,
+      "session": "flights-2013-q3-w0/work",
+      "words": {
+        "brief": 66,
+        "fields": 58,
+        "excerpt": 58,
+        "lookup": 207,
+        "all": 441
+      },
+      "sha256": {
+        "brief": "5a1fe1d33d4dd27486a0cd2d87274d5855ac2731255f7eeb782d2e1196b50607",
+        "fields": "7c792323fc83dfcca5de0e9bb520ad8984284fcf348248c2de71c384facf0037",
+        "excerpt": "1dff00e9b8d29056a4df9afdc25423d020645aefcd6c113c7d3e403cd47ba178",
+        "lookup": "ff16d76125f4ac35c5bfdb84b65768a300f3424260cd191686b79086bc730498",
+        "all": "f7cd2b573f316b9d3b00f6bde49d32b1fc36b88febd75330945b06fc14fd1f76"
+      }
+    },
+    {
+      "id": "P07-3",
+      "case": "flights-2013-q3",
+      "selected": 0,
+      "session": "flights-2013-q3-w0/work",
+      "words": {
+        "brief": 66,
+        "fields": 58,
+        "excerpt": 58,
+        "lookup": 207,
+        "all": 441
+      },
+      "sha256": {
+        "brief": "5a1fe1d33d4dd27486a0cd2d87274d5855ac2731255f7eeb782d2e1196b50607",
+        "fields": "7c792323fc83dfcca5de0e9bb520ad8984284fcf348248c2de71c384facf0037",
+        "excerpt": "1dff00e9b8d29056a4df9afdc25423d020645aefcd6c113c7d3e403cd47ba178",
+        "lookup": "ff16d76125f4ac35c5bfdb84b65768a300f3424260cd191686b79086bc730498",
+        "all": "f7cd2b573f316b9d3b00f6bde49d32b1fc36b88febd75330945b06fc14fd1f76"
+      }
+    },
+    {
+      "id": "D08-1",
+      "case": "flights-2013-q4",
+      "selected": 1,
+      "session": "flights-2013-q4-w1/work",
+      "words": {
+        "brief": 62,
+        "fields": 48,
+        "excerpt": 48,
+        "lookup": 178,
+        "all": 419
+      },
+      "sha256": {
+        "brief": "92ef26582355d4c9b745ec5b7aefd15098f72b7e989faba3734fe789d33e4fee",
+        "fields": "5f5240665d8bc5e2cbd2408a2cccb8e7e6ff52480f81366276ed68b4fe1a28b0",
+        "excerpt": "aa8a72a332d9b76d0de425fde316be12a74131d4ec06c8b3c15552121de66029",
+        "lookup": "1abc3d99e691640feb72f271635eb12997838e262832579acee86de37d77bc39",
+        "all": "5a434788a1cc1eab3d65390bbaf924e7341dfd5d2200fe9779c4296f46cc98c0"
+      }
+    },
+    {
+      "id": "D08-2",
+      "case": "flights-2013-q4",
+      "selected": 1,
+      "session": "flights-2013-q4-w1/work",
+      "words": {
+        "brief": 62,
+        "fields": 48,
+        "excerpt": 48,
+        "lookup": 178,
+        "all": 419
+      },
+      "sha256": {
+        "brief": "92ef26582355d4c9b745ec5b7aefd15098f72b7e989faba3734fe789d33e4fee",
+        "fields": "5f5240665d8bc5e2cbd2408a2cccb8e7e6ff52480f81366276ed68b4fe1a28b0",
+        "excerpt": "aa8a72a332d9b76d0de425fde316be12a74131d4ec06c8b3c15552121de66029",
+        "lookup": "1abc3d99e691640feb72f271635eb12997838e262832579acee86de37d77bc39",
+        "all": "5a434788a1cc1eab3d65390bbaf924e7341dfd5d2200fe9779c4296f46cc98c0"
+      }
+    },
+    {
+      "id": "P08-1",
+      "case": "flights-2013-q4",
+      "selected": 0,
+      "session": "flights-2013-q4-w0/work",
+      "words": {
+        "brief": 62,
+        "fields": 48,
+        "excerpt": 48,
+        "lookup": 188,
+        "all": 419
+      },
+      "sha256": {
+        "brief": "92ef26582355d4c9b745ec5b7aefd15098f72b7e989faba3734fe789d33e4fee",
+        "fields": "5f5240665d8bc5e2cbd2408a2cccb8e7e6ff52480f81366276ed68b4fe1a28b0",
+        "excerpt": "b96776671b9e030cbea6c3349944c4413bc9c2750a333ecd99ef4f549a322db9",
+        "lookup": "e55d6ac5a51361177fe0d66f9e4646b76cdd067bef3ab9de165df33fc1999e48",
+        "all": "5a434788a1cc1eab3d65390bbaf924e7341dfd5d2200fe9779c4296f46cc98c0"
+      }
+    },
+    {
+      "id": "P08-2",
+      "case": "flights-2013-q4",
+      "selected": 2,
+      "session": "flights-2013-q4-w2/work",
+      "words": {
+        "brief": 62,
+        "fields": 48,
+        "excerpt": 48,
+        "lookup": 177,
+        "all": 419
+      },
+      "sha256": {
+        "brief": "92ef26582355d4c9b745ec5b7aefd15098f72b7e989faba3734fe789d33e4fee",
+        "fields": "5f5240665d8bc5e2cbd2408a2cccb8e7e6ff52480f81366276ed68b4fe1a28b0",
+        "excerpt": "4371014c906b8c1b5d4b7c7eb79d923eea3517e133398c3638474df0377c8a60",
+        "lookup": "48a7198000fecfb36728788a144ea73a97b77fee1cd49279e04801cc46bd3ebc",
+        "all": "5a434788a1cc1eab3d65390bbaf924e7341dfd5d2200fe9779c4296f46cc98c0"
+      }
+    },
+    {
+      "id": "P08-3",
+      "case": "flights-2013-q4",
+      "selected": 2,
+      "session": "flights-2013-q4-w2/work",
+      "words": {
+        "brief": 62,
+        "fields": 48,
+        "excerpt": 48,
+        "lookup": 177,
+        "all": 419
+      },
+      "sha256": {
+        "brief": "92ef26582355d4c9b745ec5b7aefd15098f72b7e989faba3734fe789d33e4fee",
+        "fields": "5f5240665d8bc5e2cbd2408a2cccb8e7e6ff52480f81366276ed68b4fe1a28b0",
+        "excerpt": "4371014c906b8c1b5d4b7c7eb79d923eea3517e133398c3638474df0377c8a60",
+        "lookup": "48a7198000fecfb36728788a144ea73a97b77fee1cd49279e04801cc46bd3ebc",
+        "all": "5a434788a1cc1eab3d65390bbaf924e7341dfd5d2200fe9779c4296f46cc98c0"
+      }
+    },
+    {
+      "id": "D09-1",
+      "case": "release-0-1-5",
+      "selected": 0,
+      "session": "release-0-1-5-w0/work",
+      "words": {
+        "brief": 77,
+        "fields": 69,
+        "excerpt": 69,
+        "lookup": 190,
+        "all": 429
+      },
+      "sha256": {
+        "brief": "5cee73a601d1a8f49dd52e8bd105d2ea2e7332acf1407e34133a07112dcf451f",
+        "fields": "02270ade4bccf67cea27e318a42a89897d21f448b11bae556a35a6b03efd3e9a",
+        "excerpt": "0dfa0ff68fb66b7a2db4b8a1569fe5e298da422e0f204f7f8bd3a9d7853c2bd6",
+        "lookup": "4c95c90983464d4893f624dd88014c6f36a48a2db622da6c715ca82fc4957c31",
+        "all": "370e2481d2fc2045842d33bdf2dcb3935030b2ec8892bce0c606e2df0dcda575"
+      }
+    },
+    {
+      "id": "D09-2",
+      "case": "release-0-1-5",
+      "selected": 1,
+      "session": "release-0-1-5-w1/work",
+      "words": {
+        "brief": 77,
+        "fields": 69,
+        "excerpt": 69,
+        "lookup": 195,
+        "all": 429
+      },
+      "sha256": {
+        "brief": "5cee73a601d1a8f49dd52e8bd105d2ea2e7332acf1407e34133a07112dcf451f",
+        "fields": "02270ade4bccf67cea27e318a42a89897d21f448b11bae556a35a6b03efd3e9a",
+        "excerpt": "7f1115ecfdfa79f999d88f1696c2a6cf90e5de5a3b120f3327d4325da9512ca4",
+        "lookup": "371d7d2e2443798e27c5f56d8dadca9b36328f635e3a5ff1730d210c1adbfa8f",
+        "all": "370e2481d2fc2045842d33bdf2dcb3935030b2ec8892bce0c606e2df0dcda575"
+      }
+    },
+    {
+      "id": "P09-1",
+      "case": "release-0-1-5",
+      "selected": 0,
+      "session": "release-0-1-5-w0/work",
+      "words": {
+        "brief": 77,
+        "fields": 69,
+        "excerpt": 69,
+        "lookup": 190,
+        "all": 429
+      },
+      "sha256": {
+        "brief": "5cee73a601d1a8f49dd52e8bd105d2ea2e7332acf1407e34133a07112dcf451f",
+        "fields": "02270ade4bccf67cea27e318a42a89897d21f448b11bae556a35a6b03efd3e9a",
+        "excerpt": "0dfa0ff68fb66b7a2db4b8a1569fe5e298da422e0f204f7f8bd3a9d7853c2bd6",
+        "lookup": "4c95c90983464d4893f624dd88014c6f36a48a2db622da6c715ca82fc4957c31",
+        "all": "370e2481d2fc2045842d33bdf2dcb3935030b2ec8892bce0c606e2df0dcda575"
+      }
+    },
+    {
+      "id": "P09-2",
+      "case": "release-0-1-5",
+      "selected": 1,
+      "session": "release-0-1-5-w1/work",
+      "words": {
+        "brief": 77,
+        "fields": 69,
+        "excerpt": 69,
+        "lookup": 195,
+        "all": 429
+      },
+      "sha256": {
+        "brief": "5cee73a601d1a8f49dd52e8bd105d2ea2e7332acf1407e34133a07112dcf451f",
+        "fields": "02270ade4bccf67cea27e318a42a89897d21f448b11bae556a35a6b03efd3e9a",
+        "excerpt": "7f1115ecfdfa79f999d88f1696c2a6cf90e5de5a3b120f3327d4325da9512ca4",
+        "lookup": "371d7d2e2443798e27c5f56d8dadca9b36328f635e3a5ff1730d210c1adbfa8f",
+        "all": "370e2481d2fc2045842d33bdf2dcb3935030b2ec8892bce0c606e2df0dcda575"
+      }
+    },
+    {
+      "id": "P09-3",
+      "case": "release-0-1-5",
+      "selected": 1,
+      "session": "release-0-1-5-w1/work",
+      "words": {
+        "brief": 77,
+        "fields": 69,
+        "excerpt": 69,
+        "lookup": 195,
+        "all": 429
+      },
+      "sha256": {
+        "brief": "5cee73a601d1a8f49dd52e8bd105d2ea2e7332acf1407e34133a07112dcf451f",
+        "fields": "02270ade4bccf67cea27e318a42a89897d21f448b11bae556a35a6b03efd3e9a",
+        "excerpt": "7f1115ecfdfa79f999d88f1696c2a6cf90e5de5a3b120f3327d4325da9512ca4",
+        "lookup": "371d7d2e2443798e27c5f56d8dadca9b36328f635e3a5ff1730d210c1adbfa8f",
+        "all": "370e2481d2fc2045842d33bdf2dcb3935030b2ec8892bce0c606e2df0dcda575"
+      }
+    },
+    {
+      "id": "D10-1",
+      "case": "release-0-1-6",
+      "selected": 0,
+      "session": "release-0-1-6-w0/work",
+      "words": {
+        "brief": 76,
+        "fields": 71,
+        "excerpt": 71,
+        "lookup": 187,
+        "all": 426
+      },
+      "sha256": {
+        "brief": "0ab7d0a2a991e2673a4edbf5b0e600df902492d4238341516ab895ae16df49b9",
+        "fields": "4cd5cf482932cbe276165de0fc8cf0d02f2e36a1e9330915675e45787cf7c859",
+        "excerpt": "fdc0805dab037a8bbe0290633caaec97fcea693b54baa1015bbf2b90a30a3b9a",
+        "lookup": "20cb66b765f34eec3e2d1ea75dca789c587f9003337a704f7c65d555205eff8f",
+        "all": "66a90fba957198b9cea97d94808d148ba8ded294ba0557df0f58228cba8411d6"
+      }
+    },
+    {
+      "id": "D10-2",
+      "case": "release-0-1-6",
+      "selected": 2,
+      "session": "release-0-1-6-w2/work",
+      "words": {
+        "brief": 76,
+        "fields": 71,
+        "excerpt": 71,
+        "lookup": 196,
+        "all": 426
+      },
+      "sha256": {
+        "brief": "0ab7d0a2a991e2673a4edbf5b0e600df902492d4238341516ab895ae16df49b9",
+        "fields": "4cd5cf482932cbe276165de0fc8cf0d02f2e36a1e9330915675e45787cf7c859",
+        "excerpt": "bdc94734369ffc69dc1365e2fe5b54a2a7d864fa724ec3a8c2846577d8c8ce8d",
+        "lookup": "754f54c0c402e3ddf1443f070aada55450f43b344d455850fa5a083e5145312b",
+        "all": "66a90fba957198b9cea97d94808d148ba8ded294ba0557df0f58228cba8411d6"
+      }
+    },
+    {
+      "id": "P10-1",
+      "case": "release-0-1-6",
+      "selected": 0,
+      "session": "release-0-1-6-w0/work",
+      "words": {
+        "brief": 76,
+        "fields": 71,
+        "excerpt": 71,
+        "lookup": 187,
+        "all": 426
+      },
+      "sha256": {
+        "brief": "0ab7d0a2a991e2673a4edbf5b0e600df902492d4238341516ab895ae16df49b9",
+        "fields": "4cd5cf482932cbe276165de0fc8cf0d02f2e36a1e9330915675e45787cf7c859",
+        "excerpt": "3d6ab665abb00cbc81b48838c8659af633127796c663fd8371f5e651326df556",
+        "lookup": "20cb66b765f34eec3e2d1ea75dca789c587f9003337a704f7c65d555205eff8f",
+        "all": "66a90fba957198b9cea97d94808d148ba8ded294ba0557df0f58228cba8411d6"
+      }
+    },
+    {
+      "id": "P10-2",
+      "case": "release-0-1-6",
+      "selected": 1,
+      "session": "release-0-1-6-w1/work",
+      "words": {
+        "brief": 76,
+        "fields": 71,
+        "excerpt": 71,
+        "lookup": 195,
+        "all": 426
+      },
+      "sha256": {
+        "brief": "0ab7d0a2a991e2673a4edbf5b0e600df902492d4238341516ab895ae16df49b9",
+        "fields": "4cd5cf482932cbe276165de0fc8cf0d02f2e36a1e9330915675e45787cf7c859",
+        "excerpt": "0fec623af46ea1968056701bb009b1a083f77537159fa2188cea8f6bf2b781f7",
+        "lookup": "efcb708303eae1b09335a5b9ca340899592b11a729a3633f500e35f76b51ea44",
+        "all": "66a90fba957198b9cea97d94808d148ba8ded294ba0557df0f58228cba8411d6"
+      }
+    },
+    {
+      "id": "P10-3",
+      "case": "release-0-1-6",
+      "selected": 2,
+      "session": "release-0-1-6-w2/work",
+      "words": {
+        "brief": 76,
+        "fields": 71,
+        "excerpt": 71,
+        "lookup": 196,
+        "all": 426
+      },
+      "sha256": {
+        "brief": "0ab7d0a2a991e2673a4edbf5b0e600df902492d4238341516ab895ae16df49b9",
+        "fields": "4cd5cf482932cbe276165de0fc8cf0d02f2e36a1e9330915675e45787cf7c859",
+        "excerpt": "35f770d65e5e916bbf6b2be3f55d472f785e4d4b1d96b6b0f13e014a52110412",
+        "lookup": "754f54c0c402e3ddf1443f070aada55450f43b344d455850fa5a083e5145312b",
+        "all": "66a90fba957198b9cea97d94808d148ba8ded294ba0557df0f58228cba8411d6"
+      }
+    },
+    {
+      "id": "D11-1",
+      "case": "release-0-1-11",
+      "selected": 0,
+      "session": "release-0-1-11-w0/work",
+      "words": {
+        "brief": 65,
+        "fields": 67,
+        "excerpt": 65,
+        "lookup": 178,
+        "all": 410
+      },
+      "sha256": {
+        "brief": "94bfe61a02874c6c6046b67fc9d7180189d47a2566be5dfeb507b0f5c81a9cc2",
+        "fields": "62d16c4a058bbeafd1c1c99e699096cea458734d5c306c8ed9e6b1ec5a5e52b3",
+        "excerpt": "bdc3acdddd2ca95bb68df020f5cae166cb128bfbb736c6c6fc26652b6153824a",
+        "lookup": "977cfab51384ee6d62e1b7f3fe1b6aea86323eda8144ca961030510fcd26ad85",
+        "all": "8a1fe0224b3b7c064a5f7d586e6675cceefd7422836bdf9dddeb2c2ff0e9e6cc"
+      }
+    },
+    {
+      "id": "D11-2",
+      "case": "release-0-1-11",
+      "selected": 1,
+      "session": "release-0-1-11-w1/work",
+      "words": {
+        "brief": 65,
+        "fields": 67,
+        "excerpt": 65,
+        "lookup": 178,
+        "all": 410
+      },
+      "sha256": {
+        "brief": "94bfe61a02874c6c6046b67fc9d7180189d47a2566be5dfeb507b0f5c81a9cc2",
+        "fields": "62d16c4a058bbeafd1c1c99e699096cea458734d5c306c8ed9e6b1ec5a5e52b3",
+        "excerpt": "0dc49345dd2f9c826378e13a69e456783c5316edbe659e9530b055eb02ad4d0b",
+        "lookup": "7594fd1bb2ad9fceebd3ecea335e7f131cf716dec52cdbe50b8fd2acf4b4841a",
+        "all": "8a1fe0224b3b7c064a5f7d586e6675cceefd7422836bdf9dddeb2c2ff0e9e6cc"
+      }
+    },
+    {
+      "id": "P11-1",
+      "case": "release-0-1-11",
+      "selected": 0,
+      "session": "release-0-1-11-w0/work",
+      "words": {
+        "brief": 65,
+        "fields": 67,
+        "excerpt": 65,
+        "lookup": 178,
+        "all": 410
+      },
+      "sha256": {
+        "brief": "94bfe61a02874c6c6046b67fc9d7180189d47a2566be5dfeb507b0f5c81a9cc2",
+        "fields": "62d16c4a058bbeafd1c1c99e699096cea458734d5c306c8ed9e6b1ec5a5e52b3",
+        "excerpt": "bdc3acdddd2ca95bb68df020f5cae166cb128bfbb736c6c6fc26652b6153824a",
+        "lookup": "977cfab51384ee6d62e1b7f3fe1b6aea86323eda8144ca961030510fcd26ad85",
+        "all": "8a1fe0224b3b7c064a5f7d586e6675cceefd7422836bdf9dddeb2c2ff0e9e6cc"
+      }
+    },
+    {
+      "id": "P11-2",
+      "case": "release-0-1-11",
+      "selected": 1,
+      "session": "release-0-1-11-w1/work",
+      "words": {
+        "brief": 65,
+        "fields": 67,
+        "excerpt": 65,
+        "lookup": 178,
+        "all": 410
+      },
+      "sha256": {
+        "brief": "94bfe61a02874c6c6046b67fc9d7180189d47a2566be5dfeb507b0f5c81a9cc2",
+        "fields": "62d16c4a058bbeafd1c1c99e699096cea458734d5c306c8ed9e6b1ec5a5e52b3",
+        "excerpt": "0dc49345dd2f9c826378e13a69e456783c5316edbe659e9530b055eb02ad4d0b",
+        "lookup": "7594fd1bb2ad9fceebd3ecea335e7f131cf716dec52cdbe50b8fd2acf4b4841a",
+        "all": "8a1fe0224b3b7c064a5f7d586e6675cceefd7422836bdf9dddeb2c2ff0e9e6cc"
+      }
+    },
+    {
+      "id": "P11-3",
+      "case": "release-0-1-11",
+      "selected": 0,
+      "session": "release-0-1-11-w0/work",
+      "words": {
+        "brief": 65,
+        "fields": 67,
+        "excerpt": 65,
+        "lookup": 178,
+        "all": 410
+      },
+      "sha256": {
+        "brief": "94bfe61a02874c6c6046b67fc9d7180189d47a2566be5dfeb507b0f5c81a9cc2",
+        "fields": "62d16c4a058bbeafd1c1c99e699096cea458734d5c306c8ed9e6b1ec5a5e52b3",
+        "excerpt": "bdc3acdddd2ca95bb68df020f5cae166cb128bfbb736c6c6fc26652b6153824a",
+        "lookup": "977cfab51384ee6d62e1b7f3fe1b6aea86323eda8144ca961030510fcd26ad85",
+        "all": "8a1fe0224b3b7c064a5f7d586e6675cceefd7422836bdf9dddeb2c2ff0e9e6cc"
+      }
+    },
+    {
+      "id": "D12-1",
+      "case": "release-0-1-12",
+      "selected": 0,
+      "session": "release-0-1-12-w0/work",
+      "words": {
+        "brief": 73,
+        "fields": 65,
+        "excerpt": 65,
+        "lookup": 192,
+        "all": 425
+      },
+      "sha256": {
+        "brief": "25e2292673840d02f0da81f35594fd9948377628e9b68d006c47d4abe32bcdbb",
+        "fields": "7d64b1f27e698b1a38b7be9f2e59e303f1a61ca990a9409d51ad68a030f913a4",
+        "excerpt": "458bf365e07644e4913ef24f5fa38b65c6ca60ed0a32a57e3b68cffef7d88a8a",
+        "lookup": "10612ca60f9a6a77f9e19d38bf9c6f13273dff8bf364d1d36f0ebe61d2248f00",
+        "all": "340d91cc1cf660fc605bc93cc2174d95b2f6460d3f70eda977f2c42be7796734"
+      }
+    },
+    {
+      "id": "D12-2",
+      "case": "release-0-1-12",
+      "selected": 1,
+      "session": "release-0-1-12-w1/work",
+      "words": {
+        "brief": 73,
+        "fields": 65,
+        "excerpt": 65,
+        "lookup": 189,
+        "all": 425
+      },
+      "sha256": {
+        "brief": "25e2292673840d02f0da81f35594fd9948377628e9b68d006c47d4abe32bcdbb",
+        "fields": "7d64b1f27e698b1a38b7be9f2e59e303f1a61ca990a9409d51ad68a030f913a4",
+        "excerpt": "43c1a7f95b1aeb39ac7ec27c518baef94377ba53dfd0dd793c947fe44809e3c2",
+        "lookup": "ea26535a51f3b12f2de62a425d1e77242cdfe363979a61b0810e6507b365d337",
+        "all": "340d91cc1cf660fc605bc93cc2174d95b2f6460d3f70eda977f2c42be7796734"
+      }
+    },
+    {
+      "id": "P12-1",
+      "case": "release-0-1-12",
+      "selected": 0,
+      "session": "release-0-1-12-w0/work",
+      "words": {
+        "brief": 73,
+        "fields": 65,
+        "excerpt": 65,
+        "lookup": 192,
+        "all": 425
+      },
+      "sha256": {
+        "brief": "25e2292673840d02f0da81f35594fd9948377628e9b68d006c47d4abe32bcdbb",
+        "fields": "7d64b1f27e698b1a38b7be9f2e59e303f1a61ca990a9409d51ad68a030f913a4",
+        "excerpt": "035a816730748e66edeac5cecf41f666848bd5b7f3d1fa0d2504915efd979c87",
+        "lookup": "10612ca60f9a6a77f9e19d38bf9c6f13273dff8bf364d1d36f0ebe61d2248f00",
+        "all": "340d91cc1cf660fc605bc93cc2174d95b2f6460d3f70eda977f2c42be7796734"
+      }
+    },
+    {
+      "id": "P12-2",
+      "case": "release-0-1-12",
+      "selected": 0,
+      "session": "release-0-1-12-w0/work",
+      "words": {
+        "brief": 73,
+        "fields": 65,
+        "excerpt": 65,
+        "lookup": 192,
+        "all": 425
+      },
+      "sha256": {
+        "brief": "25e2292673840d02f0da81f35594fd9948377628e9b68d006c47d4abe32bcdbb",
+        "fields": "7d64b1f27e698b1a38b7be9f2e59e303f1a61ca990a9409d51ad68a030f913a4",
+        "excerpt": "035a816730748e66edeac5cecf41f666848bd5b7f3d1fa0d2504915efd979c87",
+        "lookup": "10612ca60f9a6a77f9e19d38bf9c6f13273dff8bf364d1d36f0ebe61d2248f00",
+        "all": "340d91cc1cf660fc605bc93cc2174d95b2f6460d3f70eda977f2c42be7796734"
+      }
+    },
+    {
+      "id": "P12-3",
+      "case": "release-0-1-12",
+      "selected": 2,
+      "session": "release-0-1-12-w2/work",
+      "words": {
+        "brief": 73,
+        "fields": 65,
+        "excerpt": 65,
+        "lookup": 190,
+        "all": 425
+      },
+      "sha256": {
+        "brief": "25e2292673840d02f0da81f35594fd9948377628e9b68d006c47d4abe32bcdbb",
+        "fields": "7d64b1f27e698b1a38b7be9f2e59e303f1a61ca990a9409d51ad68a030f913a4",
+        "excerpt": "735969b923418fc7e3fcbb86ea3ca021353f7a32b2d5bf4cb8446d1c8fec5218",
+        "lookup": "1c7a8fbef316672cd33ec3668abbcd648601cf88f749a3cb3c24bdbdcadfb9f9",
+        "all": "340d91cc1cf660fc605bc93cc2174d95b2f6460d3f70eda977f2c42be7796734"
+      }
+    }
+  ]
+}

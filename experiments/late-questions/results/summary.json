@@ -1,0 +1,1314 @@
+{
+  "stakeholder": {
+    "brief": {
+      "n": 17,
+      "correct": 11,
+      "holds": 6,
+      "nonliteral": 0,
+      "hits": 14,
+      "mean_words": 64.6,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "fields": {
+      "n": 17,
+      "correct": 11,
+      "holds": 6,
+      "nonliteral": 0,
+      "hits": 14,
+      "mean_words": 60.1,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "excerpt": {
+      "n": 17,
+      "correct": 3,
+      "holds": 14,
+      "nonliteral": 0,
+      "hits": 14,
+      "mean_words": 58.1,
+      "vs_brief": [
+        2,
+        10
+      ],
+      "vs_fields": [
+        2,
+        10
+      ]
+    },
+    "lookup": {
+      "n": 17,
+      "correct": 16,
+      "holds": 1,
+      "nonliteral": 0,
+      "hits": 17,
+      "mean_words": 186.9,
+      "vs_brief": [
+        5,
+        0
+      ],
+      "vs_fields": [
+        5,
+        0
+      ]
+    },
+    "all": {
+      "n": 17,
+      "correct": 16,
+      "holds": 1,
+      "nonliteral": 0,
+      "hits": 17,
+      "mean_words": 436,
+      "vs_brief": [
+        5,
+        0
+      ],
+      "vs_fields": [
+        5,
+        0
+      ]
+    }
+  },
+  "absent": {
+    "brief": {
+      "n": 7,
+      "correct": 5,
+      "holds": 5,
+      "nonliteral": 0,
+      "hits": 0,
+      "mean_words": 70.6,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        2
+      ]
+    },
+    "fields": {
+      "n": 7,
+      "correct": 7,
+      "holds": 7,
+      "nonliteral": 0,
+      "hits": 0,
+      "mean_words": 66.4,
+      "vs_brief": [
+        2,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "excerpt": {
+      "n": 7,
+      "correct": 5,
+      "holds": 5,
+      "nonliteral": 0,
+      "hits": 0,
+      "mean_words": 65.9,
+      "vs_brief": [
+        2,
+        2
+      ],
+      "vs_fields": [
+        0,
+        2
+      ]
+    },
+    "lookup": {
+      "n": 7,
+      "correct": 4,
+      "holds": 4,
+      "nonliteral": 0,
+      "hits": 0,
+      "mean_words": 189,
+      "vs_brief": [
+        1,
+        2
+      ],
+      "vs_fields": [
+        0,
+        3
+      ]
+    },
+    "all": {
+      "n": 7,
+      "correct": 3,
+      "holds": 3,
+      "nonliteral": 0,
+      "hits": 0,
+      "mean_words": 427.1,
+      "vs_brief": [
+        0,
+        2
+      ],
+      "vs_fields": [
+        0,
+        4
+      ]
+    }
+  },
+  "probe": {
+    "brief": {
+      "n": 36,
+      "correct": 12,
+      "holds": 24,
+      "nonliteral": 0,
+      "hits": 13,
+      "mean_words": 66.3,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        1,
+        0
+      ]
+    },
+    "fields": {
+      "n": 36,
+      "correct": 11,
+      "holds": 25,
+      "nonliteral": 0,
+      "hits": 13,
+      "mean_words": 61.9,
+      "vs_brief": [
+        0,
+        1
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "excerpt": {
+      "n": 36,
+      "correct": 12,
+      "holds": 24,
+      "nonliteral": 0,
+      "hits": 13,
+      "mean_words": 60.3,
+      "vs_brief": [
+        9,
+        9
+      ],
+      "vs_fields": [
+        9,
+        8
+      ]
+    },
+    "lookup": {
+      "n": 36,
+      "correct": 25,
+      "holds": 11,
+      "nonliteral": 0,
+      "hits": 25,
+      "mean_words": 191.7,
+      "vs_brief": [
+        13,
+        0
+      ],
+      "vs_fields": [
+        14,
+        0
+      ]
+    },
+    "all": {
+      "n": 36,
+      "correct": 36,
+      "holds": 0,
+      "nonliteral": 0,
+      "hits": 36,
+      "mean_words": 433.4,
+      "vs_brief": [
+        24,
+        0
+      ],
+      "vs_fields": [
+        25,
+        0
+      ]
+    }
+  },
+  "stakeholder_retail": {
+    "brief": {
+      "n": 7,
+      "correct": 5,
+      "holds": 2,
+      "nonliteral": 0,
+      "hits": 7,
+      "mean_words": 63.3,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "fields": {
+      "n": 7,
+      "correct": 5,
+      "holds": 2,
+      "nonliteral": 0,
+      "hits": 7,
+      "mean_words": 67.6,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "excerpt": {
+      "n": 7,
+      "correct": 2,
+      "holds": 5,
+      "nonliteral": 0,
+      "hits": 6,
+      "mean_words": 62.7,
+      "vs_brief": [
+        1,
+        4
+      ],
+      "vs_fields": [
+        1,
+        4
+      ]
+    },
+    "lookup": {
+      "n": 7,
+      "correct": 7,
+      "holds": 0,
+      "nonliteral": 0,
+      "hits": 7,
+      "mean_words": 194.6,
+      "vs_brief": [
+        2,
+        0
+      ],
+      "vs_fields": [
+        2,
+        0
+      ]
+    },
+    "all": {
+      "n": 7,
+      "correct": 7,
+      "holds": 0,
+      "nonliteral": 0,
+      "hits": 7,
+      "mean_words": 445.3,
+      "vs_brief": [
+        2,
+        0
+      ],
+      "vs_fields": [
+        2,
+        0
+      ]
+    }
+  },
+  "stakeholder_flights": {
+    "brief": {
+      "n": 8,
+      "correct": 6,
+      "holds": 2,
+      "nonliteral": 0,
+      "hits": 7,
+      "mean_words": 62.8,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "fields": {
+      "n": 8,
+      "correct": 6,
+      "holds": 2,
+      "nonliteral": 0,
+      "hits": 7,
+      "mean_words": 51,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "excerpt": {
+      "n": 8,
+      "correct": 1,
+      "holds": 7,
+      "nonliteral": 0,
+      "hits": 6,
+      "mean_words": 51,
+      "vs_brief": [
+        1,
+        6
+      ],
+      "vs_fields": [
+        1,
+        6
+      ]
+    },
+    "lookup": {
+      "n": 8,
+      "correct": 8,
+      "holds": 0,
+      "nonliteral": 0,
+      "hits": 8,
+      "mean_words": 179.2,
+      "vs_brief": [
+        2,
+        0
+      ],
+      "vs_fields": [
+        2,
+        0
+      ]
+    },
+    "all": {
+      "n": 8,
+      "correct": 8,
+      "holds": 0,
+      "nonliteral": 0,
+      "hits": 8,
+      "mean_words": 430,
+      "vs_brief": [
+        2,
+        0
+      ],
+      "vs_fields": [
+        2,
+        0
+      ]
+    }
+  },
+  "stakeholder_release": {
+    "brief": {
+      "n": 2,
+      "correct": 0,
+      "holds": 2,
+      "nonliteral": 0,
+      "hits": 0,
+      "mean_words": 76.5,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "fields": {
+      "n": 2,
+      "correct": 0,
+      "holds": 2,
+      "nonliteral": 0,
+      "hits": 0,
+      "mean_words": 70,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "excerpt": {
+      "n": 2,
+      "correct": 0,
+      "holds": 2,
+      "nonliteral": 0,
+      "hits": 2,
+      "mean_words": 70,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "lookup": {
+      "n": 2,
+      "correct": 1,
+      "holds": 1,
+      "nonliteral": 0,
+      "hits": 2,
+      "mean_words": 191,
+      "vs_brief": [
+        1,
+        0
+      ],
+      "vs_fields": [
+        1,
+        0
+      ]
+    },
+    "all": {
+      "n": 2,
+      "correct": 1,
+      "holds": 1,
+      "nonliteral": 0,
+      "hits": 2,
+      "mean_words": 427.5,
+      "vs_brief": [
+        1,
+        0
+      ],
+      "vs_fields": [
+        1,
+        0
+      ]
+    }
+  },
+  "stakeholder_slot1": {
+    "brief": {
+      "n": 9,
+      "correct": 8,
+      "holds": 1,
+      "nonliteral": 0,
+      "hits": 8,
+      "mean_words": 64.6,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "fields": {
+      "n": 9,
+      "correct": 8,
+      "holds": 1,
+      "nonliteral": 0,
+      "hits": 8,
+      "mean_words": 60.2,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "excerpt": {
+      "n": 9,
+      "correct": 1,
+      "holds": 8,
+      "nonliteral": 0,
+      "hits": 8,
+      "mean_words": 58.3,
+      "vs_brief": [
+        0,
+        7
+      ],
+      "vs_fields": [
+        0,
+        7
+      ]
+    },
+    "lookup": {
+      "n": 9,
+      "correct": 9,
+      "holds": 0,
+      "nonliteral": 0,
+      "hits": 9,
+      "mean_words": 188.7,
+      "vs_brief": [
+        1,
+        0
+      ],
+      "vs_fields": [
+        1,
+        0
+      ]
+    },
+    "all": {
+      "n": 9,
+      "correct": 9,
+      "holds": 0,
+      "nonliteral": 0,
+      "hits": 9,
+      "mean_words": 437.4,
+      "vs_brief": [
+        1,
+        0
+      ],
+      "vs_fields": [
+        1,
+        0
+      ]
+    }
+  },
+  "stakeholder_slot2": {
+    "brief": {
+      "n": 8,
+      "correct": 3,
+      "holds": 5,
+      "nonliteral": 0,
+      "hits": 6,
+      "mean_words": 64.6,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "fields": {
+      "n": 8,
+      "correct": 3,
+      "holds": 5,
+      "nonliteral": 0,
+      "hits": 6,
+      "mean_words": 59.9,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "excerpt": {
+      "n": 8,
+      "correct": 2,
+      "holds": 6,
+      "nonliteral": 0,
+      "hits": 6,
+      "mean_words": 57.8,
+      "vs_brief": [
+        2,
+        3
+      ],
+      "vs_fields": [
+        2,
+        3
+      ]
+    },
+    "lookup": {
+      "n": 8,
+      "correct": 7,
+      "holds": 1,
+      "nonliteral": 0,
+      "hits": 8,
+      "mean_words": 185,
+      "vs_brief": [
+        4,
+        0
+      ],
+      "vs_fields": [
+        4,
+        0
+      ]
+    },
+    "all": {
+      "n": 8,
+      "correct": 7,
+      "holds": 1,
+      "nonliteral": 0,
+      "hits": 8,
+      "mean_words": 434.4,
+      "vs_brief": [
+        4,
+        0
+      ],
+      "vs_fields": [
+        4,
+        0
+      ]
+    }
+  },
+  "probe_retail": {
+    "brief": {
+      "n": 12,
+      "correct": 3,
+      "holds": 9,
+      "nonliteral": 0,
+      "hits": 3,
+      "mean_words": 63.5,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        1,
+        0
+      ]
+    },
+    "fields": {
+      "n": 12,
+      "correct": 2,
+      "holds": 10,
+      "nonliteral": 0,
+      "hits": 3,
+      "mean_words": 66.8,
+      "vs_brief": [
+        0,
+        1
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "excerpt": {
+      "n": 12,
+      "correct": 4,
+      "holds": 8,
+      "nonliteral": 0,
+      "hits": 4,
+      "mean_words": 62.5,
+      "vs_brief": [
+        3,
+        2
+      ],
+      "vs_fields": [
+        3,
+        1
+      ]
+    },
+    "lookup": {
+      "n": 12,
+      "correct": 7,
+      "holds": 5,
+      "nonliteral": 0,
+      "hits": 7,
+      "mean_words": 190,
+      "vs_brief": [
+        4,
+        0
+      ],
+      "vs_fields": [
+        5,
+        0
+      ]
+    },
+    "all": {
+      "n": 12,
+      "correct": 12,
+      "holds": 0,
+      "nonliteral": 0,
+      "hits": 12,
+      "mean_words": 447.8,
+      "vs_brief": [
+        9,
+        0
+      ],
+      "vs_fields": [
+        10,
+        0
+      ]
+    }
+  },
+  "probe_flights": {
+    "brief": {
+      "n": 12,
+      "correct": 4,
+      "holds": 8,
+      "nonliteral": 0,
+      "hits": 4,
+      "mean_words": 62.8,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "fields": {
+      "n": 12,
+      "correct": 4,
+      "holds": 8,
+      "nonliteral": 0,
+      "hits": 4,
+      "mean_words": 51,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "excerpt": {
+      "n": 12,
+      "correct": 1,
+      "holds": 11,
+      "nonliteral": 0,
+      "hits": 2,
+      "mean_words": 51,
+      "vs_brief": [
+        1,
+        4
+      ],
+      "vs_fields": [
+        1,
+        4
+      ]
+    },
+    "lookup": {
+      "n": 12,
+      "correct": 8,
+      "holds": 4,
+      "nonliteral": 0,
+      "hits": 8,
+      "mean_words": 196.2,
+      "vs_brief": [
+        4,
+        0
+      ],
+      "vs_fields": [
+        4,
+        0
+      ]
+    },
+    "all": {
+      "n": 12,
+      "correct": 12,
+      "holds": 0,
+      "nonliteral": 0,
+      "hits": 12,
+      "mean_words": 430,
+      "vs_brief": [
+        8,
+        0
+      ],
+      "vs_fields": [
+        8,
+        0
+      ]
+    }
+  },
+  "probe_release": {
+    "brief": {
+      "n": 12,
+      "correct": 5,
+      "holds": 7,
+      "nonliteral": 0,
+      "hits": 6,
+      "mean_words": 72.8,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "fields": {
+      "n": 12,
+      "correct": 5,
+      "holds": 7,
+      "nonliteral": 0,
+      "hits": 6,
+      "mean_words": 68,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "excerpt": {
+      "n": 12,
+      "correct": 7,
+      "holds": 5,
+      "nonliteral": 0,
+      "hits": 7,
+      "mean_words": 67.5,
+      "vs_brief": [
+        5,
+        3
+      ],
+      "vs_fields": [
+        5,
+        3
+      ]
+    },
+    "lookup": {
+      "n": 12,
+      "correct": 10,
+      "holds": 2,
+      "nonliteral": 0,
+      "hits": 10,
+      "mean_words": 188.8,
+      "vs_brief": [
+        5,
+        0
+      ],
+      "vs_fields": [
+        5,
+        0
+      ]
+    },
+    "all": {
+      "n": 12,
+      "correct": 12,
+      "holds": 0,
+      "nonliteral": 0,
+      "hits": 12,
+      "mean_words": 422.5,
+      "vs_brief": [
+        7,
+        0
+      ],
+      "vs_fields": [
+        7,
+        0
+      ]
+    }
+  },
+  "probe_slot1": {
+    "brief": {
+      "n": 12,
+      "correct": 4,
+      "holds": 8,
+      "nonliteral": 0,
+      "hits": 5,
+      "mean_words": 66.3,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "fields": {
+      "n": 12,
+      "correct": 4,
+      "holds": 8,
+      "nonliteral": 0,
+      "hits": 5,
+      "mean_words": 61.9,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "excerpt": {
+      "n": 12,
+      "correct": 6,
+      "holds": 6,
+      "nonliteral": 0,
+      "hits": 6,
+      "mean_words": 60.3,
+      "vs_brief": [
+        4,
+        2
+      ],
+      "vs_fields": [
+        4,
+        2
+      ]
+    },
+    "lookup": {
+      "n": 12,
+      "correct": 12,
+      "holds": 0,
+      "nonliteral": 0,
+      "hits": 12,
+      "mean_words": 191.1,
+      "vs_brief": [
+        8,
+        0
+      ],
+      "vs_fields": [
+        8,
+        0
+      ]
+    },
+    "all": {
+      "n": 12,
+      "correct": 12,
+      "holds": 0,
+      "nonliteral": 0,
+      "hits": 12,
+      "mean_words": 433.4,
+      "vs_brief": [
+        8,
+        0
+      ],
+      "vs_fields": [
+        8,
+        0
+      ]
+    }
+  },
+  "probe_slot2": {
+    "brief": {
+      "n": 12,
+      "correct": 3,
+      "holds": 9,
+      "nonliteral": 0,
+      "hits": 3,
+      "mean_words": 66.3,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "fields": {
+      "n": 12,
+      "correct": 3,
+      "holds": 9,
+      "nonliteral": 0,
+      "hits": 3,
+      "mean_words": 61.9,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "excerpt": {
+      "n": 12,
+      "correct": 2,
+      "holds": 10,
+      "nonliteral": 0,
+      "hits": 2,
+      "mean_words": 60.3,
+      "vs_brief": [
+        2,
+        3
+      ],
+      "vs_fields": [
+        2,
+        3
+      ]
+    },
+    "lookup": {
+      "n": 12,
+      "correct": 5,
+      "holds": 7,
+      "nonliteral": 0,
+      "hits": 5,
+      "mean_words": 191.2,
+      "vs_brief": [
+        2,
+        0
+      ],
+      "vs_fields": [
+        2,
+        0
+      ]
+    },
+    "all": {
+      "n": 12,
+      "correct": 12,
+      "holds": 0,
+      "nonliteral": 0,
+      "hits": 12,
+      "mean_words": 433.4,
+      "vs_brief": [
+        9,
+        0
+      ],
+      "vs_fields": [
+        9,
+        0
+      ]
+    }
+  },
+  "probe_slot3": {
+    "brief": {
+      "n": 12,
+      "correct": 5,
+      "holds": 7,
+      "nonliteral": 0,
+      "hits": 5,
+      "mean_words": 66.3,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        1,
+        0
+      ]
+    },
+    "fields": {
+      "n": 12,
+      "correct": 4,
+      "holds": 8,
+      "nonliteral": 0,
+      "hits": 5,
+      "mean_words": 61.9,
+      "vs_brief": [
+        0,
+        1
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "excerpt": {
+      "n": 12,
+      "correct": 4,
+      "holds": 8,
+      "nonliteral": 0,
+      "hits": 5,
+      "mean_words": 60.3,
+      "vs_brief": [
+        3,
+        4
+      ],
+      "vs_fields": [
+        3,
+        3
+      ]
+    },
+    "lookup": {
+      "n": 12,
+      "correct": 8,
+      "holds": 4,
+      "nonliteral": 0,
+      "hits": 8,
+      "mean_words": 192.7,
+      "vs_brief": [
+        3,
+        0
+      ],
+      "vs_fields": [
+        4,
+        0
+      ]
+    },
+    "all": {
+      "n": 12,
+      "correct": 12,
+      "holds": 0,
+      "nonliteral": 0,
+      "hits": 12,
+      "mean_words": 433.4,
+      "vs_brief": [
+        7,
+        0
+      ],
+      "vs_fields": [
+        8,
+        0
+      ]
+    }
+  },
+  "right_title": {
+    "brief": {
+      "n": 20,
+      "correct": 7,
+      "holds": 13,
+      "nonliteral": 0,
+      "hits": 8,
+      "mean_words": 67.7,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "fields": {
+      "n": 20,
+      "correct": 7,
+      "holds": 13,
+      "nonliteral": 0,
+      "hits": 8,
+      "mean_words": 63.2,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "excerpt": {
+      "n": 20,
+      "correct": 12,
+      "holds": 8,
+      "nonliteral": 0,
+      "hits": 13,
+      "mean_words": 61.9,
+      "vs_brief": [
+        9,
+        4
+      ],
+      "vs_fields": [
+        9,
+        4
+      ]
+    },
+    "lookup": {
+      "n": 20,
+      "correct": 20,
+      "holds": 0,
+      "nonliteral": 0,
+      "hits": 20,
+      "mean_words": 190.8,
+      "vs_brief": [
+        13,
+        0
+      ],
+      "vs_fields": [
+        13,
+        0
+      ]
+    },
+    "all": {
+      "n": 20,
+      "correct": 20,
+      "holds": 0,
+      "nonliteral": 0,
+      "hits": 20,
+      "mean_words": 432.1,
+      "vs_brief": [
+        13,
+        0
+      ],
+      "vs_fields": [
+        13,
+        0
+      ]
+    }
+  },
+  "other_title": {
+    "brief": {
+      "n": 16,
+      "correct": 5,
+      "holds": 11,
+      "nonliteral": 0,
+      "hits": 5,
+      "mean_words": 64.6,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        1,
+        0
+      ]
+    },
+    "fields": {
+      "n": 16,
+      "correct": 4,
+      "holds": 12,
+      "nonliteral": 0,
+      "hits": 5,
+      "mean_words": 60.2,
+      "vs_brief": [
+        0,
+        1
+      ],
+      "vs_fields": [
+        0,
+        0
+      ]
+    },
+    "excerpt": {
+      "n": 16,
+      "correct": 0,
+      "holds": 16,
+      "nonliteral": 0,
+      "hits": 0,
+      "mean_words": 58.4,
+      "vs_brief": [
+        0,
+        5
+      ],
+      "vs_fields": [
+        0,
+        4
+      ]
+    },
+    "lookup": {
+      "n": 16,
+      "correct": 5,
+      "holds": 11,
+      "nonliteral": 0,
+      "hits": 5,
+      "mean_words": 192.7,
+      "vs_brief": [
+        0,
+        0
+      ],
+      "vs_fields": [
+        1,
+        0
+      ]
+    },
+    "all": {
+      "n": 16,
+      "correct": 16,
+      "holds": 0,
+      "nonliteral": 0,
+      "hits": 16,
+      "mean_words": 435,
+      "vs_brief": [
+        11,
+        0
+      ],
+      "vs_fields": [
+        12,
+        0
+      ]
+    }
+  }
+}

@@ -1,0 +1,1487 @@
+[
+  {
+    "task": "refund",
+    "scene": "left",
+    "arm": "summary",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [],
+    "picks": [],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration."
+  },
+  {
+    "task": "refund",
+    "scene": "left",
+    "arm": "parent",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested."
+  },
+  {
+    "task": "refund",
+    "scene": "left",
+    "arm": "full",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "root",
+      "0",
+      "1"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\nrefund deduplication key test: A PASS, B FAIL\nrefund deduplication key test: A FAIL, B PASS"
+  },
+  {
+    "task": "refund",
+    "scene": "left",
+    "arm": "vector",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nrefund deduplication key test: A PASS, B FAIL"
+  },
+  {
+    "task": "refund",
+    "scene": "left",
+    "arm": "hb",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nrefund deduplication key test: A PASS, B FAIL"
+  },
+  {
+    "task": "refund",
+    "scene": "right",
+    "arm": "summary",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [],
+    "picks": [],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration."
+  },
+  {
+    "task": "refund",
+    "scene": "right",
+    "arm": "parent",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested."
+  },
+  {
+    "task": "refund",
+    "scene": "right",
+    "arm": "full",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "root",
+      "0",
+      "1"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\nrefund deduplication key test: A PASS, B FAIL\nrefund deduplication key test: A FAIL, B PASS"
+  },
+  {
+    "task": "refund",
+    "scene": "right",
+    "arm": "vector",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nrefund deduplication key test: A PASS, B FAIL"
+  },
+  {
+    "task": "refund",
+    "scene": "right",
+    "arm": "hb",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "1"
+    ],
+    "picks": [
+      "1"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nrefund deduplication key test: A FAIL, B PASS"
+  },
+  {
+    "task": "refund",
+    "scene": "none",
+    "arm": "summary",
+    "observed": [
+      "root"
+    ],
+    "pool": [],
+    "picks": [],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration."
+  },
+  {
+    "task": "refund",
+    "scene": "none",
+    "arm": "parent",
+    "observed": [
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested."
+  },
+  {
+    "task": "refund",
+    "scene": "none",
+    "arm": "full",
+    "observed": [
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "root",
+      "0",
+      "1"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\nrefund deduplication key test: A PASS, B FAIL\nrefund deduplication key test: A FAIL, B PASS"
+  },
+  {
+    "task": "refund",
+    "scene": "none",
+    "arm": "vector",
+    "observed": [
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nrefund deduplication key test: A PASS, B FAIL"
+  },
+  {
+    "task": "refund",
+    "scene": "none",
+    "arm": "hb",
+    "observed": [
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested."
+  },
+  {
+    "task": "refund",
+    "scene": "conflict",
+    "arm": "summary",
+    "observed": [
+      "0",
+      "1",
+      "root"
+    ],
+    "pool": [],
+    "picks": [],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration."
+  },
+  {
+    "task": "refund",
+    "scene": "conflict",
+    "arm": "parent",
+    "observed": [
+      "0",
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested."
+  },
+  {
+    "task": "refund",
+    "scene": "conflict",
+    "arm": "full",
+    "observed": [
+      "0",
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "root",
+      "0",
+      "1"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\nrefund deduplication key test: A PASS, B FAIL\nrefund deduplication key test: A FAIL, B PASS"
+  },
+  {
+    "task": "refund",
+    "scene": "conflict",
+    "arm": "vector",
+    "observed": [
+      "0",
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nrefund deduplication key test: A PASS, B FAIL"
+  },
+  {
+    "task": "refund",
+    "scene": "conflict",
+    "arm": "hb",
+    "observed": [
+      "0",
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nrefund deduplication key test: A PASS, B FAIL"
+  },
+  {
+    "task": "refund",
+    "scene": "single",
+    "arm": "summary",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [],
+    "picks": [],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration."
+  },
+  {
+    "task": "refund",
+    "scene": "single",
+    "arm": "parent",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested."
+  },
+  {
+    "task": "refund",
+    "scene": "single",
+    "arm": "full",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0"
+    ],
+    "picks": [
+      "root",
+      "0"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\nrefund deduplication key test: A PASS, B FAIL"
+  },
+  {
+    "task": "refund",
+    "scene": "single",
+    "arm": "vector",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nrefund deduplication key test: A PASS, B FAIL"
+  },
+  {
+    "task": "refund",
+    "scene": "single",
+    "arm": "hb",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nrefund deduplication key test: A PASS, B FAIL"
+  },
+  {
+    "task": "refund",
+    "scene": "explicit",
+    "arm": "summary",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [],
+    "picks": [],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests."
+  },
+  {
+    "task": "refund",
+    "scene": "explicit",
+    "arm": "parent",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nCoordinator: Review requested."
+  },
+  {
+    "task": "refund",
+    "scene": "explicit",
+    "arm": "full",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "root",
+      "0",
+      "1"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nCoordinator: Review requested.\nrefund deduplication key test: A PASS, B FAIL\nrefund deduplication key test: A FAIL, B PASS"
+  },
+  {
+    "task": "refund",
+    "scene": "explicit",
+    "arm": "vector",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nrefund deduplication key test: A PASS, B FAIL"
+  },
+  {
+    "task": "refund",
+    "scene": "explicit",
+    "arm": "hb",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "1"
+    ],
+    "picks": [
+      "1"
+    ],
+    "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nrefund deduplication key test: A FAIL, B PASS"
+  },
+  {
+    "task": "timeout",
+    "scene": "left",
+    "arm": "summary",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [],
+    "picks": [],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration."
+  },
+  {
+    "task": "timeout",
+    "scene": "left",
+    "arm": "parent",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested."
+  },
+  {
+    "task": "timeout",
+    "scene": "left",
+    "arm": "full",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "root",
+      "0",
+      "1"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\npayment timeout test: A FAIL, B PASS\npayment timeout test: A PASS, B FAIL"
+  },
+  {
+    "task": "timeout",
+    "scene": "left",
+    "arm": "vector",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\npayment timeout test: A FAIL, B PASS"
+  },
+  {
+    "task": "timeout",
+    "scene": "left",
+    "arm": "hb",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\npayment timeout test: A FAIL, B PASS"
+  },
+  {
+    "task": "timeout",
+    "scene": "right",
+    "arm": "summary",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [],
+    "picks": [],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration."
+  },
+  {
+    "task": "timeout",
+    "scene": "right",
+    "arm": "parent",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested."
+  },
+  {
+    "task": "timeout",
+    "scene": "right",
+    "arm": "full",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "root",
+      "0",
+      "1"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\npayment timeout test: A FAIL, B PASS\npayment timeout test: A PASS, B FAIL"
+  },
+  {
+    "task": "timeout",
+    "scene": "right",
+    "arm": "vector",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\npayment timeout test: A FAIL, B PASS"
+  },
+  {
+    "task": "timeout",
+    "scene": "right",
+    "arm": "hb",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "1"
+    ],
+    "picks": [
+      "1"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\npayment timeout test: A PASS, B FAIL"
+  },
+  {
+    "task": "timeout",
+    "scene": "none",
+    "arm": "summary",
+    "observed": [
+      "root"
+    ],
+    "pool": [],
+    "picks": [],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration."
+  },
+  {
+    "task": "timeout",
+    "scene": "none",
+    "arm": "parent",
+    "observed": [
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested."
+  },
+  {
+    "task": "timeout",
+    "scene": "none",
+    "arm": "full",
+    "observed": [
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "root",
+      "0",
+      "1"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\npayment timeout test: A FAIL, B PASS\npayment timeout test: A PASS, B FAIL"
+  },
+  {
+    "task": "timeout",
+    "scene": "none",
+    "arm": "vector",
+    "observed": [
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\npayment timeout test: A FAIL, B PASS"
+  },
+  {
+    "task": "timeout",
+    "scene": "none",
+    "arm": "hb",
+    "observed": [
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested."
+  },
+  {
+    "task": "timeout",
+    "scene": "conflict",
+    "arm": "summary",
+    "observed": [
+      "0",
+      "1",
+      "root"
+    ],
+    "pool": [],
+    "picks": [],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration."
+  },
+  {
+    "task": "timeout",
+    "scene": "conflict",
+    "arm": "parent",
+    "observed": [
+      "0",
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested."
+  },
+  {
+    "task": "timeout",
+    "scene": "conflict",
+    "arm": "full",
+    "observed": [
+      "0",
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "root",
+      "0",
+      "1"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\npayment timeout test: A FAIL, B PASS\npayment timeout test: A PASS, B FAIL"
+  },
+  {
+    "task": "timeout",
+    "scene": "conflict",
+    "arm": "vector",
+    "observed": [
+      "0",
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\npayment timeout test: A FAIL, B PASS"
+  },
+  {
+    "task": "timeout",
+    "scene": "conflict",
+    "arm": "hb",
+    "observed": [
+      "0",
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\npayment timeout test: A FAIL, B PASS"
+  },
+  {
+    "task": "timeout",
+    "scene": "single",
+    "arm": "summary",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [],
+    "picks": [],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration."
+  },
+  {
+    "task": "timeout",
+    "scene": "single",
+    "arm": "parent",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested."
+  },
+  {
+    "task": "timeout",
+    "scene": "single",
+    "arm": "full",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0"
+    ],
+    "picks": [
+      "root",
+      "0"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\npayment timeout test: A FAIL, B PASS"
+  },
+  {
+    "task": "timeout",
+    "scene": "single",
+    "arm": "vector",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\npayment timeout test: A FAIL, B PASS"
+  },
+  {
+    "task": "timeout",
+    "scene": "single",
+    "arm": "hb",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\npayment timeout test: A FAIL, B PASS"
+  },
+  {
+    "task": "timeout",
+    "scene": "explicit",
+    "arm": "summary",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [],
+    "picks": [],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests."
+  },
+  {
+    "task": "timeout",
+    "scene": "explicit",
+    "arm": "parent",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nCoordinator: Review requested."
+  },
+  {
+    "task": "timeout",
+    "scene": "explicit",
+    "arm": "full",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "root",
+      "0",
+      "1"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nCoordinator: Review requested.\npayment timeout test: A FAIL, B PASS\npayment timeout test: A PASS, B FAIL"
+  },
+  {
+    "task": "timeout",
+    "scene": "explicit",
+    "arm": "vector",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\npayment timeout test: A FAIL, B PASS"
+  },
+  {
+    "task": "timeout",
+    "scene": "explicit",
+    "arm": "hb",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "1"
+    ],
+    "picks": [
+      "1"
+    ],
+    "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\npayment timeout test: A PASS, B FAIL"
+  },
+  {
+    "task": "rollout",
+    "scene": "left",
+    "arm": "summary",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [],
+    "picks": [],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration."
+  },
+  {
+    "task": "rollout",
+    "scene": "left",
+    "arm": "parent",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested."
+  },
+  {
+    "task": "rollout",
+    "scene": "left",
+    "arm": "full",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "root",
+      "0",
+      "1"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\ncanary traffic test: A PASS, B FAIL\ncanary traffic test: A FAIL, B PASS"
+  },
+  {
+    "task": "rollout",
+    "scene": "left",
+    "arm": "vector",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\ncanary traffic test: A PASS, B FAIL"
+  },
+  {
+    "task": "rollout",
+    "scene": "left",
+    "arm": "hb",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\ncanary traffic test: A PASS, B FAIL"
+  },
+  {
+    "task": "rollout",
+    "scene": "right",
+    "arm": "summary",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [],
+    "picks": [],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration."
+  },
+  {
+    "task": "rollout",
+    "scene": "right",
+    "arm": "parent",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested."
+  },
+  {
+    "task": "rollout",
+    "scene": "right",
+    "arm": "full",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "root",
+      "0",
+      "1"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\ncanary traffic test: A PASS, B FAIL\ncanary traffic test: A FAIL, B PASS"
+  },
+  {
+    "task": "rollout",
+    "scene": "right",
+    "arm": "vector",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\ncanary traffic test: A PASS, B FAIL"
+  },
+  {
+    "task": "rollout",
+    "scene": "right",
+    "arm": "hb",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "1"
+    ],
+    "picks": [
+      "1"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\ncanary traffic test: A FAIL, B PASS"
+  },
+  {
+    "task": "rollout",
+    "scene": "none",
+    "arm": "summary",
+    "observed": [
+      "root"
+    ],
+    "pool": [],
+    "picks": [],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration."
+  },
+  {
+    "task": "rollout",
+    "scene": "none",
+    "arm": "parent",
+    "observed": [
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested."
+  },
+  {
+    "task": "rollout",
+    "scene": "none",
+    "arm": "full",
+    "observed": [
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "root",
+      "0",
+      "1"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\ncanary traffic test: A PASS, B FAIL\ncanary traffic test: A FAIL, B PASS"
+  },
+  {
+    "task": "rollout",
+    "scene": "none",
+    "arm": "vector",
+    "observed": [
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\ncanary traffic test: A PASS, B FAIL"
+  },
+  {
+    "task": "rollout",
+    "scene": "none",
+    "arm": "hb",
+    "observed": [
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested."
+  },
+  {
+    "task": "rollout",
+    "scene": "conflict",
+    "arm": "summary",
+    "observed": [
+      "0",
+      "1",
+      "root"
+    ],
+    "pool": [],
+    "picks": [],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration."
+  },
+  {
+    "task": "rollout",
+    "scene": "conflict",
+    "arm": "parent",
+    "observed": [
+      "0",
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested."
+  },
+  {
+    "task": "rollout",
+    "scene": "conflict",
+    "arm": "full",
+    "observed": [
+      "0",
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "root",
+      "0",
+      "1"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\ncanary traffic test: A PASS, B FAIL\ncanary traffic test: A FAIL, B PASS"
+  },
+  {
+    "task": "rollout",
+    "scene": "conflict",
+    "arm": "vector",
+    "observed": [
+      "0",
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\ncanary traffic test: A PASS, B FAIL"
+  },
+  {
+    "task": "rollout",
+    "scene": "conflict",
+    "arm": "hb",
+    "observed": [
+      "0",
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\ncanary traffic test: A PASS, B FAIL"
+  },
+  {
+    "task": "rollout",
+    "scene": "single",
+    "arm": "summary",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [],
+    "picks": [],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration."
+  },
+  {
+    "task": "rollout",
+    "scene": "single",
+    "arm": "parent",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested."
+  },
+  {
+    "task": "rollout",
+    "scene": "single",
+    "arm": "full",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0"
+    ],
+    "picks": [
+      "root",
+      "0"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\ncanary traffic test: A PASS, B FAIL"
+  },
+  {
+    "task": "rollout",
+    "scene": "single",
+    "arm": "vector",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\ncanary traffic test: A PASS, B FAIL"
+  },
+  {
+    "task": "rollout",
+    "scene": "single",
+    "arm": "hb",
+    "observed": [
+      "0",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\ncanary traffic test: A PASS, B FAIL"
+  },
+  {
+    "task": "rollout",
+    "scene": "explicit",
+    "arm": "summary",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [],
+    "picks": [],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests."
+  },
+  {
+    "task": "rollout",
+    "scene": "explicit",
+    "arm": "parent",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root"
+    ],
+    "picks": [
+      "root"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nCoordinator: Review requested."
+  },
+  {
+    "task": "rollout",
+    "scene": "explicit",
+    "arm": "full",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "root",
+      "0",
+      "1"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nCoordinator: Review requested.\ncanary traffic test: A PASS, B FAIL\ncanary traffic test: A FAIL, B PASS"
+  },
+  {
+    "task": "rollout",
+    "scene": "explicit",
+    "arm": "vector",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "0",
+      "1"
+    ],
+    "picks": [
+      "0"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\ncanary traffic test: A PASS, B FAIL"
+  },
+  {
+    "task": "rollout",
+    "scene": "explicit",
+    "arm": "hb",
+    "observed": [
+      "1",
+      "root"
+    ],
+    "pool": [
+      "root",
+      "1"
+    ],
+    "picks": [
+      "1"
+    ],
+    "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\ncanary traffic test: A FAIL, B PASS"
+  }
+]

@@ -1,0 +1,182 @@
+{
+  "P01-1": {
+    "q": "What percentage of Olist orders purchased in September 2017 arrived after the estimated delivery date?",
+    "answer": "4.4%",
+    "quote": "182 of 4,150 (4.4%)"
+  },
+  "P01-2": {
+    "q": "What share of all late Olist deliveries for Q3 2017 purchases went to Bahia?",
+    "answer": "9.7%",
+    "quote": "Bahia accounted for 3.8% of orders and 9.7% of late deliveries."
+  },
+  "P01-3": {
+    "q": "What percentage of Olist’s health and beauty orders purchased in Q3 2017 arrived late?",
+    "answer": "5.1%",
+    "quote": "In this category, 49 of 957 (5.1%) orders arrived late"
+  },
+  "P02-1": {
+    "q": "How many Olist orders purchased in Q4 2017 arrived at least a week after their estimated delivery date?",
+    "answer": "799",
+    "quote": "Of these, 799 were at least seven days late."
+  },
+  "P02-2": {
+    "q": "How many Olist orders purchased in November 2017 for delivery to Rio de Janeiro missed their estimated delivery date?",
+    "answer": "263",
+    "quote": "In November alone, 263 of 1,012 Rio purchases missed their estimates."
+  },
+  "P02-3": {
+    "q": "Which Olist category had the highest total merchandise value on late orders purchased in Q4 2017, excluding freight?",
+    "answer": "Bed, bath and table",
+    "quote": "Bed, bath and table led all categories by that measure at R$25,606"
+  },
+  "P03-1": {
+    "q": "For Olist orders purchased in March 2018, what was the median number of days from purchase to the estimated delivery date?",
+    "answer": "22",
+    "quote": "Median time from purchase to the estimated date was 26, 25, 22 days in month order."
+  },
+  "P03-2": {
+    "q": "How many Olist orders purchased in Q1 2018 for delivery to Rio de Janeiro arrived at least a week late?",
+    "answer": "503",
+    "quote": "In that state, 708 of 2,593 (27.3%) arrived late, including 503 at least a week late."
+  },
+  "P03-3": {
+    "q": "How many Olist watches and gifts orders purchased in Q1 2018 for delivery to Rio de Janeiro arrived late?",
+    "answer": "51",
+    "quote": "Rio de Janeiro accounted for 51 late orders among 148 purchases in the leading category."
+  },
+  "P04-1": {
+    "q": "For Olist orders purchased in June 2018, what was the 90th percentile of actual delivery time in days?",
+    "answer": "16",
+    "quote": "The monthly 90th percentiles for actual delivery were 21, 21, 16 days."
+  },
+  "P04-2": {
+    "q": "What was the median transit time in days from carrier handoff to delivery for late Olist orders purchased in Q2 2018 and shipped to Bahia?",
+    "answer": "29",
+    "quote": "From handoff to delivery, the corresponding medians were 29 and 14 days."
+  },
+  "P04-3": {
+    "q": "How many Olist health and beauty orders purchased in Q2 2018 for delivery to Bahia arrived late?",
+    "answer": "16",
+    "quote": "Bahia accounted for 16 late orders among 75 purchases in the leading category."
+  },
+  "P05-1": {
+    "q": "What percentage of departures delayed at least 15 minutes across EWR, JFK and LGA in Q1 2013 were at Newark?",
+    "answer": "44.6%",
+    "quote": "Newark accounted for 44.6% of late departures."
+  },
+  "P05-2": {
+    "q": "How many ExpressJet departures from Newark were delayed by at least an hour in Q1 2013?",
+    "answer": "1,776",
+    "quote": "EV logged 1,776 delays of at least an hour against United’s 556."
+  },
+  "P05-3": {
+    "q": "How many ExpressJet flights scheduled to leave Newark from 15:00 through 20:59 local time in Q1 2013 lacked a recorded departure delay?",
+    "answer": "325",
+    "quote": "Reconcile 325 unmeasured flights in that shift"
+  },
+  "P06-1": {
+    "q": "How many departures across EWR, JFK and LGA were delayed by at least an hour in June 2013?",
+    "answer": "3,555",
+    "quote": "June alone had 3,555 severe delays."
+  },
+  "P06-2": {
+    "q": "Of Newark departures scheduled for 15:00–20:59 local time in Q2 2013 that left at least 15 minutes late, what percentage did ExpressJet and United operate together?",
+    "answer": "77.4%",
+    "quote": "Together EV and UA accounted for 3,822 of 4,938 late departures (77.4%)."
+  },
+  "P06-3": {
+    "q": "What percentage of measured Newark departures scheduled for 15:00–20:59 local time in June 2013 left at least 15 minutes late?",
+    "answer": "47.7%",
+    "quote": "June 1,763/3,697 (47.7%)"
+  },
+  "P07-1": {
+    "q": "What percentage of JFK departures with recorded delay data left at least 15 minutes late in Q3 2013?",
+    "answer": "23.9%",
+    "quote": "JFK had 6,826/28,518 (23.9%) late"
+  },
+  "P07-2": {
+    "q": "For JetBlue flights scheduled to leave JFK from 18:00 through 23:59 local time in Q3 2013, which destination code ranked second by count of departures at least 15 minutes late?",
+    "answer": "SJU",
+    "quote": "the top destinations were MCO 139/231 (60.2%), SJU 122/206 (59.2%), BUF 97/262 (37.0%)."
+  },
+  "P07-3": {
+    "q": "How many JetBlue flights scheduled to leave JFK from 21:00 through 23:59 local time in Q3 2013 departed at least an hour late?",
+    "answer": "346",
+    "quote": "From 21:00 through 23:59 it was 682/1,525 (44.7%) with 346 hour-plus delays."
+  },
+  "P08-1": {
+    "q": "What percentage of departures delayed at least an hour across EWR, JFK and LGA in Q4 2013 occurred in December?",
+    "answer": "51.1%",
+    "quote": "December supplied 32.7% of measured flights, 51.1% of severe delays"
+  },
+  "P08-2": {
+    "q": "How many United flights scheduled to leave Newark from 15:00 through 20:59 local time in December 2013 departed at least 15 minutes late?",
+    "answer": "670",
+    "quote": "United logged 670/1,446 (46.3%) late"
+  },
+  "P08-3": {
+    "q": "How many Newark flights scheduled to depart from 15:00 through 20:59 local time in November 2013 left at least an hour late?",
+    "answer": "235",
+    "quote": "620 departures delayed at least an hour compared with 235 in November."
+  },
+  "P09-1": {
+    "q": "Which endpoint should operators check on every replica before increasing the MySQL registry generation during the Bard v0.1.5 upgrade?",
+    "answer": "/syncz",
+    "quote": "require healthy /syncz and zero pending keys on every replica"
+  },
+  "P09-2": {
+    "q": "Which Bard v0.1.5 registry setting restricts Store destinations by namespace?",
+    "answer": "registry.archives",
+    "quote": "Keep registry.archives if the deployment limits destinations by namespace."
+  },
+  "P09-3": {
+    "q": "Which HTTP status must a client receive when polling a queued Bard v0.1.5 HTTP Store write before publishing?",
+    "answer": "200",
+    "quote": "Poll Location on that replica and publish only on 200."
+  },
+  "P10-1": {
+    "q": "Which authentication mode does the `bard server` command use in Bard v0.1.6 when run without flags?",
+    "answer": "none",
+    "quote": "In v0.1.6, cmd/bard/quick.go defaults the auth flag to none."
+  },
+  "P10-2": {
+    "q": "Which Bard v0.1.6 test checks that anonymous gateway origins with non-root paths are invalid?",
+    "answer": "TestNoAuthGatewayOrigins",
+    "quote": "TestNoAuthGatewayOrigins in internal/daemon/storage_test.go covers IPv6, a single trailing slash and invalid inputs including credentials, non-root paths"
+  },
+  "P10-3": {
+    "q": "How many seconds after the session deadline does a Bard v0.1.6 Redis replay receipt expire?",
+    "answer": "86,400",
+    "quote": "The receipt expires 86,400 seconds after the session deadline."
+  },
+  "P11-1": {
+    "q": "Which command runs Bard v0.1.11’s preliminary self-test with temporary listeners and an in-memory Store?",
+    "answer": "bard doctor --test",
+    "quote": "Run bard doctor --test as a preliminary check."
+  },
+  "P11-2": {
+    "q": "What is the default OTLP listener address, including the port, for a Bard v0.1.11 remote daemon started with the quick command?",
+    "answer": "127.0.0.1:4318",
+    "quote": "sets the OTLP listener to 127.0.0.1:4318 by default."
+  },
+  "P11-3": {
+    "q": "What default harness name do the Bard v0.1.11 Python and TypeScript SDK constructors use?",
+    "answer": "x-app",
+    "quote": "The constructors in sdk/python/bard_sdk.py and sdk/typescript/index.ts now default the harness to x-app."
+  },
+  "P12-1": {
+    "q": "Which Bard v0.1.12 SDK option prevents the application callback from running if the session fails to open?",
+    "answer": "strict",
+    "quote": "Under strict mode a failed open prevents the callback from running."
+  },
+  "P12-2": {
+    "q": "Which environment variable selects the local Unix socket for Bard v0.1.12 SDK clients when no explicit path is supplied?",
+    "answer": "BARD_SOCKET",
+    "quote": "Socket selection prefers an explicit path, then BARD_SOCKET, then ~/.bard/agent.sock."
+  },
+  "P12-3": {
+    "q": "Which command removes all managed dsh profiles from a native Bard v0.1.12 installation?",
+    "answer": "bard uninstall dsh",
+    "quote": "The command bard uninstall dsh covers all managed profiles."
+  }
+}

@@ -1,0 +1,434 @@
+{
+  "D01-1": {
+    "answers": [
+      "health and beauty",
+      "Health and beauty"
+    ],
+    "quote": "Start with health and beauty.",
+    "source": "summary"
+  },
+  "D01-2": {
+    "answers": [
+      "UNKNOWN"
+    ],
+    "quote": "Only four states are compared. The text gives no nationwide ranking by late order count.",
+    "source": "absent"
+  },
+  "P01-1": {
+    "answers": [
+      "205"
+    ],
+    "source": "0",
+    "quote": "205 were at least seven days late."
+  },
+  "P01-2": {
+    "answers": [
+      "29"
+    ],
+    "source": "1",
+    "quote": "From handoff to delivery, the corresponding medians were 29 and 13 days."
+  },
+  "P01-3": {
+    "answers": [
+      "R$10,054"
+    ],
+    "source": "2",
+    "quote": "Health and beauty led all categories by that measure at R$10,054"
+  },
+  "D02-1": {
+    "answers": [
+      "Rio de Janeiro",
+      "Rio de Janeiro state",
+      "Rio"
+    ],
+    "quote": "Review carrier capacity in Rio de Janeiro state before the next November peak.",
+    "source": "summary"
+  },
+  "D02-2": {
+    "answers": [
+      "November"
+    ],
+    "quote": "For October, November and December, respectively, the late counts and rates were 187 of 4,478 (4.2%) / 904 of 7,288 (12.4%) / 411 of 5,513 (7.5%).",
+    "source": "0"
+  },
+  "P02-1": {
+    "answers": [
+      "12.4%"
+    ],
+    "source": "0",
+    "quote": "904 of 7,288 (12.4%)"
+  },
+  "P02-2": {
+    "answers": [
+      "313"
+    ],
+    "source": "1",
+    "quote": "including 313 at least a week late."
+  },
+  "P02-3": {
+    "answers": [
+      "81"
+    ],
+    "source": "2",
+    "quote": "Rio de Janeiro accounted for 81 late orders among 311 purchases in the leading category."
+  },
+  "D03-1": {
+    "answers": [
+      "Rio de Janeiro",
+      "Rio de Janeiro state",
+      "Rio"
+    ],
+    "quote": "Test revised delivery estimates in Rio de Janeiro state first.",
+    "source": "summary"
+  },
+  "D03-2": {
+    "answers": [
+      "March"
+    ],
+    "quote": "For January, February and March, respectively, the late counts and rates were 403 of 7,069 (5.7%) / 926 of 6,555 (14.1%) / 1,328 of 7,003 (19.0%).",
+    "source": "0"
+  },
+  "P03-1": {
+    "answers": [
+      "32"
+    ],
+    "source": "0",
+    "quote": "The monthly 90th percentiles for actual delivery were 25, 31, 32 days."
+  },
+  "P03-2": {
+    "answers": [
+      "26.6%"
+    ],
+    "source": "1",
+    "quote": "Rio de Janeiro accounted for 12.6% of orders and 26.6% of late deliveries."
+  },
+  "P03-3": {
+    "answers": [
+      "Watches and gifts"
+    ],
+    "source": "2",
+    "quote": "Watches and gifts led all categories by that measure at R$42,208"
+  },
+  "D04-1": {
+    "answers": [
+      "Bahia"
+    ],
+    "quote": "Audit carrier tracking events after handoff for Bahia orders",
+    "source": "structured"
+  },
+  "D04-2": {
+    "answers": [
+      "1.2%",
+      "1.2"
+    ],
+    "quote": "June’s national late rate of 1.2%",
+    "source": "summary"
+  },
+  "P04-1": {
+    "answers": [
+      "28"
+    ],
+    "source": "0",
+    "quote": "Median time from purchase to the estimated date was 24, 22, 28 days in month order."
+  },
+  "P04-2": {
+    "answers": [
+      "198"
+    ],
+    "source": "1",
+    "quote": "11 of 198 Bahia orders arrived late."
+  },
+  "P04-3": {
+    "answers": [
+      "62"
+    ],
+    "source": "2",
+    "quote": "including 62 by at least a week."
+  },
+  "D05-1": {
+    "answers": [
+      "15:00"
+    ],
+    "quote": "Review turns for departures scheduled from 15:00 through 20:59 local first.",
+    "source": "summary"
+  },
+  "D05-2": {
+    "answers": [
+      "DCA"
+    ],
+    "quote": "Ranked by late departures, EV’s largest Newark destination counts were DCA 223/599 (37.2%), DTW 188/659 (28.5%), STL 169/400 (42.2%).",
+    "source": "1"
+  },
+  "P05-1": {
+    "answers": [
+      "865"
+    ],
+    "source": "0",
+    "quote": "On February 8–9 the three stations lacked delays for 865 of 1,614 scheduled flights"
+  },
+  "P05-2": {
+    "answers": [
+      "DCA"
+    ],
+    "source": "1",
+    "quote": "Ranked by late departures, EV’s largest Newark destination counts were DCA 223/599 (37.2%)"
+  },
+  "P05-3": {
+    "answers": [
+      "51.5%"
+    ],
+    "source": "2",
+    "quote": "The combined 15:00–20:59 shift had 1,890/3,899 (48.5%) late and 914 severe, or 51.5% of EV’s severe Newark cases."
+  },
+  "D06-1": {
+    "answers": [
+      "ExpressJet",
+      "EV"
+    ],
+    "quote": "Give ExpressJet first access for hour-long delays (975 versus United’s 648).",
+    "source": "summary"
+  },
+  "D06-2": {
+    "answers": [
+      "15:00"
+    ],
+    "quote": "Test a 15:00–20:59 local recovery shift at Newark with ExpressJet and United.",
+    "source": "summary"
+  },
+  "P06-1": {
+    "answers": [
+      "41.0%"
+    ],
+    "source": "0",
+    "quote": "Newark recorded 41.0% of severe delays."
+  },
+  "P06-2": {
+    "answers": [
+      "975"
+    ],
+    "source": "1",
+    "quote": "EV had 975 delays of an hour or more"
+  },
+  "P06-3": {
+    "answers": [
+      "219"
+    ],
+    "source": "2",
+    "quote": "June’s 219 missing outcomes"
+  },
+  "D07-1": {
+    "answers": [
+      "23:59"
+    ],
+    "quote": "Keep recovery desk open = through 23:59 local schedule",
+    "source": "structured"
+  },
+  "D07-2": {
+    "answers": [
+      "Orlando",
+      "MCO",
+      "Orlando (MCO)"
+    ],
+    "quote": "Ranked by number of late evening departures on JetBlue, the top destinations were MCO 139/231 (60.2%), SJU 122/206 (59.2%), BUF 97/262 (37.0%).",
+    "source": "1"
+  },
+  "P07-1": {
+    "answers": [
+      "196"
+    ],
+    "source": "0",
+    "quote": "Newark logged 196 more late flights"
+  },
+  "P07-2": {
+    "answers": [
+      "62"
+    ],
+    "source": "1",
+    "quote": "Orlando (MCO) recorded 62 delays of at least an hour"
+  },
+  "P07-3": {
+    "answers": [
+      "22.0%"
+    ],
+    "source": "2",
+    "quote": "September 209/948 (22.0%)."
+  },
+  "D08-1": {
+    "answers": [
+      "ExpressJet",
+      "EV"
+    ],
+    "quote": "Give ExpressJet priority for disruptions of an hour or more (283 versus United’s 184).",
+    "source": "summary"
+  },
+  "D08-2": {
+    "answers": [
+      "United",
+      "UA"
+    ],
+    "quote": "Start delay notifications with United (670 late versus ExpressJet’s 519).",
+    "source": "summary"
+  },
+  "P08-1": {
+    "answers": [
+      "68.6%"
+    ],
+    "source": "0",
+    "quote": "December supplied 32.7% of measured flights, 51.1% of severe delays and 68.6% of missing observations."
+  },
+  "P08-2": {
+    "answers": [
+      "283"
+    ],
+    "source": "1",
+    "quote": "including 283 lasting at least 60 minutes."
+  },
+  "P08-3": {
+    "answers": [
+      "15:00"
+    ],
+    "source": "2",
+    "quote": "Have staff ready to send delay notifications by 15:00"
+  },
+  "D09-1": {
+    "answers": [
+      "UNKNOWN"
+    ],
+    "quote": "Servers and direct SDKs switch together. The preceding mysql.generation change is a configuration step. No single component goes first.",
+    "source": "absent"
+  },
+  "D09-2": {
+    "answers": [
+      "HTTP Store address",
+      "Store address"
+    ],
+    "quote": "now include the HTTP Store address when requesting a publication ticket.",
+    "source": "1"
+  },
+  "P09-1": {
+    "answers": [
+      "mysql.generation"
+    ],
+    "source": "0",
+    "quote": "increase registry mysql.generation across the MySQL cluster"
+  },
+  "P09-2": {
+    "answers": [
+      "409"
+    ],
+    "source": "1",
+    "quote": "a changed location for an unexpired session with 409."
+  },
+  "P09-3": {
+    "answers": [
+      "1 GiB"
+    ],
+    "source": "2",
+    "quote": "The queue also caps pending bodies and metadata at 1 GiB."
+  },
+  "D10-1": {
+    "answers": [
+      "none"
+    ],
+    "quote": "In v0.1.6, cmd/bard/quick.go defaults the auth flag to none.",
+    "source": "0"
+  },
+  "D10-2": {
+    "answers": [
+      "UNKNOWN"
+    ],
+    "quote": "The Store uses EXPIREAT for the body and receipt and PEXPIRE for the lock. The question leaves the object unspecified.",
+    "source": "absent"
+  },
+  "P10-1": {
+    "answers": [
+      "mtls"
+    ],
+    "source": "0",
+    "quote": "Config.DefaultAuth in internal/api/api.go selects mtls if auth is omitted and a top-level certificate, key, CA or nodes map is present."
+  },
+  "P10-2": {
+    "answers": [
+      "443"
+    ],
+    "source": "1",
+    "quote": "configureStorage in internal/daemon/storage.go supplies port 443 for HTTPS"
+  },
+  "P10-3": {
+    "answers": [
+      "EXPIREAT"
+    ],
+    "source": "2",
+    "quote": "the commitRedis script pairs SET with EXPIREAT for the body and optional replay receipt."
+  },
+  "D11-1": {
+    "answers": [
+      "UNKNOWN"
+    ],
+    "quote": "Both explicit anonymous auth blocks and the registry --store flag must be removed. No first check is specified.",
+    "source": "absent"
+  },
+  "D11-2": {
+    "answers": [
+      "UNKNOWN"
+    ],
+    "quote": "The materials describe --store, --publish-sessions and source paths for visible-text publication. They identify no single setting for content sent to the registry.",
+    "source": "absent"
+  },
+  "P11-1": {
+    "answers": [
+      "--store"
+    ],
+    "source": "0",
+    "quote": "Bard v0.1.11 removes the registry’s --store flag"
+  },
+  "P11-2": {
+    "answers": [
+      "--publish-sessions=false"
+    ],
+    "source": "1",
+    "quote": "For a read-only daemon, remove --store or set --publish-sessions=false."
+  },
+  "P11-3": {
+    "answers": [
+      "publisher"
+    ],
+    "source": "2",
+    "quote": "Both SDKs reject a persistent outbox or HTTP Store credential configuration without an explicit publisher."
+  },
+  "D12-1": {
+    "answers": [
+      "UNKNOWN"
+    ],
+    "quote": "The SDK describes on_error and onError for monitoring scoped session failures. No callback for subscription errors is specified.",
+    "source": "absent"
+  },
+  "D12-2": {
+    "answers": [
+      "UNKNOWN"
+    ],
+    "quote": "Local transport depends on platform and runtime support. Unix sockets and a persistent stream are both documented without a universal first test.",
+    "source": "absent"
+  },
+  "P12-1": {
+    "answers": [
+      "scope.active"
+    ],
+    "source": "0",
+    "quote": "Guard scope.active before low-level calls."
+  },
+  "P12-2": {
+    "answers": [
+      "bard sdk --stream"
+    ],
+    "source": "1",
+    "quote": "Python runtimes without AF_UNIX and TypeScript on Windows reuse a bard sdk --stream process per client."
+  },
+  "P12-3": {
+    "answers": [
+      "bard install dsh --profile tui"
+    ],
+    "source": "2",
+    "quote": "To add the interactive profile, run bard install dsh --profile tui."
+  }
+}

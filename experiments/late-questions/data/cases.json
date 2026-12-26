@@ -1,0 +1,242 @@
+[
+  {
+    "id": "retail-2017q3",
+    "task": "Advise Olist’s category managers where to start reducing delays on valuable merchandise purchased in Q3 2017. Weigh the size of the problem against order volume and specify a first check.",
+    "summary": "Start with health and beauty. For Q3 purchases, it accounted for R$10,054 of the R$62,042 in merchandise on late orders, more than any other category. Its late rate reached 5.1% against 3.4% overall. September purchases accounted for 26 of its 49 misses. Review tracking histories for that group first. Median time after carrier handoff was 24 days on late orders versus six on timely ones.",
+    "structured": "Q3 2017 priority | Health and beauty, the largest category by late merchandise value\nExposure | R$10,054 of R$62,042 across all categories\nLate rate | 5.1% in category versus 3.4% overall\nFirst review | Trace the 26 September purchases among 49 late orders\nDiagnostic | Median carrier handoff to arrival took 24 days for late orders and six for timely ones",
+    "records": [
+      {
+        "title": "Q3 2017 | Purchase volume and delivery estimates",
+        "body": "Olist recorded 12,215 delivered orders with usable dates for purchases in Q3 2017. 412 (3.4%) arrived after the estimated calendar date. Of these, 205 were at least seven days late. The median delay among late orders was 6 days. For July, August and September, respectively, the late counts and rates were 108 of 3,872 (2.8%) / 122 of 4,193 (2.9%) / 182 of 4,150 (4.4%). Median time from purchase to the estimated date was 24, 23, 23 days in month order. Actual delivery took a median of 10, 10, 10 days. The monthly 90th percentiles for actual delivery were 20, 19, 20 days. September had 43 fewer purchases than August but 60 more late deliveries."
+      },
+      {
+        "title": "Q3 2017 | Delivery performance by customer state",
+        "body": "Among delivered orders purchased in Q3 2017, Bahia accounted for 3.8% of orders and 9.7% of late deliveries. In that state, 40 of 463 (8.6%) arrived late, including 24 at least a week late. São Paulo had 111 of 4,784 (2.3%). Rio de Janeiro had 63 of 1,675 (3.8%). Pernambuco had 31 of 227 (13.7%). These comparisons count late orders against all qualifying orders in each state. In Bahia, monthly late counts were 7, 5, 28 for July, August and September, respectively. Median time from purchase to carrier handoff was 3 days for late orders and 2 for on-time orders. From handoff to delivery, the corresponding medians were 29 and 13 days. The median estimate for Bahia shortened from 31 days in August to 27 in September."
+      },
+      {
+        "title": "Q3 2017 | Merchandise value and category mix",
+        "body": "The Q3 2017 purchase cohort contained 13,950 items worth R$1,643,704 plus R$269,505 in freight. Merchandise on late orders totaled R$62,042, excluding freight. Health and beauty led all categories by that measure at R$10,054 (16.2% of the total). In this category, 49 of 957 (5.1%) orders arrived late, including 22 by at least a week. Monthly late counts were 9, 14, 26 for July, August and September, respectively. Sports and leisure had 37 of 1,101 (3.4%) late, worth R$4,690. Bed, bath and table had 36 of 1,358 (2.7%) late, worth R$3,600. Each order counts once, with mixed baskets grouped separately. For health and beauty specifically, median time from purchase to carrier handoff was 3 days for late orders and 2 for on-time orders. From handoff to delivery, the corresponding medians were 24 and 6 days."
+      }
+    ]
+  },
+  {
+    "id": "retail-2017q4",
+    "task": "Choose a destination for Olist’s next peak-season capacity review using Q4 2017 purchases. Explain when to intervene, which shipments to sample and which part of delivery to examine.",
+    "summary": "Review carrier capacity in Rio de Janeiro state before the next November peak. Rio had 487 late orders on 2,412 purchases, compared with 330 on 6,916 in São Paulo. November alone contributed 263 of Rio’s misses. Trace the 81 late bed, bath and table orders in Rio. Across the state, median transit took 29 days on late orders versus nine on timely ones.",
+    "structured": "Planning decision | Review Rio de Janeiro carrier capacity before November\nQ4 2017 comparison | Rio had 487 late orders on 2,412 purchases. São Paulo had 330 on 6,916\nPeak | November purchases accounted for 263 Rio misses\nAudit sample | 81 late bed, bath and table orders in Rio state\nTransit benchmark | Median of 29 days for late Rio shipments versus nine for timely ones",
+    "records": [
+      {
+        "title": "Q4 2017 | Purchase volume and delivery estimates",
+        "body": "Olist recorded 17,279 delivered orders with usable dates for purchases in Q4 2017. 1,502 (8.7%) arrived after the estimated calendar date. Of these, 799 were at least seven days late. The median delay among late orders was 7 days. For October, November and December, respectively, the late counts and rates were 187 of 4,478 (4.2%) / 904 of 7,288 (12.4%) / 411 of 5,513 (7.5%). Median time from purchase to the estimated date was 23, 23, 28 days in month order. Actual delivery took a median of 10, 13, 13 days. The monthly 90th percentiles for actual delivery were 20, 27, 28 days. October and November had the same median estimate while the late rate nearly tripled."
+      },
+      {
+        "title": "Q4 2017 | Delivery performance by customer state",
+        "body": "Among delivered orders purchased in Q4 2017, Rio de Janeiro accounted for 14.0% of orders and 32.4% of late deliveries. In that state, 487 of 2,412 (20.2%) arrived late, including 313 at least a week late. São Paulo had 330 of 6,916 (4.8%). Minas Gerais had 94 of 2,133 (4.4%). Bahia had 76 of 589 (12.9%). These comparisons count late orders against all qualifying orders in each state. In Rio de Janeiro, monthly late counts were 45, 263, 179 for October, November and December, respectively. Median time from purchase to carrier handoff was 4 days for late orders and 3 for on-time orders. From handoff to delivery, the corresponding medians were 29 and 9 days. In November alone, 263 of 1,012 Rio purchases missed their estimates."
+      },
+      {
+        "title": "Q4 2017 | Merchandise value and category mix",
+        "body": "The Q4 2017 purchase cohort contained 19,875 items worth R$2,361,929 plus R$385,496 in freight. Merchandise on late orders totaled R$229,492, excluding freight. Bed, bath and table led all categories by that measure at R$25,606 (11.2% of the total). In this category, 209 of 1,678 (12.5%) orders arrived late, including 123 by at least a week. Monthly late counts were 19, 148, 42 for October, November and December, respectively. Furniture and decor had 119 of 1,082 (11.0%) late, worth R$18,366. Toys had 102 of 1,115 (9.1%) late, worth R$14,894. Each order counts once, with mixed baskets grouped separately. Rio de Janeiro accounted for 81 late orders among 311 purchases in the leading category."
+      }
+    ]
+  },
+  {
+    "id": "retail-2018q1",
+    "task": "Brief Olist’s delivery planning team on Q1 2018. Decide whether estimated dates warrant review, identify a pilot market and propose a way to tell if service actually improves.",
+    "summary": "Test revised delivery estimates in Rio de Janeiro state first. It had 708 late orders, 503 by at least a week. Nationally, the median estimate shrank from 26 days in January to 22 in March while the 90th percentile for actual delivery rose from 25 to 32 days. Track both metrics alongside the late rate so longer estimates alone cannot pass for faster service.",
+    "structured": "Q1 2018 decision | Pilot revised delivery estimates in Rio de Janeiro state\nSeverity | 708 late orders in Rio, including 503 at least a week late\nNational median estimate | 26 days in January and 22 in March\nNational 90th percentile for actual delivery | 25 days in January and 32 in March\nService check | Monitor both measures alongside late rates to distinguish faster service from longer estimates",
+    "records": [
+      {
+        "title": "Q1 2018 | Purchase volume and delivery estimates",
+        "body": "Olist recorded 20,627 delivered orders with usable dates for purchases in Q1 2018. 2,657 (12.9%) arrived after the estimated calendar date. Of these, 1,493 were at least seven days late. The median delay among late orders was 7 days. For January, February and March, respectively, the late counts and rates were 403 of 7,069 (5.7%) / 926 of 6,555 (14.1%) / 1,328 of 7,003 (19.0%). Median time from purchase to the estimated date was 26, 25, 22 days in month order. Actual delivery took a median of 12, 14, 13 days. The monthly 90th percentiles for actual delivery were 25, 31, 32 days. March had 66 fewer purchases than January and 925 more late deliveries."
+      },
+      {
+        "title": "Q1 2018 | Delivery performance by customer state",
+        "body": "Among delivered orders purchased in Q1 2018, Rio de Janeiro accounted for 12.6% of orders and 26.6% of late deliveries. In that state, 708 of 2,593 (27.3%) arrived late, including 503 at least a week late. São Paulo had 575 of 8,578 (6.7%). Minas Gerais had 267 of 2,492 (10.7%). Ceará had 89 of 254 (35.0%). These comparisons count late orders against all qualifying orders in each state. In Rio de Janeiro, monthly late counts were 111, 299, 298 for January, February and March, respectively. Median time from purchase to carrier handoff was 3 days for late orders and 2 for on-time orders. From handoff to delivery, the corresponding medians were 34 and 11 days. February and March accounted for 597 of the state’s misses."
+      },
+      {
+        "title": "Q1 2018 | Merchandise value and category mix",
+        "body": "The Q1 2018 purchase cohort contained 23,572 items worth R$2,704,438 plus R$460,216 in freight. Merchandise on late orders totaled R$382,959, excluding freight. Watches and gifts led all categories by that measure at R$42,208 (11.0% of the total). In this category, 175 of 1,027 (17.0%) orders arrived late, including 94 by at least a week. Monthly late counts were 17, 58, 100 for January, February and March, respectively. Bed, bath and table had 285 of 1,902 (15.0%) late, worth R$28,912. Sports and leisure had 243 of 1,777 (13.7%) late, worth R$37,234. Each order counts once, with mixed baskets grouped separately. Rio de Janeiro accounted for 51 late orders among 148 purchases in the leading category."
+      }
+    ]
+  },
+  {
+    "id": "retail-2018q2",
+    "task": "Recommend where Olist should investigate transit delays after Q2 2018. Compare states fairly and assess whether June’s results justify closing the investigation.",
+    "summary": "Keep Bahia under review despite June’s national late rate of 1.2%. Bahia recorded 98 late orders on 651 purchases in Q2, close to Rio de Janeiro’s 104 on 2,330. Median time to handoff was two days for both late and timely Bahia orders. Review carrier tracking events. Median transit took 29 days versus 14, and June’s longer national estimates complicate the comparison.",
+    "structured": "Q2 2018 decision | Audit carrier tracking events after handoff for Bahia orders\nScale | 98 late orders on 651 purchases in Bahia versus 104 on 2,330 in Rio de Janeiro state\nMedian handoff | Two days for both late and timely Bahia orders\nMedian transit | 29 days for late orders versus 14 for timely ones\nJune caveat | National late rate fell to 1.2% as estimates lengthened",
+    "records": [
+      {
+        "title": "Q2 2018 | Purchase volume and delivery estimates",
+        "body": "Olist recorded 19,643 delivered orders with usable dates for purchases in Q2 2018. 820 (4.2%) arrived after the estimated calendar date. Of these, 388 were at least seven days late. The median delay among late orders was 6 days. For April, May and June, respectively, the late counts and rates were 306 of 6,798 (4.5%) / 443 of 6,749 (6.6%) / 71 of 6,096 (1.2%). Median time from purchase to the estimated date was 24, 22, 28 days in month order. Actual delivery took a median of 9, 9, 8 days. The monthly 90th percentiles for actual delivery were 21, 21, 16 days. From May to June the median estimate lengthened by six days while actual median delivery improved by one."
+      },
+      {
+        "title": "Q2 2018 | Delivery performance by customer state",
+        "body": "Among delivered orders purchased in Q2 2018, Bahia accounted for 3.3% of orders and 12.0% of late deliveries. In that state, 98 of 651 (15.1%) arrived late, including 49 at least a week late. São Paulo had 207 of 8,875 (2.3%). Rio de Janeiro had 104 of 2,330 (4.5%). Minas Gerais had 89 of 2,243 (4.0%). These comparisons count late orders against all qualifying orders in each state. In Bahia, monthly late counts were 40, 47, 11 for April, May and June, respectively. Median time from purchase to carrier handoff was 2 days for late orders and 2 for on-time orders. From handoff to delivery, the corresponding medians were 29 and 14 days. Even in June, 11 of 198 Bahia orders arrived late."
+      },
+      {
+        "title": "Q2 2018 | Merchandise value and category mix",
+        "body": "The Q2 2018 purchase cohort contained 22,644 items worth R$2,806,671 plus R$466,432 in freight. Merchandise on late orders totaled R$127,462, excluding freight. Health and beauty led all categories by that measure at R$14,924 (11.7% of the total). In this category, 113 of 2,048 (5.5%) orders arrived late, including 62 by at least a week. Monthly late counts were 33, 70, 10 for April, May and June, respectively. Watches and gifts had 77 of 1,482 (5.2%) late, worth R$14,487. Bed, bath and table had 74 of 1,812 (4.1%) late, worth R$10,046. Each order counts once, with mixed baskets grouped separately. Bahia accounted for 16 late orders among 75 purchases in the leading category."
+      }
+    ]
+  },
+  {
+    "id": "flights-2013-q1",
+    "task": "Using Q1 2013 New York departure records, choose where the station team should audit aircraft turnarounds first. Give the carrier, local shift, a comparison, and a data check.",
+    "summary": "Start at Newark with ExpressJet. It accounted for 54.7% of Newark’s departures delayed at least 15 minutes on 37.6% of measured flights. Review turns for departures scheduled from 15:00 through 20:59 local first. Of 3,899 measured departures, 1,890 were late and 914 lost at least an hour. Check the 325 missing shift outcomes against dispatch logs before drawing conclusions about turnaround performance.",
+    "structured": "Q1 2013 priority = Newark ExpressJet turnaround audit | Local schedule = 15:00–20:59 | Station share = 54.7% of late departures on 37.6% of measured flights | Shift delays ≥15 min = 1,890/3,899 (48.5%) | ≥60 min = 914 | Check = reconcile 325 missing shift outcomes with dispatch logs.",
+    "records": [
+      {
+        "title": "Q1 2013 | Departure reliability at EWR, JFK and LGA",
+        "body": "Across the three New York area airports in Q1 2013, 78,146 of 80,789 scheduled flights had a recorded departure delay. Of those measured, 16,468 (21.1%) left at least 15 minutes late. The severe subset, delayed at least 60 minutes, numbered 5,931 (7.6%). Each station ratio reports late flights over measured flights. EWR had 7,338/28,316 (25.9%) late, including 2,800 severe, with 1,104 missing. JFK had 5,224/26,601 (19.6%) late, including 1,828 severe, with 678 missing. LGA had 3,906/23,229 (16.8%) late, including 1,303 severe, with 861 missing. Missing values total 2,643 and do not establish cancellations. Newark accounted for 44.6% of late departures. On February 8–9 the three stations lacked delays for 865 of 1,614 scheduled flights, or 32.7% of all missing Q1 values. Check the status logs before interpreting that weekend."
+      },
+      {
+        "title": "Q1 | ExpressJet at Newark and the routes to check",
+        "body": "From January through March 2013, ExpressJet (EV) at Newark recorded 4,012/10,633 (37.7%) departures at least 15 minutes late. United (UA) at the same airport recorded 2,117/10,820 (19.6%). JetBlue (B6) at JFK recorded 2,386/9,932 (24.0%). These fractions use flights with reported departure delays. Newark lacked 681 EV observations and 183 UA observations. EV flew 37.6% of measured Newark departures and contributed 54.7% of its late flights. EV logged 1,776 delays of at least an hour against United’s 556. Ranked by late departures, EV’s largest Newark destination counts were DCA 223/599 (37.2%), DTW 188/659 (28.5%), STL 169/400 (42.2%). Start with those dispatch records when reviewing routes. Differences in schedules and destinations could affect carrier comparisons."
+      },
+      {
+        "title": "Q1 | When to review ExpressJet turns at EWR",
+        "body": "For ExpressJet departures scheduled at Newark in Q1 2013, group by local scheduled time. Count a departure as late at 15 minutes and severe at 60 minutes, using only recorded delays. Before 09:00, 590/2,537 (23.3%) were late, including 217 severe. From 15:00 through 17:59 the count was 956/2,159 (44.3%) with 433 severe. From 18:00 through 20:59 it was 934/1,740 (53.7%) with 481 severe. From 21:00 onward it was 337/726 (46.4%) with 173 severe. The combined 15:00–20:59 shift had 1,890/3,899 (48.5%) late and 914 severe, or 51.5% of EV’s severe Newark cases. Reconcile 325 unmeasured flights in that shift before estimating the full workload."
+      }
+    ]
+  },
+  {
+    "id": "flights-2013-q2",
+    "task": "Plan a shared recovery shift using April–June 2013 New York departure data. Recommend a station, local time range and airline partners. Decide which carrier gets first access when long delays compete for help.",
+    "summary": "Test a 15:00–20:59 local recovery shift at Newark with ExpressJet and United. Together they accounted for 77.4% of the shift’s 4,938 measured departures delayed at least 15 minutes. Give ExpressJet first access for hour-long delays (975 versus United’s 648). Test staffing against June’s workload, when 47.7% of measured Newark departures in this window were late. Check ExpressJet’s 360 missing shift outcomes.",
+    "structured": "Q2 2013 pilot = Newark, 15:00–20:59 local | Partners = ExpressJet and United, 77.4% of 4,938 recorded shift delays ≥15 min | Priority for delays ≥60 min = ExpressJet (975) ahead of United (648) | June shift late rate = 47.7% | Verify = 360 missing ExpressJet outcomes.",
+    "records": [
+      {
+        "title": "Q2 2013 | Departure reliability at EWR, JFK and LGA",
+        "body": "Across the three New York area airports in Q2 2013, 83,129 of 85,369 scheduled flights had a recorded departure delay. Of those measured, 21,066 (25.3%) left at least 15 minutes late. The severe subset, delayed at least 60 minutes, numbered 8,484 (10.2%). Each station ratio reports late flights over measured flights. EWR had 8,791/30,412 (28.9%) late, including 3,481 severe, with 886 missing. JFK had 6,643/27,552 (24.1%) late, including 2,646 severe, with 535 missing. LGA had 5,632/25,165 (22.4%) late, including 2,357 severe, with 819 missing. Missing values total 2,240 and do not establish cancellations. Newark recorded 41.0% of severe delays. Across the three airports the late rate climbed from 23.2% in April to 23.5% in May and 29.4% in June. June alone had 3,555 severe delays."
+      },
+      {
+        "title": "Q2 | Which Newark carriers need shared recovery coverage?",
+        "body": "Among Newark departures scheduled 15:00–20:59 local in April–June 2013, 4,938/11,312 (43.7%) measured flights left at least 15 minutes late. ExpressJet (EV) recorded 1,928/3,586 (53.8%), United (UA) 1,894/4,925 (38.5%) and Southwest (WN) 305/586 (52.0%). Together EV and UA accounted for 3,822 of 4,938 late departures (77.4%). Their late counts differed by only 34, yet EV had 975 delays of an hour or more (27.2% of measured EV flights), against UA’s 648 (13.2%). Rates exclude unreported departure delays. Of the 499 missing values in this window, 360 belonged to EV and 56 to UA. Check EV’s reporting coverage alongside any operational review."
+      },
+      {
+        "title": "Q2 | Evening coverage and the June workload",
+        "body": "For Q2 2013 at EWR, JFK and LGA, compare flights leaving at least 15 minutes late against those with a recorded departure delay. Scheduled local departures before 09:00 had 1,712/19,232 (8.9%) late. From 15:00 through 17:59 the count reached 6,052/17,224 (35.1%), then 6,197/14,931 (41.5%) between 18:00 and 20:59. From 21:00 onward the rate remained high at 1,429/3,474 (41.1%) but the late count was smaller. Within the combined 15:00–20:59 window, Newark’s monthly results were April 1,535/3,839 (40.0%), May 1,640/3,776 (43.4%), June 1,763/3,697 (47.7%). June also accounted for 879 of 2,182 Newark delays of at least an hour in this window. June’s 219 missing outcomes warrant a separate check before scheduling extra coverage."
+      }
+    ]
+  },
+  {
+    "id": "flights-2013-q3",
+    "task": "Use Q3 2013 data to prioritize JetBlue’s JFK evening recovery coverage. Identify when support should remain on duty, which destinations to review and whether July is representative of the quarter.",
+    "summary": "Keep JetBlue’s JFK recovery desk staffed through the last scheduled departures. The 21:00–23:59 group had 346 delays of at least an hour versus 314 at 18:00–20:59 despite 460 fewer measured flights. Review Orlando and San Juan first by evening late count. Use July as a peak scenario. Among measured departures scheduled after 17:59, 56.6% left at least 15 minutes late in July versus 22.0% in September.",
+    "structured": "Q3 2013 = JetBlue at JFK | Keep recovery desk open = through 23:59 local schedule | Delays ≥60 min = 346 from 21:00 versus 314 at 18:00–20:59 on 460 fewer measured flights | Top evening routes by late count = Orlando, San Juan | Peak case = July (56.6% ≥15 min late from 18:00 versus September’s 22.0%).",
+    "records": [
+      {
+        "title": "Q3 2013 | Departure reliability at EWR, JFK and LGA",
+        "body": "Across the three New York area airports in Q3 2013, 84,448 of 86,326 scheduled flights had a recorded departure delay. Of those measured, 19,139 (22.7%) left at least 15 minutes late. The severe subset, delayed at least 60 minutes, numbered 7,560 (9.0%). Each station ratio reports late flights over measured flights. EWR had 7,022/29,785 (23.6%) late, including 2,748 severe, with 599 missing. JFK had 6,826/28,518 (23.9%) late, including 2,635 severe, with 396 missing. LGA had 5,291/26,145 (20.2%) late, including 2,177 severe, with 883 missing. Missing values total 1,878 and do not establish cancellations. JFK had the highest observed rate, but Newark logged 196 more late flights and 113 more severe cases. LaGuardia had the largest share of missing delay data at 3.3% of its schedule. Compare the two leaders by shift."
+      },
+      {
+        "title": "Q3 | JetBlue’s evening destinations from JFK",
+        "body": "JetBlue (B6) recorded 2,972/11,149 (26.7%) departures at least 15 minutes late at JFK in July–September 2013, across all hours. Of JFK flights scheduled from 18:00 local through 23:59, JetBlue accounted for 1,472 of the airport’s 2,892 late departures (50.9%). Its evening rate was 1,472/3,510 (41.9%) compared with Delta’s 563/1,680 (33.5%). Only flights with measured departure delays enter these ratios. JetBlue lacked 17 evening outcomes. Ranked by number of late evening departures on JetBlue, the top destinations were MCO 139/231 (60.2%), SJU 122/206 (59.2%), BUF 97/262 (37.0%). Orlando (MCO) recorded 62 delays of at least an hour and San Juan (SJU) had 46. Use the route counts to select flights for review."
+      },
+      {
+        "title": "Q3 | JetBlue’s last flights and the July peak",
+        "body": "Group JFK’s Q3 2013 JetBlue flights by scheduled local departure time and exclude flights without recorded departure delay. Before 09:00, 281/2,436 (11.5%) departed at least 15 minutes late. From 18:00 through 20:59 the result was 790/1,985 (39.8%) with 314 delays of at least an hour. From 21:00 through 23:59 it was 682/1,525 (44.7%) with 346 hour-plus delays. Even with 460 fewer measured flights, the later window had 32 more hour-plus delays. Across both evening windows, July had 728/1,287 (56.6%) late, August 535/1,275 (42.0%) and September 209/948 (22.0%). July alone contributed 380 of 660 evening delays lasting at least an hour, making that month a useful staffing test."
+      }
+    ]
+  },
+  {
+    "id": "flights-2013-q4",
+    "task": "Use the final quarter of 2013 to plan December departure support at Newark. Compare the afternoon and evening workload with November, then prioritize airlines separately for delay notifications and severe disruptions.",
+    "summary": "Plan extra coverage at Newark for December departures scheduled 15:00–20:59 local. Among measured flights, 46.3% left at least 15 minutes late versus 23.1% in November. Start delay notifications with United (670 late versus ExpressJet’s 519). Give ExpressJet priority for disruptions of an hour or more (283 versus United’s 184). Keep support through the evening and verify ExpressJet’s 133 missing December shift outcomes.",
+    "structured": "Q4 2013 plan = Newark, December 15:00–20:59 local | Measured ≥15 min late = 46.3% versus 23.1% in November | Notify first = United (670 late versus ExpressJet’s 519) | Escalate ≥60 min first = ExpressJet (283 versus United’s 184) | Check = 133 missing ExpressJet shift outcomes.",
+    "records": [
+      {
+        "title": "Q4 2013 | Departure reliability at EWR, JFK and LGA",
+        "body": "Across the three New York area airports in Q4 2013, 82,798 of 84,292 scheduled flights had a recorded departure delay. Of those measured, 16,241 (19.6%) left at least 15 minutes late. The severe subset, delayed at least 60 minutes, numbered 5,084 (6.1%). Each station ratio reports late flights over measured flights. EWR had 6,624/29,083 (22.8%) late, including 2,118 severe, with 650 missing. JFK had 4,654/26,745 (17.4%) late, including 1,432 severe, with 254 missing. LGA had 4,963/26,970 (18.4%) late, including 1,534 severe, with 590 missing. Missing values total 1,494 and do not establish cancellations. December supplied 32.7% of measured flights, 51.1% of severe delays and 68.6% of missing observations. A quarterly average will understate the year-end workload."
+      },
+      {
+        "title": "Q4 | December’s Newark workload by airline",
+        "body": "In December 2013, Newark recorded 3,252/9,445 (34.4%) departures at least 15 minutes late versus 2,331/8,963 (26.0%) at JFK and 2,164/8,702 (24.9%) at LaGuardia. Ratios use only flights with recorded departure delays. At Newark, United (UA) had 1,452/3,859 (37.6%) late for the full month, while ExpressJet (EV) had 1,127/2,951 (38.2%). Among flights scheduled at Newark from 15:00 through 20:59 local, United logged 670/1,446 (46.3%) late, including 184 delays of at least 60 minutes. ExpressJet recorded 519/1,030 (50.4%) late, including 283 lasting at least 60 minutes. ExpressJet also lacked 133 delay observations during those hours compared with United’s 24. The two airlines rank differently by late volume and severe delay volume."
+      },
+      {
+        "title": "Q4 | December surge by scheduled departure time",
+        "body": "At Newark in Q4 2013, compare departures scheduled for 15:00–20:59 local month by month. Of flights with known departure delays, 993/3,742 (26.5%) left at least 15 minutes late in October and 817/3,542 (23.1%) in November. December rose to 1,563/3,374 (46.3%), including 620 departures delayed at least an hour compared with 235 in November. December also had 190 missing outcomes against 27 in November. Splitting the December shift, 15:00–17:59 had 794/1,820 (43.6%) late and 295 hour-plus delays. The 18:00–20:59 window had 769/1,554 (49.5%) late and 325 hour-plus delays. Have staff ready to send delay notifications by 15:00 and retain a supervisor to handle longer disruptions through the evening."
+      }
+    ]
+  },
+  {
+    "id": "release-0-1-5",
+    "task": "Prepare a cutover brief for a Bard v0.1.4 installation with a replicated MySQL registry, direct clients and an HTTP Session Store. Explain how to move to v0.1.5 without losing queued work or misrouting live sessions.",
+    "summary": "Pause writes and wait for healthy /syncz and zero pending entries on every MySQL registry replica. Increase mysql.generation across the cluster, then upgrade Servers and direct SDKs together. Keep live sessions on their existing Store endpoints. Publishers now report locations, so retain the archives allowlist where required. If adding an index to an S3-backed HTTP Store, choose Redis or MySQL and persist each replica’s queue. Poll HTTP 202 receipts on the accepting replica until 200 before publishing.",
+    "structured": "Cutover = Pause writes. Require healthy /syncz and pending=0 on every registry replica.\nProtocol = Raise registry mysql.generation cluster-wide. Deploy matching Servers and direct SDKs together.\nRouting = Publishers supply locations. Retain required archives restrictions and keep live endpoints stable.\nOptional S3 index = Use Redis or MySQL for the HTTP Store, with private persistent queues.\nPublication = Poll 202 receipts on the original replica. Require 200 before publishing.",
+    "records": [
+      {
+        "title": "Registry operations | Replication and upgrade order",
+        "body": "Bard v0.1.5 replaces a direct caller’s accumulated event history with individual records. In internal/server/events.go, eventRecord excludes RecordedAt from the key, so replaying a timestamped event cannot create another key solely by changing its time. In internal/server/local_write.go, split separates observations from the session descriptor. The default registry queue fits 16,385 keys, one above api.MaxObservations, as configured in internal/server/replica.go. TestReportSplitAtomicAndReplay in internal/server/sdk_direct_test.go checks that HTTP 507 leaves no partially admitted report. Follow docs/reference.md for the protocol transition. Pause old writes, require healthy /syncz and zero pending keys on every replica, increase registry mysql.generation across the MySQL cluster, then switch Servers and direct SDKs together. Avoid running mixed protocols."
+      },
+      {
+        "title": "SDK integration | Store routing for active sessions",
+        "body": "The direct clients in sdk/python/bard_direct.py and sdk/typescript/direct.js now include the HTTP Store address when requesting a publication ticket. For direct S3 they submit the S3 fingerprint instead. Previously sdkPrepare looked up the target in the registry’s Archives map. In v0.1.5, internal/server/sdk_direct.go rejects a request carrying both locators with HTTP 400 and a changed location for an unexpired session with 409. The acceptsArchive function in internal/server/catalog.go permits valid HTTP addresses and S3 fingerprints when the allowlist is empty. Keep registry.archives if the deployment limits destinations by namespace. Readers still check local configuration. Preserve the service name and port across replica changes or start a new alias when migrating an active session."
+      },
+      {
+        "title": "Storage engineering | Index selection and offline receipts",
+        "body": "The HTTP Store can put a Redis or MySQL version index in front of S3. The components parser in cmd/bard/components.go rejects combining the indexes or enabling either on file or memory storage. For MySQL, initialize deploy/store-mysql.sql separately from the registry schema. For Redis, use a persistent writer and reserve memory for current and previous bodies. In internal/archive/index_queue.go, openQueue defaults to .bard-store and 1,000 pending items. The queue also caps pending bodies and metadata at 1 GiB. Give each replica a private persistent volume. HTTP 202 indicates local acceptance during an outage. Poll Location on that replica and publish only on 200. Replay preserves the original precondition, so a competing write may produce 409."
+      }
+    ]
+  },
+  {
+    "id": "release-0-1-6",
+    "task": "Advise the operations lead on upgrading Bard v0.1.5 to v0.1.6. Identify deployment defaults that affect access, explain gateway compatibility and recommend a verification plan for a Redis 5 backed Session Store.",
+    "summary": "Audit listener exposure before deploying v0.1.6. The Server and Store now start on loopback with unauthenticated HTTP by default. Keep that traffic isolated or configure mTLS in files. Anonymous daemons can use HTTPS gateway origins without path prefixes. For native Redis 5 on a trusted network, disable Redis TLS, omit user and allow Lua scripts. Keep TLS verification for a TLS proxy. Check lease expiry and confirm that competing queued writes yield one winner after recovery.",
+    "structured": "Network = Restrict anonymous HTTP. Server and Store default to loopback ports 8080 and 8081.\nAuthentication = Configure mTLS in files. Existing certificate settings still select mTLS when auth is omitted.\nGateway = Use HTTP(S) origins without paths or embedded credentials.\nRedis 5 = On isolated native endpoints set redis.tls=false, omit user and permit EVAL and EVALSHA. Verify TLS through proxies.\nAcceptance = Verify expiring leases and one successful conflicting replay.",
+    "records": [
+      {
+        "title": "Platform operations | Anonymous startup defaults",
+        "body": "In v0.1.5 the Server’s quick startup expected an explicit --auth none. In v0.1.6, cmd/bard/quick.go defaults the auth flag to none. Bare bard server and bard store start on 127.0.0.1 ports 8080 and 8081 respectively. The quick Store defaults to memory. Audit scripts with --listen before deployment, since a reachable listener can now accept unauthenticated requests. Use a configuration file for authenticated services. Config.DefaultAuth in internal/api/api.go selects mtls if auth is omitted and a top-level certificate, key, CA or nodes map is present. An incomplete TLS configuration can still fail validation. TestAuthenticationDefaults in cmd/bard/components_test.go also covers explicit null auth and empty modes, both rejected by decodeConfig."
+      },
+      {
+        "title": "Network integration | Gateway origin validation",
+        "body": "In anonymous mode, a daemon can now use --server https://registry.example.com and --store https://store.example.com through gateways. The clients verify the gateway certificate without sending a client certificate. In internal/api/api.go, RegistryURL preserves the explicit HTTP or HTTPS scheme and trims a trailing slash. ValidateServers in internal/daemon/control.go checks the origin, while configureStorage in internal/daemon/storage.go supplies port 443 for HTTPS and 80 for HTTP. A bare Store host still requires a port when storage.auth is omitted. TestNoAuthGatewayOrigins in internal/daemon/storage_test.go covers IPv6, a single trailing slash and invalid inputs including credentials, non-root paths, queries and port zero. Check routing with an origin dedicated to each service. A gateway that requires a URL prefix is incompatible with this release."
+      },
+      {
+        "title": "Storage compatibility | Redis 5 expiration and replay",
+        "body": "Bard v0.1.6 removes the Redis SET EXAT dependency. In internal/archive/redis.go the commitRedis script pairs SET with EXPIREAT for the body and optional replay receipt. The receipt expires 86,400 seconds after the session deadline. In internal/archive/redis_worker.go, acquireRedisLock checks existence, sets the owner and applies PEXPIRE in one script. The default lease lasts 15 seconds with renewal every five seconds. For native Redis 5 on a trusted network, docs/reference.md specifies redis.tls=false, no user, optional passwordEnv and permission for EVAL and EVALSHA. Keep certificate verification enabled through a TLS proxy. The storage workflow targets Redis 5.0.14. scripts/store/redis_lock.py checks positive lifetimes and expects three conflicting offline writes to resolve as one 200 and two 409 responses."
+      }
+    ]
+  },
+  {
+    "id": "release-0-1-11",
+    "task": "Draft the v0.1.10 to v0.1.11 upgrade handoff for a team that runs a shared Bard registry, read-only remote daemons and direct SDK workers. Prioritize startup compatibility, data exposure and stable identity.",
+    "summary": "Remove explicit anonymous auth blocks and the registry’s --store flag before rollout. For read-only daemons, omit --store or set --publish-sessions=false to prevent automatic visible-text publication. Review file locations before using bard server --all. Direct SDK workers need a stable publisher for takeover, durable outboxes or Store credentials. Run bard doctor --test for an isolated handoff, then verify the deployed route separately with a synthetic session.",
+    "structured": "Startup = Remove anonymous auth blocks and registry --store. Check ./catalog.json and ./sessions for bard server --all.\nPrivacy = Read-only daemons should omit --store or set --publish-sessions=false. Otherwise eligible plugin sessions can publish visible text.\nIdentity = Set publisher for takeover, durable outboxes or Store credentials. The generated identity lasts one client.\nValidation = Run bard doctor --test, then check a synthetic handoff through the deployed services.",
+    "records": [
+      {
+        "title": "Server operations | Configuration and diagnostics",
+        "body": "Bard v0.1.11 removes the registry’s --store flag from cmd/bard/quick.go. Keep destination restrictions in registry.archives if needed. The decoder in cmd/bard/main.go rejects explicit anonymous auth blocks. Only the HTTP Store accepts top-level auth with bearer, apiKey or basic credentials. The new bard server --all expands to empty registry, store and web sections in cmd/bard/components.go. It uses loopback ports 8080, 8081 and 8082 respectively. Review working-directory permissions for ./catalog.json and ./sessions before enabling these defaults. Run bard doctor --test as a preliminary check. The selfTest function in cmd/bard/doctor.go starts temporary listeners and an in-memory Store. CheckHandoff in internal/daemon/check.go compares retrieved bytes to a synthetic publication. Exercise deployed services separately."
+      },
+      {
+        "title": "Data governance | Remote daemon publication",
+        "body": "A remote daemon launched with --server and --store can now select every supported harness’s default source directory. In cmd/bard/memory.go, daemonOptions calls defaultSources with mode visible when the Store type is HTTP, OTLP is enabled, publishing is enabled and no explicit source has been supplied. The quick command in cmd/bard/quick.go sets the OTLP listener to 127.0.0.1:4318 by default. This can publish visible text from plugin-bound sessions even if the operator omitted every harness path. For a read-only daemon, remove --store or set --publish-sessions=false. To limit discovery to one source, configure its path explicitly. TestRemoteSourceDefaults in cmd/bard/quick_test.go checks the default set, one --pi-dir source, disabled publishing and disabled OTLP."
+      },
+      {
+        "title": "Client engineering | Publisher lifecycle and helper compatibility",
+        "body": "The constructors in sdk/python/bard_sdk.py and sdk/typescript/index.ts now default the harness to x-app. In direct mode a client without a publisher receives a generated app- identity based on a UUID. Restarting such a client creates a different identity. Configure a stable publisher when another worker must take over. Both SDKs reject a persistent outbox or HTTP Store credential configuration without an explicit publisher. The Python session context manager and TypeScript withSession method open and finish one activation around application code. In this release an open failure prevents application code from running. A finish failure propagates after successful work, while an application exception retains precedence over cleanup failure. scripts/sdk-simplified-test.mjs exercises this last case."
+      }
+    ]
+  },
+  {
+    "id": "release-0-1-12",
+    "task": "Prepare the v0.1.11 to v0.1.12 compatibility brief for Bard SDK applications and native daemon installations. Cover callback behavior during outages, local transport rollout and plugin ownership.",
+    "summary": "Upgrade the local Bard binary alongside the SDK. Scoped callbacks now run by default even when Bard cannot open a session. Enable strict mode wherever that must stop the work, and check scope.active before low-level calls. Use automatic revisions only for single writers. Test an outage and recovery. Choose one plugin installer per harness, bard install for native daemons or npx bard-sdk install for standalone SDKs. Plan dsh rollback across all managed profiles.",
+    "structured": "Rollout = Upgrade local binary and SDK together. Exercise the socket or persistent bridge.\nFailures = Scoped callbacks continue by default. Enable strict for required operations, monitor errors and guard scope.active.\nRevisions = Omit only for single writers.\nPlugins = Choose bard install for native or npx bard-sdk install for standalone. Restart the harness.\ndsh rollback = Check backups first. Uninstall covers every CLI-managed profile.",
+    "records": [
+      {
+        "title": "Application reliability | Scoped errors and revisions",
+        "body": "Python session and TypeScript withSession now pass a scope that can lack an active delivery. In sdk/python/bard_sdk.py and sdk/typescript/index.ts, a failed open normally records scope.error and still runs application code. Guard scope.active before low-level calls. Scoped methods can return None or undefined. Configure on_error or onError for monitoring, or enable strict to propagate Bard failures. Under strict mode a failed open prevents the callback from running. If the application raises and cleanup also fails, the application error wins. Single writers can omit a snapshot revision. The SDK coordinates generated revisions within a client, so multiple writers still need coordination. scripts/sdk-scope-test.py exercises 100 concurrent publishes, and scripts/sdk-simplified-test.mjs checks callback execution during an outage."
+      },
+      {
+        "title": "Runtime engineering | Daemon transport migration",
+        "body": "In v0.1.11 local SDK requests launched a Bard subprocess for each operation. In v0.1.12, sdk/python/bard_sdk.py uses Unix sockets when AF_UNIX is available. sdk/typescript/index.ts does the same outside Windows. Both POST to /v1/sdk. Socket selection prefers an explicit path, then BARD_SOCKET, then ~/.bard/agent.sock. The default client timeout is 15 seconds. Python runtimes without AF_UNIX and TypeScript on Windows reuse a bard sdk --stream process per client. Upgrade the local executable with the SDK and call close when finished. The streaming loop in cmd/bard/sdk.go emits one JSON result or error per request. scripts/sdk-bridge-test.py checks that an invalid operation still allows another open using the same process. Direct HTTP clients bypass this bridge."
+      },
+      {
+        "title": "Desktop integration | Plugin profiles and rollback",
+        "body": "For native daemon integrations, plugins/README.md now directs operators to bard install. Standalone SDK integrations use npx bard-sdk install. Choose a single installer for each harness and restart the harness after installation. The default dsh profile is headless. To add the interactive profile, run bard install dsh --profile tui. In internal/onboard/manager.go, target.expand tracks several profiles under one installation receipt and shares a single Skill. Names must begin with a letter or digit and may then include underscores or hyphens. Preserve each existing patch backup, cordis.patch.yml.before-bard. The command bard uninstall dsh covers all managed profiles. TestSharedSkillAndProfileBackups in internal/onboard/manager_test.go verifies restoration of the tui and headless patches and removal of the shared Skill."
+      }
+    ]
+  }
+]

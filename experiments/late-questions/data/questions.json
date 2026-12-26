@@ -1,0 +1,422 @@
+[
+  {
+    "id": "D01-1",
+    "case": "retail-2017q3",
+    "q": "Which merchandise category should Olist review first for costly late deliveries in Q3 2017?",
+    "stratum": "stakeholder",
+    "slot": 1
+  },
+  {
+    "id": "D01-2",
+    "case": "retail-2017q3",
+    "q": "Which customer state had the most orders delivered after the estimated date among Q3 2017 purchases?",
+    "stratum": "stakeholder",
+    "slot": 2
+  },
+  {
+    "id": "P01-1",
+    "case": "retail-2017q3",
+    "q": "How many Olist orders purchased in Q3 2017 arrived at least seven days after their estimated date?",
+    "stratum": "probe",
+    "slot": 1
+  },
+  {
+    "id": "P01-2",
+    "case": "retail-2017q3",
+    "q": "What was the median transit time in days from carrier handoff to delivery for late Olist orders purchased in Q3 2017 and shipped to Bahia?",
+    "stratum": "probe",
+    "slot": 2
+  },
+  {
+    "id": "P01-3",
+    "case": "retail-2017q3",
+    "q": "How much was the merchandise worth, excluding freight, on late Olist health and beauty orders purchased in Q3 2017?",
+    "stratum": "probe",
+    "slot": 3
+  },
+  {
+    "id": "D02-1",
+    "case": "retail-2017q4",
+    "q": "Which destination state should Olist choose for the peak-season capacity review?",
+    "stratum": "stakeholder",
+    "slot": 1
+  },
+  {
+    "id": "D02-2",
+    "case": "retail-2017q4",
+    "q": "Which month of Q4 2017 had the highest order volume by purchase date?",
+    "stratum": "stakeholder",
+    "slot": 2
+  },
+  {
+    "id": "P02-1",
+    "case": "retail-2017q4",
+    "q": "What percentage of Olist orders purchased in November 2017 arrived after their estimated date?",
+    "stratum": "probe",
+    "slot": 1
+  },
+  {
+    "id": "P02-2",
+    "case": "retail-2017q4",
+    "q": "How many Olist orders purchased in Q4 2017 for delivery to Rio de Janeiro arrived at least a week late?",
+    "stratum": "probe",
+    "slot": 2
+  },
+  {
+    "id": "P02-3",
+    "case": "retail-2017q4",
+    "q": "How many of Olist’s bed, bath and table orders purchased in Q4 2017 for delivery to Rio de Janeiro arrived late?",
+    "stratum": "probe",
+    "slot": 3
+  },
+  {
+    "id": "D03-1",
+    "case": "retail-2018q1",
+    "q": "Which customer state should host the delivery planning pilot based on Q1 2018 results?",
+    "stratum": "stakeholder",
+    "slot": 1
+  },
+  {
+    "id": "D03-2",
+    "case": "retail-2018q1",
+    "q": "In which purchase month of Q1 2018 did the largest share of delivered orders miss their estimated date?",
+    "stratum": "stakeholder",
+    "slot": 2
+  },
+  {
+    "id": "P03-1",
+    "case": "retail-2018q1",
+    "q": "For Olist purchases in March 2018, what was the 90th percentile of actual delivery time in days?",
+    "stratum": "probe",
+    "slot": 1
+  },
+  {
+    "id": "P03-2",
+    "case": "retail-2018q1",
+    "q": "What percentage of all late Olist deliveries for Q1 2018 purchases went to Rio de Janeiro?",
+    "stratum": "probe",
+    "slot": 2
+  },
+  {
+    "id": "P03-3",
+    "case": "retail-2018q1",
+    "q": "Which Olist category had the highest merchandise value on late orders purchased in Q1 2018, excluding freight?",
+    "stratum": "probe",
+    "slot": 3
+  },
+  {
+    "id": "D04-1",
+    "case": "retail-2018q2",
+    "q": "Which customer state should Olist investigate first for transit delays after Q2 2018?",
+    "stratum": "stakeholder",
+    "slot": 1
+  },
+  {
+    "id": "D04-2",
+    "case": "retail-2018q2",
+    "q": "Across all states, what percentage of delivered orders purchased in June 2018 arrived after the estimated date?",
+    "stratum": "stakeholder",
+    "slot": 2
+  },
+  {
+    "id": "P04-1",
+    "case": "retail-2018q2",
+    "q": "For Olist purchases in June 2018, what was the median number of days from purchase to the estimated delivery date?",
+    "stratum": "probe",
+    "slot": 1
+  },
+  {
+    "id": "P04-2",
+    "case": "retail-2018q2",
+    "q": "How many delivered Olist orders formed the denominator for Bahia’s late delivery rate for June 2018 purchases?",
+    "stratum": "probe",
+    "slot": 2
+  },
+  {
+    "id": "P04-3",
+    "case": "retail-2018q2",
+    "q": "How many Olist health and beauty orders purchased in Q2 2018 arrived at least a week late?",
+    "stratum": "probe",
+    "slot": 3
+  },
+  {
+    "id": "D05-1",
+    "case": "flights-2013-q1",
+    "q": "At what local time should the Q1 turnaround audit shift for ExpressJet at Newark start?",
+    "stratum": "stakeholder",
+    "slot": 1
+  },
+  {
+    "id": "D05-2",
+    "case": "flights-2013-q1",
+    "q": "Which destination airport should the team check first when reviewing ExpressJet routes from Newark?",
+    "stratum": "stakeholder",
+    "slot": 2
+  },
+  {
+    "id": "P05-1",
+    "case": "flights-2013-q1",
+    "q": "How many scheduled departures across EWR, JFK and LGA lacked delay data on February 8–9, 2013?",
+    "stratum": "probe",
+    "slot": 1
+  },
+  {
+    "id": "P05-2",
+    "case": "flights-2013-q1",
+    "q": "Which destination airport code topped the list by number of ExpressJet departures from Newark delayed at least 15 minutes in Q1 2013?",
+    "stratum": "probe",
+    "slot": 2
+  },
+  {
+    "id": "P05-3",
+    "case": "flights-2013-q1",
+    "q": "What share of ExpressJet’s Newark departures delayed by at least an hour in Q1 2013 were scheduled for 15:00–20:59 local time?",
+    "stratum": "probe",
+    "slot": 3
+  },
+  {
+    "id": "D06-1",
+    "case": "flights-2013-q2",
+    "q": "Which airline should get first access to Newark's shared recovery team when long delays compete for help?",
+    "stratum": "stakeholder",
+    "slot": 1
+  },
+  {
+    "id": "D06-2",
+    "case": "flights-2013-q2",
+    "q": "What local start time should we put on the roster for the Q2 evening recovery shift?",
+    "stratum": "stakeholder",
+    "slot": 2
+  },
+  {
+    "id": "P06-1",
+    "case": "flights-2013-q2",
+    "q": "What percentage of departures delayed by at least an hour across EWR, JFK and LGA in Q2 2013 came from Newark?",
+    "stratum": "probe",
+    "slot": 1
+  },
+  {
+    "id": "P06-2",
+    "case": "flights-2013-q2",
+    "q": "How many ExpressJet departures scheduled at Newark for 15:00–20:59 local time in Q2 2013 were delayed by at least an hour?",
+    "stratum": "probe",
+    "slot": 2
+  },
+  {
+    "id": "P06-3",
+    "case": "flights-2013-q2",
+    "q": "How many Newark departures scheduled for 15:00–20:59 local time in June 2013 lacked a recorded delay?",
+    "stratum": "probe",
+    "slot": 3
+  },
+  {
+    "id": "D07-1",
+    "case": "flights-2013-q3",
+    "q": "Until what local time should JetBlue keep evening recovery staff on duty at JFK based on Q3 departures?",
+    "stratum": "stakeholder",
+    "slot": 1
+  },
+  {
+    "id": "D07-2",
+    "case": "flights-2013-q3",
+    "q": "Which destination had the most delayed JetBlue evening departures from JFK in Q3 2013?",
+    "stratum": "stakeholder",
+    "slot": 2
+  },
+  {
+    "id": "P07-1",
+    "case": "flights-2013-q3",
+    "q": "In Q3 2013, how many more departures were delayed at least 15 minutes at Newark than at JFK, across all shifts?",
+    "stratum": "probe",
+    "slot": 1
+  },
+  {
+    "id": "P07-2",
+    "case": "flights-2013-q3",
+    "q": "How many JetBlue flights from JFK to Orlando scheduled for 18:00–23:59 local time in Q3 2013 departed at least an hour late?",
+    "stratum": "probe",
+    "slot": 2
+  },
+  {
+    "id": "P07-3",
+    "case": "flights-2013-q3",
+    "q": "For JetBlue departures scheduled at JFK from 18:00 through 23:59 local time in September 2013, what percentage of measured flights left at least 15 minutes late?",
+    "stratum": "probe",
+    "slot": 3
+  },
+  {
+    "id": "D08-1",
+    "case": "flights-2013-q4",
+    "q": "Which airline should get first priority for severe disruption support at Newark in December 2013?",
+    "stratum": "stakeholder",
+    "slot": 1
+  },
+  {
+    "id": "D08-2",
+    "case": "flights-2013-q4",
+    "q": "Which airline should lead the December delay notification queue at Newark?",
+    "stratum": "stakeholder",
+    "slot": 2
+  },
+  {
+    "id": "P08-1",
+    "case": "flights-2013-q4",
+    "q": "What share of missing departure delay observations across EWR, JFK and LGA in Q4 2013 came from December?",
+    "stratum": "probe",
+    "slot": 1
+  },
+  {
+    "id": "P08-2",
+    "case": "flights-2013-q4",
+    "q": "How many ExpressJet flights scheduled to leave Newark between 15:00 and 20:59 local time in December 2013 departed at least an hour late?",
+    "stratum": "probe",
+    "slot": 2
+  },
+  {
+    "id": "P08-3",
+    "case": "flights-2013-q4",
+    "q": "By what local time should Newark staff be ready to send departure delay notifications for the December 2013 afternoon shift?",
+    "stratum": "probe",
+    "slot": 3
+  },
+  {
+    "id": "D09-1",
+    "case": "release-0-1-5",
+    "q": "Which component should we upgrade first when moving the replicated Bard installation to v0.1.5?",
+    "stratum": "stakeholder",
+    "slot": 1
+  },
+  {
+    "id": "D09-2",
+    "case": "release-0-1-5",
+    "q": "Which identifier should a direct client use to route a request to the correct store for an active session?",
+    "stratum": "stakeholder",
+    "slot": 2
+  },
+  {
+    "id": "P09-1",
+    "case": "release-0-1-5",
+    "q": "Which registry setting should operators increase across the MySQL cluster after draining queued writes during the Bard v0.1.5 cutover?",
+    "stratum": "probe",
+    "slot": 1
+  },
+  {
+    "id": "P09-2",
+    "case": "release-0-1-5",
+    "q": "Which HTTP status does Bard v0.1.5 return if a direct client requests a publication ticket with a changed Store location for an unexpired session?",
+    "stratum": "probe",
+    "slot": 2
+  },
+  {
+    "id": "P09-3",
+    "case": "release-0-1-5",
+    "q": "What is the combined size limit for pending bodies and metadata in the Bard v0.1.5 HTTP Store index queue?",
+    "stratum": "probe",
+    "slot": 3
+  },
+  {
+    "id": "D10-1",
+    "case": "release-0-1-6",
+    "q": "What is the default value of the anonymous access setting at startup in Bard v0.1.6?",
+    "stratum": "stakeholder",
+    "slot": 1
+  },
+  {
+    "id": "D10-2",
+    "case": "release-0-1-6",
+    "q": "Which Redis command should we expect the Session Store to use to set an expiration on Redis 5?",
+    "stratum": "stakeholder",
+    "slot": 2
+  },
+  {
+    "id": "P10-1",
+    "case": "release-0-1-6",
+    "q": "Which authentication mode does Bard v0.1.6 select when the configuration file omits auth but includes a top-level nodes map?",
+    "stratum": "probe",
+    "slot": 1
+  },
+  {
+    "id": "P10-2",
+    "case": "release-0-1-6",
+    "q": "What port does the Bard v0.1.6 daemon use for an HTTPS Store gateway URL with no explicit port?",
+    "stratum": "probe",
+    "slot": 2
+  },
+  {
+    "id": "P10-3",
+    "case": "release-0-1-6",
+    "q": "Which Redis command does Bard v0.1.6 pair with SET to expire the session body and optional replay receipt on Redis 5?",
+    "stratum": "probe",
+    "slot": 3
+  },
+  {
+    "id": "D11-1",
+    "case": "release-0-1-11",
+    "q": "Which configuration setting should we check first to keep the shared registry starting successfully on Bard v0.1.11?",
+    "stratum": "stakeholder",
+    "slot": 1
+  },
+  {
+    "id": "D11-2",
+    "case": "release-0-1-11",
+    "q": "Which setting controls what a read-only remote daemon publishes to the registry?",
+    "stratum": "stakeholder",
+    "slot": 2
+  },
+  {
+    "id": "P11-1",
+    "case": "release-0-1-11",
+    "q": "Which command-line flag must be removed from registry startup scripts when upgrading Bard to v0.1.11?",
+    "stratum": "probe",
+    "slot": 1
+  },
+  {
+    "id": "P11-2",
+    "case": "release-0-1-11",
+    "q": "Which command-line setting keeps a Bard v0.1.11 remote daemon read-only while retaining its Store address?",
+    "stratum": "probe",
+    "slot": 2
+  },
+  {
+    "id": "P11-3",
+    "case": "release-0-1-11",
+    "q": "Which identity field must a Bard v0.1.11 direct SDK worker set explicitly to use a persistent outbox?",
+    "stratum": "probe",
+    "slot": 3
+  },
+  {
+    "id": "D12-1",
+    "case": "release-0-1-12",
+    "q": "Which SDK callback should applications use to receive errors scoped to a subscription during an outage in Bard v0.1.12?",
+    "stratum": "stakeholder",
+    "slot": 1
+  },
+  {
+    "id": "D12-2",
+    "case": "release-0-1-12",
+    "q": "Which local transport should we test first on a fresh native daemon installation?",
+    "stratum": "stakeholder",
+    "slot": 2
+  },
+  {
+    "id": "P12-1",
+    "case": "release-0-1-12",
+    "q": "Which scope property should a Bard v0.1.12 SDK callback check before making low-level calls if opening a session may have failed?",
+    "stratum": "probe",
+    "slot": 1
+  },
+  {
+    "id": "P12-2",
+    "case": "release-0-1-12",
+    "q": "Which command launches the process that the Bard v0.1.12 TypeScript SDK reuses for local requests on Windows?",
+    "stratum": "probe",
+    "slot": 2
+  },
+  {
+    "id": "P12-3",
+    "case": "release-0-1-12",
+    "q": "Which command adds the interactive dsh profile to a native Bard v0.1.12 installation?",
+    "stratum": "probe",
+    "slot": 3
+  }
+]

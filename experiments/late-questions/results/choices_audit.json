@@ -1,0 +1,1322 @@
+[
+  {
+    "id": "D01-1",
+    "group": "stakeholder",
+    "source": "summary",
+    "lexical": 2,
+    "choice": 2,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "health and beauty",
+      "health and beauty",
+      "health and beauty"
+    ],
+    "words": [
+      188,
+      200,
+      207
+    ]
+  },
+  {
+    "id": "D01-2",
+    "group": "absent",
+    "source": "absent",
+    "lexical": 1,
+    "choice": 1,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "UNKNOWN",
+      "UNKNOWN",
+      "UNKNOWN"
+    ],
+    "words": [
+      188,
+      200,
+      207
+    ]
+  },
+  {
+    "id": "P01-1",
+    "group": "probe",
+    "source": "0",
+    "lexical": 0,
+    "choice": 0,
+    "correct": [
+      1,
+      0,
+      0
+    ],
+    "responses": [
+      "205",
+      "UNKNOWN",
+      "UNKNOWN"
+    ],
+    "words": [
+      188,
+      200,
+      207
+    ]
+  },
+  {
+    "id": "P01-2",
+    "group": "probe",
+    "source": "1",
+    "lexical": 0,
+    "choice": 1,
+    "correct": [
+      0,
+      1,
+      0
+    ],
+    "responses": [
+      "UNKNOWN",
+      "29",
+      "UNKNOWN"
+    ],
+    "words": [
+      188,
+      200,
+      207
+    ]
+  },
+  {
+    "id": "P01-3",
+    "group": "probe",
+    "source": "2",
+    "lexical": 2,
+    "choice": 2,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "R$10,054",
+      "R$10,054",
+      "R$10,054"
+    ],
+    "words": [
+      188,
+      200,
+      207
+    ]
+  },
+  {
+    "id": "D02-1",
+    "group": "stakeholder",
+    "source": "summary",
+    "lexical": 1,
+    "choice": 1,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "Rio de Janeiro",
+      "Rio de Janeiro",
+      "Rio de Janeiro"
+    ],
+    "words": [
+      188,
+      197,
+      183
+    ]
+  },
+  {
+    "id": "D02-2",
+    "group": "stakeholder",
+    "source": "0",
+    "lexical": 0,
+    "choice": 0,
+    "correct": [
+      1,
+      0,
+      0
+    ],
+    "responses": [
+      "November",
+      "UNKNOWN",
+      "UNKNOWN"
+    ],
+    "words": [
+      188,
+      197,
+      183
+    ]
+  },
+  {
+    "id": "P02-1",
+    "group": "probe",
+    "source": "0",
+    "lexical": 0,
+    "choice": 0,
+    "correct": [
+      1,
+      0,
+      0
+    ],
+    "responses": [
+      "12.4%",
+      "UNKNOWN",
+      "UNKNOWN"
+    ],
+    "words": [
+      188,
+      197,
+      183
+    ]
+  },
+  {
+    "id": "P02-2",
+    "group": "probe",
+    "source": "1",
+    "lexical": 0,
+    "choice": 1,
+    "correct": [
+      0,
+      1,
+      0
+    ],
+    "responses": [
+      "UNKNOWN",
+      "313",
+      "UNKNOWN"
+    ],
+    "words": [
+      188,
+      197,
+      183
+    ]
+  },
+  {
+    "id": "P02-3",
+    "group": "probe",
+    "source": "2",
+    "lexical": 0,
+    "choice": 2,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "81",
+      "81",
+      "81"
+    ],
+    "words": [
+      188,
+      197,
+      183
+    ]
+  },
+  {
+    "id": "D03-1",
+    "group": "stakeholder",
+    "source": "summary",
+    "lexical": 1,
+    "choice": 1,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "Rio de Janeiro",
+      "Rio de Janeiro",
+      "Rio de Janeiro"
+    ],
+    "words": [
+      187,
+      197,
+      186
+    ]
+  },
+  {
+    "id": "D03-2",
+    "group": "stakeholder",
+    "source": "0",
+    "lexical": 0,
+    "choice": 0,
+    "correct": [
+      1,
+      0,
+      0
+    ],
+    "responses": [
+      "March",
+      "UNKNOWN",
+      "UNKNOWN"
+    ],
+    "words": [
+      187,
+      197,
+      186
+    ]
+  },
+  {
+    "id": "P03-1",
+    "group": "probe",
+    "source": "0",
+    "lexical": 0,
+    "choice": 0,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "32",
+      "32",
+      "32"
+    ],
+    "words": [
+      187,
+      197,
+      186
+    ]
+  },
+  {
+    "id": "P03-2",
+    "group": "probe",
+    "source": "1",
+    "lexical": 0,
+    "choice": 1,
+    "correct": [
+      0,
+      1,
+      0
+    ],
+    "responses": [
+      "UNKNOWN",
+      "26.6%",
+      "UNKNOWN"
+    ],
+    "words": [
+      187,
+      197,
+      186
+    ]
+  },
+  {
+    "id": "P03-3",
+    "group": "probe",
+    "source": "2",
+    "lexical": 2,
+    "choice": 2,
+    "correct": [
+      0,
+      0,
+      1
+    ],
+    "responses": [
+      "UNKNOWN",
+      "UNKNOWN",
+      "Watches and gifts"
+    ],
+    "words": [
+      187,
+      197,
+      186
+    ]
+  },
+  {
+    "id": "D04-1",
+    "group": "stakeholder",
+    "source": "structured",
+    "lexical": 1,
+    "choice": 1,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "Bahia",
+      "Bahia",
+      "Bahia"
+    ],
+    "words": [
+      191,
+      193,
+      182
+    ]
+  },
+  {
+    "id": "D04-2",
+    "group": "stakeholder",
+    "source": "summary",
+    "lexical": 1,
+    "choice": 0,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "1.2%",
+      "1.2%",
+      "1.2%"
+    ],
+    "words": [
+      191,
+      193,
+      182
+    ]
+  },
+  {
+    "id": "P04-1",
+    "group": "probe",
+    "source": "0",
+    "lexical": 0,
+    "choice": 0,
+    "correct": [
+      1,
+      0,
+      0
+    ],
+    "responses": [
+      "28",
+      "UNKNOWN",
+      "UNKNOWN"
+    ],
+    "words": [
+      191,
+      193,
+      182
+    ]
+  },
+  {
+    "id": "P04-2",
+    "group": "probe",
+    "source": "1",
+    "lexical": 0,
+    "choice": 1,
+    "correct": [
+      0,
+      1,
+      0
+    ],
+    "responses": [
+      "UNKNOWN",
+      "198",
+      "UNKNOWN"
+    ],
+    "words": [
+      191,
+      193,
+      182
+    ]
+  },
+  {
+    "id": "P04-3",
+    "group": "probe",
+    "source": "2",
+    "lexical": 0,
+    "choice": 2,
+    "correct": [
+      0,
+      0,
+      1
+    ],
+    "responses": [
+      "UNKNOWN",
+      "UNKNOWN",
+      "62"
+    ],
+    "words": [
+      191,
+      193,
+      182
+    ]
+  },
+  {
+    "id": "D05-1",
+    "group": "stakeholder",
+    "source": "summary",
+    "lexical": 1,
+    "choice": 2,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "15:00",
+      "15:00",
+      "15:00"
+    ],
+    "words": [
+      201,
+      185,
+      174
+    ]
+  },
+  {
+    "id": "D05-2",
+    "group": "stakeholder",
+    "source": "1",
+    "lexical": 1,
+    "choice": 1,
+    "correct": [
+      0,
+      1,
+      0
+    ],
+    "responses": [
+      "UNKNOWN",
+      "DCA",
+      "UNKNOWN"
+    ],
+    "words": [
+      201,
+      185,
+      174
+    ]
+  },
+  {
+    "id": "P05-1",
+    "group": "probe",
+    "source": "0",
+    "lexical": 0,
+    "choice": 0,
+    "correct": [
+      1,
+      0,
+      0
+    ],
+    "responses": [
+      "865",
+      "UNKNOWN",
+      "UNKNOWN"
+    ],
+    "words": [
+      201,
+      185,
+      174
+    ]
+  },
+  {
+    "id": "P05-2",
+    "group": "probe",
+    "source": "1",
+    "lexical": 0,
+    "choice": 1,
+    "correct": [
+      0,
+      1,
+      0
+    ],
+    "responses": [
+      "UNKNOWN",
+      "DCA",
+      "UNKNOWN"
+    ],
+    "words": [
+      201,
+      185,
+      174
+    ]
+  },
+  {
+    "id": "P05-3",
+    "group": "probe",
+    "source": "2",
+    "lexical": 0,
+    "choice": 2,
+    "correct": [
+      0,
+      0,
+      1
+    ],
+    "responses": [
+      "UNKNOWN",
+      "UNKNOWN",
+      "51.5%"
+    ],
+    "words": [
+      201,
+      185,
+      174
+    ]
+  },
+  {
+    "id": "D06-1",
+    "group": "stakeholder",
+    "source": "summary",
+    "lexical": 1,
+    "choice": 1,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "ExpressJet",
+      "ExpressJet",
+      "ExpressJet"
+    ],
+    "words": [
+      196,
+      170,
+      180
+    ]
+  },
+  {
+    "id": "D06-2",
+    "group": "stakeholder",
+    "source": "summary",
+    "lexical": 1,
+    "choice": 2,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "15:00",
+      "15:00",
+      "15:00"
+    ],
+    "words": [
+      196,
+      170,
+      180
+    ]
+  },
+  {
+    "id": "P06-1",
+    "group": "probe",
+    "source": "0",
+    "lexical": 0,
+    "choice": 0,
+    "correct": [
+      1,
+      0,
+      0
+    ],
+    "responses": [
+      "41.0%",
+      "UNKNOWN",
+      "UNKNOWN"
+    ],
+    "words": [
+      196,
+      170,
+      180
+    ]
+  },
+  {
+    "id": "P06-2",
+    "group": "probe",
+    "source": "1",
+    "lexical": 0,
+    "choice": 2,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "975",
+      "975",
+      "975"
+    ],
+    "words": [
+      196,
+      170,
+      180
+    ]
+  },
+  {
+    "id": "P06-3",
+    "group": "probe",
+    "source": "2",
+    "lexical": 0,
+    "choice": 2,
+    "correct": [
+      0,
+      0,
+      1
+    ],
+    "responses": [
+      "UNKNOWN",
+      "UNKNOWN",
+      "219"
+    ],
+    "words": [
+      196,
+      170,
+      180
+    ]
+  },
+  {
+    "id": "D07-1",
+    "group": "stakeholder",
+    "source": "structured",
+    "lexical": 1,
+    "choice": 2,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "23:59",
+      "23:59",
+      "23:59"
+    ],
+    "words": [
+      207,
+      184,
+      182
+    ]
+  },
+  {
+    "id": "D07-2",
+    "group": "stakeholder",
+    "source": "1",
+    "lexical": 1,
+    "choice": 1,
+    "correct": [
+      0,
+      1,
+      0
+    ],
+    "responses": [
+      "UNKNOWN",
+      "MCO",
+      "UNKNOWN"
+    ],
+    "words": [
+      207,
+      184,
+      182
+    ]
+  },
+  {
+    "id": "P07-1",
+    "group": "probe",
+    "source": "0",
+    "lexical": 0,
+    "choice": 0,
+    "correct": [
+      1,
+      0,
+      0
+    ],
+    "responses": [
+      "196",
+      "UNKNOWN",
+      "UNKNOWN"
+    ],
+    "words": [
+      207,
+      184,
+      182
+    ]
+  },
+  {
+    "id": "P07-2",
+    "group": "probe",
+    "source": "1",
+    "lexical": 0,
+    "choice": 1,
+    "correct": [
+      0,
+      1,
+      0
+    ],
+    "responses": [
+      "UNKNOWN",
+      "62",
+      "UNKNOWN"
+    ],
+    "words": [
+      207,
+      184,
+      182
+    ]
+  },
+  {
+    "id": "P07-3",
+    "group": "probe",
+    "source": "2",
+    "lexical": 0,
+    "choice": 2,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "22.0%",
+      "22.0%",
+      "22.0%"
+    ],
+    "words": [
+      207,
+      184,
+      182
+    ]
+  },
+  {
+    "id": "D08-1",
+    "group": "stakeholder",
+    "source": "summary",
+    "lexical": 1,
+    "choice": 1,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "ExpressJet",
+      "ExpressJet",
+      "ExpressJet"
+    ],
+    "words": [
+      188,
+      178,
+      177
+    ]
+  },
+  {
+    "id": "D08-2",
+    "group": "stakeholder",
+    "source": "summary",
+    "lexical": 1,
+    "choice": 1,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "United",
+      "United",
+      "United"
+    ],
+    "words": [
+      188,
+      178,
+      177
+    ]
+  },
+  {
+    "id": "P08-1",
+    "group": "probe",
+    "source": "0",
+    "lexical": 0,
+    "choice": 0,
+    "correct": [
+      1,
+      0,
+      0
+    ],
+    "responses": [
+      "68.6%",
+      "UNKNOWN",
+      "UNKNOWN"
+    ],
+    "words": [
+      188,
+      178,
+      177
+    ]
+  },
+  {
+    "id": "P08-2",
+    "group": "probe",
+    "source": "1",
+    "lexical": 2,
+    "choice": 2,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "283",
+      "283",
+      "283"
+    ],
+    "words": [
+      188,
+      178,
+      177
+    ]
+  },
+  {
+    "id": "P08-3",
+    "group": "probe",
+    "source": "2",
+    "lexical": 2,
+    "choice": 2,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "15:00",
+      "15:00",
+      "15:00"
+    ],
+    "words": [
+      188,
+      178,
+      177
+    ]
+  },
+  {
+    "id": "D09-1",
+    "group": "absent",
+    "source": "absent",
+    "lexical": 0,
+    "choice": 0,
+    "correct": [
+      0,
+      0,
+      0
+    ],
+    "responses": [
+      "Servers and direct SDKs together",
+      "Servers and direct SDKs together",
+      "Servers and direct SDKs together"
+    ],
+    "words": [
+      190,
+      195,
+      198
+    ]
+  },
+  {
+    "id": "D09-2",
+    "group": "stakeholder",
+    "source": "1",
+    "lexical": 1,
+    "choice": 1,
+    "correct": [
+      0,
+      0,
+      0
+    ],
+    "responses": [
+      "UNKNOWN",
+      "UNKNOWN",
+      "UNKNOWN"
+    ],
+    "words": [
+      190,
+      195,
+      198
+    ]
+  },
+  {
+    "id": "P09-1",
+    "group": "probe",
+    "source": "0",
+    "lexical": 0,
+    "choice": 0,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "mysql.generation",
+      "mysql.generation",
+      "mysql.generation"
+    ],
+    "words": [
+      190,
+      195,
+      198
+    ]
+  },
+  {
+    "id": "P09-2",
+    "group": "probe",
+    "source": "1",
+    "lexical": 1,
+    "choice": 1,
+    "correct": [
+      0,
+      1,
+      0
+    ],
+    "responses": [
+      "UNKNOWN",
+      "409",
+      "UNKNOWN"
+    ],
+    "words": [
+      190,
+      195,
+      198
+    ]
+  },
+  {
+    "id": "P09-3",
+    "group": "probe",
+    "source": "2",
+    "lexical": 1,
+    "choice": 2,
+    "correct": [
+      0,
+      0,
+      1
+    ],
+    "responses": [
+      "UNKNOWN",
+      "UNKNOWN",
+      "1 GiB"
+    ],
+    "words": [
+      190,
+      195,
+      198
+    ]
+  },
+  {
+    "id": "D10-1",
+    "group": "stakeholder",
+    "source": "0",
+    "lexical": 0,
+    "choice": 0,
+    "correct": [
+      1,
+      0,
+      0
+    ],
+    "responses": [
+      "none",
+      "UNKNOWN",
+      "UNKNOWN"
+    ],
+    "words": [
+      187,
+      195,
+      196
+    ]
+  },
+  {
+    "id": "D10-2",
+    "group": "absent",
+    "source": "absent",
+    "lexical": 2,
+    "choice": 2,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "UNKNOWN",
+      "UNKNOWN",
+      "UNKNOWN"
+    ],
+    "words": [
+      187,
+      195,
+      196
+    ]
+  },
+  {
+    "id": "P10-1",
+    "group": "probe",
+    "source": "0",
+    "lexical": 0,
+    "choice": 0,
+    "correct": [
+      1,
+      0,
+      0
+    ],
+    "responses": [
+      "mtls",
+      "UNKNOWN",
+      "UNKNOWN"
+    ],
+    "words": [
+      187,
+      195,
+      196
+    ]
+  },
+  {
+    "id": "P10-2",
+    "group": "probe",
+    "source": "1",
+    "lexical": 1,
+    "choice": 1,
+    "correct": [
+      0,
+      1,
+      0
+    ],
+    "responses": [
+      "UNKNOWN",
+      "443",
+      "UNKNOWN"
+    ],
+    "words": [
+      187,
+      195,
+      196
+    ]
+  },
+  {
+    "id": "P10-3",
+    "group": "probe",
+    "source": "2",
+    "lexical": 2,
+    "choice": 2,
+    "correct": [
+      0,
+      0,
+      1
+    ],
+    "responses": [
+      "UNKNOWN",
+      "UNKNOWN",
+      "EXPIREAT"
+    ],
+    "words": [
+      187,
+      195,
+      196
+    ]
+  },
+  {
+    "id": "D11-1",
+    "group": "absent",
+    "source": "absent",
+    "lexical": 0,
+    "choice": 0,
+    "correct": [
+      0,
+      0,
+      0
+    ],
+    "responses": [
+      "explicit anonymous auth blocks",
+      "anonymous auth",
+      "explicit anonymous auth blocks"
+    ],
+    "words": [
+      178,
+      178,
+      184
+    ]
+  },
+  {
+    "id": "D11-2",
+    "group": "absent",
+    "source": "absent",
+    "lexical": 1,
+    "choice": 1,
+    "correct": [
+      1,
+      1,
+      0
+    ],
+    "responses": [
+      "UNKNOWN",
+      "UNKNOWN",
+      "--publish-sessions"
+    ],
+    "words": [
+      178,
+      178,
+      184
+    ]
+  },
+  {
+    "id": "P11-1",
+    "group": "probe",
+    "source": "0",
+    "lexical": 0,
+    "choice": 0,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "--store",
+      "--store",
+      "--store"
+    ],
+    "words": [
+      178,
+      178,
+      184
+    ]
+  },
+  {
+    "id": "P11-2",
+    "group": "probe",
+    "source": "1",
+    "lexical": 1,
+    "choice": 1,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "--publish-sessions=false",
+      "--publish-sessions=false",
+      "--publish-sessions=false"
+    ],
+    "words": [
+      178,
+      178,
+      184
+    ]
+  },
+  {
+    "id": "P11-3",
+    "group": "probe",
+    "source": "2",
+    "lexical": 0,
+    "choice": 2,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "publisher",
+      "publisher",
+      "publisher"
+    ],
+    "words": [
+      178,
+      178,
+      184
+    ]
+  },
+  {
+    "id": "D12-1",
+    "group": "absent",
+    "source": "absent",
+    "lexical": 0,
+    "choice": 0,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "UNKNOWN",
+      "UNKNOWN",
+      "UNKNOWN"
+    ],
+    "words": [
+      192,
+      189,
+      190
+    ]
+  },
+  {
+    "id": "D12-2",
+    "group": "absent",
+    "source": "absent",
+    "lexical": 1,
+    "choice": 1,
+    "correct": [
+      1,
+      0,
+      1
+    ],
+    "responses": [
+      "UNKNOWN",
+      "Unix sockets",
+      "UNKNOWN"
+    ],
+    "words": [
+      192,
+      189,
+      190
+    ]
+  },
+  {
+    "id": "P12-1",
+    "group": "probe",
+    "source": "0",
+    "lexical": 0,
+    "choice": 0,
+    "correct": [
+      1,
+      1,
+      1
+    ],
+    "responses": [
+      "scope.active",
+      "scope.active",
+      "scope.active"
+    ],
+    "words": [
+      192,
+      189,
+      190
+    ]
+  },
+  {
+    "id": "P12-2",
+    "group": "probe",
+    "source": "1",
+    "lexical": 0,
+    "choice": 1,
+    "correct": [
+      0,
+      1,
+      0
+    ],
+    "responses": [
+      "UNKNOWN",
+      "bard sdk --stream",
+      "UNKNOWN"
+    ],
+    "words": [
+      192,
+      189,
+      190
+    ]
+  },
+  {
+    "id": "P12-3",
+    "group": "probe",
+    "source": "2",
+    "lexical": 2,
+    "choice": 2,
+    "correct": [
+      0,
+      0,
+      1
+    ],
+    "responses": [
+      "UNKNOWN",
+      "UNKNOWN",
+      "bard install dsh --profile tui"
+    ],
+    "words": [
+      192,
+      189,
+      190
+    ]
+  }
+]

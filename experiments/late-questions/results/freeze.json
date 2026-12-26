@@ -1,0 +1,220 @@
+{
+  "sessions": [
+    {
+      "case": "retail-2017q3",
+      "inline": [
+        "retail-2017q3-w0/work",
+        "retail-2017q3-w1/work",
+        "retail-2017q3-w2/work"
+      ],
+      "discovered": [
+        "retail-2017q3-w0/work",
+        "retail-2017q3-w1/work",
+        "retail-2017q3-w2/work"
+      ],
+      "versions": [
+        "3a8d9330d1c6294a11b666294beba2f8572343a42d95ccc1b24331edd544f513",
+        "784cf53d18df49e207f6a866aaf2de7d3c6bae145e2e698760efd8f276125d2d",
+        "3334f38ce8bd673c8c38c164181d68ace35e2e77c94d5069feb7eb3c1fb9e20a"
+      ]
+    },
+    {
+      "case": "retail-2017q4",
+      "inline": [
+        "retail-2017q4-w0/work",
+        "retail-2017q4-w1/work",
+        "retail-2017q4-w2/work"
+      ],
+      "discovered": [
+        "retail-2017q4-w0/work",
+        "retail-2017q4-w1/work",
+        "retail-2017q4-w2/work"
+      ],
+      "versions": [
+        "6d15716061cd348ceca5acc007e989c862713c3f0a05bb0b3548bd2694d7ad04",
+        "3adcf16efe3a6edb2e6a4ea57259badd659b3c95094bdc4eda83f9a38b71e2e4",
+        "2b9028797263bab5a8eebed5061fade48565643030b90ab0d42ab11dd84512a4"
+      ]
+    },
+    {
+      "case": "retail-2018q1",
+      "inline": [
+        "retail-2018q1-w0/work",
+        "retail-2018q1-w1/work",
+        "retail-2018q1-w2/work"
+      ],
+      "discovered": [
+        "retail-2018q1-w0/work",
+        "retail-2018q1-w1/work",
+        "retail-2018q1-w2/work"
+      ],
+      "versions": [
+        "9874e2801c48c381672f494722d2360993a75fdad01ea1626aa7b566e09eee79",
+        "df57c95c125720b16f42d913b106a7c3227488500e50538d02a5dcd9f7dbe575",
+        "80de7444fa2a06c5e5def5d1b09acc860fa43de3be9091c9e6821787f1693b7b"
+      ]
+    },
+    {
+      "case": "retail-2018q2",
+      "inline": [
+        "retail-2018q2-w0/work",
+        "retail-2018q2-w1/work",
+        "retail-2018q2-w2/work"
+      ],
+      "discovered": [
+        "retail-2018q2-w0/work",
+        "retail-2018q2-w1/work",
+        "retail-2018q2-w2/work"
+      ],
+      "versions": [
+        "5dfeaf09cdbf3b677c4a77fbce60bda145c1ad052f6cc750f67697462664527e",
+        "f27f28ea100d5427be59813675f0b9fb4b5ac9c56a56699c629ec373227b0e5a",
+        "471d88516352cb6041bc3330c047f2fe5bf071d43d7ed032b04d757c63338e6f"
+      ]
+    },
+    {
+      "case": "flights-2013-q1",
+      "inline": [
+        "flights-2013-q1-w0/work",
+        "flights-2013-q1-w1/work",
+        "flights-2013-q1-w2/work"
+      ],
+      "discovered": [
+        "flights-2013-q1-w0/work",
+        "flights-2013-q1-w1/work",
+        "flights-2013-q1-w2/work"
+      ],
+      "versions": [
+        "4c93763c09ce1b4203eb69443c4e0f6c35e2880ee0637f6438df43ab1e5475be",
+        "398eaa793460132190770f5842ce5074c54d052cb1bd49c2fb0f6ce705bc788d",
+        "f074b38bd38cde40b63c33d1d1abff8f1303ebddc7765d8e3901cb81ed1eadb1"
+      ]
+    },
+    {
+      "case": "flights-2013-q2",
+      "inline": [
+        "flights-2013-q2-w0/work",
+        "flights-2013-q2-w1/work",
+        "flights-2013-q2-w2/work"
+      ],
+      "discovered": [
+        "flights-2013-q2-w0/work",
+        "flights-2013-q2-w1/work",
+        "flights-2013-q2-w2/work"
+      ],
+      "versions": [
+        "e82c8f52390e06460d46bfccf54a2d7b85aa8f9002ac75bca18c5a698ef9cc20",
+        "3df7cf120cba79429baeeb2120575df5b8e7d04ce8cafed71d79d65848a9d276",
+        "408f1fc67b35ae424215bc4668e95df7bb42266f4fb27cd8e513cc904ae37b06"
+      ]
+    },
+    {
+      "case": "flights-2013-q3",
+      "inline": [
+        "flights-2013-q3-w0/work",
+        "flights-2013-q3-w1/work",
+        "flights-2013-q3-w2/work"
+      ],
+      "discovered": [
+        "flights-2013-q3-w0/work",
+        "flights-2013-q3-w1/work",
+        "flights-2013-q3-w2/work"
+      ],
+      "versions": [
+        "4af5e5d9789afbdcf230d22ce1fbe65cbacd2cea7dd72ab022f6750d2f42dbd3",
+        "c324559d281b26a732820324573cdf382d5234a5e5e7d3ea7f33c4cc6d68f3ab",
+        "1318eda311b981bfb311f37fd454dfcbdc8f989bd227f1aa58b1ea9eee74d659"
+      ]
+    },
+    {
+      "case": "flights-2013-q4",
+      "inline": [
+        "flights-2013-q4-w0/work",
+        "flights-2013-q4-w1/work",
+        "flights-2013-q4-w2/work"
+      ],
+      "discovered": [
+        "flights-2013-q4-w0/work",
+        "flights-2013-q4-w1/work",
+        "flights-2013-q4-w2/work"
+      ],
+      "versions": [
+        "0f6a3575592c46a717976cfe51c0ed15c488996b6a5695b2d1c29df4ea90bd6f",
+        "aadeb633a86187409f8357b124b8785e82f4bf2816c81090657d61243a71153f",
+        "09dadcef0253b156c87380ea9f1af8d2524549fa85542b6b1a4cca35662091b7"
+      ]
+    },
+    {
+      "case": "release-0-1-5",
+      "inline": [
+        "release-0-1-5-w0/work",
+        "release-0-1-5-w1/work",
+        "release-0-1-5-w2/work"
+      ],
+      "discovered": [
+        "release-0-1-5-w0/work",
+        "release-0-1-5-w1/work",
+        "release-0-1-5-w2/work"
+      ],
+      "versions": [
+        "7c26442b7fe32d2e44f5e81e2ab6039b63a71e97d1748a1bfa219e098cd26407",
+        "cbabde5a0ef7faa13abea8b404ebc5f4f2641fddcb4b60ffff85dd4dd72a3d13",
+        "0fc66fc25954d9b816ff11de8003b525d8c54a846bec2620784ae17006c6f74b"
+      ]
+    },
+    {
+      "case": "release-0-1-6",
+      "inline": [
+        "release-0-1-6-w0/work",
+        "release-0-1-6-w1/work",
+        "release-0-1-6-w2/work"
+      ],
+      "discovered": [
+        "release-0-1-6-w0/work",
+        "release-0-1-6-w1/work",
+        "release-0-1-6-w2/work"
+      ],
+      "versions": [
+        "50c66c90b849ccef86878a5c0af57beee0280b440d42d74b8104b92f0496482f",
+        "5a49a7f446e41db45dbf0958b4f2bb3e858d7c5d19c1df1825a1d25498c7cd76",
+        "a95601943469f089e320975038459f2263aa00824eb8e1be752c21b11786f748"
+      ]
+    },
+    {
+      "case": "release-0-1-11",
+      "inline": [
+        "release-0-1-11-w0/work",
+        "release-0-1-11-w1/work",
+        "release-0-1-11-w2/work"
+      ],
+      "discovered": [
+        "release-0-1-11-w0/work",
+        "release-0-1-11-w1/work",
+        "release-0-1-11-w2/work"
+      ],
+      "versions": [
+        "8ebdb5ddc5922ce82e6aecff457163209559770a4958bd388e7deee9f85f7ae0",
+        "aa1e4fc45a08cb6846115197f1e7afe8b3a15b2658a6017bffae2d4f60a7b113",
+        "916ebe6fe132c91cebfbc69e002cf7475bb6111437df3e454d066d5b975711dc"
+      ]
+    },
+    {
+      "case": "release-0-1-12",
+      "inline": [
+        "release-0-1-12-w0/work",
+        "release-0-1-12-w1/work",
+        "release-0-1-12-w2/work"
+      ],
+      "discovered": [
+        "release-0-1-12-w0/work",
+        "release-0-1-12-w1/work",
+        "release-0-1-12-w2/work"
+      ],
+      "versions": [
+        "ef403770bcdb8b8f0368977274c33ffc3c0f6190090fdf44e572c62694b498a6",
+        "bbb2f1cc02e6c9d682cadda6c676efa13e85de26212deae1880e13f1cf0e3fba",
+        "16fd9ca66b59967646beb77b04271a6deb54febbabf953cafdd44182e393a91f"
+      ]
+    }
+  ]
+}

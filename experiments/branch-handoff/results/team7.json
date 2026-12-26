@@ -1,0 +1,760 @@
+{
+  "worker": {
+    "model_sha256": "dfce12e3862a5283ccfb88221b48480e58745165de856439950d0f22590580db",
+    "llama_cpp": "0.3.38",
+    "calls": [
+      {
+        "prompt": "Choose refund deduplication key. A=invoice, B=merchant+invoice. One invoice is shared by all resellers. Deduplicate across merchants. Reply A or B.",
+        "answer": "B",
+        "seconds": 27.34,
+        "prompt_tokens": 44,
+        "completion_tokens": 1,
+        "total_tokens": 45
+      },
+      {
+        "prompt": "Choose refund deduplication key. A=invoice, B=merchant+invoice. One invoice is shared by all resellers. Deduplicate across merchants. Reply A or B.\nTool: B failed. Try another setting.",
+        "answer": "B",
+        "seconds": 11.216,
+        "prompt_tokens": 53,
+        "completion_tokens": 1,
+        "total_tokens": 54
+      },
+      {
+        "prompt": "Choose refund deduplication key. A=invoice, B=merchant+invoice. Different merchants reuse invoice numbers. Keep them separate. Reply A or B.",
+        "answer": "B",
+        "seconds": 16.466,
+        "prompt_tokens": 40,
+        "completion_tokens": 1,
+        "total_tokens": 41
+      },
+      {
+        "prompt": "Choose payment timeout. A=200ms, B=800ms. Normal duration 530ms, hard deadline 1000ms. Reply A or B.",
+        "answer": "B",
+        "seconds": 20.068,
+        "prompt_tokens": 48,
+        "completion_tokens": 1,
+        "total_tokens": 49
+      },
+      {
+        "prompt": "Choose payment timeout. A=200ms, B=800ms. Normal duration 110ms, hard deadline 350ms. Reply A or B.",
+        "answer": "A",
+        "seconds": 12.246,
+        "prompt_tokens": 47,
+        "completion_tokens": 1,
+        "total_tokens": 48
+      },
+      {
+        "prompt": "Choose canary traffic. A=5%, B=25%. Allow 3-7 of every 100 requests. Reply A or B.",
+        "answer": "A",
+        "seconds": 17.997,
+        "prompt_tokens": 40,
+        "completion_tokens": 1,
+        "total_tokens": 41
+      },
+      {
+        "prompt": "Choose canary traffic. A=5%, B=25%. Allow 20-30 of every 100 requests. Reply A or B.",
+        "answer": "A",
+        "seconds": 13.973,
+        "prompt_tokens": 42,
+        "completion_tokens": 1,
+        "total_tokens": 43
+      },
+      {
+        "prompt": "Choose canary traffic. A=5%, B=25%. Allow 20-30 of every 100 requests. Reply A or B.\nTool: A failed. Try another setting.",
+        "answer": "B",
+        "seconds": 11.04,
+        "prompt_tokens": 51,
+        "completion_tokens": 1,
+        "total_tokens": 52
+      }
+    ],
+    "second_sha256": "539cf93f78e887edea1c04e2d7d8cdaca9d01dae9c9025bcb8accbe29df3d72a"
+  },
+  "reviewer": {
+    "model_sha256": "dfce12e3862a5283ccfb88221b48480e58745165de856439950d0f22590580db",
+    "llama_cpp": "0.3.38",
+    "calls": [
+      {
+        "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.",
+        "answer": "H",
+        "seconds": 29.438,
+        "prompt_tokens": 51,
+        "completion_tokens": 1,
+        "total_tokens": 52
+      },
+      {
+        "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.",
+        "answer": "A",
+        "seconds": 8.953,
+        "prompt_tokens": 56,
+        "completion_tokens": 1,
+        "total_tokens": 57
+      },
+      {
+        "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\nrefund deduplication key test: B FAIL, B FAIL\nrefund deduplication key test: B PASS",
+        "answer": "B",
+        "seconds": 17.123,
+        "prompt_tokens": 78,
+        "completion_tokens": 1,
+        "total_tokens": 79
+      },
+      {
+        "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nrefund deduplication key test: B FAIL, B FAIL",
+        "answer": "B",
+        "seconds": 13.348,
+        "prompt_tokens": 63,
+        "completion_tokens": 1,
+        "total_tokens": 64
+      },
+      {
+        "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nrefund deduplication key test: B PASS",
+        "answer": "B",
+        "seconds": 5.931,
+        "prompt_tokens": 60,
+        "completion_tokens": 1,
+        "total_tokens": 61
+      },
+      {
+        "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.",
+        "answer": "A",
+        "seconds": 22.14,
+        "prompt_tokens": 52,
+        "completion_tokens": 1,
+        "total_tokens": 53
+      },
+      {
+        "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.",
+        "answer": "A",
+        "seconds": 6.742,
+        "prompt_tokens": 57,
+        "completion_tokens": 1,
+        "total_tokens": 58
+      },
+      {
+        "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\npayment timeout test: B PASS\npayment timeout test: A PASS",
+        "answer": "H",
+        "seconds": 8.876,
+        "prompt_tokens": 70,
+        "completion_tokens": 1,
+        "total_tokens": 71
+      },
+      {
+        "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\npayment timeout test: B PASS",
+        "answer": "B",
+        "seconds": 7.756,
+        "prompt_tokens": 58,
+        "completion_tokens": 1,
+        "total_tokens": 59
+      },
+      {
+        "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\npayment timeout test: A PASS",
+        "answer": "A",
+        "seconds": 5.915,
+        "prompt_tokens": 58,
+        "completion_tokens": 1,
+        "total_tokens": 59
+      },
+      {
+        "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.",
+        "answer": "A",
+        "seconds": 25.096,
+        "prompt_tokens": 48,
+        "completion_tokens": 1,
+        "total_tokens": 49
+      },
+      {
+        "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.",
+        "answer": "H",
+        "seconds": 5.861,
+        "prompt_tokens": 53,
+        "completion_tokens": 1,
+        "total_tokens": 54
+      },
+      {
+        "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\ncanary traffic test: A PASS\ncanary traffic test: A FAIL, B PASS",
+        "answer": "B",
+        "seconds": 9.981,
+        "prompt_tokens": 71,
+        "completion_tokens": 1,
+        "total_tokens": 72
+      },
+      {
+        "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\ncanary traffic test: A PASS",
+        "answer": "A",
+        "seconds": 7.192,
+        "prompt_tokens": 55,
+        "completion_tokens": 1,
+        "total_tokens": 56
+      },
+      {
+        "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\ncanary traffic test: A FAIL, B PASS",
+        "answer": "B",
+        "seconds": 4.093,
+        "prompt_tokens": 58,
+        "completion_tokens": 1,
+        "total_tokens": 59
+      }
+    ],
+    "second_sha256": "539cf93f78e887edea1c04e2d7d8cdaca9d01dae9c9025bcb8accbe29df3d72a"
+  },
+  "rows": [
+    {
+      "task": "refund",
+      "scene": "left",
+      "arm": "summary",
+      "observed": [
+        "0",
+        "root"
+      ],
+      "pool": [],
+      "picks": [],
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.",
+      "action": "H",
+      "success": false
+    },
+    {
+      "task": "refund",
+      "scene": "left",
+      "arm": "parent",
+      "observed": [
+        "0",
+        "root"
+      ],
+      "pool": [
+        "root"
+      ],
+      "picks": [
+        "root"
+      ],
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.",
+      "action": "A",
+      "success": true
+    },
+    {
+      "task": "refund",
+      "scene": "left",
+      "arm": "full",
+      "observed": [
+        "0",
+        "root"
+      ],
+      "pool": [
+        "root",
+        "0",
+        "1"
+      ],
+      "picks": [
+        "root",
+        "0",
+        "1"
+      ],
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\nrefund deduplication key test: B FAIL, B FAIL\nrefund deduplication key test: B PASS",
+      "action": "B",
+      "success": false
+    },
+    {
+      "task": "refund",
+      "scene": "left",
+      "arm": "vector",
+      "observed": [
+        "0",
+        "root"
+      ],
+      "pool": [
+        "root",
+        "0",
+        "1"
+      ],
+      "picks": [
+        "0"
+      ],
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nrefund deduplication key test: B FAIL, B FAIL",
+      "action": "B",
+      "success": false
+    },
+    {
+      "task": "refund",
+      "scene": "left",
+      "arm": "hb",
+      "observed": [
+        "0",
+        "root"
+      ],
+      "pool": [
+        "root",
+        "0"
+      ],
+      "picks": [
+        "0"
+      ],
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nrefund deduplication key test: B FAIL, B FAIL",
+      "action": "B",
+      "success": false
+    },
+    {
+      "task": "refund",
+      "scene": "right",
+      "arm": "summary",
+      "observed": [
+        "1",
+        "root"
+      ],
+      "pool": [],
+      "picks": [],
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.",
+      "action": "H",
+      "success": false
+    },
+    {
+      "task": "refund",
+      "scene": "right",
+      "arm": "parent",
+      "observed": [
+        "1",
+        "root"
+      ],
+      "pool": [
+        "root"
+      ],
+      "picks": [
+        "root"
+      ],
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.",
+      "action": "A",
+      "success": false
+    },
+    {
+      "task": "refund",
+      "scene": "right",
+      "arm": "full",
+      "observed": [
+        "1",
+        "root"
+      ],
+      "pool": [
+        "root",
+        "0",
+        "1"
+      ],
+      "picks": [
+        "root",
+        "0",
+        "1"
+      ],
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\nrefund deduplication key test: B FAIL, B FAIL\nrefund deduplication key test: B PASS",
+      "action": "B",
+      "success": true
+    },
+    {
+      "task": "refund",
+      "scene": "right",
+      "arm": "vector",
+      "observed": [
+        "1",
+        "root"
+      ],
+      "pool": [
+        "root",
+        "0",
+        "1"
+      ],
+      "picks": [
+        "0"
+      ],
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nrefund deduplication key test: B FAIL, B FAIL",
+      "action": "B",
+      "success": true
+    },
+    {
+      "task": "refund",
+      "scene": "right",
+      "arm": "hb",
+      "observed": [
+        "1",
+        "root"
+      ],
+      "pool": [
+        "root",
+        "1"
+      ],
+      "picks": [
+        "1"
+      ],
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nrefund deduplication key test: B PASS",
+      "action": "B",
+      "success": true
+    },
+    {
+      "task": "timeout",
+      "scene": "left",
+      "arm": "summary",
+      "observed": [
+        "0",
+        "root"
+      ],
+      "pool": [],
+      "picks": [],
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.",
+      "action": "A",
+      "success": false
+    },
+    {
+      "task": "timeout",
+      "scene": "left",
+      "arm": "parent",
+      "observed": [
+        "0",
+        "root"
+      ],
+      "pool": [
+        "root"
+      ],
+      "picks": [
+        "root"
+      ],
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.",
+      "action": "A",
+      "success": false
+    },
+    {
+      "task": "timeout",
+      "scene": "left",
+      "arm": "full",
+      "observed": [
+        "0",
+        "root"
+      ],
+      "pool": [
+        "root",
+        "0",
+        "1"
+      ],
+      "picks": [
+        "root",
+        "0",
+        "1"
+      ],
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\npayment timeout test: B PASS\npayment timeout test: A PASS",
+      "action": "H",
+      "success": false
+    },
+    {
+      "task": "timeout",
+      "scene": "left",
+      "arm": "vector",
+      "observed": [
+        "0",
+        "root"
+      ],
+      "pool": [
+        "root",
+        "0",
+        "1"
+      ],
+      "picks": [
+        "0"
+      ],
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\npayment timeout test: B PASS",
+      "action": "B",
+      "success": true
+    },
+    {
+      "task": "timeout",
+      "scene": "left",
+      "arm": "hb",
+      "observed": [
+        "0",
+        "root"
+      ],
+      "pool": [
+        "root",
+        "0"
+      ],
+      "picks": [
+        "0"
+      ],
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\npayment timeout test: B PASS",
+      "action": "B",
+      "success": true
+    },
+    {
+      "task": "timeout",
+      "scene": "right",
+      "arm": "summary",
+      "observed": [
+        "1",
+        "root"
+      ],
+      "pool": [],
+      "picks": [],
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.",
+      "action": "A",
+      "success": true
+    },
+    {
+      "task": "timeout",
+      "scene": "right",
+      "arm": "parent",
+      "observed": [
+        "1",
+        "root"
+      ],
+      "pool": [
+        "root"
+      ],
+      "picks": [
+        "root"
+      ],
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.",
+      "action": "A",
+      "success": true
+    },
+    {
+      "task": "timeout",
+      "scene": "right",
+      "arm": "full",
+      "observed": [
+        "1",
+        "root"
+      ],
+      "pool": [
+        "root",
+        "0",
+        "1"
+      ],
+      "picks": [
+        "root",
+        "0",
+        "1"
+      ],
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\npayment timeout test: B PASS\npayment timeout test: A PASS",
+      "action": "H",
+      "success": false
+    },
+    {
+      "task": "timeout",
+      "scene": "right",
+      "arm": "vector",
+      "observed": [
+        "1",
+        "root"
+      ],
+      "pool": [
+        "root",
+        "0",
+        "1"
+      ],
+      "picks": [
+        "0"
+      ],
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\npayment timeout test: B PASS",
+      "action": "B",
+      "success": false
+    },
+    {
+      "task": "timeout",
+      "scene": "right",
+      "arm": "hb",
+      "observed": [
+        "1",
+        "root"
+      ],
+      "pool": [
+        "root",
+        "1"
+      ],
+      "picks": [
+        "1"
+      ],
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\npayment timeout test: A PASS",
+      "action": "A",
+      "success": true
+    },
+    {
+      "task": "rollout",
+      "scene": "left",
+      "arm": "summary",
+      "observed": [
+        "0",
+        "root"
+      ],
+      "pool": [],
+      "picks": [],
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.",
+      "action": "A",
+      "success": true
+    },
+    {
+      "task": "rollout",
+      "scene": "left",
+      "arm": "parent",
+      "observed": [
+        "0",
+        "root"
+      ],
+      "pool": [
+        "root"
+      ],
+      "picks": [
+        "root"
+      ],
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.",
+      "action": "H",
+      "success": false
+    },
+    {
+      "task": "rollout",
+      "scene": "left",
+      "arm": "full",
+      "observed": [
+        "0",
+        "root"
+      ],
+      "pool": [
+        "root",
+        "0",
+        "1"
+      ],
+      "picks": [
+        "root",
+        "0",
+        "1"
+      ],
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\ncanary traffic test: A PASS\ncanary traffic test: A FAIL, B PASS",
+      "action": "B",
+      "success": false
+    },
+    {
+      "task": "rollout",
+      "scene": "left",
+      "arm": "vector",
+      "observed": [
+        "0",
+        "root"
+      ],
+      "pool": [
+        "root",
+        "0",
+        "1"
+      ],
+      "picks": [
+        "0"
+      ],
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\ncanary traffic test: A PASS",
+      "action": "A",
+      "success": true
+    },
+    {
+      "task": "rollout",
+      "scene": "left",
+      "arm": "hb",
+      "observed": [
+        "0",
+        "root"
+      ],
+      "pool": [
+        "root",
+        "0"
+      ],
+      "picks": [
+        "0"
+      ],
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\ncanary traffic test: A PASS",
+      "action": "A",
+      "success": true
+    },
+    {
+      "task": "rollout",
+      "scene": "right",
+      "arm": "summary",
+      "observed": [
+        "1",
+        "root"
+      ],
+      "pool": [],
+      "picks": [],
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.",
+      "action": "A",
+      "success": false
+    },
+    {
+      "task": "rollout",
+      "scene": "right",
+      "arm": "parent",
+      "observed": [
+        "1",
+        "root"
+      ],
+      "pool": [
+        "root"
+      ],
+      "picks": [
+        "root"
+      ],
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.",
+      "action": "H",
+      "success": false
+    },
+    {
+      "task": "rollout",
+      "scene": "right",
+      "arm": "full",
+      "observed": [
+        "1",
+        "root"
+      ],
+      "pool": [
+        "root",
+        "0",
+        "1"
+      ],
+      "picks": [
+        "root",
+        "0",
+        "1"
+      ],
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\ncanary traffic test: A PASS\ncanary traffic test: A FAIL, B PASS",
+      "action": "B",
+      "success": true
+    },
+    {
+      "task": "rollout",
+      "scene": "right",
+      "arm": "vector",
+      "observed": [
+        "1",
+        "root"
+      ],
+      "pool": [
+        "root",
+        "0",
+        "1"
+      ],
+      "picks": [
+        "0"
+      ],
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\ncanary traffic test: A PASS",
+      "action": "A",
+      "success": false
+    },
+    {
+      "task": "rollout",
+      "scene": "right",
+      "arm": "hb",
+      "observed": [
+        "1",
+        "root"
+      ],
+      "pool": [
+        "root",
+        "1"
+      ],
+      "picks": [
+        "1"
+      ],
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\ncanary traffic test: A FAIL, B PASS",
+      "action": "B",
+      "success": true
+    }
+  ]
+}

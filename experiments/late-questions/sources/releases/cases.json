@@ -1,0 +1,82 @@
+[
+  {
+    "id": "release-0-1-5",
+    "task": "Prepare a cutover brief for a Bard v0.1.4 installation with a replicated MySQL registry, direct clients and an HTTP Session Store. Explain how to move to v0.1.5 without losing queued work or misrouting live sessions.",
+    "summary": "Pause writes and wait for healthy /syncz and zero pending entries on every MySQL registry replica. Increase mysql.generation across the cluster, then upgrade Servers and direct SDKs together. Keep live sessions on their existing Store endpoints. Publishers now report locations, so retain the archives allowlist where required. If adding an index to an S3-backed HTTP Store, choose Redis or MySQL and persist each replica’s queue. Poll HTTP 202 receipts on the accepting replica until 200 before publishing.",
+    "structured": "Cutover = Pause writes. Require healthy /syncz and pending=0 on every registry replica.\nProtocol = Raise registry mysql.generation cluster-wide. Deploy matching Servers and direct SDKs together.\nRouting = Publishers supply locations. Retain required archives restrictions and keep live endpoints stable.\nOptional S3 index = Use Redis or MySQL for the HTTP Store, with private persistent queues.\nPublication = Poll 202 receipts on the original replica. Require 200 before publishing.",
+    "records": [
+      {
+        "title": "Registry operations | Replication and upgrade order",
+        "body": "Bard v0.1.5 replaces a direct caller’s accumulated event history with individual records. In internal/server/events.go, eventRecord excludes RecordedAt from the key, so replaying a timestamped event cannot create another key solely by changing its time. In internal/server/local_write.go, split separates observations from the session descriptor. The default registry queue fits 16,385 keys, one above api.MaxObservations, as configured in internal/server/replica.go. TestReportSplitAtomicAndReplay in internal/server/sdk_direct_test.go checks that HTTP 507 leaves no partially admitted report. Follow docs/reference.md for the protocol transition. Pause old writes, require healthy /syncz and zero pending keys on every replica, increase registry mysql.generation across the MySQL cluster, then switch Servers and direct SDKs together. Avoid running mixed protocols."
+      },
+      {
+        "title": "SDK integration | Store routing for active sessions",
+        "body": "The direct clients in sdk/python/bard_direct.py and sdk/typescript/direct.js now include the HTTP Store address when requesting a publication ticket. For direct S3 they submit the S3 fingerprint instead. Previously sdkPrepare looked up the target in the registry’s Archives map. In v0.1.5, internal/server/sdk_direct.go rejects a request carrying both locators with HTTP 400 and a changed location for an unexpired session with 409. The acceptsArchive function in internal/server/catalog.go permits valid HTTP addresses and S3 fingerprints when the allowlist is empty. Keep registry.archives if the deployment limits destinations by namespace. Readers still check local configuration. Preserve the service name and port across replica changes or start a new alias when migrating an active session."
+      },
+      {
+        "title": "Storage engineering | Index selection and offline receipts",
+        "body": "The HTTP Store can put a Redis or MySQL version index in front of S3. The components parser in cmd/bard/components.go rejects combining the indexes or enabling either on file or memory storage. For MySQL, initialize deploy/store-mysql.sql separately from the registry schema. For Redis, use a persistent writer and reserve memory for current and previous bodies. In internal/archive/index_queue.go, openQueue defaults to .bard-store and 1,000 pending items. The queue also caps pending bodies and metadata at 1 GiB. Give each replica a private persistent volume. HTTP 202 indicates local acceptance during an outage. Poll Location on that replica and publish only on 200. Replay preserves the original precondition, so a competing write may produce 409."
+      }
+    ]
+  },
+  {
+    "id": "release-0-1-6",
+    "task": "Advise the operations lead on upgrading Bard v0.1.5 to v0.1.6. Identify deployment defaults that affect access, explain gateway compatibility and recommend a verification plan for a Redis 5 backed Session Store.",
+    "summary": "Audit listener exposure before deploying v0.1.6. The Server and Store now start on loopback with unauthenticated HTTP by default. Keep that traffic isolated or configure mTLS in files. Anonymous daemons can use HTTPS gateway origins without path prefixes. For native Redis 5 on a trusted network, disable Redis TLS, omit user and allow Lua scripts. Keep TLS verification for a TLS proxy. Check lease expiry and confirm that competing queued writes yield one winner after recovery.",
+    "structured": "Network = Restrict anonymous HTTP. Server and Store default to loopback ports 8080 and 8081.\nAuthentication = Configure mTLS in files. Existing certificate settings still select mTLS when auth is omitted.\nGateway = Use HTTP(S) origins without paths or embedded credentials.\nRedis 5 = On isolated native endpoints set redis.tls=false, omit user and permit EVAL and EVALSHA. Verify TLS through proxies.\nAcceptance = Verify expiring leases and one successful conflicting replay.",
+    "records": [
+      {
+        "title": "Platform operations | Anonymous startup defaults",
+        "body": "In v0.1.5 the Server’s quick startup expected an explicit --auth none. In v0.1.6, cmd/bard/quick.go defaults the auth flag to none. Bare bard server and bard store start on 127.0.0.1 ports 8080 and 8081 respectively. The quick Store defaults to memory. Audit scripts with --listen before deployment, since a reachable listener can now accept unauthenticated requests. Use a configuration file for authenticated services. Config.DefaultAuth in internal/api/api.go selects mtls if auth is omitted and a top-level certificate, key, CA or nodes map is present. An incomplete TLS configuration can still fail validation. TestAuthenticationDefaults in cmd/bard/components_test.go also covers explicit null auth and empty modes, both rejected by decodeConfig."
+      },
+      {
+        "title": "Network integration | Gateway origin validation",
+        "body": "In anonymous mode, a daemon can now use --server https://registry.example.com and --store https://store.example.com through gateways. The clients verify the gateway certificate without sending a client certificate. In internal/api/api.go, RegistryURL preserves the explicit HTTP or HTTPS scheme and trims a trailing slash. ValidateServers in internal/daemon/control.go checks the origin, while configureStorage in internal/daemon/storage.go supplies port 443 for HTTPS and 80 for HTTP. A bare Store host still requires a port when storage.auth is omitted. TestNoAuthGatewayOrigins in internal/daemon/storage_test.go covers IPv6, a single trailing slash and invalid inputs including credentials, non-root paths, queries and port zero. Check routing with an origin dedicated to each service. A gateway that requires a URL prefix is incompatible with this release."
+      },
+      {
+        "title": "Storage compatibility | Redis 5 expiration and replay",
+        "body": "Bard v0.1.6 removes the Redis SET EXAT dependency. In internal/archive/redis.go the commitRedis script pairs SET with EXPIREAT for the body and optional replay receipt. The receipt expires 86,400 seconds after the session deadline. In internal/archive/redis_worker.go, acquireRedisLock checks existence, sets the owner and applies PEXPIRE in one script. The default lease lasts 15 seconds with renewal every five seconds. For native Redis 5 on a trusted network, docs/reference.md specifies redis.tls=false, no user, optional passwordEnv and permission for EVAL and EVALSHA. Keep certificate verification enabled through a TLS proxy. The storage workflow targets Redis 5.0.14. scripts/store/redis_lock.py checks positive lifetimes and expects three conflicting offline writes to resolve as one 200 and two 409 responses."
+      }
+    ]
+  },
+  {
+    "id": "release-0-1-11",
+    "task": "Draft the v0.1.10 to v0.1.11 upgrade handoff for a team that runs a shared Bard registry, read-only remote daemons and direct SDK workers. Prioritize startup compatibility, data exposure and stable identity.",
+    "summary": "Remove explicit anonymous auth blocks and the registry’s --store flag before rollout. For read-only daemons, omit --store or set --publish-sessions=false to prevent automatic visible-text publication. Review file locations before using bard server --all. Direct SDK workers need a stable publisher for takeover, durable outboxes or Store credentials. Run bard doctor --test for an isolated handoff, then verify the deployed route separately with a synthetic session.",
+    "structured": "Startup = Remove anonymous auth blocks and registry --store. Check ./catalog.json and ./sessions for bard server --all.\nPrivacy = Read-only daemons should omit --store or set --publish-sessions=false. Otherwise eligible plugin sessions can publish visible text.\nIdentity = Set publisher for takeover, durable outboxes or Store credentials. The generated identity lasts one client.\nValidation = Run bard doctor --test, then check a synthetic handoff through the deployed services.",
+    "records": [
+      {
+        "title": "Server operations | Configuration and diagnostics",
+        "body": "Bard v0.1.11 removes the registry’s --store flag from cmd/bard/quick.go. Keep destination restrictions in registry.archives if needed. The decoder in cmd/bard/main.go rejects explicit anonymous auth blocks. Only the HTTP Store accepts top-level auth with bearer, apiKey or basic credentials. The new bard server --all expands to empty registry, store and web sections in cmd/bard/components.go. It uses loopback ports 8080, 8081 and 8082 respectively. Review working-directory permissions for ./catalog.json and ./sessions before enabling these defaults. Run bard doctor --test as a preliminary check. The selfTest function in cmd/bard/doctor.go starts temporary listeners and an in-memory Store. CheckHandoff in internal/daemon/check.go compares retrieved bytes to a synthetic publication. Exercise deployed services separately."
+      },
+      {
+        "title": "Data governance | Remote daemon publication",
+        "body": "A remote daemon launched with --server and --store can now select every supported harness’s default source directory. In cmd/bard/memory.go, daemonOptions calls defaultSources with mode visible when the Store type is HTTP, OTLP is enabled, publishing is enabled and no explicit source has been supplied. The quick command in cmd/bard/quick.go sets the OTLP listener to 127.0.0.1:4318 by default. This can publish visible text from plugin-bound sessions even if the operator omitted every harness path. For a read-only daemon, remove --store or set --publish-sessions=false. To limit discovery to one source, configure its path explicitly. TestRemoteSourceDefaults in cmd/bard/quick_test.go checks the default set, one --pi-dir source, disabled publishing and disabled OTLP."
+      },
+      {
+        "title": "Client engineering | Publisher lifecycle and helper compatibility",
+        "body": "The constructors in sdk/python/bard_sdk.py and sdk/typescript/index.ts now default the harness to x-app. In direct mode a client without a publisher receives a generated app- identity based on a UUID. Restarting such a client creates a different identity. Configure a stable publisher when another worker must take over. Both SDKs reject a persistent outbox or HTTP Store credential configuration without an explicit publisher. The Python session context manager and TypeScript withSession method open and finish one activation around application code. In this release an open failure prevents application code from running. A finish failure propagates after successful work, while an application exception retains precedence over cleanup failure. scripts/sdk-simplified-test.mjs exercises this last case."
+      }
+    ]
+  },
+  {
+    "id": "release-0-1-12",
+    "task": "Prepare the v0.1.11 to v0.1.12 compatibility brief for Bard SDK applications and native daemon installations. Cover callback behavior during outages, local transport rollout and plugin ownership.",
+    "summary": "Upgrade the local Bard binary alongside the SDK. Scoped callbacks now run by default even when Bard cannot open a session. Enable strict mode wherever that must stop the work, and check scope.active before low-level calls. Use automatic revisions only for single writers. Test an outage and recovery. Choose one plugin installer per harness, bard install for native daemons or npx bard-sdk install for standalone SDKs. Plan dsh rollback across all managed profiles.",
+    "structured": "Rollout = Upgrade local binary and SDK together. Exercise the socket or persistent bridge.\nFailures = Scoped callbacks continue by default. Enable strict for required operations, monitor errors and guard scope.active.\nRevisions = Omit only for single writers.\nPlugins = Choose bard install for native or npx bard-sdk install for standalone. Restart the harness.\ndsh rollback = Check backups first. Uninstall covers every CLI-managed profile.",
+    "records": [
+      {
+        "title": "Application reliability | Scoped errors and revisions",
+        "body": "Python session and TypeScript withSession now pass a scope that can lack an active delivery. In sdk/python/bard_sdk.py and sdk/typescript/index.ts, a failed open normally records scope.error and still runs application code. Guard scope.active before low-level calls. Scoped methods can return None or undefined. Configure on_error or onError for monitoring, or enable strict to propagate Bard failures. Under strict mode a failed open prevents the callback from running. If the application raises and cleanup also fails, the application error wins. Single writers can omit a snapshot revision. The SDK coordinates generated revisions within a client, so multiple writers still need coordination. scripts/sdk-scope-test.py exercises 100 concurrent publishes, and scripts/sdk-simplified-test.mjs checks callback execution during an outage."
+      },
+      {
+        "title": "Runtime engineering | Daemon transport migration",
+        "body": "In v0.1.11 local SDK requests launched a Bard subprocess for each operation. In v0.1.12, sdk/python/bard_sdk.py uses Unix sockets when AF_UNIX is available. sdk/typescript/index.ts does the same outside Windows. Both POST to /v1/sdk. Socket selection prefers an explicit path, then BARD_SOCKET, then ~/.bard/agent.sock. The default client timeout is 15 seconds. Python runtimes without AF_UNIX and TypeScript on Windows reuse a bard sdk --stream process per client. Upgrade the local executable with the SDK and call close when finished. The streaming loop in cmd/bard/sdk.go emits one JSON result or error per request. scripts/sdk-bridge-test.py checks that an invalid operation still allows another open using the same process. Direct HTTP clients bypass this bridge."
+      },
+      {
+        "title": "Desktop integration | Plugin profiles and rollback",
+        "body": "For native daemon integrations, plugins/README.md now directs operators to bard install. Standalone SDK integrations use npx bard-sdk install. Choose a single installer for each harness and restart the harness after installation. The default dsh profile is headless. To add the interactive profile, run bard install dsh --profile tui. In internal/onboard/manager.go, target.expand tracks several profiles under one installation receipt and shares a single Skill. Names must begin with a letter or digit and may then include underscores or hyphens. Preserve each existing patch backup, cordis.patch.yml.before-bard. The command bard uninstall dsh covers all managed profiles. TestSharedSkillAndProfileBackups in internal/onboard/manager_test.go verifies restoration of the tui and headless patches and removal of the shared Skill."
+      }
+    ]
+  }
+]

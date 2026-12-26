@@ -1,0 +1,82 @@
+[
+  {
+    "id": "flights-2013-q1",
+    "task": "Using Q1 2013 New York departure records, choose where the station team should audit aircraft turnarounds first. Give the carrier, local shift, a comparison, and a data check.",
+    "summary": "Start at Newark with ExpressJet. It accounted for 54.7% of Newark’s departures delayed at least 15 minutes on 37.6% of measured flights. Review turns for departures scheduled from 15:00 through 20:59 local first. Of 3,899 measured departures, 1,890 were late and 914 lost at least an hour. Check the 325 missing shift outcomes against dispatch logs before drawing conclusions about turnaround performance.",
+    "structured": "Q1 2013 priority = Newark ExpressJet turnaround audit | Local schedule = 15:00–20:59 | Station share = 54.7% of late departures on 37.6% of measured flights | Shift delays ≥15 min = 1,890/3,899 (48.5%) | ≥60 min = 914 | Check = reconcile 325 missing shift outcomes with dispatch logs.",
+    "records": [
+      {
+        "title": "Q1 2013 | Departure reliability at EWR, JFK and LGA",
+        "body": "Across the three New York area airports in Q1 2013, 78,146 of 80,789 scheduled flights had a recorded departure delay. Of those measured, 16,468 (21.1%) left at least 15 minutes late. The severe subset, delayed at least 60 minutes, numbered 5,931 (7.6%). Each station ratio reports late flights over measured flights. EWR had 7,338/28,316 (25.9%) late, including 2,800 severe, with 1,104 missing. JFK had 5,224/26,601 (19.6%) late, including 1,828 severe, with 678 missing. LGA had 3,906/23,229 (16.8%) late, including 1,303 severe, with 861 missing. Missing values total 2,643 and do not establish cancellations. Newark accounted for 44.6% of late departures. On February 8–9 the three stations lacked delays for 865 of 1,614 scheduled flights, or 32.7% of all missing Q1 values. Check the status logs before interpreting that weekend."
+      },
+      {
+        "title": "Q1 | ExpressJet at Newark and the routes to check",
+        "body": "From January through March 2013, ExpressJet (EV) at Newark recorded 4,012/10,633 (37.7%) departures at least 15 minutes late. United (UA) at the same airport recorded 2,117/10,820 (19.6%). JetBlue (B6) at JFK recorded 2,386/9,932 (24.0%). These fractions use flights with reported departure delays. Newark lacked 681 EV observations and 183 UA observations. EV flew 37.6% of measured Newark departures and contributed 54.7% of its late flights. EV logged 1,776 delays of at least an hour against United’s 556. Ranked by late departures, EV’s largest Newark destination counts were DCA 223/599 (37.2%), DTW 188/659 (28.5%), STL 169/400 (42.2%). Start with those dispatch records when reviewing routes. Differences in schedules and destinations could affect carrier comparisons."
+      },
+      {
+        "title": "Q1 | When to review ExpressJet turns at EWR",
+        "body": "For ExpressJet departures scheduled at Newark in Q1 2013, group by local scheduled time. Count a departure as late at 15 minutes and severe at 60 minutes, using only recorded delays. Before 09:00, 590/2,537 (23.3%) were late, including 217 severe. From 15:00 through 17:59 the count was 956/2,159 (44.3%) with 433 severe. From 18:00 through 20:59 it was 934/1,740 (53.7%) with 481 severe. From 21:00 onward it was 337/726 (46.4%) with 173 severe. The combined 15:00–20:59 shift had 1,890/3,899 (48.5%) late and 914 severe, or 51.5% of EV’s severe Newark cases. Reconcile 325 unmeasured flights in that shift before estimating the full workload."
+      }
+    ]
+  },
+  {
+    "id": "flights-2013-q2",
+    "task": "Plan a shared recovery shift using April–June 2013 New York departure data. Recommend a station, local time range and airline partners. Decide which carrier gets first access when long delays compete for help.",
+    "summary": "Test a 15:00–20:59 local recovery shift at Newark with ExpressJet and United. Together they accounted for 77.4% of the shift’s 4,938 measured departures delayed at least 15 minutes. Give ExpressJet first access for hour-long delays (975 versus United’s 648). Test staffing against June’s workload, when 47.7% of measured Newark departures in this window were late. Check ExpressJet’s 360 missing shift outcomes.",
+    "structured": "Q2 2013 pilot = Newark, 15:00–20:59 local | Partners = ExpressJet and United, 77.4% of 4,938 recorded shift delays ≥15 min | Priority for delays ≥60 min = ExpressJet (975) ahead of United (648) | June shift late rate = 47.7% | Verify = 360 missing ExpressJet outcomes.",
+    "records": [
+      {
+        "title": "Q2 2013 | Departure reliability at EWR, JFK and LGA",
+        "body": "Across the three New York area airports in Q2 2013, 83,129 of 85,369 scheduled flights had a recorded departure delay. Of those measured, 21,066 (25.3%) left at least 15 minutes late. The severe subset, delayed at least 60 minutes, numbered 8,484 (10.2%). Each station ratio reports late flights over measured flights. EWR had 8,791/30,412 (28.9%) late, including 3,481 severe, with 886 missing. JFK had 6,643/27,552 (24.1%) late, including 2,646 severe, with 535 missing. LGA had 5,632/25,165 (22.4%) late, including 2,357 severe, with 819 missing. Missing values total 2,240 and do not establish cancellations. Newark recorded 41.0% of severe delays. Across the three airports the late rate climbed from 23.2% in April to 23.5% in May and 29.4% in June. June alone had 3,555 severe delays."
+      },
+      {
+        "title": "Q2 | Which Newark carriers need shared recovery coverage?",
+        "body": "Among Newark departures scheduled 15:00–20:59 local in April–June 2013, 4,938/11,312 (43.7%) measured flights left at least 15 minutes late. ExpressJet (EV) recorded 1,928/3,586 (53.8%), United (UA) 1,894/4,925 (38.5%) and Southwest (WN) 305/586 (52.0%). Together EV and UA accounted for 3,822 of 4,938 late departures (77.4%). Their late counts differed by only 34, yet EV had 975 delays of an hour or more (27.2% of measured EV flights), against UA’s 648 (13.2%). Rates exclude unreported departure delays. Of the 499 missing values in this window, 360 belonged to EV and 56 to UA. Check EV’s reporting coverage alongside any operational review."
+      },
+      {
+        "title": "Q2 | Evening coverage and the June workload",
+        "body": "For Q2 2013 at EWR, JFK and LGA, compare flights leaving at least 15 minutes late against those with a recorded departure delay. Scheduled local departures before 09:00 had 1,712/19,232 (8.9%) late. From 15:00 through 17:59 the count reached 6,052/17,224 (35.1%), then 6,197/14,931 (41.5%) between 18:00 and 20:59. From 21:00 onward the rate remained high at 1,429/3,474 (41.1%) but the late count was smaller. Within the combined 15:00–20:59 window, Newark’s monthly results were April 1,535/3,839 (40.0%), May 1,640/3,776 (43.4%), June 1,763/3,697 (47.7%). June also accounted for 879 of 2,182 Newark delays of at least an hour in this window. June’s 219 missing outcomes warrant a separate check before scheduling extra coverage."
+      }
+    ]
+  },
+  {
+    "id": "flights-2013-q3",
+    "task": "Use Q3 2013 data to prioritize JetBlue’s JFK evening recovery coverage. Identify when support should remain on duty, which destinations to review and whether July is representative of the quarter.",
+    "summary": "Keep JetBlue’s JFK recovery desk staffed through the last scheduled departures. The 21:00–23:59 group had 346 delays of at least an hour versus 314 at 18:00–20:59 despite 460 fewer measured flights. Review Orlando and San Juan first by evening late count. Use July as a peak scenario. Among measured departures scheduled after 17:59, 56.6% left at least 15 minutes late in July versus 22.0% in September.",
+    "structured": "Q3 2013 = JetBlue at JFK | Keep recovery desk open = through 23:59 local schedule | Delays ≥60 min = 346 from 21:00 versus 314 at 18:00–20:59 on 460 fewer measured flights | Top evening routes by late count = Orlando, San Juan | Peak case = July (56.6% ≥15 min late from 18:00 versus September’s 22.0%).",
+    "records": [
+      {
+        "title": "Q3 2013 | Departure reliability at EWR, JFK and LGA",
+        "body": "Across the three New York area airports in Q3 2013, 84,448 of 86,326 scheduled flights had a recorded departure delay. Of those measured, 19,139 (22.7%) left at least 15 minutes late. The severe subset, delayed at least 60 minutes, numbered 7,560 (9.0%). Each station ratio reports late flights over measured flights. EWR had 7,022/29,785 (23.6%) late, including 2,748 severe, with 599 missing. JFK had 6,826/28,518 (23.9%) late, including 2,635 severe, with 396 missing. LGA had 5,291/26,145 (20.2%) late, including 2,177 severe, with 883 missing. Missing values total 1,878 and do not establish cancellations. JFK had the highest observed rate, but Newark logged 196 more late flights and 113 more severe cases. LaGuardia had the largest share of missing delay data at 3.3% of its schedule. Compare the two leaders by shift."
+      },
+      {
+        "title": "Q3 | JetBlue’s evening destinations from JFK",
+        "body": "JetBlue (B6) recorded 2,972/11,149 (26.7%) departures at least 15 minutes late at JFK in July–September 2013, across all hours. Of JFK flights scheduled from 18:00 local through 23:59, JetBlue accounted for 1,472 of the airport’s 2,892 late departures (50.9%). Its evening rate was 1,472/3,510 (41.9%) compared with Delta’s 563/1,680 (33.5%). Only flights with measured departure delays enter these ratios. JetBlue lacked 17 evening outcomes. Ranked by number of late evening departures on JetBlue, the top destinations were MCO 139/231 (60.2%), SJU 122/206 (59.2%), BUF 97/262 (37.0%). Orlando (MCO) recorded 62 delays of at least an hour and San Juan (SJU) had 46. Use the route counts to select flights for review."
+      },
+      {
+        "title": "Q3 | JetBlue’s last flights and the July peak",
+        "body": "Group JFK’s Q3 2013 JetBlue flights by scheduled local departure time and exclude flights without recorded departure delay. Before 09:00, 281/2,436 (11.5%) departed at least 15 minutes late. From 18:00 through 20:59 the result was 790/1,985 (39.8%) with 314 delays of at least an hour. From 21:00 through 23:59 it was 682/1,525 (44.7%) with 346 hour-plus delays. Even with 460 fewer measured flights, the later window had 32 more hour-plus delays. Across both evening windows, July had 728/1,287 (56.6%) late, August 535/1,275 (42.0%) and September 209/948 (22.0%). July alone contributed 380 of 660 evening delays lasting at least an hour, making that month a useful staffing test."
+      }
+    ]
+  },
+  {
+    "id": "flights-2013-q4",
+    "task": "Use the final quarter of 2013 to plan December departure support at Newark. Compare the afternoon and evening workload with November, then prioritize airlines separately for delay notifications and severe disruptions.",
+    "summary": "Plan extra coverage at Newark for December departures scheduled 15:00–20:59 local. Among measured flights, 46.3% left at least 15 minutes late versus 23.1% in November. Start delay notifications with United (670 late versus ExpressJet’s 519). Give ExpressJet priority for disruptions of an hour or more (283 versus United’s 184). Keep support through the evening and verify ExpressJet’s 133 missing December shift outcomes.",
+    "structured": "Q4 2013 plan = Newark, December 15:00–20:59 local | Measured ≥15 min late = 46.3% versus 23.1% in November | Notify first = United (670 late versus ExpressJet’s 519) | Escalate ≥60 min first = ExpressJet (283 versus United’s 184) | Check = 133 missing ExpressJet shift outcomes.",
+    "records": [
+      {
+        "title": "Q4 2013 | Departure reliability at EWR, JFK and LGA",
+        "body": "Across the three New York area airports in Q4 2013, 82,798 of 84,292 scheduled flights had a recorded departure delay. Of those measured, 16,241 (19.6%) left at least 15 minutes late. The severe subset, delayed at least 60 minutes, numbered 5,084 (6.1%). Each station ratio reports late flights over measured flights. EWR had 6,624/29,083 (22.8%) late, including 2,118 severe, with 650 missing. JFK had 4,654/26,745 (17.4%) late, including 1,432 severe, with 254 missing. LGA had 4,963/26,970 (18.4%) late, including 1,534 severe, with 590 missing. Missing values total 1,494 and do not establish cancellations. December supplied 32.7% of measured flights, 51.1% of severe delays and 68.6% of missing observations. A quarterly average will understate the year-end workload."
+      },
+      {
+        "title": "Q4 | December’s Newark workload by airline",
+        "body": "In December 2013, Newark recorded 3,252/9,445 (34.4%) departures at least 15 minutes late versus 2,331/8,963 (26.0%) at JFK and 2,164/8,702 (24.9%) at LaGuardia. Ratios use only flights with recorded departure delays. At Newark, United (UA) had 1,452/3,859 (37.6%) late for the full month, while ExpressJet (EV) had 1,127/2,951 (38.2%). Among flights scheduled at Newark from 15:00 through 20:59 local, United logged 670/1,446 (46.3%) late, including 184 delays of at least 60 minutes. ExpressJet recorded 519/1,030 (50.4%) late, including 283 lasting at least 60 minutes. ExpressJet also lacked 133 delay observations during those hours compared with United’s 24. The two airlines rank differently by late volume and severe delay volume."
+      },
+      {
+        "title": "Q4 | December surge by scheduled departure time",
+        "body": "At Newark in Q4 2013, compare departures scheduled for 15:00–20:59 local month by month. Of flights with known departure delays, 993/3,742 (26.5%) left at least 15 minutes late in October and 817/3,542 (23.1%) in November. December rose to 1,563/3,374 (46.3%), including 620 departures delayed at least an hour compared with 235 in November. December also had 190 missing outcomes against 27 in November. Splitting the December shift, 15:00–17:59 had 794/1,820 (43.6%) late and 295 hour-plus delays. The 18:00–20:59 window had 769/1,554 (49.5%) late and 325 hour-plus delays. Have staff ready to send delay notifications by 15:00 and retain a supervisor to handle longer disruptions through the evening."
+      }
+    ]
+  }
+]

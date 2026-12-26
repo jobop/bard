@@ -1,0 +1,4 @@
+!/*.json
+/results/*
+!/results/*.json
+!/results/*.csv

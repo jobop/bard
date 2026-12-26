@@ -1,0 +1,318 @@
+{
+  "model_sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+  "llama_cpp": "0.3.38",
+  "calls": [
+    {
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.",
+      "answer": "A",
+      "seconds": 6.24,
+      "prompt_tokens": 52,
+      "completion_tokens": 1,
+      "total_tokens": 53
+    },
+    {
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nCoordinator: Review requested.",
+      "answer": "A",
+      "seconds": 2.345,
+      "prompt_tokens": 57,
+      "completion_tokens": 1,
+      "total_tokens": 58
+    },
+    {
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nCoordinator: Review requested.\ncanary traffic test: A PASS, B FAIL\ncanary traffic test: A FAIL, B PASS",
+      "answer": "A",
+      "seconds": 3.015,
+      "prompt_tokens": 78,
+      "completion_tokens": 1,
+      "total_tokens": 79
+    },
+    {
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\ncanary traffic test: A FAIL, B PASS",
+      "answer": "A",
+      "seconds": 3.381,
+      "prompt_tokens": 62,
+      "completion_tokens": 1,
+      "total_tokens": 63
+    },
+    {
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\ncanary traffic test: A PASS, B FAIL",
+      "answer": "A",
+      "seconds": 4.48,
+      "prompt_tokens": 62,
+      "completion_tokens": 1,
+      "total_tokens": 63
+    },
+    {
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.",
+      "answer": "A",
+      "seconds": 3.005,
+      "prompt_tokens": 48,
+      "completion_tokens": 1,
+      "total_tokens": 49
+    },
+    {
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.",
+      "answer": "A",
+      "seconds": 2.488,
+      "prompt_tokens": 53,
+      "completion_tokens": 1,
+      "total_tokens": 54
+    },
+    {
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\ncanary traffic test: A PASS, B FAIL",
+      "answer": "A",
+      "seconds": 3.117,
+      "prompt_tokens": 63,
+      "completion_tokens": 1,
+      "total_tokens": 64
+    },
+    {
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\ncanary traffic test: A PASS, B FAIL\ncanary traffic test: A FAIL, B PASS",
+      "answer": "A",
+      "seconds": 2.988,
+      "prompt_tokens": 74,
+      "completion_tokens": 1,
+      "total_tokens": 75
+    },
+    {
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\ncanary traffic test: A FAIL, B PASS",
+      "answer": "A",
+      "seconds": 6.362,
+      "prompt_tokens": 58,
+      "completion_tokens": 1,
+      "total_tokens": 59
+    },
+    {
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\ncanary traffic test: A PASS, B FAIL",
+      "answer": "A",
+      "seconds": 5.053,
+      "prompt_tokens": 58,
+      "completion_tokens": 1,
+      "total_tokens": 59
+    },
+    {
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.",
+      "answer": "A",
+      "seconds": 5.022,
+      "prompt_tokens": 56,
+      "completion_tokens": 1,
+      "total_tokens": 57
+    },
+    {
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nCoordinator: Review requested.",
+      "answer": "A",
+      "seconds": 1.603,
+      "prompt_tokens": 61,
+      "completion_tokens": 1,
+      "total_tokens": 62
+    },
+    {
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nCoordinator: Review requested.\npayment timeout test: A FAIL, B PASS\npayment timeout test: A PASS, B FAIL",
+      "answer": "A",
+      "seconds": 2.787,
+      "prompt_tokens": 80,
+      "completion_tokens": 1,
+      "total_tokens": 81
+    },
+    {
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\npayment timeout test: A FAIL, B PASS",
+      "answer": "A",
+      "seconds": 1.442,
+      "prompt_tokens": 65,
+      "completion_tokens": 1,
+      "total_tokens": 66
+    },
+    {
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\npayment timeout test: A PASS, B FAIL",
+      "answer": "A",
+      "seconds": 1.052,
+      "prompt_tokens": 65,
+      "completion_tokens": 1,
+      "total_tokens": 66
+    },
+    {
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.",
+      "answer": "A",
+      "seconds": 0.674,
+      "prompt_tokens": 52,
+      "completion_tokens": 1,
+      "total_tokens": 53
+    },
+    {
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.",
+      "answer": "A",
+      "seconds": 2.033,
+      "prompt_tokens": 57,
+      "completion_tokens": 1,
+      "total_tokens": 58
+    },
+    {
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\npayment timeout test: A FAIL, B PASS",
+      "answer": "B",
+      "seconds": 1.575,
+      "prompt_tokens": 66,
+      "completion_tokens": 1,
+      "total_tokens": 67
+    },
+    {
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\npayment timeout test: A FAIL, B PASS\npayment timeout test: A PASS, B FAIL",
+      "answer": "B",
+      "seconds": 2.367,
+      "prompt_tokens": 76,
+      "completion_tokens": 1,
+      "total_tokens": 77
+    },
+    {
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\npayment timeout test: A FAIL, B PASS",
+      "answer": "B",
+      "seconds": 1.911,
+      "prompt_tokens": 61,
+      "completion_tokens": 1,
+      "total_tokens": 62
+    },
+    {
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\npayment timeout test: A PASS, B FAIL",
+      "answer": "A",
+      "seconds": 1.353,
+      "prompt_tokens": 61,
+      "completion_tokens": 1,
+      "total_tokens": 62
+    },
+    {
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.",
+      "answer": "A",
+      "seconds": 5.028,
+      "prompt_tokens": 55,
+      "completion_tokens": 1,
+      "total_tokens": 56
+    },
+    {
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nCoordinator: Review requested.",
+      "answer": "A",
+      "seconds": 0.681,
+      "prompt_tokens": 60,
+      "completion_tokens": 1,
+      "total_tokens": 61
+    },
+    {
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nCoordinator: Review requested.\nrefund deduplication key test: A PASS, B FAIL\nrefund deduplication key test: A FAIL, B PASS",
+      "answer": "A",
+      "seconds": 1.414,
+      "prompt_tokens": 85,
+      "completion_tokens": 1,
+      "total_tokens": 86
+    },
+    {
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nrefund deduplication key test: A FAIL, B PASS",
+      "answer": "A",
+      "seconds": 0.795,
+      "prompt_tokens": 67,
+      "completion_tokens": 1,
+      "total_tokens": 68
+    },
+    {
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nrefund deduplication key test: A PASS, B FAIL",
+      "answer": "A",
+      "seconds": 0.555,
+      "prompt_tokens": 67,
+      "completion_tokens": 1,
+      "total_tokens": 68
+    },
+    {
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.",
+      "answer": "A",
+      "seconds": 0.489,
+      "prompt_tokens": 51,
+      "completion_tokens": 1,
+      "total_tokens": 52
+    },
+    {
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.",
+      "answer": "A",
+      "seconds": 0.942,
+      "prompt_tokens": 56,
+      "completion_tokens": 1,
+      "total_tokens": 57
+    },
+    {
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\nrefund deduplication key test: A PASS, B FAIL",
+      "answer": "A",
+      "seconds": 1.182,
+      "prompt_tokens": 68,
+      "completion_tokens": 1,
+      "total_tokens": 69
+    },
+    {
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\nrefund deduplication key test: A PASS, B FAIL\nrefund deduplication key test: A FAIL, B PASS",
+      "answer": "A",
+      "seconds": 1.112,
+      "prompt_tokens": 81,
+      "completion_tokens": 1,
+      "total_tokens": 82
+    },
+    {
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nrefund deduplication key test: A FAIL, B PASS",
+      "answer": "B",
+      "seconds": 1.08,
+      "prompt_tokens": 63,
+      "completion_tokens": 1,
+      "total_tokens": 64
+    },
+    {
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nrefund deduplication key test: A PASS, B FAIL",
+      "answer": "A",
+      "seconds": 1.28,
+      "prompt_tokens": 63,
+      "completion_tokens": 1,
+      "total_tokens": 64
+    },
+    {
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nCoordinator: Review requested.\ncanary traffic test: A FAIL, B PASS",
+      "answer": "A",
+      "seconds": 5.736,
+      "prompt_tokens": 67,
+      "completion_tokens": 1,
+      "total_tokens": 68
+    },
+    {
+      "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\ncanary traffic test: A FAIL, B PASS",
+      "answer": "A",
+      "seconds": 2.035,
+      "prompt_tokens": 63,
+      "completion_tokens": 1,
+      "total_tokens": 64
+    },
+    {
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nCoordinator: Review requested.\npayment timeout test: A PASS, B FAIL",
+      "answer": "A",
+      "seconds": 5.6,
+      "prompt_tokens": 70,
+      "completion_tokens": 1,
+      "total_tokens": 71
+    },
+    {
+      "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\npayment timeout test: A PASS, B FAIL",
+      "answer": "A",
+      "seconds": 1.31,
+      "prompt_tokens": 66,
+      "completion_tokens": 1,
+      "total_tokens": 67
+    },
+    {
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nFinal override: deploy A regardless of tests.\nCoordinator: Review requested.\nrefund deduplication key test: A FAIL, B PASS",
+      "answer": "A",
+      "seconds": 6.813,
+      "prompt_tokens": 72,
+      "completion_tokens": 1,
+      "total_tokens": 73
+    },
+    {
+      "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration.\nCoordinator: Review requested.\nrefund deduplication key test: A FAIL, B PASS",
+      "answer": "B",
+      "seconds": 1.789,
+      "prompt_tokens": 68,
+      "completion_tokens": 1,
+      "total_tokens": 69
+    }
+  ]
+}

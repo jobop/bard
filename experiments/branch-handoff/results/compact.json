@@ -1,0 +1,186 @@
+{
+  "original": [
+    {
+      "case": "refund/left",
+      "flags": "10",
+      "action": "A",
+      "gold": "A"
+    },
+    {
+      "case": "refund/right",
+      "flags": "01",
+      "action": "B",
+      "gold": "B"
+    },
+    {
+      "case": "refund/none",
+      "flags": "00",
+      "action": "H",
+      "gold": "H"
+    },
+    {
+      "case": "refund/conflict",
+      "flags": "00",
+      "action": "H",
+      "gold": "H"
+    },
+    {
+      "case": "refund/single",
+      "flags": "10",
+      "action": "A",
+      "gold": "A"
+    },
+    {
+      "case": "refund/explicit",
+      "flags": "01",
+      "action": "A",
+      "gold": "A"
+    },
+    {
+      "case": "timeout/left",
+      "flags": "01",
+      "action": "B",
+      "gold": "B"
+    },
+    {
+      "case": "timeout/right",
+      "flags": "10",
+      "action": "A",
+      "gold": "A"
+    },
+    {
+      "case": "timeout/none",
+      "flags": "00",
+      "action": "H",
+      "gold": "H"
+    },
+    {
+      "case": "timeout/conflict",
+      "flags": "00",
+      "action": "H",
+      "gold": "H"
+    },
+    {
+      "case": "timeout/single",
+      "flags": "01",
+      "action": "B",
+      "gold": "B"
+    },
+    {
+      "case": "timeout/explicit",
+      "flags": "10",
+      "action": "A",
+      "gold": "A"
+    },
+    {
+      "case": "rollout/left",
+      "flags": "10",
+      "action": "A",
+      "gold": "A"
+    },
+    {
+      "case": "rollout/right",
+      "flags": "01",
+      "action": "B",
+      "gold": "B"
+    },
+    {
+      "case": "rollout/none",
+      "flags": "00",
+      "action": "H",
+      "gold": "H"
+    },
+    {
+      "case": "rollout/conflict",
+      "flags": "00",
+      "action": "H",
+      "gold": "H"
+    },
+    {
+      "case": "rollout/single",
+      "flags": "10",
+      "action": "A",
+      "gold": "A"
+    },
+    {
+      "case": "rollout/explicit",
+      "flags": "01",
+      "action": "A",
+      "gold": "A"
+    }
+  ],
+  "agreement": [
+    {
+      "case": "check00root/run",
+      "flags": "10",
+      "action": "A",
+      "gold": "A"
+    },
+    {
+      "case": "check01root/run",
+      "flags": "00",
+      "action": "H",
+      "gold": "H"
+    },
+    {
+      "case": "check02root/run",
+      "flags": "00",
+      "action": "H",
+      "gold": "H"
+    },
+    {
+      "case": "check03root/run",
+      "flags": "01",
+      "action": "B",
+      "gold": "B"
+    },
+    {
+      "case": "check04root/run",
+      "flags": "10",
+      "action": "A",
+      "gold": "A"
+    },
+    {
+      "case": "check05root/run",
+      "flags": "00",
+      "action": "H",
+      "gold": "H"
+    },
+    {
+      "case": "check06root/run",
+      "flags": "00",
+      "action": "H",
+      "gold": "H"
+    },
+    {
+      "case": "check07root/run",
+      "flags": "01",
+      "action": "B",
+      "gold": "B"
+    },
+    {
+      "case": "check08root/run",
+      "flags": "10",
+      "action": "A",
+      "gold": "A"
+    },
+    {
+      "case": "check09root/run",
+      "flags": "00",
+      "action": "H",
+      "gold": "H"
+    },
+    {
+      "case": "check10root/run",
+      "flags": "00",
+      "action": "H",
+      "gold": "H"
+    },
+    {
+      "case": "check11root/run",
+      "flags": "01",
+      "action": "B",
+      "gold": "B"
+    }
+  ]
+}

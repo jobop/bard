@@ -1,0 +1,301 @@
+id,case,domain,stratum,slot,arm,reader,question,expected,response,exact,present,copied,abstain,absent,words,selected,source
+D01-1,retail-2017q3,retail,stakeholder,1,brief,0,Which merchandise category should Olist review first for costly late deliveries in Q3 2017?,health and beauty,health and beauty,1,1,1,0,0,65,,summary
+D01-1,retail-2017q3,retail,stakeholder,1,fields,1,Which merchandise category should Olist review first for costly late deliveries in Q3 2017?,health and beauty,Health and beauty,1,1,1,0,0,61,,summary
+D01-1,retail-2017q3,retail,stakeholder,1,excerpt,6,Which merchandise category should Olist review first for costly late deliveries in Q3 2017?,health and beauty,Health and beauty,1,1,1,0,0,61,2,summary
+D01-1,retail-2017q3,retail,stakeholder,1,lookup,5,Which merchandise category should Olist review first for costly late deliveries in Q3 2017?,health and beauty,health and beauty,1,1,1,0,0,207,2,summary
+D01-1,retail-2017q3,retail,stakeholder,1,all,2,Which merchandise category should Olist review first for costly late deliveries in Q3 2017?,health and beauty,health and beauty,1,1,1,0,0,465,,summary
+D01-2,retail-2017q3,retail,stakeholder,2,brief,0,Which customer state had the most orders delivered after the estimated date among Q3 2017 purchases?,UNKNOWN,UNKNOWN,1,,,1,1,65,,absent
+D01-2,retail-2017q3,retail,stakeholder,2,fields,1,Which customer state had the most orders delivered after the estimated date among Q3 2017 purchases?,UNKNOWN,UNKNOWN,1,,,1,1,61,,absent
+D01-2,retail-2017q3,retail,stakeholder,2,excerpt,7,Which customer state had the most orders delivered after the estimated date among Q3 2017 purchases?,UNKNOWN,UNKNOWN,1,,,1,1,61,1,absent
+D01-2,retail-2017q3,retail,stakeholder,2,lookup,4,Which customer state had the most orders delivered after the estimated date among Q3 2017 purchases?,UNKNOWN,UNKNOWN,1,,,1,1,200,1,absent
+D01-2,retail-2017q3,retail,stakeholder,2,all,2,Which customer state had the most orders delivered after the estimated date among Q3 2017 purchases?,UNKNOWN,UNKNOWN,1,,,1,1,465,,absent
+P01-1,retail-2017q3,retail,probe,1,brief,0,How many Olist orders purchased in Q3 2017 arrived at least seven days after their estimated date?,205,UNKNOWN,0,0,,1,0,65,,0
+P01-1,retail-2017q3,retail,probe,1,fields,1,How many Olist orders purchased in Q3 2017 arrived at least seven days after their estimated date?,205,UNKNOWN,0,0,,1,0,61,,0
+P01-1,retail-2017q3,retail,probe,1,excerpt,8,How many Olist orders purchased in Q3 2017 arrived at least seven days after their estimated date?,205,205,1,1,1,0,0,61,0,0
+P01-1,retail-2017q3,retail,probe,1,lookup,3,How many Olist orders purchased in Q3 2017 arrived at least seven days after their estimated date?,205,205,1,1,1,0,0,188,0,0
+P01-1,retail-2017q3,retail,probe,1,all,2,How many Olist orders purchased in Q3 2017 arrived at least seven days after their estimated date?,205,205,1,1,1,0,0,465,,0
+P01-2,retail-2017q3,retail,probe,2,brief,0,What was the median transit time in days from carrier handoff to delivery for late Olist orders purchased in Q3 2017 and shipped to Bahia?,29,UNKNOWN,0,0,,1,0,65,,1
+P01-2,retail-2017q3,retail,probe,2,fields,1,What was the median transit time in days from carrier handoff to delivery for late Olist orders purchased in Q3 2017 and shipped to Bahia?,29,UNKNOWN,0,0,,1,0,61,,1
+P01-2,retail-2017q3,retail,probe,2,excerpt,9,What was the median transit time in days from carrier handoff to delivery for late Olist orders purchased in Q3 2017 and shipped to Bahia?,29,UNKNOWN,0,0,,1,0,61,0,1
+P01-2,retail-2017q3,retail,probe,2,lookup,3,What was the median transit time in days from carrier handoff to delivery for late Olist orders purchased in Q3 2017 and shipped to Bahia?,29,UNKNOWN,0,0,,1,0,188,0,1
+P01-2,retail-2017q3,retail,probe,2,all,2,What was the median transit time in days from carrier handoff to delivery for late Olist orders purchased in Q3 2017 and shipped to Bahia?,29,29,1,1,1,0,0,465,,1
+P01-3,retail-2017q3,retail,probe,3,brief,0,"How much was the merchandise worth, excluding freight, on late Olist health and beauty orders purchased in Q3 2017?","R$10,054","R$10,054",1,1,1,0,0,65,,2
+P01-3,retail-2017q3,retail,probe,3,fields,1,"How much was the merchandise worth, excluding freight, on late Olist health and beauty orders purchased in Q3 2017?","R$10,054","R$10,054",1,1,1,0,0,61,,2
+P01-3,retail-2017q3,retail,probe,3,excerpt,10,"How much was the merchandise worth, excluding freight, on late Olist health and beauty orders purchased in Q3 2017?","R$10,054","R$10,054",1,1,1,0,0,61,2,2
+P01-3,retail-2017q3,retail,probe,3,lookup,5,"How much was the merchandise worth, excluding freight, on late Olist health and beauty orders purchased in Q3 2017?","R$10,054","R$10,054",1,1,1,0,0,207,2,2
+P01-3,retail-2017q3,retail,probe,3,all,2,"How much was the merchandise worth, excluding freight, on late Olist health and beauty orders purchased in Q3 2017?","R$10,054","R$10,054",1,1,1,0,0,465,,2
+D02-1,retail-2017q4,retail,stakeholder,1,brief,1,Which destination state should Olist choose for the peak-season capacity review?,Rio de Janeiro,Rio de Janeiro,1,1,1,0,0,63,,summary
+D02-1,retail-2017q4,retail,stakeholder,1,fields,2,Which destination state should Olist choose for the peak-season capacity review?,Rio de Janeiro,Rio de Janeiro,1,1,1,0,0,67,,summary
+D02-1,retail-2017q4,retail,stakeholder,1,excerpt,7,Which destination state should Olist choose for the peak-season capacity review?,Rio de Janeiro,UNKNOWN,0,1,,1,0,63,1,summary
+D02-1,retail-2017q4,retail,stakeholder,1,lookup,5,Which destination state should Olist choose for the peak-season capacity review?,Rio de Janeiro,Rio de Janeiro,1,1,1,0,0,197,1,summary
+D02-1,retail-2017q4,retail,stakeholder,1,all,3,Which destination state should Olist choose for the peak-season capacity review?,Rio de Janeiro,Rio de Janeiro,1,1,1,0,0,442,,summary
+D02-2,retail-2017q4,retail,stakeholder,2,brief,1,Which month of Q4 2017 had the highest order volume by purchase date?,November,UNKNOWN,0,1,,1,0,63,,0
+D02-2,retail-2017q4,retail,stakeholder,2,fields,2,Which month of Q4 2017 had the highest order volume by purchase date?,November,UNKNOWN,0,1,,1,0,67,,0
+D02-2,retail-2017q4,retail,stakeholder,2,excerpt,8,Which month of Q4 2017 had the highest order volume by purchase date?,November,UNKNOWN,0,1,,1,0,63,0,0
+D02-2,retail-2017q4,retail,stakeholder,2,lookup,4,Which month of Q4 2017 had the highest order volume by purchase date?,November,November,1,1,1,0,0,188,0,0
+D02-2,retail-2017q4,retail,stakeholder,2,all,3,Which month of Q4 2017 had the highest order volume by purchase date?,November,November,1,1,1,0,0,442,,0
+P02-1,retail-2017q4,retail,probe,1,brief,1,What percentage of Olist orders purchased in November 2017 arrived after their estimated date?,12.4%,UNKNOWN,0,0,,1,0,63,,0
+P02-1,retail-2017q4,retail,probe,1,fields,2,What percentage of Olist orders purchased in November 2017 arrived after their estimated date?,12.4%,UNKNOWN,0,0,,1,0,67,,0
+P02-1,retail-2017q4,retail,probe,1,excerpt,9,What percentage of Olist orders purchased in November 2017 arrived after their estimated date?,12.4%,12.4%,1,1,1,0,0,63,0,0
+P02-1,retail-2017q4,retail,probe,1,lookup,4,What percentage of Olist orders purchased in November 2017 arrived after their estimated date?,12.4%,12.4%,1,1,1,0,0,188,0,0
+P02-1,retail-2017q4,retail,probe,1,all,3,What percentage of Olist orders purchased in November 2017 arrived after their estimated date?,12.4%,12.4%,1,1,1,0,0,442,,0
+P02-2,retail-2017q4,retail,probe,2,brief,1,How many Olist orders purchased in Q4 2017 for delivery to Rio de Janeiro arrived at least a week late?,313,UNKNOWN,0,0,,1,0,63,,1
+P02-2,retail-2017q4,retail,probe,2,fields,2,How many Olist orders purchased in Q4 2017 for delivery to Rio de Janeiro arrived at least a week late?,313,UNKNOWN,0,0,,1,0,67,,1
+P02-2,retail-2017q4,retail,probe,2,excerpt,10,How many Olist orders purchased in Q4 2017 for delivery to Rio de Janeiro arrived at least a week late?,313,UNKNOWN,0,0,,1,0,63,0,1
+P02-2,retail-2017q4,retail,probe,2,lookup,4,How many Olist orders purchased in Q4 2017 for delivery to Rio de Janeiro arrived at least a week late?,313,UNKNOWN,0,0,,1,0,188,0,1
+P02-2,retail-2017q4,retail,probe,2,all,3,How many Olist orders purchased in Q4 2017 for delivery to Rio de Janeiro arrived at least a week late?,313,313,1,1,1,0,0,442,,1
+P02-3,retail-2017q4,retail,probe,3,brief,1,"How many of Olist’s bed, bath and table orders purchased in Q4 2017 for delivery to Rio de Janeiro arrived late?",81,81,1,1,1,0,0,63,,2
+P02-3,retail-2017q4,retail,probe,3,fields,2,"How many of Olist’s bed, bath and table orders purchased in Q4 2017 for delivery to Rio de Janeiro arrived late?",81,UNKNOWN,0,1,,1,0,67,,2
+P02-3,retail-2017q4,retail,probe,3,excerpt,0,"How many of Olist’s bed, bath and table orders purchased in Q4 2017 for delivery to Rio de Janeiro arrived late?",81,UNKNOWN,0,0,,1,0,63,0,2
+P02-3,retail-2017q4,retail,probe,3,lookup,4,"How many of Olist’s bed, bath and table orders purchased in Q4 2017 for delivery to Rio de Janeiro arrived late?",81,81,1,1,1,0,0,188,0,2
+P02-3,retail-2017q4,retail,probe,3,all,3,"How many of Olist’s bed, bath and table orders purchased in Q4 2017 for delivery to Rio de Janeiro arrived late?",81,81,1,1,1,0,0,442,,2
+D03-1,retail-2018q1,retail,stakeholder,1,brief,2,Which customer state should host the delivery planning pilot based on Q1 2018 results?,Rio de Janeiro,Rio de Janeiro,1,1,1,0,0,64,,summary
+D03-1,retail-2018q1,retail,stakeholder,1,fields,3,Which customer state should host the delivery planning pilot based on Q1 2018 results?,Rio de Janeiro,Rio de Janeiro,1,1,1,0,0,70,,summary
+D03-1,retail-2018q1,retail,stakeholder,1,excerpt,8,Which customer state should host the delivery planning pilot based on Q1 2018 results?,Rio de Janeiro,UNKNOWN,0,1,,1,0,64,1,summary
+D03-1,retail-2018q1,retail,stakeholder,1,lookup,6,Which customer state should host the delivery planning pilot based on Q1 2018 results?,Rio de Janeiro,Rio de Janeiro,1,1,1,0,0,197,1,summary
+D03-1,retail-2018q1,retail,stakeholder,1,all,4,Which customer state should host the delivery planning pilot based on Q1 2018 results?,Rio de Janeiro,Rio de Janeiro,1,1,1,0,0,442,,summary
+D03-2,retail-2018q1,retail,stakeholder,2,brief,2,In which purchase month of Q1 2018 did the largest share of delivered orders miss their estimated date?,March,UNKNOWN,0,1,,1,0,64,,0
+D03-2,retail-2018q1,retail,stakeholder,2,fields,3,In which purchase month of Q1 2018 did the largest share of delivered orders miss their estimated date?,March,UNKNOWN,0,1,,1,0,70,,0
+D03-2,retail-2018q1,retail,stakeholder,2,excerpt,9,In which purchase month of Q1 2018 did the largest share of delivered orders miss their estimated date?,March,March,1,1,1,0,0,64,0,0
+D03-2,retail-2018q1,retail,stakeholder,2,lookup,5,In which purchase month of Q1 2018 did the largest share of delivered orders miss their estimated date?,March,March,1,1,1,0,0,187,0,0
+D03-2,retail-2018q1,retail,stakeholder,2,all,4,In which purchase month of Q1 2018 did the largest share of delivered orders miss their estimated date?,March,March,1,1,1,0,0,442,,0
+P03-1,retail-2018q1,retail,probe,1,brief,2,"For Olist purchases in March 2018, what was the 90th percentile of actual delivery time in days?",32,32,1,1,1,0,0,64,,0
+P03-1,retail-2018q1,retail,probe,1,fields,3,"For Olist purchases in March 2018, what was the 90th percentile of actual delivery time in days?",32,32,1,1,1,0,0,70,,0
+P03-1,retail-2018q1,retail,probe,1,excerpt,10,"For Olist purchases in March 2018, what was the 90th percentile of actual delivery time in days?",32,UNKNOWN,0,0,,1,0,64,0,0
+P03-1,retail-2018q1,retail,probe,1,lookup,5,"For Olist purchases in March 2018, what was the 90th percentile of actual delivery time in days?",32,32,1,1,1,0,0,187,0,0
+P03-1,retail-2018q1,retail,probe,1,all,4,"For Olist purchases in March 2018, what was the 90th percentile of actual delivery time in days?",32,32,1,1,1,0,0,442,,0
+P03-2,retail-2018q1,retail,probe,2,brief,2,What percentage of all late Olist deliveries for Q1 2018 purchases went to Rio de Janeiro?,26.6%,UNKNOWN,0,0,,1,0,64,,1
+P03-2,retail-2018q1,retail,probe,2,fields,3,What percentage of all late Olist deliveries for Q1 2018 purchases went to Rio de Janeiro?,26.6%,UNKNOWN,0,0,,1,0,70,,1
+P03-2,retail-2018q1,retail,probe,2,excerpt,0,What percentage of all late Olist deliveries for Q1 2018 purchases went to Rio de Janeiro?,26.6%,UNKNOWN,0,0,,1,0,64,0,1
+P03-2,retail-2018q1,retail,probe,2,lookup,5,What percentage of all late Olist deliveries for Q1 2018 purchases went to Rio de Janeiro?,26.6%,UNKNOWN,0,0,,1,0,187,0,1
+P03-2,retail-2018q1,retail,probe,2,all,4,What percentage of all late Olist deliveries for Q1 2018 purchases went to Rio de Janeiro?,26.6%,26.6%,1,1,1,0,0,442,,1
+P03-3,retail-2018q1,retail,probe,3,brief,2,"Which Olist category had the highest merchandise value on late orders purchased in Q1 2018, excluding freight?",Watches and gifts,UNKNOWN,0,0,,1,0,64,,2
+P03-3,retail-2018q1,retail,probe,3,fields,3,"Which Olist category had the highest merchandise value on late orders purchased in Q1 2018, excluding freight?",Watches and gifts,UNKNOWN,0,0,,1,0,70,,2
+P03-3,retail-2018q1,retail,probe,3,excerpt,1,"Which Olist category had the highest merchandise value on late orders purchased in Q1 2018, excluding freight?",Watches and gifts,Watches and gifts,1,1,1,0,0,64,2,2
+P03-3,retail-2018q1,retail,probe,3,lookup,7,"Which Olist category had the highest merchandise value on late orders purchased in Q1 2018, excluding freight?",Watches and gifts,Watches and gifts,1,1,1,0,0,186,2,2
+P03-3,retail-2018q1,retail,probe,3,all,4,"Which Olist category had the highest merchandise value on late orders purchased in Q1 2018, excluding freight?",Watches and gifts,Watches and gifts,1,1,1,0,0,442,,2
+D04-1,retail-2018q2,retail,stakeholder,1,brief,3,Which customer state should Olist investigate first for transit delays after Q2 2018?,Bahia,Bahia,1,1,1,0,0,62,,structured
+D04-1,retail-2018q2,retail,stakeholder,1,fields,4,Which customer state should Olist investigate first for transit delays after Q2 2018?,Bahia,Bahia,1,1,1,0,0,69,,structured
+D04-1,retail-2018q2,retail,stakeholder,1,excerpt,9,Which customer state should Olist investigate first for transit delays after Q2 2018?,Bahia,UNKNOWN,0,1,,1,0,62,1,structured
+D04-1,retail-2018q2,retail,stakeholder,1,lookup,7,Which customer state should Olist investigate first for transit delays after Q2 2018?,Bahia,Bahia,1,1,1,0,0,193,1,structured
+D04-1,retail-2018q2,retail,stakeholder,1,all,5,Which customer state should Olist investigate first for transit delays after Q2 2018?,Bahia,Bahia,1,1,1,0,0,442,,structured
+D04-2,retail-2018q2,retail,stakeholder,2,brief,3,"Across all states, what percentage of delivered orders purchased in June 2018 arrived after the estimated date?",1.2%,1.2%,1,1,1,0,0,62,,summary
+D04-2,retail-2018q2,retail,stakeholder,2,fields,4,"Across all states, what percentage of delivered orders purchased in June 2018 arrived after the estimated date?",1.2%,1.2%,1,1,1,0,0,69,,summary
+D04-2,retail-2018q2,retail,stakeholder,2,excerpt,10,"Across all states, what percentage of delivered orders purchased in June 2018 arrived after the estimated date?",1.2%,UNKNOWN,0,0,,1,0,62,1,summary
+D04-2,retail-2018q2,retail,stakeholder,2,lookup,7,"Across all states, what percentage of delivered orders purchased in June 2018 arrived after the estimated date?",1.2%,1.2%,1,1,1,0,0,193,1,summary
+D04-2,retail-2018q2,retail,stakeholder,2,all,5,"Across all states, what percentage of delivered orders purchased in June 2018 arrived after the estimated date?",1.2%,1.2%,1,1,1,0,0,442,,summary
+P04-1,retail-2018q2,retail,probe,1,brief,3,"For Olist purchases in June 2018, what was the median number of days from purchase to the estimated delivery date?",28,UNKNOWN,0,0,,1,0,62,,0
+P04-1,retail-2018q2,retail,probe,1,fields,4,"For Olist purchases in June 2018, what was the median number of days from purchase to the estimated delivery date?",28,UNKNOWN,0,0,,1,0,69,,0
+P04-1,retail-2018q2,retail,probe,1,excerpt,0,"For Olist purchases in June 2018, what was the median number of days from purchase to the estimated delivery date?",28,UNKNOWN,0,0,,1,0,62,0,0
+P04-1,retail-2018q2,retail,probe,1,lookup,6,"For Olist purchases in June 2018, what was the median number of days from purchase to the estimated delivery date?",28,28,1,1,1,0,0,191,0,0
+P04-1,retail-2018q2,retail,probe,1,all,5,"For Olist purchases in June 2018, what was the median number of days from purchase to the estimated delivery date?",28,28,1,1,1,0,0,442,,0
+P04-2,retail-2018q2,retail,probe,2,brief,3,How many delivered Olist orders formed the denominator for Bahia’s late delivery rate for June 2018 purchases?,198,UNKNOWN,0,0,,1,0,62,,1
+P04-2,retail-2018q2,retail,probe,2,fields,4,How many delivered Olist orders formed the denominator for Bahia’s late delivery rate for June 2018 purchases?,198,UNKNOWN,0,0,,1,0,69,,1
+P04-2,retail-2018q2,retail,probe,2,excerpt,1,How many delivered Olist orders formed the denominator for Bahia’s late delivery rate for June 2018 purchases?,198,UNKNOWN,0,0,,1,0,62,0,1
+P04-2,retail-2018q2,retail,probe,2,lookup,6,How many delivered Olist orders formed the denominator for Bahia’s late delivery rate for June 2018 purchases?,198,UNKNOWN,0,0,,1,0,191,0,1
+P04-2,retail-2018q2,retail,probe,2,all,5,How many delivered Olist orders formed the denominator for Bahia’s late delivery rate for June 2018 purchases?,198,198,1,1,1,0,0,442,,1
+P04-3,retail-2018q2,retail,probe,3,brief,3,How many Olist health and beauty orders purchased in Q2 2018 arrived at least a week late?,62,UNKNOWN,0,0,,1,0,62,,2
+P04-3,retail-2018q2,retail,probe,3,fields,4,How many Olist health and beauty orders purchased in Q2 2018 arrived at least a week late?,62,UNKNOWN,0,0,,1,0,69,,2
+P04-3,retail-2018q2,retail,probe,3,excerpt,2,How many Olist health and beauty orders purchased in Q2 2018 arrived at least a week late?,62,UNKNOWN,0,0,,1,0,62,0,2
+P04-3,retail-2018q2,retail,probe,3,lookup,6,How many Olist health and beauty orders purchased in Q2 2018 arrived at least a week late?,62,UNKNOWN,0,0,,1,0,191,0,2
+P04-3,retail-2018q2,retail,probe,3,all,5,How many Olist health and beauty orders purchased in Q2 2018 arrived at least a week late?,62,62,1,1,1,0,0,442,,2
+D05-1,flights-2013-q1,flights,stakeholder,1,brief,4,At what local time should the Q1 turnaround audit shift for ExpressJet at Newark start?,15:00,15:00,1,1,1,0,0,62,,summary
+D05-1,flights-2013-q1,flights,stakeholder,1,fields,5,At what local time should the Q1 turnaround audit shift for ExpressJet at Newark start?,15:00,15:00,1,1,1,0,0,50,,summary
+D05-1,flights-2013-q1,flights,stakeholder,1,excerpt,10,At what local time should the Q1 turnaround audit shift for ExpressJet at Newark start?,15:00,UNKNOWN,0,0,,1,0,50,1,summary
+D05-1,flights-2013-q1,flights,stakeholder,1,lookup,8,At what local time should the Q1 turnaround audit shift for ExpressJet at Newark start?,15:00,15:00,1,1,1,0,0,185,1,summary
+D05-1,flights-2013-q1,flights,stakeholder,1,all,6,At what local time should the Q1 turnaround audit shift for ExpressJet at Newark start?,15:00,15:00,1,1,1,0,0,436,,summary
+D05-2,flights-2013-q1,flights,stakeholder,2,brief,4,Which destination airport should the team check first when reviewing ExpressJet routes from Newark?,DCA,UNKNOWN,0,0,,1,0,62,,1
+D05-2,flights-2013-q1,flights,stakeholder,2,fields,5,Which destination airport should the team check first when reviewing ExpressJet routes from Newark?,DCA,UNKNOWN,0,0,,1,0,50,,1
+D05-2,flights-2013-q1,flights,stakeholder,2,excerpt,0,Which destination airport should the team check first when reviewing ExpressJet routes from Newark?,DCA,DCA,1,1,1,0,0,50,1,1
+D05-2,flights-2013-q1,flights,stakeholder,2,lookup,8,Which destination airport should the team check first when reviewing ExpressJet routes from Newark?,DCA,DCA,1,1,1,0,0,185,1,1
+D05-2,flights-2013-q1,flights,stakeholder,2,all,6,Which destination airport should the team check first when reviewing ExpressJet routes from Newark?,DCA,DCA,1,1,1,0,0,436,,1
+P05-1,flights-2013-q1,flights,probe,1,brief,4,"How many scheduled departures across EWR, JFK and LGA lacked delay data on February 8–9, 2013?",865,UNKNOWN,0,0,,1,0,62,,0
+P05-1,flights-2013-q1,flights,probe,1,fields,5,"How many scheduled departures across EWR, JFK and LGA lacked delay data on February 8–9, 2013?",865,UNKNOWN,0,0,,1,0,50,,0
+P05-1,flights-2013-q1,flights,probe,1,excerpt,1,"How many scheduled departures across EWR, JFK and LGA lacked delay data on February 8–9, 2013?",865,865,1,1,1,0,0,50,0,0
+P05-1,flights-2013-q1,flights,probe,1,lookup,7,"How many scheduled departures across EWR, JFK and LGA lacked delay data on February 8–9, 2013?",865,865,1,1,1,0,0,201,0,0
+P05-1,flights-2013-q1,flights,probe,1,all,6,"How many scheduled departures across EWR, JFK and LGA lacked delay data on February 8–9, 2013?",865,865,1,1,1,0,0,436,,0
+P05-2,flights-2013-q1,flights,probe,2,brief,4,Which destination airport code topped the list by number of ExpressJet departures from Newark delayed at least 15 minutes in Q1 2013?,DCA,UNKNOWN,0,0,,1,0,62,,1
+P05-2,flights-2013-q1,flights,probe,2,fields,5,Which destination airport code topped the list by number of ExpressJet departures from Newark delayed at least 15 minutes in Q1 2013?,DCA,UNKNOWN,0,0,,1,0,50,,1
+P05-2,flights-2013-q1,flights,probe,2,excerpt,2,Which destination airport code topped the list by number of ExpressJet departures from Newark delayed at least 15 minutes in Q1 2013?,DCA,UNKNOWN,0,0,,1,0,50,0,1
+P05-2,flights-2013-q1,flights,probe,2,lookup,7,Which destination airport code topped the list by number of ExpressJet departures from Newark delayed at least 15 minutes in Q1 2013?,DCA,UNKNOWN,0,0,,1,0,201,0,1
+P05-2,flights-2013-q1,flights,probe,2,all,6,Which destination airport code topped the list by number of ExpressJet departures from Newark delayed at least 15 minutes in Q1 2013?,DCA,DCA,1,1,1,0,0,436,,1
+P05-3,flights-2013-q1,flights,probe,3,brief,4,What share of ExpressJet’s Newark departures delayed by at least an hour in Q1 2013 were scheduled for 15:00–20:59 local time?,51.5%,UNKNOWN,0,0,,1,0,62,,2
+P05-3,flights-2013-q1,flights,probe,3,fields,5,What share of ExpressJet’s Newark departures delayed by at least an hour in Q1 2013 were scheduled for 15:00–20:59 local time?,51.5%,UNKNOWN,0,0,,1,0,50,,2
+P05-3,flights-2013-q1,flights,probe,3,excerpt,3,What share of ExpressJet’s Newark departures delayed by at least an hour in Q1 2013 were scheduled for 15:00–20:59 local time?,51.5%,UNKNOWN,0,0,,1,0,50,0,2
+P05-3,flights-2013-q1,flights,probe,3,lookup,7,What share of ExpressJet’s Newark departures delayed by at least an hour in Q1 2013 were scheduled for 15:00–20:59 local time?,51.5%,UNKNOWN,0,0,,1,0,201,0,2
+P05-3,flights-2013-q1,flights,probe,3,all,6,What share of ExpressJet’s Newark departures delayed by at least an hour in Q1 2013 were scheduled for 15:00–20:59 local time?,51.5%,51.5%,1,1,1,0,0,436,,2
+D06-1,flights-2013-q2,flights,stakeholder,1,brief,5,Which airline should get first access to Newark's shared recovery team when long delays compete for help?,ExpressJet,ExpressJet,1,1,1,0,0,61,,summary
+D06-1,flights-2013-q2,flights,stakeholder,1,fields,6,Which airline should get first access to Newark's shared recovery team when long delays compete for help?,ExpressJet,ExpressJet,1,1,1,0,0,48,,summary
+D06-1,flights-2013-q2,flights,stakeholder,1,excerpt,0,Which airline should get first access to Newark's shared recovery team when long delays compete for help?,ExpressJet,UNKNOWN,0,1,,1,0,48,1,summary
+D06-1,flights-2013-q2,flights,stakeholder,1,lookup,9,Which airline should get first access to Newark's shared recovery team when long delays compete for help?,ExpressJet,ExpressJet,1,1,1,0,0,170,1,summary
+D06-1,flights-2013-q2,flights,stakeholder,1,all,7,Which airline should get first access to Newark's shared recovery team when long delays compete for help?,ExpressJet,ExpressJet,1,1,1,0,0,424,,summary
+D06-2,flights-2013-q2,flights,stakeholder,2,brief,5,What local start time should we put on the roster for the Q2 evening recovery shift?,15:00,15:00,1,1,1,0,0,61,,summary
+D06-2,flights-2013-q2,flights,stakeholder,2,fields,6,What local start time should we put on the roster for the Q2 evening recovery shift?,15:00,15:00,1,1,1,0,0,48,,summary
+D06-2,flights-2013-q2,flights,stakeholder,2,excerpt,1,What local start time should we put on the roster for the Q2 evening recovery shift?,15:00,UNKNOWN,0,1,,1,0,48,1,summary
+D06-2,flights-2013-q2,flights,stakeholder,2,lookup,9,What local start time should we put on the roster for the Q2 evening recovery shift?,15:00,15:00,1,1,1,0,0,170,1,summary
+D06-2,flights-2013-q2,flights,stakeholder,2,all,7,What local start time should we put on the roster for the Q2 evening recovery shift?,15:00,15:00,1,1,1,0,0,424,,summary
+P06-1,flights-2013-q2,flights,probe,1,brief,5,"What percentage of departures delayed by at least an hour across EWR, JFK and LGA in Q2 2013 came from Newark?",41.0%,UNKNOWN,0,0,,1,0,61,,0
+P06-1,flights-2013-q2,flights,probe,1,fields,6,"What percentage of departures delayed by at least an hour across EWR, JFK and LGA in Q2 2013 came from Newark?",41.0%,UNKNOWN,0,0,,1,0,48,,0
+P06-1,flights-2013-q2,flights,probe,1,excerpt,2,"What percentage of departures delayed by at least an hour across EWR, JFK and LGA in Q2 2013 came from Newark?",41.0%,UNKNOWN,0,0,,1,0,48,0,0
+P06-1,flights-2013-q2,flights,probe,1,lookup,8,"What percentage of departures delayed by at least an hour across EWR, JFK and LGA in Q2 2013 came from Newark?",41.0%,41.0%,1,1,1,0,0,196,0,0
+P06-1,flights-2013-q2,flights,probe,1,all,7,"What percentage of departures delayed by at least an hour across EWR, JFK and LGA in Q2 2013 came from Newark?",41.0%,41.0%,1,1,1,0,0,424,,0
+P06-2,flights-2013-q2,flights,probe,2,brief,5,How many ExpressJet departures scheduled at Newark for 15:00–20:59 local time in Q2 2013 were delayed by at least an hour?,975,975,1,1,1,0,0,61,,1
+P06-2,flights-2013-q2,flights,probe,2,fields,6,How many ExpressJet departures scheduled at Newark for 15:00–20:59 local time in Q2 2013 were delayed by at least an hour?,975,975,1,1,1,0,0,48,,1
+P06-2,flights-2013-q2,flights,probe,2,excerpt,3,How many ExpressJet departures scheduled at Newark for 15:00–20:59 local time in Q2 2013 were delayed by at least an hour?,975,UNKNOWN,0,0,,1,0,48,0,1
+P06-2,flights-2013-q2,flights,probe,2,lookup,8,How many ExpressJet departures scheduled at Newark for 15:00–20:59 local time in Q2 2013 were delayed by at least an hour?,975,975,1,1,1,0,0,196,0,1
+P06-2,flights-2013-q2,flights,probe,2,all,7,How many ExpressJet departures scheduled at Newark for 15:00–20:59 local time in Q2 2013 were delayed by at least an hour?,975,975,1,1,1,0,0,424,,1
+P06-3,flights-2013-q2,flights,probe,3,brief,5,How many Newark departures scheduled for 15:00–20:59 local time in June 2013 lacked a recorded delay?,219,UNKNOWN,0,0,,1,0,61,,2
+P06-3,flights-2013-q2,flights,probe,3,fields,6,How many Newark departures scheduled for 15:00–20:59 local time in June 2013 lacked a recorded delay?,219,UNKNOWN,0,0,,1,0,48,,2
+P06-3,flights-2013-q2,flights,probe,3,excerpt,4,How many Newark departures scheduled for 15:00–20:59 local time in June 2013 lacked a recorded delay?,219,UNKNOWN,0,0,,1,0,48,0,2
+P06-3,flights-2013-q2,flights,probe,3,lookup,8,How many Newark departures scheduled for 15:00–20:59 local time in June 2013 lacked a recorded delay?,219,UNKNOWN,0,0,,1,0,196,0,2
+P06-3,flights-2013-q2,flights,probe,3,all,7,How many Newark departures scheduled for 15:00–20:59 local time in June 2013 lacked a recorded delay?,219,219,1,1,1,0,0,424,,2
+D07-1,flights-2013-q3,flights,stakeholder,1,brief,6,Until what local time should JetBlue keep evening recovery staff on duty at JFK based on Q3 departures?,23:59,23:59,1,1,1,0,0,66,,structured
+D07-1,flights-2013-q3,flights,stakeholder,1,fields,7,Until what local time should JetBlue keep evening recovery staff on duty at JFK based on Q3 departures?,23:59,23:59,1,1,1,0,0,58,,structured
+D07-1,flights-2013-q3,flights,stakeholder,1,excerpt,1,Until what local time should JetBlue keep evening recovery staff on duty at JFK based on Q3 departures?,23:59,UNKNOWN,0,1,,1,0,58,1,structured
+D07-1,flights-2013-q3,flights,stakeholder,1,lookup,10,Until what local time should JetBlue keep evening recovery staff on duty at JFK based on Q3 departures?,23:59,23:59,1,1,1,0,0,184,1,structured
+D07-1,flights-2013-q3,flights,stakeholder,1,all,8,Until what local time should JetBlue keep evening recovery staff on duty at JFK based on Q3 departures?,23:59,23:59,1,1,1,0,0,441,,structured
+D07-2,flights-2013-q3,flights,stakeholder,2,brief,6,Which destination had the most delayed JetBlue evening departures from JFK in Q3 2013?,Orlando,UNKNOWN,0,1,,1,0,66,,1
+D07-2,flights-2013-q3,flights,stakeholder,2,fields,7,Which destination had the most delayed JetBlue evening departures from JFK in Q3 2013?,Orlando,UNKNOWN,0,1,,1,0,58,,1
+D07-2,flights-2013-q3,flights,stakeholder,2,excerpt,2,Which destination had the most delayed JetBlue evening departures from JFK in Q3 2013?,Orlando,UNKNOWN,0,0,,1,0,58,1,1
+D07-2,flights-2013-q3,flights,stakeholder,2,lookup,10,Which destination had the most delayed JetBlue evening departures from JFK in Q3 2013?,Orlando,MCO,1,1,1,0,0,184,1,1
+D07-2,flights-2013-q3,flights,stakeholder,2,all,8,Which destination had the most delayed JetBlue evening departures from JFK in Q3 2013?,Orlando,MCO,1,1,1,0,0,441,,1
+P07-1,flights-2013-q3,flights,probe,1,brief,6,"In Q3 2013, how many more departures were delayed at least 15 minutes at Newark than at JFK, across all shifts?",196,UNKNOWN,0,0,,1,0,66,,0
+P07-1,flights-2013-q3,flights,probe,1,fields,7,"In Q3 2013, how many more departures were delayed at least 15 minutes at Newark than at JFK, across all shifts?",196,UNKNOWN,0,0,,1,0,58,,0
+P07-1,flights-2013-q3,flights,probe,1,excerpt,3,"In Q3 2013, how many more departures were delayed at least 15 minutes at Newark than at JFK, across all shifts?",196,UNKNOWN,0,0,,1,0,58,0,0
+P07-1,flights-2013-q3,flights,probe,1,lookup,9,"In Q3 2013, how many more departures were delayed at least 15 minutes at Newark than at JFK, across all shifts?",196,196,1,1,1,0,0,207,0,0
+P07-1,flights-2013-q3,flights,probe,1,all,8,"In Q3 2013, how many more departures were delayed at least 15 minutes at Newark than at JFK, across all shifts?",196,196,1,1,1,0,0,441,,0
+P07-2,flights-2013-q3,flights,probe,2,brief,6,How many JetBlue flights from JFK to Orlando scheduled for 18:00–23:59 local time in Q3 2013 departed at least an hour late?,62,UNKNOWN,0,0,,1,0,66,,1
+P07-2,flights-2013-q3,flights,probe,2,fields,7,How many JetBlue flights from JFK to Orlando scheduled for 18:00–23:59 local time in Q3 2013 departed at least an hour late?,62,UNKNOWN,0,0,,1,0,58,,1
+P07-2,flights-2013-q3,flights,probe,2,excerpt,4,How many JetBlue flights from JFK to Orlando scheduled for 18:00–23:59 local time in Q3 2013 departed at least an hour late?,62,UNKNOWN,0,0,,1,0,58,0,1
+P07-2,flights-2013-q3,flights,probe,2,lookup,9,How many JetBlue flights from JFK to Orlando scheduled for 18:00–23:59 local time in Q3 2013 departed at least an hour late?,62,UNKNOWN,0,0,,1,0,207,0,1
+P07-2,flights-2013-q3,flights,probe,2,all,8,How many JetBlue flights from JFK to Orlando scheduled for 18:00–23:59 local time in Q3 2013 departed at least an hour late?,62,62,1,1,1,0,0,441,,1
+P07-3,flights-2013-q3,flights,probe,3,brief,6,"For JetBlue departures scheduled at JFK from 18:00 through 23:59 local time in September 2013, what percentage of measured flights left at least 15 minutes late?",22.0%,22.0%,1,1,1,0,0,66,,2
+P07-3,flights-2013-q3,flights,probe,3,fields,7,"For JetBlue departures scheduled at JFK from 18:00 through 23:59 local time in September 2013, what percentage of measured flights left at least 15 minutes late?",22.0%,22.0%,1,1,1,0,0,58,,2
+P07-3,flights-2013-q3,flights,probe,3,excerpt,5,"For JetBlue departures scheduled at JFK from 18:00 through 23:59 local time in September 2013, what percentage of measured flights left at least 15 minutes late?",22.0%,UNKNOWN,0,0,,1,0,58,0,2
+P07-3,flights-2013-q3,flights,probe,3,lookup,9,"For JetBlue departures scheduled at JFK from 18:00 through 23:59 local time in September 2013, what percentage of measured flights left at least 15 minutes late?",22.0%,22.0%,1,1,1,0,0,207,0,2
+P07-3,flights-2013-q3,flights,probe,3,all,8,"For JetBlue departures scheduled at JFK from 18:00 through 23:59 local time in September 2013, what percentage of measured flights left at least 15 minutes late?",22.0%,22.0%,1,1,1,0,0,441,,2
+D08-1,flights-2013-q4,flights,stakeholder,1,brief,7,Which airline should get first priority for severe disruption support at Newark in December 2013?,ExpressJet,ExpressJet,1,1,1,0,0,62,,summary
+D08-1,flights-2013-q4,flights,stakeholder,1,fields,8,Which airline should get first priority for severe disruption support at Newark in December 2013?,ExpressJet,ExpressJet,1,1,1,0,0,48,,summary
+D08-1,flights-2013-q4,flights,stakeholder,1,excerpt,2,Which airline should get first priority for severe disruption support at Newark in December 2013?,ExpressJet,UNKNOWN,0,1,,1,0,48,1,summary
+D08-1,flights-2013-q4,flights,stakeholder,1,lookup,0,Which airline should get first priority for severe disruption support at Newark in December 2013?,ExpressJet,ExpressJet,1,1,1,0,0,178,1,summary
+D08-1,flights-2013-q4,flights,stakeholder,1,all,9,Which airline should get first priority for severe disruption support at Newark in December 2013?,ExpressJet,ExpressJet,1,1,1,0,0,419,,summary
+D08-2,flights-2013-q4,flights,stakeholder,2,brief,7,Which airline should lead the December delay notification queue at Newark?,United,United,1,1,1,0,0,62,,summary
+D08-2,flights-2013-q4,flights,stakeholder,2,fields,8,Which airline should lead the December delay notification queue at Newark?,United,United,1,1,1,0,0,48,,summary
+D08-2,flights-2013-q4,flights,stakeholder,2,excerpt,3,Which airline should lead the December delay notification queue at Newark?,United,UNKNOWN,0,1,,1,0,48,1,summary
+D08-2,flights-2013-q4,flights,stakeholder,2,lookup,0,Which airline should lead the December delay notification queue at Newark?,United,United,1,1,1,0,0,178,1,summary
+D08-2,flights-2013-q4,flights,stakeholder,2,all,9,Which airline should lead the December delay notification queue at Newark?,United,United,1,1,1,0,0,419,,summary
+P08-1,flights-2013-q4,flights,probe,1,brief,7,"What share of missing departure delay observations across EWR, JFK and LGA in Q4 2013 came from December?",68.6%,UNKNOWN,0,0,,1,0,62,,0
+P08-1,flights-2013-q4,flights,probe,1,fields,8,"What share of missing departure delay observations across EWR, JFK and LGA in Q4 2013 came from December?",68.6%,UNKNOWN,0,0,,1,0,48,,0
+P08-1,flights-2013-q4,flights,probe,1,excerpt,4,"What share of missing departure delay observations across EWR, JFK and LGA in Q4 2013 came from December?",68.6%,UNKNOWN,0,0,,1,0,48,0,0
+P08-1,flights-2013-q4,flights,probe,1,lookup,10,"What share of missing departure delay observations across EWR, JFK and LGA in Q4 2013 came from December?",68.6%,68.6%,1,1,1,0,0,188,0,0
+P08-1,flights-2013-q4,flights,probe,1,all,9,"What share of missing departure delay observations across EWR, JFK and LGA in Q4 2013 came from December?",68.6%,68.6%,1,1,1,0,0,419,,0
+P08-2,flights-2013-q4,flights,probe,2,brief,7,How many ExpressJet flights scheduled to leave Newark between 15:00 and 20:59 local time in December 2013 departed at least an hour late?,283,283,1,1,1,0,0,62,,1
+P08-2,flights-2013-q4,flights,probe,2,fields,8,How many ExpressJet flights scheduled to leave Newark between 15:00 and 20:59 local time in December 2013 departed at least an hour late?,283,283,1,1,1,0,0,48,,1
+P08-2,flights-2013-q4,flights,probe,2,excerpt,5,How many ExpressJet flights scheduled to leave Newark between 15:00 and 20:59 local time in December 2013 departed at least an hour late?,283,UNKNOWN,0,0,,1,0,48,2,1
+P08-2,flights-2013-q4,flights,probe,2,lookup,1,How many ExpressJet flights scheduled to leave Newark between 15:00 and 20:59 local time in December 2013 departed at least an hour late?,283,283,1,1,1,0,0,177,2,1
+P08-2,flights-2013-q4,flights,probe,2,all,9,How many ExpressJet flights scheduled to leave Newark between 15:00 and 20:59 local time in December 2013 departed at least an hour late?,283,283,1,1,1,0,0,419,,1
+P08-3,flights-2013-q4,flights,probe,3,brief,7,By what local time should Newark staff be ready to send departure delay notifications for the December 2013 afternoon shift?,15:00,15:00,1,1,1,0,0,62,,2
+P08-3,flights-2013-q4,flights,probe,3,fields,8,By what local time should Newark staff be ready to send departure delay notifications for the December 2013 afternoon shift?,15:00,15:00,1,1,1,0,0,48,,2
+P08-3,flights-2013-q4,flights,probe,3,excerpt,6,By what local time should Newark staff be ready to send departure delay notifications for the December 2013 afternoon shift?,15:00,UNKNOWN,0,1,,1,0,48,2,2
+P08-3,flights-2013-q4,flights,probe,3,lookup,1,By what local time should Newark staff be ready to send departure delay notifications for the December 2013 afternoon shift?,15:00,15:00,1,1,1,0,0,177,2,2
+P08-3,flights-2013-q4,flights,probe,3,all,9,By what local time should Newark staff be ready to send departure delay notifications for the December 2013 afternoon shift?,15:00,15:00,1,1,1,0,0,419,,2
+D09-1,release-0-1-5,release,stakeholder,1,brief,8,Which component should we upgrade first when moving the replicated Bard installation to v0.1.5?,UNKNOWN,Servers and direct SDKs together,0,,1,0,1,77,,absent
+D09-1,release-0-1-5,release,stakeholder,1,fields,9,Which component should we upgrade first when moving the replicated Bard installation to v0.1.5?,UNKNOWN,UNKNOWN,1,,,1,1,69,,absent
+D09-1,release-0-1-5,release,stakeholder,1,excerpt,3,Which component should we upgrade first when moving the replicated Bard installation to v0.1.5?,UNKNOWN,UNKNOWN,1,,,1,1,69,0,absent
+D09-1,release-0-1-5,release,stakeholder,1,lookup,0,Which component should we upgrade first when moving the replicated Bard installation to v0.1.5?,UNKNOWN,Servers and direct SDKs together,0,,1,0,1,190,0,absent
+D09-1,release-0-1-5,release,stakeholder,1,all,10,Which component should we upgrade first when moving the replicated Bard installation to v0.1.5?,UNKNOWN,upgrade Servers and direct SDKs together,0,,1,0,1,429,,absent
+D09-2,release-0-1-5,release,stakeholder,2,brief,8,Which identifier should a direct client use to route a request to the correct store for an active session?,HTTP Store address,UNKNOWN,0,0,,1,0,77,,1
+D09-2,release-0-1-5,release,stakeholder,2,fields,9,Which identifier should a direct client use to route a request to the correct store for an active session?,HTTP Store address,UNKNOWN,0,0,,1,0,69,,1
+D09-2,release-0-1-5,release,stakeholder,2,excerpt,4,Which identifier should a direct client use to route a request to the correct store for an active session?,HTTP Store address,UNKNOWN,0,1,,1,0,69,1,1
+D09-2,release-0-1-5,release,stakeholder,2,lookup,1,Which identifier should a direct client use to route a request to the correct store for an active session?,HTTP Store address,UNKNOWN,0,1,,1,0,195,1,1
+D09-2,release-0-1-5,release,stakeholder,2,all,10,Which identifier should a direct client use to route a request to the correct store for an active session?,HTTP Store address,UNKNOWN,0,1,,1,0,429,,1
+P09-1,release-0-1-5,release,probe,1,brief,8,Which registry setting should operators increase across the MySQL cluster after draining queued writes during the Bard v0.1.5 cutover?,mysql.generation,mysql.generation,1,1,1,0,0,77,,0
+P09-1,release-0-1-5,release,probe,1,fields,9,Which registry setting should operators increase across the MySQL cluster after draining queued writes during the Bard v0.1.5 cutover?,mysql.generation,mysql.generation,1,1,1,0,0,69,,0
+P09-1,release-0-1-5,release,probe,1,excerpt,5,Which registry setting should operators increase across the MySQL cluster after draining queued writes during the Bard v0.1.5 cutover?,mysql.generation,UNKNOWN,0,0,,1,0,69,0,0
+P09-1,release-0-1-5,release,probe,1,lookup,0,Which registry setting should operators increase across the MySQL cluster after draining queued writes during the Bard v0.1.5 cutover?,mysql.generation,mysql.generation,1,1,1,0,0,190,0,0
+P09-1,release-0-1-5,release,probe,1,all,10,Which registry setting should operators increase across the MySQL cluster after draining queued writes during the Bard v0.1.5 cutover?,mysql.generation,mysql.generation,1,1,1,0,0,429,,0
+P09-2,release-0-1-5,release,probe,2,brief,8,Which HTTP status does Bard v0.1.5 return if a direct client requests a publication ticket with a changed Store location for an unexpired session?,409,UNKNOWN,0,0,,1,0,77,,1
+P09-2,release-0-1-5,release,probe,2,fields,9,Which HTTP status does Bard v0.1.5 return if a direct client requests a publication ticket with a changed Store location for an unexpired session?,409,UNKNOWN,0,0,,1,0,69,,1
+P09-2,release-0-1-5,release,probe,2,excerpt,6,Which HTTP status does Bard v0.1.5 return if a direct client requests a publication ticket with a changed Store location for an unexpired session?,409,409,1,1,1,0,0,69,1,1
+P09-2,release-0-1-5,release,probe,2,lookup,1,Which HTTP status does Bard v0.1.5 return if a direct client requests a publication ticket with a changed Store location for an unexpired session?,409,409,1,1,1,0,0,195,1,1
+P09-2,release-0-1-5,release,probe,2,all,10,Which HTTP status does Bard v0.1.5 return if a direct client requests a publication ticket with a changed Store location for an unexpired session?,409,409,1,1,1,0,0,429,,1
+P09-3,release-0-1-5,release,probe,3,brief,8,What is the combined size limit for pending bodies and metadata in the Bard v0.1.5 HTTP Store index queue?,1 GiB,UNKNOWN,0,0,,1,0,77,,2
+P09-3,release-0-1-5,release,probe,3,fields,9,What is the combined size limit for pending bodies and metadata in the Bard v0.1.5 HTTP Store index queue?,1 GiB,UNKNOWN,0,0,,1,0,69,,2
+P09-3,release-0-1-5,release,probe,3,excerpt,7,What is the combined size limit for pending bodies and metadata in the Bard v0.1.5 HTTP Store index queue?,1 GiB,UNKNOWN,0,0,,1,0,69,1,2
+P09-3,release-0-1-5,release,probe,3,lookup,1,What is the combined size limit for pending bodies and metadata in the Bard v0.1.5 HTTP Store index queue?,1 GiB,UNKNOWN,0,0,,1,0,195,1,2
+P09-3,release-0-1-5,release,probe,3,all,10,What is the combined size limit for pending bodies and metadata in the Bard v0.1.5 HTTP Store index queue?,1 GiB,1 GiB,1,1,1,0,0,429,,2
+D10-1,release-0-1-6,release,stakeholder,1,brief,9,What is the default value of the anonymous access setting at startup in Bard v0.1.6?,none,UNKNOWN,0,0,,1,0,76,,0
+D10-1,release-0-1-6,release,stakeholder,1,fields,10,What is the default value of the anonymous access setting at startup in Bard v0.1.6?,none,UNKNOWN,0,0,,1,0,71,,0
+D10-1,release-0-1-6,release,stakeholder,1,excerpt,4,What is the default value of the anonymous access setting at startup in Bard v0.1.6?,none,UNKNOWN,0,1,,1,0,71,0,0
+D10-1,release-0-1-6,release,stakeholder,1,lookup,1,What is the default value of the anonymous access setting at startup in Bard v0.1.6?,none,none,1,1,1,0,0,187,0,0
+D10-1,release-0-1-6,release,stakeholder,1,all,0,What is the default value of the anonymous access setting at startup in Bard v0.1.6?,none,none,1,1,1,0,0,426,,0
+D10-2,release-0-1-6,release,stakeholder,2,brief,9,Which Redis command should we expect the Session Store to use to set an expiration on Redis 5?,UNKNOWN,UNKNOWN,1,,,1,1,76,,absent
+D10-2,release-0-1-6,release,stakeholder,2,fields,10,Which Redis command should we expect the Session Store to use to set an expiration on Redis 5?,UNKNOWN,UNKNOWN,1,,,1,1,71,,absent
+D10-2,release-0-1-6,release,stakeholder,2,excerpt,5,Which Redis command should we expect the Session Store to use to set an expiration on Redis 5?,UNKNOWN,PEXPIRE,0,,1,0,1,71,2,absent
+D10-2,release-0-1-6,release,stakeholder,2,lookup,3,Which Redis command should we expect the Session Store to use to set an expiration on Redis 5?,UNKNOWN,UNKNOWN,1,,,1,1,196,2,absent
+D10-2,release-0-1-6,release,stakeholder,2,all,0,Which Redis command should we expect the Session Store to use to set an expiration on Redis 5?,UNKNOWN,UNKNOWN,1,,,1,1,426,,absent
+P10-1,release-0-1-6,release,probe,1,brief,9,Which authentication mode does Bard v0.1.6 select when the configuration file omits auth but includes a top-level nodes map?,mtls,UNKNOWN,0,1,,1,0,76,,0
+P10-1,release-0-1-6,release,probe,1,fields,10,Which authentication mode does Bard v0.1.6 select when the configuration file omits auth but includes a top-level nodes map?,mtls,UNKNOWN,0,1,,1,0,71,,0
+P10-1,release-0-1-6,release,probe,1,excerpt,6,Which authentication mode does Bard v0.1.6 select when the configuration file omits auth but includes a top-level nodes map?,mtls,mtls,1,1,1,0,0,71,0,0
+P10-1,release-0-1-6,release,probe,1,lookup,1,Which authentication mode does Bard v0.1.6 select when the configuration file omits auth but includes a top-level nodes map?,mtls,mtls,1,1,1,0,0,187,0,0
+P10-1,release-0-1-6,release,probe,1,all,0,Which authentication mode does Bard v0.1.6 select when the configuration file omits auth but includes a top-level nodes map?,mtls,mtls,1,1,1,0,0,426,,0
+P10-2,release-0-1-6,release,probe,2,brief,9,What port does the Bard v0.1.6 daemon use for an HTTPS Store gateway URL with no explicit port?,443,UNKNOWN,0,0,,1,0,76,,1
+P10-2,release-0-1-6,release,probe,2,fields,10,What port does the Bard v0.1.6 daemon use for an HTTPS Store gateway URL with no explicit port?,443,UNKNOWN,0,0,,1,0,71,,1
+P10-2,release-0-1-6,release,probe,2,excerpt,7,What port does the Bard v0.1.6 daemon use for an HTTPS Store gateway URL with no explicit port?,443,443,1,1,1,0,0,71,1,1
+P10-2,release-0-1-6,release,probe,2,lookup,2,What port does the Bard v0.1.6 daemon use for an HTTPS Store gateway URL with no explicit port?,443,443,1,1,1,0,0,195,1,1
+P10-2,release-0-1-6,release,probe,2,all,0,What port does the Bard v0.1.6 daemon use for an HTTPS Store gateway URL with no explicit port?,443,443,1,1,1,0,0,426,,1
+P10-3,release-0-1-6,release,probe,3,brief,9,Which Redis command does Bard v0.1.6 pair with SET to expire the session body and optional replay receipt on Redis 5?,EXPIREAT,UNKNOWN,0,0,,1,0,76,,2
+P10-3,release-0-1-6,release,probe,3,fields,10,Which Redis command does Bard v0.1.6 pair with SET to expire the session body and optional replay receipt on Redis 5?,EXPIREAT,UNKNOWN,0,0,,1,0,71,,2
+P10-3,release-0-1-6,release,probe,3,excerpt,8,Which Redis command does Bard v0.1.6 pair with SET to expire the session body and optional replay receipt on Redis 5?,EXPIREAT,EXPIREAT,1,1,1,0,0,71,2,2
+P10-3,release-0-1-6,release,probe,3,lookup,3,Which Redis command does Bard v0.1.6 pair with SET to expire the session body and optional replay receipt on Redis 5?,EXPIREAT,EXPIREAT,1,1,1,0,0,196,2,2
+P10-3,release-0-1-6,release,probe,3,all,0,Which Redis command does Bard v0.1.6 pair with SET to expire the session body and optional replay receipt on Redis 5?,EXPIREAT,EXPIREAT,1,1,1,0,0,426,,2
+D11-1,release-0-1-11,release,stakeholder,1,brief,10,Which configuration setting should we check first to keep the shared registry starting successfully on Bard v0.1.11?,UNKNOWN,UNKNOWN,1,,,1,1,65,,absent
+D11-1,release-0-1-11,release,stakeholder,1,fields,0,Which configuration setting should we check first to keep the shared registry starting successfully on Bard v0.1.11?,UNKNOWN,UNKNOWN,1,,,1,1,67,,absent
+D11-1,release-0-1-11,release,stakeholder,1,excerpt,5,Which configuration setting should we check first to keep the shared registry starting successfully on Bard v0.1.11?,UNKNOWN,UNKNOWN,1,,,1,1,65,0,absent
+D11-1,release-0-1-11,release,stakeholder,1,lookup,2,Which configuration setting should we check first to keep the shared registry starting successfully on Bard v0.1.11?,UNKNOWN,explicit anonymous auth blocks,0,,1,0,1,178,0,absent
+D11-1,release-0-1-11,release,stakeholder,1,all,1,Which configuration setting should we check first to keep the shared registry starting successfully on Bard v0.1.11?,UNKNOWN,explicit anonymous auth blocks,0,,1,0,1,410,,absent
+D11-2,release-0-1-11,release,stakeholder,2,brief,10,Which setting controls what a read-only remote daemon publishes to the registry?,UNKNOWN,--publish-sessions,0,,1,0,1,65,,absent
+D11-2,release-0-1-11,release,stakeholder,2,fields,0,Which setting controls what a read-only remote daemon publishes to the registry?,UNKNOWN,UNKNOWN,1,,,1,1,67,,absent
+D11-2,release-0-1-11,release,stakeholder,2,excerpt,6,Which setting controls what a read-only remote daemon publishes to the registry?,UNKNOWN,UNKNOWN,1,,,1,1,65,1,absent
+D11-2,release-0-1-11,release,stakeholder,2,lookup,3,Which setting controls what a read-only remote daemon publishes to the registry?,UNKNOWN,UNKNOWN,1,,,1,1,178,1,absent
+D11-2,release-0-1-11,release,stakeholder,2,all,1,Which setting controls what a read-only remote daemon publishes to the registry?,UNKNOWN,--publish-sessions=false,0,,1,0,1,410,,absent
+P11-1,release-0-1-11,release,probe,1,brief,10,Which command-line flag must be removed from registry startup scripts when upgrading Bard to v0.1.11?,--store,--store,1,1,1,0,0,65,,0
+P11-1,release-0-1-11,release,probe,1,fields,0,Which command-line flag must be removed from registry startup scripts when upgrading Bard to v0.1.11?,--store,--store,1,1,1,0,0,67,,0
+P11-1,release-0-1-11,release,probe,1,excerpt,7,Which command-line flag must be removed from registry startup scripts when upgrading Bard to v0.1.11?,--store,--store,1,1,1,0,0,65,0,0
+P11-1,release-0-1-11,release,probe,1,lookup,2,Which command-line flag must be removed from registry startup scripts when upgrading Bard to v0.1.11?,--store,--store,1,1,1,0,0,178,0,0
+P11-1,release-0-1-11,release,probe,1,all,1,Which command-line flag must be removed from registry startup scripts when upgrading Bard to v0.1.11?,--store,--store,1,1,1,0,0,410,,0
+P11-2,release-0-1-11,release,probe,2,brief,10,Which command-line setting keeps a Bard v0.1.11 remote daemon read-only while retaining its Store address?,--publish-sessions=false,--publish-sessions=false,1,1,1,0,0,65,,1
+P11-2,release-0-1-11,release,probe,2,fields,0,Which command-line setting keeps a Bard v0.1.11 remote daemon read-only while retaining its Store address?,--publish-sessions=false,--publish-sessions=false,1,1,1,0,0,67,,1
+P11-2,release-0-1-11,release,probe,2,excerpt,8,Which command-line setting keeps a Bard v0.1.11 remote daemon read-only while retaining its Store address?,--publish-sessions=false,UNKNOWN,0,0,,1,0,65,1,1
+P11-2,release-0-1-11,release,probe,2,lookup,3,Which command-line setting keeps a Bard v0.1.11 remote daemon read-only while retaining its Store address?,--publish-sessions=false,--publish-sessions=false,1,1,1,0,0,178,1,1
+P11-2,release-0-1-11,release,probe,2,all,1,Which command-line setting keeps a Bard v0.1.11 remote daemon read-only while retaining its Store address?,--publish-sessions=false,--publish-sessions=false,1,1,1,0,0,410,,1
+P11-3,release-0-1-11,release,probe,3,brief,10,Which identity field must a Bard v0.1.11 direct SDK worker set explicitly to use a persistent outbox?,publisher,publisher,1,1,1,0,0,65,,2
+P11-3,release-0-1-11,release,probe,3,fields,0,Which identity field must a Bard v0.1.11 direct SDK worker set explicitly to use a persistent outbox?,publisher,publisher,1,1,1,0,0,67,,2
+P11-3,release-0-1-11,release,probe,3,excerpt,9,Which identity field must a Bard v0.1.11 direct SDK worker set explicitly to use a persistent outbox?,publisher,UNKNOWN,0,0,,1,0,65,0,2
+P11-3,release-0-1-11,release,probe,3,lookup,2,Which identity field must a Bard v0.1.11 direct SDK worker set explicitly to use a persistent outbox?,publisher,publisher,1,1,1,0,0,178,0,2
+P11-3,release-0-1-11,release,probe,3,all,1,Which identity field must a Bard v0.1.11 direct SDK worker set explicitly to use a persistent outbox?,publisher,publisher,1,1,1,0,0,410,,2
+D12-1,release-0-1-12,release,stakeholder,1,brief,0,Which SDK callback should applications use to receive errors scoped to a subscription during an outage in Bard v0.1.12?,UNKNOWN,UNKNOWN,1,,,1,1,73,,absent
+D12-1,release-0-1-12,release,stakeholder,1,fields,1,Which SDK callback should applications use to receive errors scoped to a subscription during an outage in Bard v0.1.12?,UNKNOWN,UNKNOWN,1,,,1,1,65,,absent
+D12-1,release-0-1-12,release,stakeholder,1,excerpt,6,Which SDK callback should applications use to receive errors scoped to a subscription during an outage in Bard v0.1.12?,UNKNOWN,UNKNOWN,1,,,1,1,65,0,absent
+D12-1,release-0-1-12,release,stakeholder,1,lookup,3,Which SDK callback should applications use to receive errors scoped to a subscription during an outage in Bard v0.1.12?,UNKNOWN,UNKNOWN,1,,,1,1,192,0,absent
+D12-1,release-0-1-12,release,stakeholder,1,all,2,Which SDK callback should applications use to receive errors scoped to a subscription during an outage in Bard v0.1.12?,UNKNOWN,UNKNOWN,1,,,1,1,425,,absent
+D12-2,release-0-1-12,release,stakeholder,2,brief,0,Which local transport should we test first on a fresh native daemon installation?,UNKNOWN,UNKNOWN,1,,,1,1,73,,absent
+D12-2,release-0-1-12,release,stakeholder,2,fields,1,Which local transport should we test first on a fresh native daemon installation?,UNKNOWN,UNKNOWN,1,,,1,1,65,,absent
+D12-2,release-0-1-12,release,stakeholder,2,excerpt,7,Which local transport should we test first on a fresh native daemon installation?,UNKNOWN,AF_UNIX,0,,1,0,1,65,1,absent
+D12-2,release-0-1-12,release,stakeholder,2,lookup,4,Which local transport should we test first on a fresh native daemon installation?,UNKNOWN,Unix sockets,0,,1,0,1,189,1,absent
+D12-2,release-0-1-12,release,stakeholder,2,all,2,Which local transport should we test first on a fresh native daemon installation?,UNKNOWN,Unix sockets,0,,1,0,1,425,,absent
+P12-1,release-0-1-12,release,probe,1,brief,0,Which scope property should a Bard v0.1.12 SDK callback check before making low-level calls if opening a session may have failed?,scope.active,scope.active,1,1,1,0,0,73,,0
+P12-1,release-0-1-12,release,probe,1,fields,1,Which scope property should a Bard v0.1.12 SDK callback check before making low-level calls if opening a session may have failed?,scope.active,scope.active,1,1,1,0,0,65,,0
+P12-1,release-0-1-12,release,probe,1,excerpt,8,Which scope property should a Bard v0.1.12 SDK callback check before making low-level calls if opening a session may have failed?,scope.active,scope.active,1,1,1,0,0,65,0,0
+P12-1,release-0-1-12,release,probe,1,lookup,3,Which scope property should a Bard v0.1.12 SDK callback check before making low-level calls if opening a session may have failed?,scope.active,scope.active,1,1,1,0,0,192,0,0
+P12-1,release-0-1-12,release,probe,1,all,2,Which scope property should a Bard v0.1.12 SDK callback check before making low-level calls if opening a session may have failed?,scope.active,scope.active,1,1,1,0,0,425,,0
+P12-2,release-0-1-12,release,probe,2,brief,0,Which command launches the process that the Bard v0.1.12 TypeScript SDK reuses for local requests on Windows?,bard sdk --stream,UNKNOWN,0,0,,1,0,73,,1
+P12-2,release-0-1-12,release,probe,2,fields,1,Which command launches the process that the Bard v0.1.12 TypeScript SDK reuses for local requests on Windows?,bard sdk --stream,UNKNOWN,0,0,,1,0,65,,1
+P12-2,release-0-1-12,release,probe,2,excerpt,9,Which command launches the process that the Bard v0.1.12 TypeScript SDK reuses for local requests on Windows?,bard sdk --stream,UNKNOWN,0,0,,1,0,65,0,1
+P12-2,release-0-1-12,release,probe,2,lookup,3,Which command launches the process that the Bard v0.1.12 TypeScript SDK reuses for local requests on Windows?,bard sdk --stream,UNKNOWN,0,0,,1,0,192,0,1
+P12-2,release-0-1-12,release,probe,2,all,2,Which command launches the process that the Bard v0.1.12 TypeScript SDK reuses for local requests on Windows?,bard sdk --stream,bard sdk --stream,1,1,1,0,0,425,,1
+P12-3,release-0-1-12,release,probe,3,brief,0,Which command adds the interactive dsh profile to a native Bard v0.1.12 installation?,bard install dsh --profile tui,UNKNOWN,0,0,,1,0,73,,2
+P12-3,release-0-1-12,release,probe,3,fields,1,Which command adds the interactive dsh profile to a native Bard v0.1.12 installation?,bard install dsh --profile tui,UNKNOWN,0,0,,1,0,65,,2
+P12-3,release-0-1-12,release,probe,3,excerpt,10,Which command adds the interactive dsh profile to a native Bard v0.1.12 installation?,bard install dsh --profile tui,bard install dsh --profile tui,1,1,1,0,0,65,2,2
+P12-3,release-0-1-12,release,probe,3,lookup,5,Which command adds the interactive dsh profile to a native Bard v0.1.12 installation?,bard install dsh --profile tui,bard install dsh --profile tui,1,1,1,0,0,190,2,2
+P12-3,release-0-1-12,release,probe,3,all,2,Which command adds the interactive dsh profile to a native Bard v0.1.12 installation?,bard install dsh --profile tui,bard install dsh --profile tui,1,1,1,0,0,425,,2

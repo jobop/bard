@@ -1,0 +1,82 @@
+[
+  {
+    "id": "retail-2017q3",
+    "task": "Advise Olist’s category managers where to start reducing delays on valuable merchandise purchased in Q3 2017. Weigh the size of the problem against order volume and specify a first check.",
+    "summary": "Start with health and beauty. For Q3 purchases, it accounted for R$10,054 of the R$62,042 in merchandise on late orders, more than any other category. Its late rate reached 5.1% against 3.4% overall. September purchases accounted for 26 of its 49 misses. Review tracking histories for that group first. Median time after carrier handoff was 24 days on late orders versus six on timely ones.",
+    "structured": "Q3 2017 priority | Health and beauty, the largest category by late merchandise value\nExposure | R$10,054 of R$62,042 across all categories\nLate rate | 5.1% in category versus 3.4% overall\nFirst review | Trace the 26 September purchases among 49 late orders\nDiagnostic | Median carrier handoff to arrival took 24 days for late orders and six for timely ones",
+    "records": [
+      {
+        "title": "Q3 2017 | Purchase volume and delivery estimates",
+        "body": "Olist recorded 12,215 delivered orders with usable dates for purchases in Q3 2017. 412 (3.4%) arrived after the estimated calendar date. Of these, 205 were at least seven days late. The median delay among late orders was 6 days. For July, August and September, respectively, the late counts and rates were 108 of 3,872 (2.8%) / 122 of 4,193 (2.9%) / 182 of 4,150 (4.4%). Median time from purchase to the estimated date was 24, 23, 23 days in month order. Actual delivery took a median of 10, 10, 10 days. The monthly 90th percentiles for actual delivery were 20, 19, 20 days. September had 43 fewer purchases than August but 60 more late deliveries."
+      },
+      {
+        "title": "Q3 2017 | Delivery performance by customer state",
+        "body": "Among delivered orders purchased in Q3 2017, Bahia accounted for 3.8% of orders and 9.7% of late deliveries. In that state, 40 of 463 (8.6%) arrived late, including 24 at least a week late. São Paulo had 111 of 4,784 (2.3%). Rio de Janeiro had 63 of 1,675 (3.8%). Pernambuco had 31 of 227 (13.7%). These comparisons count late orders against all qualifying orders in each state. In Bahia, monthly late counts were 7, 5, 28 for July, August and September, respectively. Median time from purchase to carrier handoff was 3 days for late orders and 2 for on-time orders. From handoff to delivery, the corresponding medians were 29 and 13 days. The median estimate for Bahia shortened from 31 days in August to 27 in September."
+      },
+      {
+        "title": "Q3 2017 | Merchandise value and category mix",
+        "body": "The Q3 2017 purchase cohort contained 13,950 items worth R$1,643,704 plus R$269,505 in freight. Merchandise on late orders totaled R$62,042, excluding freight. Health and beauty led all categories by that measure at R$10,054 (16.2% of the total). In this category, 49 of 957 (5.1%) orders arrived late, including 22 by at least a week. Monthly late counts were 9, 14, 26 for July, August and September, respectively. Sports and leisure had 37 of 1,101 (3.4%) late, worth R$4,690. Bed, bath and table had 36 of 1,358 (2.7%) late, worth R$3,600. Each order counts once, with mixed baskets grouped separately. For health and beauty specifically, median time from purchase to carrier handoff was 3 days for late orders and 2 for on-time orders. From handoff to delivery, the corresponding medians were 24 and 6 days."
+      }
+    ]
+  },
+  {
+    "id": "retail-2017q4",
+    "task": "Choose a destination for Olist’s next peak-season capacity review using Q4 2017 purchases. Explain when to intervene, which shipments to sample and which part of delivery to examine.",
+    "summary": "Review carrier capacity in Rio de Janeiro state before the next November peak. Rio had 487 late orders on 2,412 purchases, compared with 330 on 6,916 in São Paulo. November alone contributed 263 of Rio’s misses. Trace the 81 late bed, bath and table orders in Rio. Across the state, median transit took 29 days on late orders versus nine on timely ones.",
+    "structured": "Planning decision | Review Rio de Janeiro carrier capacity before November\nQ4 2017 comparison | Rio had 487 late orders on 2,412 purchases. São Paulo had 330 on 6,916\nPeak | November purchases accounted for 263 Rio misses\nAudit sample | 81 late bed, bath and table orders in Rio state\nTransit benchmark | Median of 29 days for late Rio shipments versus nine for timely ones",
+    "records": [
+      {
+        "title": "Q4 2017 | Purchase volume and delivery estimates",
+        "body": "Olist recorded 17,279 delivered orders with usable dates for purchases in Q4 2017. 1,502 (8.7%) arrived after the estimated calendar date. Of these, 799 were at least seven days late. The median delay among late orders was 7 days. For October, November and December, respectively, the late counts and rates were 187 of 4,478 (4.2%) / 904 of 7,288 (12.4%) / 411 of 5,513 (7.5%). Median time from purchase to the estimated date was 23, 23, 28 days in month order. Actual delivery took a median of 10, 13, 13 days. The monthly 90th percentiles for actual delivery were 20, 27, 28 days. October and November had the same median estimate while the late rate nearly tripled."
+      },
+      {
+        "title": "Q4 2017 | Delivery performance by customer state",
+        "body": "Among delivered orders purchased in Q4 2017, Rio de Janeiro accounted for 14.0% of orders and 32.4% of late deliveries. In that state, 487 of 2,412 (20.2%) arrived late, including 313 at least a week late. São Paulo had 330 of 6,916 (4.8%). Minas Gerais had 94 of 2,133 (4.4%). Bahia had 76 of 589 (12.9%). These comparisons count late orders against all qualifying orders in each state. In Rio de Janeiro, monthly late counts were 45, 263, 179 for October, November and December, respectively. Median time from purchase to carrier handoff was 4 days for late orders and 3 for on-time orders. From handoff to delivery, the corresponding medians were 29 and 9 days. In November alone, 263 of 1,012 Rio purchases missed their estimates."
+      },
+      {
+        "title": "Q4 2017 | Merchandise value and category mix",
+        "body": "The Q4 2017 purchase cohort contained 19,875 items worth R$2,361,929 plus R$385,496 in freight. Merchandise on late orders totaled R$229,492, excluding freight. Bed, bath and table led all categories by that measure at R$25,606 (11.2% of the total). In this category, 209 of 1,678 (12.5%) orders arrived late, including 123 by at least a week. Monthly late counts were 19, 148, 42 for October, November and December, respectively. Furniture and decor had 119 of 1,082 (11.0%) late, worth R$18,366. Toys had 102 of 1,115 (9.1%) late, worth R$14,894. Each order counts once, with mixed baskets grouped separately. Rio de Janeiro accounted for 81 late orders among 311 purchases in the leading category."
+      }
+    ]
+  },
+  {
+    "id": "retail-2018q1",
+    "task": "Brief Olist’s delivery planning team on Q1 2018. Decide whether estimated dates warrant review, identify a pilot market and propose a way to tell if service actually improves.",
+    "summary": "Test revised delivery estimates in Rio de Janeiro state first. It had 708 late orders, 503 by at least a week. Nationally, the median estimate shrank from 26 days in January to 22 in March while the 90th percentile for actual delivery rose from 25 to 32 days. Track both metrics alongside the late rate so longer estimates alone cannot pass for faster service.",
+    "structured": "Q1 2018 decision | Pilot revised delivery estimates in Rio de Janeiro state\nSeverity | 708 late orders in Rio, including 503 at least a week late\nNational median estimate | 26 days in January and 22 in March\nNational 90th percentile for actual delivery | 25 days in January and 32 in March\nService check | Monitor both measures alongside late rates to distinguish faster service from longer estimates",
+    "records": [
+      {
+        "title": "Q1 2018 | Purchase volume and delivery estimates",
+        "body": "Olist recorded 20,627 delivered orders with usable dates for purchases in Q1 2018. 2,657 (12.9%) arrived after the estimated calendar date. Of these, 1,493 were at least seven days late. The median delay among late orders was 7 days. For January, February and March, respectively, the late counts and rates were 403 of 7,069 (5.7%) / 926 of 6,555 (14.1%) / 1,328 of 7,003 (19.0%). Median time from purchase to the estimated date was 26, 25, 22 days in month order. Actual delivery took a median of 12, 14, 13 days. The monthly 90th percentiles for actual delivery were 25, 31, 32 days. March had 66 fewer purchases than January and 925 more late deliveries."
+      },
+      {
+        "title": "Q1 2018 | Delivery performance by customer state",
+        "body": "Among delivered orders purchased in Q1 2018, Rio de Janeiro accounted for 12.6% of orders and 26.6% of late deliveries. In that state, 708 of 2,593 (27.3%) arrived late, including 503 at least a week late. São Paulo had 575 of 8,578 (6.7%). Minas Gerais had 267 of 2,492 (10.7%). Ceará had 89 of 254 (35.0%). These comparisons count late orders against all qualifying orders in each state. In Rio de Janeiro, monthly late counts were 111, 299, 298 for January, February and March, respectively. Median time from purchase to carrier handoff was 3 days for late orders and 2 for on-time orders. From handoff to delivery, the corresponding medians were 34 and 11 days. February and March accounted for 597 of the state’s misses."
+      },
+      {
+        "title": "Q1 2018 | Merchandise value and category mix",
+        "body": "The Q1 2018 purchase cohort contained 23,572 items worth R$2,704,438 plus R$460,216 in freight. Merchandise on late orders totaled R$382,959, excluding freight. Watches and gifts led all categories by that measure at R$42,208 (11.0% of the total). In this category, 175 of 1,027 (17.0%) orders arrived late, including 94 by at least a week. Monthly late counts were 17, 58, 100 for January, February and March, respectively. Bed, bath and table had 285 of 1,902 (15.0%) late, worth R$28,912. Sports and leisure had 243 of 1,777 (13.7%) late, worth R$37,234. Each order counts once, with mixed baskets grouped separately. Rio de Janeiro accounted for 51 late orders among 148 purchases in the leading category."
+      }
+    ]
+  },
+  {
+    "id": "retail-2018q2",
+    "task": "Recommend where Olist should investigate transit delays after Q2 2018. Compare states fairly and assess whether June’s results justify closing the investigation.",
+    "summary": "Keep Bahia under review despite June’s national late rate of 1.2%. Bahia recorded 98 late orders on 651 purchases in Q2, close to Rio de Janeiro’s 104 on 2,330. Median time to handoff was two days for both late and timely Bahia orders. Review carrier tracking events. Median transit took 29 days versus 14, and June’s longer national estimates complicate the comparison.",
+    "structured": "Q2 2018 decision | Audit carrier tracking events after handoff for Bahia orders\nScale | 98 late orders on 651 purchases in Bahia versus 104 on 2,330 in Rio de Janeiro state\nMedian handoff | Two days for both late and timely Bahia orders\nMedian transit | 29 days for late orders versus 14 for timely ones\nJune caveat | National late rate fell to 1.2% as estimates lengthened",
+    "records": [
+      {
+        "title": "Q2 2018 | Purchase volume and delivery estimates",
+        "body": "Olist recorded 19,643 delivered orders with usable dates for purchases in Q2 2018. 820 (4.2%) arrived after the estimated calendar date. Of these, 388 were at least seven days late. The median delay among late orders was 6 days. For April, May and June, respectively, the late counts and rates were 306 of 6,798 (4.5%) / 443 of 6,749 (6.6%) / 71 of 6,096 (1.2%). Median time from purchase to the estimated date was 24, 22, 28 days in month order. Actual delivery took a median of 9, 9, 8 days. The monthly 90th percentiles for actual delivery were 21, 21, 16 days. From May to June the median estimate lengthened by six days while actual median delivery improved by one."
+      },
+      {
+        "title": "Q2 2018 | Delivery performance by customer state",
+        "body": "Among delivered orders purchased in Q2 2018, Bahia accounted for 3.3% of orders and 12.0% of late deliveries. In that state, 98 of 651 (15.1%) arrived late, including 49 at least a week late. São Paulo had 207 of 8,875 (2.3%). Rio de Janeiro had 104 of 2,330 (4.5%). Minas Gerais had 89 of 2,243 (4.0%). These comparisons count late orders against all qualifying orders in each state. In Bahia, monthly late counts were 40, 47, 11 for April, May and June, respectively. Median time from purchase to carrier handoff was 2 days for late orders and 2 for on-time orders. From handoff to delivery, the corresponding medians were 29 and 14 days. Even in June, 11 of 198 Bahia orders arrived late."
+      },
+      {
+        "title": "Q2 2018 | Merchandise value and category mix",
+        "body": "The Q2 2018 purchase cohort contained 22,644 items worth R$2,806,671 plus R$466,432 in freight. Merchandise on late orders totaled R$127,462, excluding freight. Health and beauty led all categories by that measure at R$14,924 (11.7% of the total). In this category, 113 of 2,048 (5.5%) orders arrived late, including 62 by at least a week. Monthly late counts were 33, 70, 10 for April, May and June, respectively. Watches and gifts had 77 of 1,482 (5.2%) late, worth R$14,487. Bed, bath and table had 74 of 1,812 (4.1%) late, worth R$10,046. Each order counts once, with mixed baskets grouped separately. Bahia accounted for 16 late orders among 75 purchases in the leading category."
+      }
+    ]
+  }
+]

@@ -1,0 +1,362 @@
+[
+ {
+  "id": "P01-1",
+  "reply": "4.4%",
+  "words": 115,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P01-2",
+  "reply": "9.7%",
+  "words": 127,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P01-3",
+  "reply": "5.1%",
+  "words": 134,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P02-1",
+  "reply": "799",
+  "words": 117,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P02-2",
+  "reply": "263",
+  "words": 126,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P02-3",
+  "reply": "Bed, bath and table",
+  "words": 112,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P03-1",
+  "reply": "22",
+  "words": 115,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P03-2",
+  "reply": "503",
+  "words": 125,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P03-3",
+  "reply": "51",
+  "words": 114,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P04-1",
+  "reply": "16",
+  "words": 121,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P04-2",
+  "reply": "29",
+  "words": 123,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P04-3",
+  "reply": "16",
+  "words": 112,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P05-1",
+  "reply": "44.6%",
+  "words": 129,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P05-2",
+  "reply": "1,776",
+  "words": 113,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P05-3",
+  "reply": "325",
+  "words": 103,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P06-1",
+  "reply": "3,555",
+  "words": 125,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P06-2",
+  "reply": "77.4%",
+  "words": 100,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P06-3",
+  "reply": "47.7%",
+  "words": 111,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P07-1",
+  "reply": "23.9%",
+  "words": 131,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P07-2",
+  "reply": "SJU",
+  "words": 111,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P07-3",
+  "reply": "346",
+  "words": 107,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P08-1",
+  "reply": "51.1%",
+  "words": 116,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P08-2",
+  "reply": "670",
+  "words": 109,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P08-3",
+  "reply": "235",
+  "words": 107,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P09-1",
+  "reply": "/syncz",
+  "words": 106,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P09-2",
+  "reply": "registry.archives",
+  "words": 110,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P09-3",
+  "reply": "200",
+  "words": 113,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P10-1",
+  "reply": "none",
+  "words": 105,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P10-2",
+  "reply": "TestNoAuthGatewayOrigins",
+  "words": 113,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P10-3",
+  "reply": "86,400",
+  "words": 112,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P11-1",
+  "reply": "bard doctor --test",
+  "words": 107,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P11-2",
+  "reply": "127.0.0.1:4318",
+  "words": 107,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P11-3",
+  "reply": "x-app",
+  "words": 111,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P12-1",
+  "reply": "strict",
+  "words": 112,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P12-2",
+  "reply": "BARD_SOCKET",
+  "words": 110,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ },
+ {
+  "id": "P12-3",
+  "reply": "bard uninstall dsh",
+  "words": 110,
+  "exact": 1,
+  "present": 1,
+  "copied": 1,
+  "abstain": 0,
+  "absent": 0
+ }
+]

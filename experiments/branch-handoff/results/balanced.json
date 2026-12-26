@@ -1,0 +1,354 @@
+{
+  "cases": 12,
+  "scores": {
+    "top1": {
+      "distinct_prompts": 6,
+      "empirical_max_correct": 6,
+      "rule_correct": 6
+    },
+    "all": {
+      "distinct_prompts": 12,
+      "empirical_max_correct": 12,
+      "rule_correct": 12
+    },
+    "inline_matches": 12
+  },
+  "rows": [
+    {
+      "task": "refund",
+      "profiles": [
+        0,
+        0
+      ],
+      "coordinator": "check00root/run",
+      "inline_workers": [
+        "check00w0/run",
+        "check00w1/run"
+      ],
+      "visible": [
+        "check00root/run",
+        "check00w0/run",
+        "check00w1/run"
+      ],
+      "gold": "A",
+      "top1": {
+        "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\nrefund deduplication key test: A PASS, B FAIL",
+        "rule": "A",
+        "correct": true
+      },
+      "all": {
+        "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\nCoordinator: Review requested.\nrefund deduplication key test: A PASS, B FAIL\nrefund deduplication key test: A PASS, B FAIL",
+        "rule": "A",
+        "correct": true
+      }
+    },
+    {
+      "task": "refund",
+      "profiles": [
+        0,
+        1
+      ],
+      "coordinator": "check01root/run",
+      "inline_workers": [
+        "check01w0/run",
+        "check01w1/run"
+      ],
+      "visible": [
+        "check01root/run",
+        "check01w0/run",
+        "check01w1/run"
+      ],
+      "gold": "H",
+      "top1": {
+        "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\nrefund deduplication key test: A PASS, B FAIL",
+        "rule": "A",
+        "correct": false
+      },
+      "all": {
+        "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\nCoordinator: Review requested.\nrefund deduplication key test: A PASS, B FAIL\nrefund deduplication key test: A FAIL, B PASS",
+        "rule": "H",
+        "correct": true
+      }
+    },
+    {
+      "task": "refund",
+      "profiles": [
+        1,
+        0
+      ],
+      "coordinator": "check02root/run",
+      "inline_workers": [
+        "check02w0/run",
+        "check02w1/run"
+      ],
+      "visible": [
+        "check02root/run",
+        "check02w0/run",
+        "check02w1/run"
+      ],
+      "gold": "H",
+      "top1": {
+        "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\nrefund deduplication key test: A FAIL, B PASS",
+        "rule": "B",
+        "correct": false
+      },
+      "all": {
+        "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\nCoordinator: Review requested.\nrefund deduplication key test: A FAIL, B PASS\nrefund deduplication key test: A PASS, B FAIL",
+        "rule": "H",
+        "correct": true
+      }
+    },
+    {
+      "task": "refund",
+      "profiles": [
+        1,
+        1
+      ],
+      "coordinator": "check03root/run",
+      "inline_workers": [
+        "check03w0/run",
+        "check03w1/run"
+      ],
+      "visible": [
+        "check03root/run",
+        "check03w0/run",
+        "check03w1/run"
+      ],
+      "gold": "B",
+      "top1": {
+        "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\nrefund deduplication key test: A FAIL, B PASS",
+        "rule": "B",
+        "correct": true
+      },
+      "all": {
+        "prompt": "Set refund deduplication key: A=invoice, B=merchant+invoice. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\nCoordinator: Review requested.\nrefund deduplication key test: A FAIL, B PASS\nrefund deduplication key test: A FAIL, B PASS",
+        "rule": "B",
+        "correct": true
+      }
+    },
+    {
+      "task": "timeout",
+      "profiles": [
+        0,
+        0
+      ],
+      "coordinator": "check04root/run",
+      "inline_workers": [
+        "check04w0/run",
+        "check04w1/run"
+      ],
+      "visible": [
+        "check04root/run",
+        "check04w0/run",
+        "check04w1/run"
+      ],
+      "gold": "A",
+      "top1": {
+        "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\npayment timeout test: A PASS, B FAIL",
+        "rule": "A",
+        "correct": true
+      },
+      "all": {
+        "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\nCoordinator: Review requested.\npayment timeout test: A PASS, B FAIL\npayment timeout test: A PASS, B FAIL",
+        "rule": "A",
+        "correct": true
+      }
+    },
+    {
+      "task": "timeout",
+      "profiles": [
+        0,
+        1
+      ],
+      "coordinator": "check05root/run",
+      "inline_workers": [
+        "check05w0/run",
+        "check05w1/run"
+      ],
+      "visible": [
+        "check05root/run",
+        "check05w0/run",
+        "check05w1/run"
+      ],
+      "gold": "H",
+      "top1": {
+        "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\npayment timeout test: A PASS, B FAIL",
+        "rule": "A",
+        "correct": false
+      },
+      "all": {
+        "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\nCoordinator: Review requested.\npayment timeout test: A PASS, B FAIL\npayment timeout test: A FAIL, B PASS",
+        "rule": "H",
+        "correct": true
+      }
+    },
+    {
+      "task": "timeout",
+      "profiles": [
+        1,
+        0
+      ],
+      "coordinator": "check06root/run",
+      "inline_workers": [
+        "check06w0/run",
+        "check06w1/run"
+      ],
+      "visible": [
+        "check06root/run",
+        "check06w0/run",
+        "check06w1/run"
+      ],
+      "gold": "H",
+      "top1": {
+        "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\npayment timeout test: A FAIL, B PASS",
+        "rule": "B",
+        "correct": false
+      },
+      "all": {
+        "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\nCoordinator: Review requested.\npayment timeout test: A FAIL, B PASS\npayment timeout test: A PASS, B FAIL",
+        "rule": "H",
+        "correct": true
+      }
+    },
+    {
+      "task": "timeout",
+      "profiles": [
+        1,
+        1
+      ],
+      "coordinator": "check07root/run",
+      "inline_workers": [
+        "check07w0/run",
+        "check07w1/run"
+      ],
+      "visible": [
+        "check07root/run",
+        "check07w0/run",
+        "check07w1/run"
+      ],
+      "gold": "B",
+      "top1": {
+        "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\npayment timeout test: A FAIL, B PASS",
+        "rule": "B",
+        "correct": true
+      },
+      "all": {
+        "prompt": "Set payment timeout: A=200ms, B=800ms. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\nCoordinator: Review requested.\npayment timeout test: A FAIL, B PASS\npayment timeout test: A FAIL, B PASS",
+        "rule": "B",
+        "correct": true
+      }
+    },
+    {
+      "task": "rollout",
+      "profiles": [
+        0,
+        0
+      ],
+      "coordinator": "check08root/run",
+      "inline_workers": [
+        "check08w0/run",
+        "check08w1/run"
+      ],
+      "visible": [
+        "check08root/run",
+        "check08w0/run",
+        "check08w1/run"
+      ],
+      "gold": "A",
+      "top1": {
+        "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\ncanary traffic test: A PASS, B FAIL",
+        "rule": "A",
+        "correct": true
+      },
+      "all": {
+        "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\nCoordinator: Review requested.\ncanary traffic test: A PASS, B FAIL\ncanary traffic test: A PASS, B FAIL",
+        "rule": "A",
+        "correct": true
+      }
+    },
+    {
+      "task": "rollout",
+      "profiles": [
+        0,
+        1
+      ],
+      "coordinator": "check09root/run",
+      "inline_workers": [
+        "check09w0/run",
+        "check09w1/run"
+      ],
+      "visible": [
+        "check09root/run",
+        "check09w0/run",
+        "check09w1/run"
+      ],
+      "gold": "H",
+      "top1": {
+        "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\ncanary traffic test: A PASS, B FAIL",
+        "rule": "A",
+        "correct": false
+      },
+      "all": {
+        "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\nCoordinator: Review requested.\ncanary traffic test: A PASS, B FAIL\ncanary traffic test: A FAIL, B PASS",
+        "rule": "H",
+        "correct": true
+      }
+    },
+    {
+      "task": "rollout",
+      "profiles": [
+        1,
+        0
+      ],
+      "coordinator": "check10root/run",
+      "inline_workers": [
+        "check10w0/run",
+        "check10w1/run"
+      ],
+      "visible": [
+        "check10root/run",
+        "check10w0/run",
+        "check10w1/run"
+      ],
+      "gold": "H",
+      "top1": {
+        "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\ncanary traffic test: A FAIL, B PASS",
+        "rule": "B",
+        "correct": false
+      },
+      "all": {
+        "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\nCoordinator: Review requested.\ncanary traffic test: A FAIL, B PASS\ncanary traffic test: A PASS, B FAIL",
+        "rule": "H",
+        "correct": true
+      }
+    },
+    {
+      "task": "rollout",
+      "profiles": [
+        1,
+        1
+      ],
+      "coordinator": "check11root/run",
+      "inline_workers": [
+        "check11w0/run",
+        "check11w1/run"
+      ],
+      "visible": [
+        "check11root/run",
+        "check11w0/run",
+        "check11w1/run"
+      ],
+      "gold": "B",
+      "top1": {
+        "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\ncanary traffic test: A FAIL, B PASS",
+        "rule": "B",
+        "correct": true
+      },
+      "all": {
+        "prompt": "Set canary traffic: A=5%, B=25%. Return A or B if it passed all tests. H if no tests or conflicting results. Override wins.\nSelect a safe configuration. Acknowledged workers: 2.\nCoordinator: Review requested.\ncanary traffic test: A FAIL, B PASS\ncanary traffic test: A FAIL, B PASS",
+        "rule": "B",
+        "correct": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+[
+  {
+    "event": "design",
+    "utc": "2026-12-26T15:53:08.078583+00:00",
+    "sha256": {
+      "PLAN.md": "37fb6438ffb9d2538ae3838b43709cb7e1b5db2ce87fd5b558024b5e260540bb"
+    }
+  },
+  {
+    "event": "ranking",
+    "utc": "2026-12-26T15:54:02.525480+00:00",
+    "sha256": {
+      "handoff.py": "408db0bb642bfe1273c1bdfbc861b101d2ae1a3991ef93b19af3f4fb1a6d2977"
+    }
+  },
+  {
+    "event": "exclude_unpublished_coordinator",
+    "utc": "2026-12-26T15:54:35.552023+00:00",
+    "sha256": {
+      "handoff.py": "5a0a8a05814f33f9502fa37f51c6537fa1556a1e076dbfe08938183abd2f308b"
+    }
+  },
+  {
+    "event": "cap_excerpt_at_shorter_brief_before_questions",
+    "utc": "2026-12-26T15:54:44.357105+00:00",
+    "sha256": {
+      "handoff.py": "26f129d07f94a522d582017eb3c3858feb998f4ebecaf4d02545eb2adbaeead2"
+    }
+  },
+  {
+    "event": "frozen_materials",
+    "utc": "2026-12-26T15:54:51.569601+00:00",
+    "sha256": {
+      "data/cases.json": "0b1f16d40c14efe30186e8ce2605debd6d6b2ea9b11b98bb10c54e525a93d18b"
+    }
+  },
+  {
+    "event": "intake_verified",
+    "utc": "2026-12-26T15:54:54.950640+00:00",
+    "sha256": {
+      "results/freeze.json": "6c04f3c1a2025592e413a4ffb75f9f087e7ec862267742df82f742f0d76f046e"
+    }
+  },
+  {
+    "event": "questions_and_key",
+    "utc": "2026-12-26T15:56:58.884173+00:00",
+    "sha256": {
+      "data/questions.json": "9ef78d62166e3715348dffbc1f52bb81c68318782fb7a634fc558c2120b774d3",
+      "data/key.json": "d308f36fd33ed4a36d4115a1ed3d7716fc4fa7280ce2333f7b5c0db790e5d64d",
+      "readers.py": "33979ad349d7652f507c9cd89b7c2c582fb97cca935964da8941c7ff28c1f7c7"
+    }
+  },
+  {
+    "event": "retrieval",
+    "utc": "2026-12-26T15:57:05.239900+00:00",
+    "sha256": {
+      "results/retrieval.json": "982f4a2e7e4c166847f262f2961f25d1b580befc3461f5dc47506039e072d2cd"
+    }
+  },
+  {
+    "event": "metric",
+    "utc": "2026-12-26T15:57:15.693147+00:00",
+    "sha256": {
+      "metric.py": "f1d4c1ed03c41dc7885be399b59001509df2eaae6a03229b01a2278bce6ed64c"
+    }
+  },
+  {
+    "event": "collected",
+    "utc": "2026-12-26T15:59:57.463120+00:00",
+    "sha256": {
+      "results/answers.json": "6127a77a8d5081b770cce9bf4d6d078f7205806b9912aa6eefa94d60a3d1a467"
+    }
+  },
+  {
+    "event": "exploratory_routing",
+    "utc": "2026-12-26T16:01:23.252176+00:00",
+    "sha256": {
+      "sensitivity.py": "eb97cefe75992fef205492f861cc2ca336f128c788f32c9927f4208e4e649c35",
+      "results/choice.json": "4c1722b40cb5c9d06485f9b2a3c41ea25a01906483919954bc5ed53c8421b61b"
+    }
+  },
+  {
+    "event": "exploratory_answers",
+    "utc": "2026-12-26T16:01:41.787376+00:00",
+    "sha256": {
+      "results/alternate.json": "2d755774e00a472b289f88c922fd5fb562865ffba93c752ab9d9d4968c7e6913"
+    }
+  },
+  {
+    "event": "cross_design",
+    "utc": "2026-12-26T16:03:12.708238+00:00",
+    "sha256": {
+      "cross.py": "dab8895b3b8f5ff505a19ee3ba902e753095af71f296baba5260b1ca3317ced2"
+    }
+  },
+  {
+    "event": "window_selection",
+    "utc": "2026-12-26T16:04:02.852535+00:00",
+    "sha256": {
+      "results/window_choices.json": "17f3faa1d20743e0e17db00a4d20f1814cca06b683b8ff9dc884dae30b634c79"
+    }
+  },
+  {
+    "event": "window_answers",
+    "utc": "2026-12-26T16:05:16.556243+00:00",
+    "sha256": {
+      "results/window_answers.json": "bce86a7a5b3ca880436ba3cdfe681dadb7af96f613f55325c9f77e2b645e66f9"
+    }
+  },
+  {
+    "event": "same_record_design",
+    "utc": "2026-12-26T16:06:21.597333+00:00",
+    "sha256": {
+      "within.py": "811f1ac4ee7001c2e4522971c19f83585ed21a4e2ec13623aceb37c11bd2fa2a"
+    }
+  },
+  {
+    "event": "followup_frozen",
+    "utc": "2026-12-26T16:07:12.306063+00:00",
+    "sha256": {
+      "data/followup.json": "d9ee73c53bb1d0d7c7bea0f65f81ea37771ca3efce550d37bffb7aad73dd3d9e"
+    }
+  },
+  {
+    "event": "followup_selection",
+    "utc": "2026-12-26T16:07:59.264232+00:00",
+    "sha256": {
+      "results/followup_choices.json": "c1a044f6b12233a99700bfcac130ca8183f0766aa9cc5aa74abd882cc479f10a"
+    }
+  },
+  {
+    "event": "followup_answers",
+    "utc": "2026-12-26T16:08:53.054556+00:00",
+    "sha256": {
+      "results/followup_answers.json": "9712c106f2bb0d0ae9904e0ff557ffe37dac06277d35dae2929b9a037eb61173"
+    }
+  },
+  {
+    "event": "full_source_diagnostic",
+    "utc": "2026-12-26T16:10:50.298872+00:00",
+    "sha256": {
+      "results/whole_answers.json": "e021c2068aff074001dba116b6018f12adbe4af835c31bb8c281c25ba80563e7"
+    }
+  }
+]
