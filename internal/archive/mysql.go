@@ -325,8 +325,7 @@ func (s *indexedStore) publish(ctx context.Context, key string, id []byte, h ind
 	}
 	// Persist replay outcomes atomically with the head, even if the
 	// accepting replica crashes before updating its local receipt.
-	if ticket, ok := ctx.Value(replayKey{}).(string); ok {
-		receipt, _ := json.Marshal(m.StoreReceipt())
+	if ticket, receipt := replayReceipt(ctx, m); ticket != "" {
 		if _, err = tx.ExecContext(ctx, "INSERT INTO bard_store_receipts(ticket,receipt,until_at) VALUES(?,?,?)", ticket, receipt, m.ExpiresAt+86400); err != nil {
 			return err
 		}

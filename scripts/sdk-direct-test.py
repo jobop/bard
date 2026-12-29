@@ -137,28 +137,38 @@ with tempfile.TemporaryDirectory(prefix="bard-d-") as lab, ExitStack() as stack:
             invalid = "https://gateway.example/base" + suffix
             denied(lambda: direct("host", store=invalid), "base URL")
             denied(lambda: direct("host", server=invalid), "base URL")
+        caller = direct("caller")
+        incoming = caller.dispatch("root", caller.open("root"))["headers"]
         clock = direct("clock")
-        active = clock.open("root")
+        active = clock.open("root", incoming)
         job = clock.dispatch("root", active)
+        clock.close()
+        clock = direct("clock")
+        assert clock.open("root", incoming) == active
+        assert clock.recover("root", job)
         with ThreadPoolExecutor(max_workers=4) as pool:
             receipts = list(pool.map(lambda _: clock.receive("root", job), range(8)))
         assert all(row == receipts[0] for row in receipts)
+        assert clock.recover("root", job) and clock.receive("root", job) == receipts[0]
         clock.close()
         command = [NODE, "--experimental-strip-types", ROOT / "scripts/sdk-clock-test.mjs"]
         if INSTALLED:
             command.append((Path.cwd() / "node_modules/@jobop/bard-sdk/index.js").as_uri())
         config = dict(origins, publisher="clock", harness="x-clock")
         outcome = json.loads(subprocess.check_output(command, text=True, timeout=30, input=json.dumps(
-            dict(config=config, root=active, job=job, receipt=receipts[0]))))
+            dict(config=config, root=active, incoming=incoming, job=job, receipt=receipts[0]))))
         restored = direct("clock")
         denied(lambda: restored.dispatch("root", active), "recover")
         assert restored.recover("root", outcome["finish"])
+        assert restored.open("root", incoming) == active
         assert restored.receive("root", outcome["job"]) == outcome["receipt"]
         assert restored.finish("root", active) == outcome["finish"]
         denied(lambda: restored.dispatch("root", active), "finished")
         print("Concurrent Python -> Node -> Python caller recovery passed")
 
     if not INSTALLED and not S3 and not gateway_mode:
+        from sdk_outbox import check_outbox
+        check_outbox(stack, NODE, server, origins["store"], denied)
         subprocess.run([NODE, "--experimental-strip-types", ROOT / "scripts/sdk-publication-test.mjs",
                         origins["server"], origins["store"]], check=True, timeout=35)
 

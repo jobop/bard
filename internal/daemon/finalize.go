@@ -41,6 +41,7 @@ func (d *Daemon) finalize(parent context.Context, q api.Query) (confirmation, er
 	ctx, cancel := context.WithTimeout(parent, 5*time.Minute)
 	defer cancel()
 	check := api.ArchiveCheck{Session: q.Session, SnapshotOnly: q.SnapshotOnly, Calls: map[string]api.Invocation{}}
+	var receipt api.StoreReceipt
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	for {
@@ -68,7 +69,7 @@ func (d *Daemon) finalize(parent context.Context, q api.Query) (confirmation, er
 			check.Calls[k] = c
 		}
 		if ready {
-			done, err := d.confirmOnce(ctx, &check)
+			done, err := d.confirmOnce(ctx, &check, &receipt)
 			if err != nil {
 				return result, err
 			}
@@ -84,7 +85,7 @@ func (d *Daemon) finalize(parent context.Context, q api.Query) (confirmation, er
 	}
 }
 
-func (d *Daemon) confirmOnce(ctx context.Context, check *api.ArchiveCheck) (bool, error) {
+func (d *Daemon) confirmOnce(ctx context.Context, check *api.ArchiveCheck, receipt *api.StoreReceipt) (bool, error) {
 	lock := d.uploadLock(check.Session)
 	lock.Lock()
 	defer lock.Unlock()
@@ -92,11 +93,12 @@ func (d *Daemon) confirmOnce(ctx context.Context, check *api.ArchiveCheck) (bool
 		return false, err
 	}
 	// Republish late observations without resending unchanged bytes.
-	pub, err := d.uploadLocked(ctx, check.Session, check.Version)
+	pub, err := d.uploadLocked(ctx, check.Session, *receipt, nil)
 	if err != nil {
 		return false, err
 	}
-	check.Version = pub.Meta.Version
+	*receipt = pub.Meta.StoreReceipt()
+	check.Version = receipt.Version
 	var ok bool
 	if err = d.registry("/archive-check", check, &ok); err != nil || !ok {
 		return false, err

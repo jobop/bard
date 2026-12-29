@@ -96,7 +96,9 @@ const confirmed = await client.flush()
 | 目录超时、断连或临时服务错误 | `upstream` 可返回同一调用的 `stale: true` 提示。只保留来源、层级和路径信息，`readable` 为 false。没有可用提示时请求失败 |
 | 权限拒绝、调用不存在、读取关闭 | 不使用旧提示。每次 `fetch` 都要求在线确认 |
 | 目录或存储暂时不可写 | 开启队列后，`publish` 和 `append` 在发送前落盘。网络错误会抛出带 `queued` 的异常。业务要捕获并区分未确认和成功 |
-| 连接恢复、业务进程重启 | 使用相同目录和配置调用 `flush()`，返回本次确认数。写同一别名也会先补报该别名。遇到错误停止，临时失败保留，永久拒绝或过期项移出队列并报错 |
+| 连接恢复、业务进程重启 | 使用相同目录和配置调用 `flush()`。同一别名按修订号顺序补报，遇错暂停该别名。其他别名可继续发送。全部成功时返回本次确认数 |
+
+每个客户端最多并发发送 4 个不同别名的请求。临时失败或响应不完整时保留待发项。永久拒绝或过期时移除该项并报错。若错误指出 `queued job@2, blocked by job@1`，修订 2 仍在队列中。追加事件必须连续，修复被拒的事件 1 后，再调用 `flush()` 补发事件 2。
 
 缓存仅在本进程持有，最多 128 个调用，每份最多 64 KiB，受服务端证据到期时间和客户端配置的共同限制。队列按客户端语言、服务地址、存储位置、命名空间、发布身份、Harness 和读者配置隔离。每个队列最多 256 项、64 MiB 有效载荷，最长等待 24 小时，离线时间计入 Session TTL。共享同一队列的发布方应只有一个活动写入者。
 
@@ -198,7 +200,7 @@ Use the [Python and TypeScript recovery examples](#直连故障恢复) with matc
 
 Both options default to off. A positive `topology_cache_seconds` or `topologyCacheSeconds` enables memory-only hints for 1–3600 seconds, capped by the earliest evidence expiry. At most 128 entries of 64 KiB each are retained. A transient failure can return `stale: true` with unreadable sources for the same invocation. A denied or disabled request never uses that fallback. Fetch always requires live authorization.
 
-Set `outbox_dir` or `outboxDir` to a private persistent directory. The SDK writes the original payload to SQLite before sending. A transient error raises a queued exception. Call `flush()` after reconnecting or restarting to replay pending publications. Writing the same alias also drains its backlog. Replay stops on error. Permanent rejections and expired items are removed and reported. There is no background retry loop. Lifecycle events are never synthesized. Each language and publisher configuration has a separate queue. Use a single active writer per queue. The limit is 256 items or 64 MiB of payloads, with a maximum age of 24 hours and no extension of the session lifetime. The directory contains plaintext session data. Use mode 0700 on POSIX or a private ACL on Windows.
+Set `outbox_dir` or `outboxDir` to a private persistent directory. The SDK writes the original payload to SQLite before sending. A transient error raises a queued exception. Call `flush()` after reconnecting or restarting to replay pending publications. Each client sends up to four aliases concurrently. Writes to an alias drain its backlog in revision order. A failure pauses that alias while the others continue. Incomplete responses leave the item queued. Permanent rejections and expired items are removed and reported. If you see `queued job@2, blocked by job@1`, revision 2 is still pending. For an append, resubmit the corrected event 1 and call `flush()` to send event 2. There is no background retry loop. Lifecycle events are never synthesized. Each language and publisher configuration has a separate queue. Use a single active writer per queue. The limit is 256 items or 64 MiB of payloads, with a maximum age of 24 hours and no extension of the session lifetime. The directory contains plaintext session data. Use mode 0700 on POSIX or a private ACL on Windows.
 
 ## 回归验证 · Regression
 

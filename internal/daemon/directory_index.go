@@ -247,6 +247,7 @@ func (d *Daemon) ingest(r io.Reader, prev *api.Manifest) error {
 	d.retention.Store(g.SessionTTLSeconds)
 	d.callTTL.Store(g.CallTTLSeconds)
 	d.pages = nil
+	d.archiveDirty.Store(true)
 	if d.Discovery != nil {
 		d.Discovery.Confirm(calls, parents...)
 	}

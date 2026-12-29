@@ -79,12 +79,11 @@ func (s *Registry) buildRoutes(x *routingIndex, t string, now int64, live []live
 	x.roots = map[string]map[string]bool{}
 	x.orphans = map[string][]api.Observation{}
 	g := api.Graph{Sessions: map[string]api.Meta{}}
-	var events []api.Observation
+	events, witnesses, _, nextOpen := liveEvents(live, now, s.cfg.CallTTLSeconds)
 	for _, l := range live {
 		if len(l.reg.Sessions) > 0 {
 			x.live[l.owner] = l.reg
 		}
-		events = append(events, l.reg.Observations...)
 	}
 	// Match an archive to the exact live version before accepting its evidence.
 	add := func(id string) {
@@ -117,8 +116,11 @@ func (s *Registry) buildRoutes(x *routingIndex, t string, now int64, live []live
 			x.orphans[e.Trace] = append(x.orphans[e.Trace], e)
 		}
 	}
-	joinCalls(&g, events, s.cfg.CallTTLSeconds)
+	joinCalls(&g, append(events, witnesses...), s.cfg.CallTTLSeconds)
 	x.joined, x.next = g.Active(now)
+	if nextOpen > 0 && (x.next == 0 || nextOpen < x.next) {
+		x.next = nextOpen
+	}
 	if fallback > 0 && (x.next == 0 || fallback < x.next) {
 		x.next = fallback
 	}

@@ -12,6 +12,7 @@ import (
 )
 
 type localWrite struct {
+	direct       bool
 	ttl, callTTL int64
 	base         int64
 	id           string
@@ -23,7 +24,7 @@ type localWrite struct {
 
 func (s *Registry) updateLocal(w http.ResponseWriter, r *http.Request, n, t string, reg api.Registration, base int64, result any) {
 	c := s.shared
-	req := &localWrite{ttl: s.cfg.SessionTTLSeconds, callTTL: s.cfg.CallTTLSeconds, base: base, id: t + "/" + n, reg: reg, done: make(chan struct{})}
+	req := &localWrite{direct: isEventKey(n), ttl: s.cfg.SessionTTLSeconds, callTTL: s.cfg.CallTTLSeconds, base: base, id: t + "/" + n, reg: reg, done: make(chan struct{})}
 	if c.writes == nil {
 		s.persistGroup([]*localWrite{req})
 	} else {
@@ -101,7 +102,7 @@ func (q *localWrite) prepare(old lease, now time.Time) (rowChange, lease) {
 	if q.ttl == 0 {
 		q.ttl = api.DefaultRetention
 	}
-	next := lease{Registration: reg, until: streamExpiry(reg, now, q.callTTL, q.ttl)}
+	next := lease{Registration: reg, until: streamDeadline(reg, now, q.callTTL, q.ttl, q.direct)}
 	row := rowChange{key: "nodes/" + q.id, until: next.until.UnixMicro()}
 	row.data, _ = json.Marshal(reg)
 	return row, next

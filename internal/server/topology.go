@@ -15,8 +15,9 @@ import (
 // Registrations and archive records are replaced as units. Copy just their
 // headers under mu, then join events and project permissions outside the lock.
 type liveInput struct {
-	owner string
-	reg   api.Registration
+	openUntil int64
+	owner     string
+	reg       api.Registration
 }
 
 func (s *Registry) liveRows(namespace string) []liveInput {
@@ -24,10 +25,65 @@ func (s *Registry) liveRows(namespace string) []liveInput {
 	prefix := namespace + "/"
 	for id, l := range s.nodes {
 		if owner, ok := strings.CutPrefix(id, prefix); ok {
-			rows = append(rows, liveInput{sessionOwner(owner), l.Registration})
+			row := liveInput{owner: sessionOwner(owner), reg: l.Registration}
+			if len(l.Observations) == 1 && l.Observations[0].Kind == "open" && isEventKey(id) {
+				until := l.Observations[0].RecordedAt + s.cfg.CallTTLSeconds
+				if until < l.until.Unix() {
+					row.openUntil = until
+				}
+			}
+			rows = append(rows, row)
 		}
 	}
 	return rows
+}
+
+// Keep expired opens out of session discovery and orphan hints. Only an
+// exact dispatch from the same activation can still use an open as evidence.
+func liveEvents(live []liveInput, now, ttl int64) (events, witnesses []api.Observation, expired, next int64) {
+	type activation struct{ trace, span, session, harness string }
+	var roots map[activation][]api.Observation
+	for _, row := range live {
+		if until := row.openUntil; until > 0 {
+			if until <= now {
+				expired = max(expired, until)
+				if roots == nil {
+					roots = map[activation][]api.Observation{}
+				}
+				for _, e := range row.reg.Observations {
+					k := activation{e.Trace, e.Span, e.Session, e.Harness}
+					roots[k] = append(roots[k], e)
+				}
+				continue
+			}
+			if next == 0 || until < next {
+				next = until
+			}
+		}
+		events = append(events, row.reg.Observations...)
+	}
+	if len(roots) == 0 {
+		return
+	}
+	active := events[:0]
+	used := map[activation]bool{}
+	for _, e := range events {
+		if e.Kind == "dispatch" {
+			k := activation{e.Trace, e.Parent, e.Session, e.Harness}
+			if opens := roots[k]; len(opens) != 0 {
+				// A dispatch must have been issued while its caller was active.
+				if e.RecordedAt <= now-ttl || e.RecordedAt >= opens[0].RecordedAt+ttl {
+					continue
+				}
+				if !used[k] {
+					witnesses = append(witnesses, opens...)
+					used[k] = true
+				}
+			}
+		}
+		active = append(active, e)
+	}
+	return active, witnesses, expired, next
 }
 
 func (s *Registry) directoryVersion(t string) string {
@@ -57,9 +113,11 @@ func (s *Registry) buildView(n, t, base string, degraded bool, now int64, live [
 		MaxSessionUploadBytes: s.uploadLimit, Version: base,
 		Sessions: make(map[string]api.Meta, count),
 	}
-	var observations []api.Observation
+	observations, witnesses, expired, nextOpen := liveEvents(live, now, s.cfg.CallTTLSeconds)
+	if expired > 0 {
+		g.Version = api.Digest([]byte(fmt.Sprintf("%s/open/%d", base, expired)))
+	}
 	for _, l := range live {
-		observations = append(observations, l.reg.Observations...)
 		for id, m := range l.reg.Sessions {
 			m.Readable = true
 			if m.Retrieval == "" {
@@ -69,8 +127,11 @@ func (s *Registry) buildView(n, t, base string, degraded bool, now int64, live [
 		}
 	}
 	fallback := s.archives(&g, n, t, &observations, saved, now)
-	joinCalls(&g, observations, s.cfg.CallTTLSeconds)
+	joinCalls(&g, append(observations, witnesses...), s.cfg.CallTTLSeconds)
 	g, next := g.Active(now)
+	if nextOpen > 0 && (next == 0 || nextOpen < next) {
+		next = nextOpen
+	}
 	if fallback > 0 && (next == 0 || fallback < next) {
 		next = fallback
 	}

@@ -132,3 +132,115 @@ func TestMaximumObservationReportFitsDefaultQueue(t *testing.T) {
 		t.Fatal("incomplete pending event set", n)
 	}
 }
+
+func TestSDKDispatchAndOpenOnSeparateReplicas(t *testing.T) {
+	replica := func(dir string, warm bool) *Registry {
+		s := replicaWithLimit(t, dir, "policy", warm, 8)
+		s.cfg.CallTTLSeconds = 60
+		return s
+	}
+	a, b := replica(t.TempDir(), false), replica(t.TempDir(), false)
+	now := time.Now().Unix()
+	const trace = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	send := func(s *Registry, node, alias, op, span string, at, sequence int64, parent discovery.Delivery) discovery.Delivery {
+		t.Helper()
+		event := sdkEvent{Lifecycle: discovery.Lifecycle{Op: op, Alias: alias, Harness: "x-app", Headers: parent.Headers},
+			Trace: trace, Span: span, Sequence: sequence, RecordedAt: at}
+		body := localRequest(t, s, node, "/sdk/lifecycle", requestJSON(t, event), 200)
+		var delivery discovery.Delivery
+		if err := json.Unmarshal([]byte(body), &delivery); err != nil {
+			t.Fatal(err)
+		}
+		return delivery
+	}
+	root := send(a, "a", "root", "open", "1111111111111111", now-40, 0, discovery.Delivery{})
+	first := send(b, "a", "root", "dispatch", "2222222222222222", now-35, 1, root)
+	send(b, "b", "first", "open", "3333333333333333", now-35, 0, first)
+	last := send(b, "a", "root", "dispatch", "4444444444444444", now-5, 2, root)
+	send(b, "c", "last", "open", "5555555555555555", now-5, 0, last)
+	send(b, "a", "root", "dispatch", "4444444444444444", now, 2, root)
+	// A cold replica pulls the dispatch before the caller's open.
+	dir := t.TempDir()
+	r := replica(dir, false)
+	for _, src := range []*Registry{b, a} {
+		rows, err := readLocal(src.shared.local, "pending", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = r.mergeDirectory(false, rows); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := r.shared.local.Close(); err != nil {
+		t.Fatal(err)
+	}
+	r = replica(dir, true)
+	view := func(at int64) api.Graph {
+		t.Helper()
+		r.reclaim(time.Unix(at, 0))
+		live := r.liveRows("test")
+		g, _, err := r.buildView("a", "test", "base", false, at, live, nil)
+		x := &routingIndex{}
+		r.buildRoutes(x, "test", at, live, nil)
+		if err != nil || len(g.Calls) != len(x.joined.Calls) || len(g.Sessions) != len(x.joined.Sessions) {
+			t.Fatal(err, g, x.joined)
+		}
+		return g
+	}
+	if g := view(now); len(g.Calls) != 2 {
+		t.Fatal(g)
+	}
+	if g := view(now + 30); len(g.Calls) != 1 || g.Calls[last.Span].ExpiresAt != now+55 || len(g.Sessions) != 2 || len(g.PendingParents) != 0 {
+		t.Fatal("lost live dispatch or retained older call", g)
+	}
+	if g := view(now + 55); len(g.Sessions)+len(g.Calls)+len(g.PendingParents) != 0 {
+		t.Fatal("expired evidence became visible", g)
+	}
+	if g := view(now + 120); len(r.nodes) != 0 {
+		t.Fatal("witness cleanup", g, r.nodes)
+	}
+}
+
+func TestSDKWitnessCannotSupplyAnotherTrace(t *testing.T) {
+	open := api.Observation{Kind: "open", Session: "a/task", Harness: "pi", Span: "root", Trace: "old", RecordedAt: 10}
+	d := api.Observation{Kind: "dispatch", Session: open.Session, Harness: open.Harness, Parent: open.Span, Trace: "other", RecordedAt: 19}
+	reg := api.Registration{Observations: []api.Observation{open}}
+	if got := streamDeadline(reg, time.Unix(15, 0), 10, 60, false); got.Unix() != 20 {
+		t.Fatal("normal report gained extra retention", got)
+	}
+	live := []liveInput{{openUntil: 20, reg: reg}, {reg: api.Registration{Observations: []api.Observation{d}}}}
+	s, err := New(api.Config{CallTTLSeconds: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, w, err := s.buildView("a", "test", "same", false, 19, live, nil)
+	if err != nil || w.next != 20 || len(before.Sessions) != 1 {
+		t.Fatal(err, before, w)
+	}
+	after, _, err := s.buildView("a", "test", "same", false, 20, live, nil)
+	if err != nil || after.Version == before.Version || len(after.Sessions) != 0 {
+		t.Fatal(err, after)
+	}
+}
+
+func TestSDKWitnessIsNotAnOrphanHintOrFreshActivation(t *testing.T) {
+	s, err := New(api.Config{CallTTLSeconds: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	anchor := api.Observation{Kind: "open", Session: "a/watch", Harness: "pi", Trace: "t", Span: "watch", RecordedAt: 18}
+	root := api.Observation{Kind: "open", Session: "b/root", Harness: "pi", Trace: "t", Span: "root", Parent: "old", RecordedAt: 10}
+	send := api.Observation{Kind: "dispatch", Session: root.Session, Harness: "pi", Trace: "t", Span: "call", Parent: root.Span, RecordedAt: 19}
+	child := api.Observation{Kind: "open", Session: "c/work", Harness: "pi", Trace: "t", Span: "child", Parent: send.Span, RecordedAt: 20}
+	live := []liveInput{{openUntil: 20, reg: api.Registration{Observations: []api.Observation{root}}},
+		{reg: api.Registration{Observations: []api.Observation{anchor, send, child}}}}
+	g, _, err := s.buildView("a", "test", "v", false, 20, live, nil)
+	if err != nil || len(g.Calls) != 1 || len(g.PendingParents) != 0 {
+		t.Errorf("expired upstream parent reappeared: %v %+v", err, g)
+	}
+	live[1].reg.Observations[1].RecordedAt = 20
+	g, _, err = s.buildView("a", "test", "v", false, 21, live, nil)
+	if err != nil || len(g.Calls) != 0 {
+		t.Errorf("fresh dispatch used expired activation: %v %+v", err, g)
+	}
+}

@@ -11,6 +11,7 @@ import (
 
 type archiveState struct {
 	pending, confirmed, evidence string
+	receipt                      api.StoreReceipt
 	retry                        time.Time
 	start                        int64
 }
@@ -18,42 +19,86 @@ type archiveState struct {
 func (d *Daemon) archiveLoop() {
 	states := map[string]*archiveState{}
 	var epoch uint64
-	for range time.Tick(350 * time.Millisecond) {
+	var next time.Time
+	for now := range time.Tick(350 * time.Millisecond) {
+		dirty := d.archiveDirty.Swap(false)
 		if current := d.resync.Load(); current != epoch {
 			for _, state := range states {
 				state.evidence = ""
 			}
 			epoch = current
+		} else if !dirty && (next.IsZero() || now.Before(next)) {
+			continue
 		}
-		d.archivePass(states)
+		next = d.archivePass(states)
 	}
 }
 
 // Publish independently of observation delivery and topology polling.
-func (d *Daemon) archivePass(states map[string]*archiveState) {
+// Wake on a change, the first due retry, or a call expiring without a new graph.
+func (d *Daemon) archivePass(states map[string]*archiveState) time.Time {
 	g, err := d.localCalls()
 	if err != nil || g.Stale {
-		return
+		return time.Now().Add(3 * time.Second)
+	}
+	var next time.Time
+	wake := func(at time.Time) {
+		if next.IsZero() || at.Before(next) {
+			next = at
+		}
+	}
+	type source struct {
+		version string
+		start   int64
 	}
 	d.lib.RLock()
-	pending := map[string]string{}
-	starts := map[string]int64{}
+	pending := make(map[string]source, len(d.lib.items))
 	for id, s := range d.lib.items {
 		if !d.lib.expired(id) {
-			starts[id] = d.lib.starts[id]
-			pending[id] = s.meta.Version
+			pending[id] = source{s.meta.Version, d.lib.starts[id]}
 		}
 	}
 	d.lib.RUnlock()
 	for id := range states {
-		if pending[id] == "" {
+		if pending[id].version == "" {
 			delete(states, id)
 		}
 	}
-	for id, v := range pending {
+	if len(pending) == 0 {
+		return next
+	}
+	// A remote dispatch may be confirmed after the child's first upload.
+	// Group the same participants as Invocation.Involves in one pass.
+	calls := map[string]map[string]api.Invocation{}
+	for key, c := range g.Calls {
+		add := func(id string) {
+			if pending[id].version == "" {
+				return
+			}
+			if calls[id] == nil {
+				calls[id] = map[string]api.Invocation{}
+			}
+			calls[id][key] = c
+		}
+		add(c.Callee)
+		add(c.Caller)
+		for _, id := range c.Prior {
+			add(id)
+		}
+		for _, id := range c.Sources {
+			add(id)
+		}
+		if c.ExpiresAt > 0 {
+			wake(time.Unix(c.ExpiresAt, 0))
+		}
+	}
+	evidence := d.Discovery.EvidenceLookup()
+	empty := map[string]api.Invocation{}
+	for id, item := range pending {
+		v := item.version
 		s := states[id]
-		if s == nil || s.start != starts[id] {
-			s = &archiveState{start: starts[id]}
+		if s == nil || s.start != item.start {
+			s = &archiveState{start: item.start}
 			states[id] = s
 		}
 		if s.pending != v {
@@ -61,34 +106,38 @@ func (d *Daemon) archivePass(states map[string]*archiveState) {
 			s.retry = time.Time{}
 		}
 		if time.Now().Before(s.retry) {
+			wake(s.retry)
 			continue
 		}
-		// A remote dispatch may be confirmed after the child's first upload.
-		// Track relevant calls only; publication itself changes the graph version.
-		calls := map[string]api.Invocation{}
-		for key, c := range g.Calls {
-			if c.Involves(id) {
-				calls[key] = c
-			}
+		s.retry = time.Time{}
+		events := evidence(id)
+		related := calls[id]
+		if related == nil {
+			related = empty
 		}
 		b, _ := json.Marshal(struct {
 			Events []api.Observation
 			Calls  map[string]api.Invocation
-		}{d.Discovery.Evidence(id), calls})
+		}{events, related})
 		digest := api.Digest(b)
 		if s.confirmed == v && s.evidence == digest {
 			continue
 		}
 		lock := d.uploadLock(id)
 		lock.Lock()
-		pub, err := d.uploadLocked(context.Background(), id, s.confirmed)
+		pub, err := d.uploadLocked(context.Background(), id, s.receipt, events)
 		lock.Unlock()
 		if err != nil {
+			s.confirmed = ""
+			s.receipt = api.StoreReceipt{} // A manual upload may have superseded it.
 			s.retry = time.Now().Add(3 * time.Second)
+			wake(s.retry)
 			log.Printf("auto archive %s: %v", id, err)
 			continue
 		}
+		s.receipt = pub.Meta.StoreReceipt()
 		s.confirmed = pub.Meta.Version
 		s.evidence = digest
 	}
+	return next
 }

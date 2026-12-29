@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net/http"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -168,7 +167,7 @@ func (c *cluster) claim(ctx context.Context) error {
 
 // Serialize only directory changes. A revision cannot become visible before
 // earlier writes commit, even when several replicas update the same namespace.
-func (c *cluster) change(ctx context.Context, key string, payload []byte) error {
+func (c *cluster) expireEntries(ctx context.Context) error {
 	tx, e := c.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if e != nil {
 		return e
@@ -183,51 +182,22 @@ func (c *cluster) change(ctx context.Context, key string, payload []byte) error 
 		return e
 	}
 	rev++
-	if key == "" {
-		// Keep tombstones so a disconnected replica can catch up after expiry.
-		r, err := tx.ExecContext(ctx, `UPDATE bard_entries SET revision=?,payload=NULL,expires_at=NULL
+	// Keep tombstones so a disconnected replica can catch up after expiry.
+	r, err := tx.ExecContext(ctx, `UPDATE bard_entries SET revision=?,payload=NULL,expires_at=NULL
  WHERE expires_at<=UTC_TIMESTAMP(6) LIMIT 512`, rev)
-		if err != nil {
-			return err
-		}
-		if n, err := r.RowsAffected(); err != nil || n == 0 {
-			return err
-		}
-		// Bound each sweep under the same revision lock as lease expiry.
-		// Only expired rows have null payloads.
-		if k := c.tombstoneRevisions; k > 0 && rev > k {
-			if _, err := tx.ExecContext(ctx, `DELETE FROM bard_entries
+	if err != nil {
+		return err
+	}
+	if n, err := r.RowsAffected(); err != nil || n == 0 {
+		return err
+	}
+	// Bound each sweep under the same revision lock as lease expiry.
+	// Only expired rows have null payloads.
+	if k := c.tombstoneRevisions; k > 0 && rev > k {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM bard_entries
     WHERE (entry_key LIKE 'nodes/%' OR entry_key LIKE 'archives/%') AND payload IS NULL AND revision<=?
     ORDER BY revision LIMIT 512`, rev-k); err != nil {
-				return err
-			}
-		}
-	} else {
-		var row archived
-		if err := json.Unmarshal(payload, &row); err != nil {
 			return err
-		}
-		var expires any
-		if row.Meta.ExpiresAt > 0 {
-			expires = time.Unix(row.Meta.ExpiresAt, 0).UTC()
-		}
-		// The revision lock serializes quota admission across all replicas.
-		if c.maxArchivedSessions > 0 {
-			var admit bool
-			err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM bard_entries WHERE entry_key=? AND payload IS NOT NULL)
-     OR (SELECT COUNT(*) FROM bard_entries WHERE entry_key LIKE 'archives/%' AND payload IS NOT NULL AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP(6))) < ?`, key, c.maxArchivedSessions).Scan(&admit)
-			if err != nil {
-				return err
-			}
-			if !admit {
-				return catalogFull
-			}
-		}
-		_, e = tx.ExecContext(ctx, `INSERT INTO bard_entries(entry_key,revision,payload,expires_at)
- VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE revision=?,payload=?,expires_at=?`,
-			key, rev, payload, expires, rev, payload, expires)
-		if e != nil {
-			return e
 		}
 	}
 	if _, e = tx.ExecContext(ctx, "UPDATE bard_registry SET revision=? WHERE id=1", rev); e != nil {
@@ -235,20 +205,7 @@ func (c *cluster) change(ctx context.Context, key string, payload []byte) error 
 	}
 	return tx.Commit()
 }
-func (c *cluster) put(w http.ResponseWriter, r *http.Request, key string, v any) {
-	ctx, stop := context.WithTimeout(r.Context(), 3*time.Second)
-	defer stop()
-	b, _ := json.Marshal(v)
-	if e := c.change(ctx, key, b); e != nil {
-		if errors.Is(e, catalogFull) {
-			http.Error(w, e.Error(), http.StatusInsufficientStorage)
-			return
-		}
-		http.Error(w, "shared store unavailable", 503)
-		return
-	}
-	api.Reply(w, true)
-}
+
 func (c *cluster) version(t string) string {
 	if v := c.versions[t]; v != "" {
 		return v

@@ -267,7 +267,7 @@ func (s *Registry) registerStream(w http.ResponseWriter, r *http.Request, publis
 		return
 	}
 	l.Registration = reg
-	l.until = streamExpiry(reg, now, s.cfg.CallTTLSeconds, s.cfg.SessionTTLSeconds)
+	l.until = streamDeadline(reg, now, s.cfg.CallTTLSeconds, s.cfg.SessionTTLSeconds, isEventKey(publisher))
 	if s.streams != nil {
 		s.mu.Unlock()
 		if err := s.saveStream(t+"/"+publisher, l); err != nil {

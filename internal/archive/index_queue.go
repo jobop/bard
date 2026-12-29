@@ -24,6 +24,26 @@ type writeQueue struct {
 
 type replayKey struct{}
 
+type replayTicket struct {
+	id          string
+	appendEvent bool
+}
+
+// Persist the same wire receipt as the synchronous writer, even if the
+// process stops after the index commit and before updating its local queue.
+func replayReceipt(ctx context.Context, m api.Meta) (string, []byte) {
+	t, ok := ctx.Value(replayKey{}).(replayTicket)
+	if !ok {
+		return "", nil
+	}
+	receipt := writeReceipt{StoreReceipt: m.StoreReceipt()}
+	if t.appendEvent {
+		receipt.Size = m.Size
+	}
+	raw, _ := json.Marshal(receipt)
+	return t.id, raw
+}
+
 func openQueue(c api.Config) (*writeQueue, error) {
 	var dir string
 	var limit int
@@ -138,6 +158,17 @@ func (s *indexedStore) lookupStatus(w http.ResponseWriter, r *http.Request, key,
 		writeFailure(w, err)
 		return
 	}
+	// Only the polling endpoint wraps a committed receipt in a status object.
+	if code == http.StatusOK && r.Method != http.MethodGet {
+		var receipt writeReceipt
+		if json.Unmarshal(result, &receipt) != nil || receipt.Version == "" || (r.Method == http.MethodPost && receipt.Size <= 0) {
+			// Older queued appends lack the final size. Retry against the live index.
+			http.Error(w, "incomplete Store receipt", http.StatusServiceUnavailable)
+			return
+		}
+		api.Reply(w, receipt)
+		return
+	}
 	sendStatus(w, ticket, code, result)
 }
 func sendStatus(w http.ResponseWriter, ticket string, code int, result []byte) {
@@ -209,7 +240,7 @@ func (s *indexedStore) replayOne(ctx context.Context, svc Service) error {
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		owner, _, _ := strings.Cut(item.ID, "/")
-		receipt, e := svc.applyWrite(context.WithValue(ctx, replayKey{}, ticket), owner, item, body)
+		receipt, e := svc.applyWrite(context.WithValue(ctx, replayKey{}, replayTicket{ticket, item.Limit > 0}), owner, item, body)
 		if e != nil {
 			var failure *api.HTTPError
 			if !errors.As(e, &failure) || failure.Status >= 500 {
@@ -220,7 +251,7 @@ func (s *indexedStore) replayOne(ctx context.Context, svc Service) error {
 				code = 409
 			}
 		} else {
-			result, _ = json.Marshal(receipt.StoreReceipt)
+			result, _ = json.Marshal(receipt)
 		}
 	} else if err != nil {
 		return err

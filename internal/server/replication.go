@@ -12,6 +12,46 @@ import (
 
 const deadlineSQL = "COALESCE(TIMESTAMPDIFF(MICROSECOND,'1970-01-01 00:00:00',expires_at),0)"
 
+var stalePublication = errors.New("stale publication")
+
+// Both quota admission and queued writes race other replicas. Compare the
+// actual committed descriptor and pin a replay to its original Store deadline.
+func resolveChange(local *rowChange, remote rowChange, now int64) (bool, error) {
+	if !strings.HasPrefix(local.key, "archives/") {
+		return supersedes(*local, remote)
+	}
+	if !remote.active(now) {
+		return true, nil
+	}
+	var next, old archived
+	if err := json.Unmarshal(local.data, &next); err != nil {
+		return false, err
+	}
+	if err := json.Unmarshal(remote.data, &old); err != nil {
+		return false, err
+	}
+	if publicationConflict(next.Meta, old.Meta) {
+		return false, stalePublication
+	}
+	if next.Meta.Revision == old.Meta.Revision && next.Stamp <= old.Stamp {
+		return false, nil
+	}
+	start, end := next.Meta.StartedAt, next.Meta.ExpiresAt
+	keepDeadline(&next, old, time.UnixMicro(now).Unix())
+	if next.Meta.StartedAt != start || next.Meta.ExpiresAt != end {
+		data, err := json.Marshal(next)
+		if err != nil {
+			return false, err
+		}
+		local.data, local.until = data, time.Unix(next.Meta.ExpiresAt, 0).UnixMicro()
+	}
+	return true, nil
+}
+
+func (r rowChange) active(now int64) bool {
+	return r.data != nil && (r.until == 0 || r.until > now)
+}
+
 // A stale replica may still be renewing an older snapshot of the same node.
 // Order by the publisher's registration, not by replay time or lease length.
 func supersedes(local, remote rowChange) (bool, error) {
@@ -27,18 +67,12 @@ func supersedes(local, remote rowChange) (bool, error) {
 	}
 	var a, b struct {
 		Stamp int64 `json:"stamp"`
-		Meta  struct {
-			Revision int64 `json:"revision"`
-		} `json:"meta"`
 	}
 	if err := json.Unmarshal(local.data, &a); err != nil {
 		return false, err
 	}
 	if err := json.Unmarshal(remote.data, &b); err != nil {
 		return false, err
-	}
-	if a.Meta.Revision != b.Meta.Revision {
-		return a.Meta.Revision > b.Meta.Revision, nil
 	}
 	return a.Stamp > b.Stamp, nil
 }
@@ -52,7 +86,7 @@ func (s *Registry) flushPending(ctx context.Context) error {
 	if err != nil || len(batch) == 0 {
 		return err
 	}
-	winners, err := c.commitBatch(ctx, batch)
+	winners, err := c.commitBatch(ctx, batch, false)
 	if err != nil {
 		return err
 	}
@@ -61,7 +95,7 @@ func (s *Registry) flushPending(ctx context.Context) error {
 
 // One revision and one transaction per batch, including conflict resolution.
 // The SQL connection never owns a lock on local registration or discovery.
-func (c *cluster) commitBatch(ctx context.Context, batch []rowChange) (map[string]rowChange, error) {
+func (c *cluster) commitBatch(ctx context.Context, batch []rowChange, admit bool) (map[string]rowChange, error) {
 	tx, err := c.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
 		return nil, err
@@ -121,16 +155,40 @@ func (c *cluster) commitBatch(ctx context.Context, batch []rowChange) (map[strin
 	var params []any
 	var values []string
 	now := time.Now().UnixMicro()
+	used := -1
 	for _, row := range batch {
 		if row.until <= now {
 			continue
 		}
-		replace, err := supersedes(row, winners[row.key])
+		current := winners[row.key]
+		replace, err := resolveChange(&row, current, now)
+		if errors.Is(err, stalePublication) && !admit {
+			// The outbox adopts the winning descriptor on acknowledgement.
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
 		if !replace {
 			continue
+		}
+		if c.maxArchivedSessions > 0 && strings.HasPrefix(row.key, "archives/") && !current.active(now) {
+			if used < 0 {
+				err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM bard_entries WHERE entry_key LIKE 'archives/%'
+					AND payload IS NOT NULL AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP(6))`).Scan(&used)
+				if err != nil {
+					return nil, err
+				}
+			}
+			if used >= c.maxArchivedSessions {
+				if admit {
+					return nil, catalogFull
+				}
+				// The old slot expired during an outage. Retry this key later.
+				delete(winners, row.key)
+				continue
+			}
+			used++
 		}
 		row.rev = rev
 		winners[row.key] = row

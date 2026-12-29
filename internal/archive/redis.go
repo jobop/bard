@@ -205,11 +205,7 @@ func (s *indexedStore) putLocked(ctx context.Context, key string, doc stored) er
 	if err != nil {
 		return err
 	}
-	ticket, _ := ctx.Value(replayKey{}).(string)
-	var receipt []byte
-	if ticket != "" {
-		receipt, _ = json.Marshal(doc.Meta.StoreReceipt())
-	}
+	ticket, receipt := replayReceipt(ctx, doc.Meta)
 	code, err := commitRedis.Run(ctx, idx.client, []string{k, k + ":body", k + ":previous", idx.prefix + "due", idx.prefix + "receipt:" + ticket}, h.token, nonce(), doc.Meta.Version, doc.Meta.ExpiresAt, policy, s2.Encode(nil, doc.Data), id, receipt).Int()
 	if err != nil {
 		return redisError(ctx, err)

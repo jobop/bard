@@ -61,16 +61,25 @@ class _Endpoint:
             conn.request(method, self.prefix + path, data, {**self.headers, **(headers or {})})
             res = conn.getresponse()
             if res.status != 200:
-                raise HTTPFailure(res.status, f"{path}: HTTP {res.status}: {res.read(512).decode(errors='replace')}")
+                try:
+                    detail = res.read(512).decode(errors="replace")
+                except (http.client.HTTPException, OSError):
+                    detail = "incomplete error response"
+                raise HTTPFailure(res.status, f"{path}: HTTP {res.status}: {detail}")
             limit = size if size is not None else _MAX
             body = res.read(limit + 1)
             if len(body) > limit:
-                raise RuntimeError("oversized Bard response")
+                raise HTTPFailure(200, "oversized Bard response")
+            if res.length:
+                raise HTTPFailure(200, "incomplete Bard response")
             if size is not None:
                 if len(body) != size or res.getheader("ETag") != '"' + hashlib.sha256(body).hexdigest() + '"':
                     raise RuntimeError("invalid snapshot size or ETag")
                 return body
-            return json.loads(body)
+            try:
+                return json.loads(body)
+            except ValueError as error:
+                raise HTTPFailure(200, "invalid Bard response") from error
         finally:
             conn.close()
 
@@ -146,10 +155,15 @@ class Direct:
         else:
             descriptor["address"] = self.store.url
         ticket = self.server.post("/sdk/prepare", descriptor)
-        session, meta = ticket["session"], ticket["meta"]
-        if (ticket["store"] != ("s3" if self.s3 else self.store.url) or session != f"{self.publisher}/{alias}"
-                or not _NAME.fullmatch(alias) or meta["version"] != digest or meta["revision"] != revision):
-            raise RuntimeError("untrusted Store or invalid upload descriptor")
+        if not isinstance(ticket, dict) or not isinstance(ticket.get("meta"), dict):
+            raise HTTPFailure(200, "invalid upload descriptor")
+        session, meta = ticket.get("session"), ticket["meta"]
+        if (ticket.get("store") != ("s3" if self.s3 else self.store.url) or session != f"{self.publisher}/{alias}"
+                or not _NAME.fullmatch(alias) or meta.get("version") != digest or meta.get("revision") != revision
+                or meta.get("size") != len(body) or type(ticket.get("max_bytes")) is not int
+                or type(meta.get("started_at")) is not int or type(meta.get("expires_at")) is not int
+                or not 0 < meta["started_at"] < meta["expires_at"]):
+            raise HTTPFailure(200, "untrusted Store or invalid upload descriptor")
         if cap:
             cap(meta["expires_at"])
         append = op == "append"
@@ -162,19 +176,22 @@ class Direct:
                                                   "Bard-Base-Version": ticket.get("base_version", ""),
                                                   "Bard-Base-Revision": str(ticket.get("base_revision", "")),
                                                   "Bard-Max-Bytes": str(ticket["max_bytes"])})
-        if append:
-            meta.update(version=receipt["version"], count=revision, size=receipt["size"])
-        if (not re.fullmatch("[0-9a-f]{64}", receipt["version"])
-                or not 0 < meta["size"] <= ticket["max_bytes"]
-                or receipt["version"] != meta["version"] or receipt["revision"] != revision
+        if (not isinstance(receipt, dict) or not isinstance(receipt.get("version"), str)
+                or not re.fullmatch("[0-9a-f]{64}", receipt["version"])
+                or (not append and receipt["version"] != digest) or receipt.get("revision") != revision
+                or (append and type(receipt.get("size")) is not int)
+                or not 0 < (receipt["size"] if append else meta["size"]) <= ticket["max_bytes"]
+                or type(receipt.get("started_at")) is not int or type(receipt.get("expires_at")) is not int
                 or not 0 < receipt["started_at"] <= meta["started_at"]
                 or receipt["expires_at"] <= receipt["started_at"]):
-            raise RuntimeError("invalid Store receipt")
+            raise HTTPFailure(200, "invalid Store receipt")
+        if append:
+            meta.update(version=receipt["version"], count=revision, size=receipt["size"])
         meta.update(started_at=receipt["started_at"], expires_at=min(receipt["started_at"] + meta["expires_at"] - meta["started_at"], receipt["expires_at"]),
                     retrieval="s3" if self.s3 else "http", address=self.store.address if self.s3 else self.store.url)
         pub = dict(session=session, meta=meta)
         if self.server.post("/publish", pub) is not True:
-            raise RuntimeError("publication not acknowledged")
+            raise HTTPFailure(200, "publication not acknowledged")
         return pub
 
     def upstream(self, harness, active):

@@ -50,7 +50,7 @@ func (d *Daemon) appendEvent(ctx context.Context, input Session) (api.Publicatio
 		return empty, err
 	}
 	input.Meta.Count = int(input.Meta.Revision)
-	return d.publish(ctx, input, "")
+	return d.publish(ctx, input, api.StoreReceipt{}, nil)
 }
 
 // Read the publisher's own head, even if its directory commit was lost.

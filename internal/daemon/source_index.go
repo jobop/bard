@@ -80,16 +80,21 @@ func (d *Daemon) openSources(socket string) error {
 			db.Close()
 		}
 	}()
-	if _, err = db.Exec("PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS sources(id TEXT PRIMARY KEY,scope TEXT NOT NULL,entry BLOB NOT NULL)"); err != nil {
+	if _, err = db.Exec(`PRAGMA journal_mode=WAL;
+	CREATE TABLE IF NOT EXISTS sources(id TEXT PRIMARY KEY,scope TEXT NOT NULL,entry BLOB NOT NULL);
+	CREATE TABLE IF NOT EXISTS pending(id TEXT PRIMARY KEY,scope TEXT NOT NULL,expires INTEGER NOT NULL,meta BLOB NOT NULL)`); err != nil {
 		return err
 	}
 	c := d.lib.cfg
-	raw, err := json.Marshal([]any{"sources-v1", c.Node, c.Namespace, api.RegistryScope(), c.Sessions, c.AutoPublish})
+	raw, err := json.Marshal([]any{"sources-v1", c.Node, c.Namespace, api.RegistryScope(), c.Sessions, c.AutoPublish, addresses(c), c.StoreAddress, c.StoreAuth().None(), c.SDKReaders})
 	if err != nil {
 		return err
 	}
 	scope := api.Digest(raw)
 	if _, err = db.Exec("DELETE FROM sources WHERE scope<>?", scope); err != nil {
+		return err
+	}
+	if _, err = db.Exec("DELETE FROM pending WHERE scope<>? OR expires<=?", scope, time.Now().Unix()); err != nil {
 		return err
 	}
 	rows, err := db.Query("SELECT id,entry FROM sources")
@@ -163,6 +168,25 @@ func (d *Daemon) openSources(socket string) error {
 		}
 		item.info = info
 		restored[id] = &item
+	}
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	rows, err = db.Query("SELECT id,meta FROM pending")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var raw []byte
+		if err = rows.Scan(&id, &raw); err != nil {
+			return err
+		}
+		var m api.Meta
+		if json.Unmarshal(raw, &m) == nil && m.Valid() && strings.HasPrefix(id, c.Node+"/") {
+			d.pending.Store(id, m)
+		}
 	}
 	if err = rows.Err(); err != nil {
 		return err

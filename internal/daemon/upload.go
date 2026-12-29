@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -29,7 +31,7 @@ func (d *Daemon) upload(id string) (api.Publication, error) {
 	lock := d.uploadLock(id)
 	lock.Lock()
 	defer lock.Unlock()
-	return d.uploadLocked(context.Background(), id, "")
+	return d.uploadLocked(context.Background(), id, api.StoreReceipt{}, nil)
 }
 func (d *Daemon) prepareUpload(id string) ([]byte, api.Meta, error) {
 	c := d.lib.cfg
@@ -103,12 +105,12 @@ func (d *Daemon) prepareUpload(id string) ([]byte, api.Meta, error) {
 	return data, meta, nil
 }
 
-func (d *Daemon) uploadLocked(ctx context.Context, id, confirmed string) (api.Publication, error) {
+func (d *Daemon) uploadLocked(ctx context.Context, id string, confirmed api.StoreReceipt, evidence []api.Observation) (api.Publication, error) {
 	data, meta, err := d.prepareUpload(id)
 	if err != nil {
 		return api.Publication{}, err
 	}
-	return d.publish(ctx, Session{ID: id, Data: data, Meta: meta}, confirmed)
+	return d.publish(ctx, Session{ID: id, Data: data, Meta: meta}, confirmed, evidence)
 }
 
 // Publish is the single publication path for native sources and SDK producers.
@@ -116,10 +118,10 @@ func (d *Daemon) Publish(ctx context.Context, input Session) (api.Publication, e
 	lock := d.uploadLock(input.ID)
 	lock.Lock()
 	defer lock.Unlock()
-	return d.publish(ctx, input, "")
+	return d.publish(ctx, input, api.StoreReceipt{}, nil)
 }
 
-func (d *Daemon) publish(ctx context.Context, input Session, confirmed string) (api.Publication, error) {
+func (d *Daemon) publish(ctx context.Context, input Session, confirmed api.StoreReceipt, evidence []api.Observation) (api.Publication, error) {
 	var pub api.Publication
 	c := d.lib.cfg
 	id, data, meta := input.ID, input.Data, input.Meta
@@ -167,8 +169,21 @@ func (d *Daemon) publish(ctx context.Context, input Session, confirmed string) (
 	if meta.Expired(time.Now().Unix()) {
 		return pub, fmt.Errorf("session expired")
 	}
-	if confirmed != meta.Version {
-		receipt, err := d.storeSnapshot(ctx, id, meta, data)
+	if evidence == nil && d.Discovery != nil {
+		evidence = d.Discovery.Evidence(id)
+	}
+	if old, ok := d.pending.Load(id); ok {
+		confirmed, err = d.retryRegistration(id, old.(api.Meta), meta, evidence, graph.Degraded)
+		if err != nil {
+			return pub, err
+		}
+	}
+
+	// An evidence-only update must not advance the revision or renew the lease.
+	receipt := confirmed
+	write := receipt.Version != meta.Version || receipt.ExpiresAt <= time.Now().Unix()
+	if write {
+		receipt, err = d.storeSnapshot(ctx, id, meta, data)
 		if err != nil {
 			return pub, err
 		}
@@ -177,29 +192,86 @@ func (d *Daemon) publish(ctx context.Context, input Session, confirmed string) (
 			receipt.ExpiresAt <= time.Now().Unix() || receipt.ExpiresAt <= receipt.StartedAt {
 			return pub, fmt.Errorf("invalid or expired store receipt")
 		}
-		// A previous attempt may have succeeded before directory registration.
-		// An older snapshot must never inherit a longer retention policy.
-		meta.StartedAt = receipt.StartedAt
-		meta.ExpiresAt = min(receipt.ExpiresAt, receipt.StartedAt+graph.SessionTTLSeconds)
-		if meta.Expired(time.Now().Unix()) {
-			return pub, fmt.Errorf("session expired")
+	}
+	meta.Revision, meta.StartedAt = receipt.Revision, receipt.StartedAt
+	meta.ExpiresAt = min(receipt.ExpiresAt, receipt.StartedAt+graph.SessionTTLSeconds)
+	if meta.Expired(time.Now().Unix()) {
+		return pub, fmt.Errorf("session expired")
+	}
+	meta.Retrieval, meta.Address = d.archiveMethod(), c.StoreAddress
+	if meta.Retrieval == "http" {
+		meta.Address = c.StoreURL()
+	}
+	pub = api.Publication{Session: id, Meta: meta, Evidence: evidence}
+	if write {
+		d.setPending(id, meta)
+	}
+	err = d.registerPublication(pub, graph.Degraded)
+	pub.Evidence = nil
+	return pub, err
+}
+
+// Keep one receipt and its publication metadata until /publish succeeds.
+// Evidence is already checkpointed independently by discovery.
+func (d *Daemon) setPending(id string, m api.Meta) {
+	idx := d.lib.sourceDB
+	var err error
+	if m.Version == "" {
+		if _, ok := d.pending.LoadAndDelete(id); ok && idx != nil {
+			_, err = idx.db.Exec("DELETE FROM pending WHERE id=?", id)
+		}
+	} else {
+		d.pending.Store(id, m)
+		if idx != nil {
+			raw, _ := json.Marshal(m)
+			_, err = idx.db.Exec("INSERT OR REPLACE INTO pending VALUES(?,?,?,?)", id, idx.scope, m.ExpiresAt, raw)
 		}
 	}
-	pub = api.Publication{Session: id, Meta: meta}
-	pub.Meta.Retrieval = d.archiveMethod()
-	pub.Meta.Address = c.StoreAddress
-	if pub.Meta.Retrieval == "http" {
-		pub.Meta.Address = c.StoreURL()
+	if err != nil {
+		log.Printf("archive checkpoint %s: %v", id, err)
 	}
-	if d.Discovery != nil {
-		pub.Evidence = d.Discovery.Evidence(id)
+}
+
+// Complete the previous registration before choosing a CAS base for new bytes.
+func (d *Daemon) retryRegistration(id string, m, next api.Meta, evidence []api.Observation, degraded bool) (api.StoreReceipt, error) {
+	var empty api.StoreReceipt
+	if m.Expired(time.Now().Unix()) {
+		d.setPending(id, api.Meta{})
+		return empty, nil
 	}
+	if m.Version == next.Version && m.Revision == next.Revision {
+		// Let the Store validate SDK metadata and any reader change.
+		if m.Format != "session-json" && slices.Equal(m.Readers, next.Readers) {
+			return m.StoreReceipt(), nil
+		}
+		return empty, nil
+	}
+	g, err := d.registryView(id, false)
+	if err != nil {
+		return empty, err
+	}
+	if current := g.Sessions[id]; current.Retrieval == m.Retrieval && current.Revision >= m.Revision {
+		d.setPending(id, api.Meta{})
+		return empty, nil
+	}
+	// A pending revision cannot grant new access or restore a revoked grant.
+	m.Readers = slices.DeleteFunc(slices.Clone(next.Readers), func(reader string) bool {
+		return !slices.Contains(m.Readers, reader)
+	})
+	if len(m.Readers) == 0 && !d.lib.cfg.StoreAuth().None() {
+		m.Readers = []string{d.lib.cfg.Node}
+	}
+	return empty, d.registerPublication(api.Publication{Session: id, Meta: m, Evidence: evidence}, degraded)
+}
+
+func (d *Daemon) registerPublication(pub api.Publication, degraded bool) error {
+	c := d.lib.cfg
 	var success bool
 	if err := d.registry("/publish", pub, &success); err != nil || !success {
-		return pub, fmt.Errorf("snapshot stored but registration failed, retry upload: %v", err)
+		return fmt.Errorf("snapshot stored but registration failed, retry upload: %v", err)
 	}
 	// Mirror independently durable metadata during a database partition.
-	if graph.Degraded && len(c.Servers) > 1 {
+	if degraded && len(c.Servers) > 1 {
 		for i, addr := range c.Servers {
 			if uint32(i) == d.preferred.Load() {
 				continue
@@ -210,8 +282,8 @@ func (d *Daemon) publish(ctx context.Context, input Session, confirmed string) (
 			_ = api.Call(&cl, api.RegistryURL(addr)+"/publish", pub, &ok)
 		}
 	}
-	pub.Evidence = nil
-	return pub, nil
+	d.setPending(pub.Session, api.Meta{})
+	return nil
 }
 
 func (d *Daemon) storeSnapshot(parent context.Context, id string, meta api.Meta, data []byte) (api.StoreReceipt, error) {

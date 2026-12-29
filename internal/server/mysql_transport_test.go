@@ -85,6 +85,9 @@ func TestMySQLTCP(t *testing.T) {
 				t.Fatalf("unexpected cipher %q", cipher)
 			}
 			t.Logf("Ssl_cipher=%q", cipher)
+			if tc.name == "default" {
+				t.Run("archive admission", func(t *testing.T) { testReplicaArchiveAdmission(t, s.shared) })
+			}
 		})
 	}
 }

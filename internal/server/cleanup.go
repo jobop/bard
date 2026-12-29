@@ -70,6 +70,17 @@ func (s *Registry) invalidateRemoved(before, after map[string]archived) {
 	}
 }
 
+// A dispatch may arrive at a different replica just before its caller's
+// open expires. Keep the original open as an internal join witness for at
+// most one additional call lifetime. Its own visibility deadline is unchanged.
+func streamDeadline(reg api.Registration, now time.Time, calls, sessions int64, direct bool) time.Time {
+	end := streamExpiry(reg, now, calls, sessions)
+	if direct && len(reg.Observations) == 1 && reg.Observations[0].Kind == "open" {
+		end = end.Add(time.Duration(calls) * time.Second)
+	}
+	return end
+}
+
 // Replay must not extend the lifetime of an existing event stream. A
 // registration containing synthetic session rows retains their own deadlines.
 func streamExpiry(reg api.Registration, now time.Time, calls, sessions int64) time.Time {

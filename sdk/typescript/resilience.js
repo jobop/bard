@@ -7,7 +7,7 @@ const hash = value => createHash('sha256').update(JSON.stringify(value)).digest(
 const now = () => Math.floor(Date.now() / 1000)
 function transient(error) {
   const code = error.status ?? error.$metadata?.httpStatusCode
-  return code === 202 || code === 408 || code === 429 || (code >= 500 && code < 600) ||
+  return (code >= 200 && code < 300) || code === 408 || code === 429 || (code >= 500 && code < 600) ||
     ['ECONNREFUSED', 'ECONNRESET', 'EPIPE', 'EHOSTUNREACH', 'ENETUNREACH', 'EAI_AGAIN',
       'ENOTFOUND', 'ETIMEDOUT', 'ABORT_ERR'].includes(error.code) || error.name === 'TimeoutError'
 }
@@ -45,7 +45,7 @@ export class Hints {
   }
 }
 
-// Serialize replay per client. Never hold a database transaction during network I/O.
+// Serialize replay per alias. Never hold a database transaction during network I/O.
 export class Outbox {
   constructor(dir, scope) {
     const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite')
@@ -59,19 +59,34 @@ export class Outbox {
       PRAGMA secure_delete=ON;
       CREATE TABLE IF NOT EXISTS pending(id INTEGER PRIMARY KEY AUTOINCREMENT, alias TEXT, rev INTEGER,
         args TEXT, body BLOB, created INTEGER, deadline INTEGER, UNIQUE(alias,rev));`)
-    this.tail = Promise.resolve()
+    this.tails = new Map()
+    this.slots = 4
+    this.waiters = []
   }
 
   close() {
+    if (this.closed) return
     this.closed = true
-    this.tail.then(() => this.db.close())
+    Promise.allSettled(this.tails.values()).then(() => this.db.close())
   }
 
-  schedule(fn) {
+  schedule(alias, fn) {
     if (this.closed) throw Error('closed outbox')
-    const run = this.tail.then(fn)
-    this.tail = run.catch(() => {})
+    const run = (this.tails.get(alias) ?? Promise.resolve()).then(fn, fn)
+    this.tails.set(alias, run)
+    const clear = () => { if (this.tails.get(alias) === run) this.tails.delete(alias) }
+    run.then(clear, clear)
     return run
+  }
+
+  async flush(send) {
+    const aliases = new Set(this.tails.keys())
+    for (const { alias } of this.db.prepare('SELECT alias FROM pending GROUP BY alias ORDER BY min(id)').all()) aliases.add(alias)
+    const runs = await Promise.allSettled(Array.from(aliases, alias => this.schedule(alias, () => this.drain(send, alias))))
+    const failures = runs.filter(run => run.status === 'rejected').map(run => run.reason)
+    if (failures.length > 1) throw new AggregateError(failures, failures.map(error => error.message).join(', '))
+    if (failures.length) throw failures[0]
+    return runs.reduce((n, run) => n + run.value, 0)
   }
 
   enqueue(send, op, alias, rev, body, options) {
@@ -94,28 +109,39 @@ export class Outbox {
       this.db.exec('ROLLBACK')
       throw error
     }
-    return this.drain(send, alias, target)
+    return this.drain(send, alias, target, rev)
   }
 
-  async drain(send, only = null, target = null) {
+  async drain(send, alias, target = null, revision = null) {
     let count = 0
     for (;;) {
-      const row = this.db.prepare('SELECT * FROM pending WHERE (? IS NULL OR alias=?) ORDER BY id LIMIT 1').get(only, only)
+      // A repaired append must precede its already queued successor.
+      const row = this.db.prepare('SELECT * FROM pending WHERE alias=? ORDER BY rev LIMIT 1').get(alias)
       if (!row) {
         if (target !== null) throw Error('outbox claimed by another writer')
         return count
       }
-      const { id, alias, rev, args, body, deadline } = row
+      const { id, rev, args, body, deadline } = row
       const [op, options] = JSON.parse(args)
       const cap = until => this.db.prepare('UPDATE pending SET deadline=min(deadline,?) WHERE id=?').run(until, id)
       let result
+      if (this.slots) this.slots--
+      else await new Promise(resolve => this.waiters.push(resolve))
       try {
         if (deadline <= now()) throw Error('outbox item expired')
         result = await send(op, alias, rev, Buffer.from(body), options, cap, row.created)
       } catch (error) {
-        if (transient(error)) throw Error(`queued ${alias}@${rev}, publication not confirmed, retry flush()`, { cause: error })
-        this.db.prepare('DELETE FROM pending WHERE id=?').run(id)
-        throw error
+        const retry = transient(error)
+        if (!retry) this.db.prepare('DELETE FROM pending WHERE id=?').run(id)
+        if (target !== null && id !== target) {
+          const reason = retry ? 'pending' : 'rejected: ' + error.message
+          throw Error(`queued ${alias}@${revision}, blocked by ${alias}@${rev} (${reason})`, { cause: error })
+        }
+        if (retry) throw Error(`queued ${alias}@${rev}, publication not confirmed, retry flush()`, { cause: error })
+        throw Object.assign(Error(`rejected ${alias}@${rev}: ${error.message}`, { cause: error }), { status: error.status })
+      } finally {
+        if (this.waiters.length) this.waiters.shift()()
+        else this.slots++
       }
       this.db.prepare('DELETE FROM pending WHERE id=?').run(id)
       count++

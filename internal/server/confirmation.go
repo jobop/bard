@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"time"
@@ -29,19 +30,54 @@ func (s *Registry) archiveCheck(w http.ResponseWriter, r *http.Request, n, t str
 	api.Reply(w, s.recoverable(n, t, check))
 }
 
-func (s *Registry) recoverable(n, t string, check api.ArchiveCheck) bool {
-	g := api.Graph{Sessions: map[string]api.Meta{}}
-	var events []api.Observation
-	s.mu.Lock()
-	row, ok := s.saved[t+"/"+check.Session]
-	matches := ok && !row.Meta.Expired(time.Now().Unix()) && row.Meta.Version == check.Version && s.acceptsArchive(t, row.Meta)
-	if matches && !check.SnapshotOnly {
-		s.archives(&g, n, t, &events, s.archiveRows(t), time.Now().Unix())
+// A single query sees one committed directory snapshot. The visible view
+// also contains unacknowledged publications and their invocation evidence.
+func (s *Registry) confirmationRows(t string, check api.ArchiveCheck) (archived, []archiveInput, bool) {
+	if s.shared == nil {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		row, ok := s.saved[t+"/"+check.Session]
+		if !ok || check.SnapshotOnly {
+			return row, nil, ok
+		}
+		return row, s.archiveRows(t), true
 	}
-	s.mu.Unlock()
+	prefix := "archives/" + t + "/"
+	clause, arg := "directory WHERE k GLOB ?", prefix+"*"
+	if check.SnapshotOnly {
+		clause, arg = "directory WHERE k=?", prefix+check.Session
+	}
+	records, err := readLocal(s.shared.local, clause+" AND (until_us=0 OR until_us>?)", 0, arg, time.Now().UnixMicro())
+	if err != nil {
+		return archived{}, nil, false
+	}
+	var target archived
+	var found bool
+	rows := make([]archiveInput, 0, len(records))
+	for _, r := range records {
+		var row archived
+		if json.Unmarshal(r.data, &row) != nil || !row.Open {
+			return archived{}, nil, false
+		}
+		id := strings.TrimPrefix(r.key, prefix)
+		if id == check.Session {
+			target, found = row, true
+		}
+		rows = append(rows, archiveInput{id, row})
+	}
+	return target, rows, found
+}
+
+func (s *Registry) recoverable(n, t string, check api.ArchiveCheck) bool {
+	row, rows, ok := s.confirmationRows(t, check)
+	now := time.Now().Unix()
+	matches := ok && !row.Meta.Expired(now) && row.Meta.Version == check.Version && s.acceptsArchive(t, row.Meta)
 	if !matches || check.SnapshotOnly {
 		return matches
 	}
+	g := api.Graph{Sessions: map[string]api.Meta{}}
+	var events []api.Observation
+	s.archives(&g, n, t, &events, rows, now)
 	joinCalls(&g, events, s.cfg.CallTTLSeconds)
 	g, _ = g.Active(time.Now().Unix())
 	for key, want := range check.Calls {

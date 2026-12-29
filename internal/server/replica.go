@@ -91,8 +91,8 @@ type reader interface {
 	Query(string, ...any) (*sql.Rows, error)
 }
 
-func readLocal(db reader, clause string, maxBytes int) ([]rowChange, error) {
-	rows, err := db.Query("SELECT k,rev,payload,until_us FROM " + clause)
+func readLocal(db reader, clause string, maxBytes int, args ...any) ([]rowChange, error) {
+	rows, err := db.Query("SELECT k,rev,payload,until_us FROM "+clause, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -230,8 +230,8 @@ func mergeRow(tx *sql.Tx, row rowChange) error {
 		return err
 	}
 	if p.data != nil {
-		ahead, err := supersedes(p, row)
-		if err != nil {
+		ahead, err := resolveChange(&p, row, time.Now().UnixMicro())
+		if err != nil && !errors.Is(err, stalePublication) {
 			return err
 		}
 		if ahead && (isEventKey(row.key) || !bytes.Equal(p.data, row.data)) {

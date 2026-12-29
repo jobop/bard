@@ -37,6 +37,8 @@ type Daemon struct {
 	Discovery                   *discovery.Buffer
 	preferred                   atomic.Uint32
 	uploadLocks                 [64]sync.Mutex
+	pending                     sync.Map // Session ID to stored but unregistered api.Meta.
+	archiveDirty                atomic.Bool
 	resync                      atomic.Uint64
 	fetchLocks                  [64]sync.Mutex
 	cacheMu                     sync.Mutex
@@ -143,6 +145,7 @@ func (d *Daemon) Run(stream string) {
 			}
 
 			if dirty || first {
+				d.archiveDirty.Store(true)
 				select {
 				case <-updates:
 				default:
@@ -330,6 +333,7 @@ func (d *Daemon) syncLocked() bool {
 		d.pages = transfer.Next
 		d.remoteVersion = remote
 		d.graph = g
+		d.archiveDirty.Store(true)
 	}
 	d.fetched = time.Now()
 	at := d.fetched

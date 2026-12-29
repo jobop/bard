@@ -12,6 +12,7 @@ import { join } from 'node:path'
 const validName = value => typeof value === 'string' && /^[a-z0-9][a-z0-9_-]{0,47}$/.test(value)
 const digest = data => createHash('sha256').update(data).digest('hex')
 const maxBytes = 64 << 20
+const invalidReply = message => Object.assign(Error(message), { status: 200 })
 
 // A discovered endpoint never inherits another endpoint’s credentials.
 class Endpoint {
@@ -52,15 +53,28 @@ class Endpoint {
     })
     const chunks = []
     let length = 0
-    const limit = res.statusCode === 200 ? size ?? maxBytes : 4096
+    if (res.statusCode !== 200) {
+      // Preserve the rejection status even if a gateway sends a huge or truncated error page.
+      let detail = ''
+      try {
+        for await (const part of res) {
+          detail += part.toString().slice(0, 512 - detail.length)
+          if (detail.length === 512) break
+        }
+      } catch { /* The status line is sufficient. */ }
+      throw Object.assign(Error(path + ': HTTP ' + res.statusCode + ': ' + detail), { status: res.statusCode })
+    }
+    const limit = size ?? maxBytes
     for await (const part of res) {
       length += part.length
-      if (length > limit) throw Error('oversized Bard response')
+      if (length > limit) throw invalidReply('oversized Bard response')
       chunks.push(part)
     }
     const body = Buffer.concat(chunks)
-    if (res.statusCode !== 200) throw Object.assign(Error(path + ': HTTP ' + res.statusCode + ': ' + body.toString().slice(0, 512)), { status: res.statusCode })
-    if (size === undefined) return JSON.parse(body.toString())
+    if (size === undefined) {
+      try { return JSON.parse(body.toString()) }
+      catch { throw invalidReply('invalid Bard response') }
+    }
     if (body.length !== size || res.headers.etag !== '"' + digest(body) + '"') throw Error('invalid snapshot size or ETag')
     return body
   }
@@ -93,7 +107,7 @@ export class Direct {
   }
 
   flush() {
-    return this.outbox ? this.outbox.schedule(() => this.outbox.drain(this.send.bind(this))) : Promise.resolve(0)
+    return this.outbox ? this.outbox.flush(this.send.bind(this)) : Promise.resolve(0)
   }
 
   lifecycle(op, params) {
@@ -104,7 +118,7 @@ export class Direct {
     if (!this.store || this.config.publishSessions === false) throw Error('session publication disabled')
     if (!validName(alias)) throw Error('invalid alias')
     const options = { description, metadata }
-    if (this.outbox) return this.outbox.schedule(() =>
+    if (this.outbox) return this.outbox.schedule(alias, () =>
       this.outbox.enqueue(this.send.bind(this), op, alias, revision, body, options))
     return this.send(op, alias, revision, body, options)
   }
@@ -116,10 +130,13 @@ export class Direct {
       alias, harness, revision, size: body.length, version, description, metadata, readers,
       queued_at: created, address: this.s3 ? undefined : this.store.url, s3: this.s3 ? this.store.address : undefined
     })
-    const { session, meta } = ticket
-    if (ticket.store !== (this.s3 ? 's3' : this.store.url) || session !== publisher + '/' + alias ||
-        !validName(alias) || meta.version !== version || meta.revision !== revision) {
-      throw Error('untrusted Store or invalid upload descriptor')
+    const { session, meta } = ticket ?? {}
+    if (ticket?.store !== (this.s3 ? 's3' : this.store.url) || session !== publisher + '/' + alias ||
+        !validName(alias) || meta?.version !== version || meta.revision !== revision ||
+        meta.size !== body.length || !Number.isSafeInteger(ticket.max_bytes) ||
+        !Number.isSafeInteger(meta.started_at) || !Number.isSafeInteger(meta.expires_at) ||
+        !(meta.started_at > 0 && meta.expires_at > meta.started_at)) {
+      throw invalidReply('untrusted Store or invalid upload descriptor')
     }
     cap?.(meta.expires_at)
     const append = op === 'append'
@@ -129,16 +146,17 @@ export class Direct {
       'Bard-Base-Revision': String(ticket.base_revision ?? ''),
       'Bard-Meta': JSON.stringify(meta).replace(/[^\x00-\x7f]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
     })
-    if (append) Object.assign(meta, { version: receipt.version, count: revision, size: receipt.size })
-    if (!/^[0-9a-f]{64}$/.test(receipt.version) || !Number.isSafeInteger(meta.size) ||
+    if (append) Object.assign(meta, { version: receipt?.version, count: revision, size: receipt?.size })
+    if (!/^[0-9a-f]{64}$/.test(receipt?.version) || !Number.isSafeInteger(meta.size) ||
         meta.size < 1 || meta.size > ticket.max_bytes || receipt.version !== meta.version || receipt.revision !== revision ||
+        !Number.isSafeInteger(receipt.started_at) || !Number.isSafeInteger(receipt.expires_at) ||
         !(receipt.started_at > 0 && receipt.started_at <= meta.started_at && receipt.expires_at > receipt.started_at)) {
-      throw Error('invalid Store receipt')
+      throw invalidReply('invalid Store receipt')
     }
     Object.assign(meta, { started_at: receipt.started_at, expires_at: Math.min(receipt.started_at + meta.expires_at - meta.started_at, receipt.expires_at),
       retrieval: this.s3 ? 's3' : 'http', address: this.s3 ? this.store.address : this.store.url })
     const pub = { session, meta }
-    if (await this.server.post('/publish', pub) !== true) throw Error('publication not acknowledged')
+    if (await this.server.post('/publish', pub) !== true) throw invalidReply('publication not acknowledged')
     return pub
   }
 

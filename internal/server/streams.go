@@ -89,7 +89,7 @@ func (s *Registry) loadStreams() error {
 			}
 		}
 		deadline := time.UnixMicro(until)
-		if ttl := streamExpiry(reg, now, s.cfg.CallTTLSeconds, s.cfg.SessionTTLSeconds); ttl.Before(deadline) {
+		if ttl := streamDeadline(reg, now, s.cfg.CallTTLSeconds, s.cfg.SessionTTLSeconds, isEventKey(id)); ttl.Before(deadline) {
 			deadline = ttl
 		}
 		if deadline.After(now) {

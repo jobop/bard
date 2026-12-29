@@ -80,7 +80,7 @@ func (s *Registry) reclaimLoop(parent context.Context) {
 		var expired bool
 		err := c.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM bard_entries WHERE expires_at<=UTC_TIMESTAMP(6))`).Scan(&expired)
 		if err == nil && expired {
-			err = c.change(ctx, "", nil)
+			err = c.expireEntries(ctx)
 		}
 		cancel()
 		if errors.Is(err, mismatch) {

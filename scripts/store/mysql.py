@@ -325,6 +325,7 @@ def run(stack, address):
         json.loads(event_receipt)["receipt"]["version"]
         == sha256(event_body).hexdigest()
     )
+    assert json.loads(event_receipt)["receipt"]["size"] == len(event_body)
     winner = codes.index(200)
     assert (
         json.loads(results[winner][1])["receipt"]["version"]

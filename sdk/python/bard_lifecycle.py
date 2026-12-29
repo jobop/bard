@@ -16,20 +16,44 @@ class Lifecycle:
 
     def _remember(self, alias, root, events):
         key = (alias, root)
-        if key in self.roots:
-            return  # Never reset a running clock on redelivery or stale recovery.
-        state = {"seq": 0, "dispatch": set(), "fixed": {}}
+        current = self.roots.get(key)
+        if current and not events:
+            return
+        # Merge on a copy so a conflicting or stale recovery cannot reset a live clock.
+        state = {"seq": 0, "dispatch": {}, "fixed": {}}
+        if current:
+            state = dict(seq=current["seq"], dispatch=current["dispatch"].copy(), fixed=current["fixed"].copy())
+        used = set(state["dispatch"].values())
+        used.update(e["sequence"] for e in state["fixed"].values())
         trace = root.split("/")[0]
         for e in events:
+            seq = e.get("sequence", 0)
             if e["kind"] == "dispatch":
-                state["dispatch"].add((alias, trace + "/" + e["span"]))
+                handle = (alias, trace + "/" + e["span"])
+                prev = state["dispatch"].get(handle)
+                if self.owners.get(handle, key) != key or (prev != seq if prev else seq in used):
+                    raise RuntimeError("conflicting recovered dispatch")
+                state["dispatch"][handle] = seq
             elif e["kind"] in ("receive", "finish"):
-                state["fixed"][e["kind"], e["parent"]] = {
-                    k: e.get(k, 0) for k in ("span", "sequence", "recorded_at")
-                }
-            state["seq"] = max(state["seq"], e.get("sequence", 0))
+                slot = (e["kind"], e["parent"])
+                prev = state["fixed"].get(slot)
+                if prev:
+                    if prev["span"] != e["span"] or prev["sequence"] != seq:
+                        raise RuntimeError("conflicting recovered receipt")
+                    continue
+                if seq and seq in used:
+                    raise RuntimeError("conflicting activation order")
+                state["fixed"][slot] = dict(span=e["span"], sequence=seq, recorded_at=e["recorded_at"])
+            used.add(seq)
+            state["seq"] = max(state["seq"], seq)
         # Evict whole activations. An unknown handle requires explicit recovery.
-        while len(self.owners) + 1 + len(state["dispatch"]) > 16384:
+        size = 1 + len(state["dispatch"])
+        if size > 16384:
+            raise RuntimeError("caller history capacity reached")
+        if current:
+            self.roots.move_to_end(key)
+            size -= 1 + len(current["dispatch"])
+        while len(self.owners) + size > 16384:
             old, dropped = self.roots.popitem(last=False)
             del self.owners[old]
             for handle in dropped["dispatch"]:
@@ -84,7 +108,7 @@ class Lifecycle:
                         event["sequence"] = state["seq"]
                     if op == "dispatch":
                         child = (alias, trace + "/" + event["span"])
-                        state["dispatch"].add(child)
+                        state["dispatch"][child] = event["sequence"]
                         self.owners[child] = key
                     else:
                         # An ambiguous transport failure must retry the same receipt.

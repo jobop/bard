@@ -4,6 +4,12 @@
 
 [发布维护 · Release maintenance](RELEASING.md)
 
+## 未发布 · Unreleased
+
+直连 SDK 复用同一调用时，`recover` 会合并已有派工和回执。发件箱按会话有序补发，单个会话失败时其他会话仍可继续。升级不需要迁移队列或新增配置。
+
+Direct SDKs merge dispatch and receipt history on repeated activation recovery. The outbox replays each session in order and lets other sessions continue when one fails. Existing queues and settings work unchanged.
+
 ## [v0.1.12](https://github.com/jobop/bard/releases/tag/v0.1.12)
 
 会话接口默认降级，可用 `strict` 恢复严格报错。需要完整 Delivery 时先检查会话对象的 `active`。单写者支持自动修订号。升级本地 SDK 时同步更新 Bard，原生 Daemon 插件统一使用 `bard install`，SDK 独立插件继续使用 `npx bard-sdk install`。
