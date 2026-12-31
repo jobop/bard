@@ -22,7 +22,8 @@ function host(events = []) {
   const hooks = {}
   let resolveEnv
   apply({ on: (k, f) => hooks[k] = f, shellEnv: { register: p => resolveEnv = p.resolve } })
-  const session = { id: 'main', readEvents: async (a, b) => events.slice(a, b) }
+  const session = { id: 'main', deriveMessages: () => events
+    .filter(e => e.type === 'assistant/message').map(e => e.data.message) }
   const exec = { agent: { session } }
   function send(type, data) {
     const event = { type, data, seq: events.length }
@@ -33,7 +34,7 @@ function host(events = []) {
     output(text, name) {
       const content = [{ type: 'text', text }]
       if (name) content.push({ type: 'tool-call', name })
-      send('assistant/message', { message: { content } })
+      send('assistant/message', { message: { role: 'assistant', content } })
     },
     tool: next => hooks['tools/pre-execute'](exec, next),
     async child(childId) {
@@ -136,16 +137,18 @@ if (server === 'crash') {
     // Check the actual hooks each host must await before starting a tool.
     const hooks = {}
     pi({ on: (name, fn) => hooks[name] = fn })
-    const ctx = { sessionManager: { getSessionId: () => 'pi', getBranch: () => [] } }
+    const ctx = { sessionManager: { getSessionId: () => 'pi', buildSessionContext: () => ({ messages: [] }) } }
     hooks.session_start({}, ctx)
     const oc = await opencode({ client: { session: {
-      messages: async () => ({ data: [{ info: { role: 'assistant' }, parts: [{ type: 'text', text: 'oc' }] }] }),
+      messages: async () => ({ data: [{ info: { role: 'assistant', id: 'm' }, parts: [
+        { type: 'text', text: 'oc' }, { type: 'tool', callID: 'call' },
+      ] }] }),
     } } })
     for (const [name, invoke] of [
-      ['Pi', () => hooks.message_end({ message: { role: 'assistant', content: [
+      ['Pi', () => hooks.message_end({ message: { role: 'assistant', timestamp: Date.now(), content: [
         { type: 'text', text: 'pi' }, { type: 'toolCall', name: 'delegate' },
       ] } }, ctx)],
-      ['OpenCode', () => oc['tool.execute.before']({ sessionID: 'oc', tool: 'delegate' })],
+      ['OpenCode', () => oc['tool.execute.before']({ sessionID: 'oc', tool: 'delegate', callID: 'call' })],
     ]) {
       entered = Promise.withResolvers()
       release = Promise.withResolvers()

@@ -311,6 +311,9 @@ func (d *Daemon) syncLocked() bool {
 		d.callTTL.Store(g.CallTTLSeconds)
 	}
 	if g.Unchanged {
+		if d.graph.MaxSessionUploadBytes != g.MaxSessionUploadBytes {
+			d.archiveDirty.Store(true)
+		}
 		d.graph.Degraded = g.Degraded
 		d.graph.SessionTTLSeconds = g.SessionTTLSeconds
 		d.graph.CallTTLSeconds = g.CallTTLSeconds

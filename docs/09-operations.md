@@ -125,6 +125,10 @@ Agent 用 `bard upstream` 选择会话，随后执行 `bard fetch alice/fix`。D
 | opencode | `opencode session export SESSION_ID > export.json`，旧版用 `opencode export SESSION_ID`。读取 messages 中的可见 text。要获取后续消息需更新导出文件 |
 | pi | Pi 会话 JSONL，沿最后一个完整条目的 parentId 回溯，排除旁支。若界面切换分支尚未写入新条目，视图可能不同 |
 
+### 长会话接入
+
+在运行中的 DSH、Pi 或 OpenCode 使用 [SDK 插件](../sdk/README.zh-CN.md#插件)，设置 `"publishSessions":true`。默认发布宿主保留的摘要和仍有效的可见消息。走本地 Daemon 时加 `"transport":"daemon"`。仅有离线文件或数据库时，上表中的解析结果无法保证等同于宿主当前上下文，不标为 `effective`。
+
 ### 显式共享原生文件
 
 在发布节点的 sessions 中逐个启用。例如以下配置允许 bob 获取 dsh 的原生记录。
@@ -164,3 +168,5 @@ sh scripts/integration.sh
 在 server.yaml 的 `registry` 段设置 `maxSessionUploadBytes: 1048576`，单位为字节。省略时默认 1 MiB，可设为 1 至 67108864。修改后重启 Server，Daemon 下次同步拓扑时自动更新。用 `bard topology | jq .max_session_upload_bytes` 核对当前值。
 
 Daemon 按实际上传的文件大小检查，等于上限允许上传。超限时拒绝整份上传并报告大小，不截断。尚未同步或策略过期时暂停上传。自动发布、显式上传及业务 SDK 通过同一个 Daemon 执行大小检查。
+
+同一上限按本次选定的正文计算。比如原始 JSONL 为 5 MiB，宿主有效上下文序列化后为 300 KiB，默认配置下只允许后者通过。SDK 直连也受注册中心限额约束。HTTP Store 另有 64 MiB 的协议硬上限，无需重复配置。原生文件自动归档超限后，内容或注册中心限额变化时才会再试。旧快照仍按原到期时间失效。

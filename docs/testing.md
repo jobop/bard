@@ -284,9 +284,15 @@ python3 -B scripts/sdk_release.py v1.2.3 --notes
 
 SDK 流水线会从两份 README 取出可执行示例，使用刚安装的 wheel 和 npm 包连接临时 Daemon，分别断言输出 `False` 和 `false`。用例覆盖发布、派工、发现和取回，整个过程无需模型。版本测试还会检查打包后的文档链接、安装命令、预发布版本转换和已有版本跳过策略。
 
+## Harness 有效上下文回归
+
+`node --experimental-strip-types --test scripts/sdk-*-view-test.mjs` 使用模拟宿主检查 DSH、Pi、OpenCode 的压缩边界、消息筛选和故障降级。`node --experimental-strip-types scripts/sdk-simplified-test.mjs` 还核对 UTF-8 字节上限、连续请求合并和调用隔离。两组均随 `scripts/regression-test.sh` 运行。
+
+打包验证会用模拟宿主事件驱动已安装的插件，分别经直连和本地 Daemon 发布到真实的本机 HTTP Store。下游逐项检查摘要、最新结果和轮次。DSH 再提交超过限额的更新，验证下游仍能取到上一份成功快照。
+
 ## Harness 全量快照压测
 
-使用 Node.js 24 和临时 SQLite 数据库模拟宿主读取历史，连接本机真实 Server 和 Store。先按上文安装插件依赖，再执行
+此压测显式使用 `archiveView: "visible"`，便于和之前的裁剪策略对比。使用 Node.js 24 和临时 SQLite 数据库模拟宿主读取历史，连接本机真实 Server 和 Store。先按上文安装插件依赖，再执行
 
 ```bash
 go build -o bard ./cmd/bard

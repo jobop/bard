@@ -14,6 +14,7 @@ type archiveState struct {
 	receipt                      api.StoreReceipt
 	retry                        time.Time
 	start                        int64
+	rejectedLimit                int
 }
 
 func (d *Daemon) archiveLoop() {
@@ -104,7 +105,13 @@ func (d *Daemon) archivePass(states map[string]*archiveState) time.Time {
 		if s.pending != v {
 			s.pending = v
 			s.retry = time.Time{}
+			s.rejectedLimit = 0
 		}
+		// Retrying the same oversized body cannot help until the policy changes.
+		if s.rejectedLimit > 0 && s.rejectedLimit == g.MaxSessionUploadBytes {
+			continue
+		}
+		s.rejectedLimit = 0
 		if time.Now().Before(s.retry) {
 			wake(s.retry)
 			continue
@@ -130,9 +137,13 @@ func (d *Daemon) archivePass(states map[string]*archiveState) time.Time {
 		if err != nil {
 			s.confirmed = ""
 			s.receipt = api.StoreReceipt{} // A manual upload may have superseded it.
+			log.Printf("auto archive %s: %v", id, err)
+			if e, ok := err.(*api.HTTPError); ok && e.Status == 413 {
+				s.rejectedLimit = g.MaxSessionUploadBytes
+				continue
+			}
 			s.retry = time.Now().Add(3 * time.Second)
 			wake(s.retry)
-			log.Printf("auto archive %s: %v", id, err)
 			continue
 		}
 		s.receipt = pub.Meta.StoreReceipt()

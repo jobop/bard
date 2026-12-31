@@ -54,9 +54,41 @@ Before starting the Harness, wait for `bard topology` to report `stale=false`
 and a positive `max_session_upload_bytes`. The socket can accept connections
 before the upload limit arrives, causing early snapshot uploads to fail.
 
+### Effective context (default)
+
+With `publishSessions: true`, the DSH, Pi and OpenCode SDK plugins default
+to `archiveView: "effective"` for both direct and daemon transports.
+Use `{"transport":"daemon","publishSessions":true}` with a running daemon,
+or enable publication in the direct configuration above.
+
+The plugin publishes the host's retained user and assistant text, including
+its summaries. It never asks another model to summarize. Before compaction
+this view can still be large. A summary can repeat sensitive details from
+the original history. Review what your host includes before sharing.
+
+| Host | How the plugin selects the view | `through` in the snapshot |
+| --- | --- | --- |
+| DSH | Capture `deriveMessages()` at the assistant event, including compact checkpoints | Event sequence |
+| Pi | Use `buildSessionContext()` on the current branch and add the pending assistant message | Assistant timestamp in ms |
+| OpenCode | Stop at the triggering assistant and use the last successful compaction with its matching parent | Message ID |
+
+The body and descriptor metadata carry `view: "effective"` and a string
+`through`. Entries marked `summary: true` are host-generated summaries.
+They may omit details. The cutoff identifies the captured output, with no
+guarantee that a newer output has arrived. Keep the host alive until pending
+uploads finish. In particular, OpenCode v1 can exit without awaiting events.
+
+The plugin measures the serialized UTF-8 body against the registry's byte
+limit. If it exceeds that limit, the warning gives the size and limit.
+If the host cannot supply the view or it is too large, the plugin skips
+that update and keeps the previous successful publication until expiry.
+There is no fallback to a partial transcript. File-only daemon sources
+cannot capture the live view. For the original event file use the daemon's
+`native: true` setting on a separate source.
+
 ### Full visible history
 
-Archiving is opt-in. With `publishSessions: true`, each eligible assistant
+Set `archiveView: "visible"` to retain the earlier behavior. Each eligible assistant
 output publishes all available user and assistant text from the current
 session or branch, including restored history. Tool results, reasoning,
 attachments and system prompts are excluded. Each activation gets a new
@@ -81,7 +113,7 @@ delegation. This filter never suppresses call tracking.
 
 The registry defaults to `maxSessionUploadBytes` of 1 MiB. Raise it for
 larger JSON snapshots, up to 64 MiB. The SDK reads the byte limit from
-`open` and assumes 1 MiB if absent. Automatic snapshots that exceed it
+`open` and assumes 1 MiB if absent. Only `visible` snapshots that exceed it
 keep the newest complete messages and set `truncated: true`. If even the
 latest message is too large, only its suffix is kept. The budget includes
 JSON escaping and UTF-8 encoding. If no text fits, the plugin warns and

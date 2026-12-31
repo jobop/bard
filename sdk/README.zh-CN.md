@@ -52,7 +52,18 @@ bard.close()
 
 Daemon 模式下，先等 `bard topology` 返回 `stale=false` 且 `max_session_upload_bytes` 大于零，再启动宿主。刚建立本地连接时上传限制可能还未同步，首批快照可能失败。
 
-开启 `publishSessions` 后，插件按模型输出从宿主提取当前会话或分支的全量用户和助手可见文本。纯本地工具调用跳过提取和上传。混合调用、未知工具和最终回复仍归档。工具名被业务覆盖时可设 `"skipLocalTools":false`。OpenCode 支持流式调用，会在非本地工具执行前读取一次，输出结束后补齐。会话打开时返回上传上限，旧版未返回时按 1 MiB 处理。自动归档超限时保留最近的完整消息，若最新一条也放不下就保留其末尾，并标记 `truncated: true`。业务手动发布的 JSON 不自动裁剪。[各插件名单和时机](typescript/README.md#full-visible-history)。
+上报默认关闭。开启后，三个 SDK 插件默认用 `effective`。例如在 `BARD_SDK_CONFIG` 指向的 JSON 中任选一行对应的配置。
+
+| 接入方式 | 配置示例 |
+| --- | --- |
+| 经本地 Daemon | `{"transport":"daemon","publishSessions":true}` |
+| SDK 直连 | `{"server":"http://127.0.0.1:8080","store":"http://127.0.0.1:8081","publishSessions":true}` |
+
+- **默认的 `effective`** 在宿主压缩前发布当前可见对话，压缩后保留宿主摘要和仍然有效的消息。正文和元数据中的 `through` 记录 DSH 事件序号、Pi 助手消息时间戳或 OpenCode 消息 ID。`summary: true` 表示宿主生成的摘要，其中可能包含原始工具记录里的敏感细节。视图不可用或超限时跳过本次更新，旧快照保留到原到期时间。
+- **兼容配置 `"archiveView":"visible"`** 从事件或分支提取可见历史。超限时保留最近的完整消息，最新一条也放不下时保留其末尾，并标记 `truncated: true`。
+- **完整原始文件** 由 Daemon 的 [`native: true`](../docs/09-operations.md#显式共享原生文件) 单独启用。手动调用 SDK 发布的 JSON 原样上传。
+
+注册中心的 `maxSessionUploadBytes` 默认 1 MiB，按实际上传的 UTF-8 字节计算。纯本地工具调用跳过提取和上传。混合调用、未知工具和最终回复仍归档。业务覆盖了工具名时可设 `"skipLocalTools":false`。OpenCode 会在执行非本地工具前读取一次，输出结束后补齐。一次性进程退出过快可能丢失最后一次异步发布。[各插件的取数方式](typescript/README.md#effective-context-default)。
 
 可在配置中用 `localTools` 覆盖本地工具名列表。传空数组时所有工具都触发上报判断。在同一进程内复用原生会话时，宿主应在新派工时显式向 `open` 传入新的 `traceparent`。适配器从最新的用户轮次重新开始。该判断依赖追加式历史，进程重启、分支改写或严格隔离场景需要由宿主传入本任务的历史。
 

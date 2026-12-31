@@ -86,7 +86,8 @@ async function bench() {
   process.env.BARD_SDK_CONFIG = join(lab, 'config.json')
   writeFileSync(process.env.BARD_SDK_CONFIG, JSON.stringify({
     ...daemon ? await startDaemon(server, store) : { server, store, publisher: 'bench' },
-    publishSessions: true, skipLocalTools: skip, timeout: 10000,
+    // This benchmark measures the legacy text clipping policy.
+    publishSessions: true, archiveView: 'visible', skipLocalTools: skip, timeout: 10000,
   }))
   for (const key of ['BARD_TRACEPARENT', 'BARD_SDK_TRACEPARENT', 'BARD_BAGGAGE']) delete process.env[key]
   const db = new DatabaseSync(join(lab, 'sessions.db'))

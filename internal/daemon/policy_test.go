@@ -34,6 +34,9 @@ func TestRefreshUploadLimit(t *testing.T) {
 	}
 	reject("policy unavailable")
 	d.syncGraph()
+	if !d.archiveDirty.Load() {
+		t.Fatal("changed budget should wake the archive loop even on an unchanged topology")
+	}
 	reject("limit of 5 bytes")
 	d.failed = true
 	reject("policy unavailable")

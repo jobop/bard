@@ -163,7 +163,7 @@ func (d *Daemon) publish(ctx context.Context, input Session, confirmed api.Store
 		return pub, fmt.Errorf("upload policy unavailable or stale; wait for server synchronization")
 	}
 	if len(data) > graph.MaxSessionUploadBytes {
-		return pub, fmt.Errorf("session %s is %d bytes, exceeding the server upload limit of %d bytes", id, len(data), graph.MaxSessionUploadBytes)
+		return pub, &api.HTTPError{Status: 413, Message: fmt.Sprintf("session %s (%s) is %d bytes, exceeding the server upload limit of %d bytes", id, meta.Format, len(data), graph.MaxSessionUploadBytes)}
 	}
 	meta.ExpiresAt = meta.StartedAt + graph.SessionTTLSeconds
 	if meta.Expired(time.Now().Unix()) {
@@ -320,6 +320,13 @@ func (d *Daemon) storeSnapshot(parent context.Context, id string, meta api.Meta,
 		return receipt, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusRequestEntityTooLarge {
+		msg := fmt.Sprintf("Store rejected %s snapshot of %d bytes (HTTP 413)", meta.Format, len(data))
+		if limit, _ := strconv.Atoi(resp.Header.Get("Bard-Max-Bytes")); limit > 0 {
+			msg += fmt.Sprintf(", limit of %d bytes", limit)
+		}
+		return receipt, &api.HTTPError{Status: resp.StatusCode, Message: msg}
+	}
 	if resp.StatusCode != 200 {
 		return receipt, fmt.Errorf("upload failed: %s", resp.Status)
 	}

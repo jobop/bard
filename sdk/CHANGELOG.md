@@ -4,7 +4,13 @@
 
 [发布维护 · Release maintenance](RELEASING.md)
 
-## 未发布 · Unreleased
+## [v0.1.14](https://github.com/jobop/bard/releases/tag/v0.1.14)
+
+DSH、Pi、OpenCode 的 SDK 插件开启上报后，默认发布宿主压缩后仍有效的可见上下文。直连和本地 Daemon 均适用。升级时如需原先的可见历史和超限裁剪策略，显式设置 `"archiveView":"visible"`。
+
+With publishing enabled, the DSH, Pi and OpenCode SDK plugins now default to the host's effective context on both transports. Set `"archiveView":"visible"` to retain the earlier text history and clipping behavior.
+
+## [v0.1.13](https://github.com/jobop/bard/releases/tag/v0.1.13)
 
 直连 SDK 复用同一调用时，`recover` 会合并已有派工和回执。发件箱按会话有序补发，单个会话失败时其他会话仍可继续。升级不需要迁移队列或新增配置。
 

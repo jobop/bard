@@ -5,8 +5,20 @@ import (
 	"github.com/jobop/bard/internal/api"
 	"github.com/klauspost/compress/zstd"
 	"os"
+	"strings"
 	"testing"
 )
+
+func TestEffectiveNeedsLiveSession(t *testing.T) {
+	for _, c := range []api.Config{
+		{Sessions: map[string]api.Spec{"task": {Mode: "effective"}}},
+		{AutoPublish: map[string]api.Source{"pi": {Mode: "effective"}}},
+	} {
+		if err := ValidateSources(c); err == nil || !strings.Contains(err.Error(), "live SDK plugin") {
+			t.Fatal(err)
+		}
+	}
+}
 
 func TestNativeOptIn(t *testing.T) {
 	for name, raw := range map[string]string{

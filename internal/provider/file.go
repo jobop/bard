@@ -8,8 +8,14 @@ import (
 	"github.com/jobop/bard/internal/harness"
 )
 
-func validMode(mode string, native bool) bool {
-	return mode == "" || mode == "native" || (!native && (mode == "visible" || mode == "evidence"))
+func validateMode(mode string, native bool) error {
+	if mode == "effective" {
+		return fmt.Errorf("effective context requires a live SDK plugin with archiveView=effective, unavailable from file-only sources")
+	}
+	if mode == "" || mode == "native" || (!native && (mode == "visible" || mode == "evidence")) {
+		return nil
+	}
+	return fmt.Errorf("invalid session mode or conflicting native setting")
 }
 
 // Explicit sources keep their previous disclosure scope unless the owner opts in.
@@ -35,8 +41,8 @@ func encode(s api.Spec, raw []byte) ([]byte, api.Meta, error) {
 func encodeWith(a harness.Adapter, s api.Spec, raw []byte) ([]byte, api.Meta, error) {
 	m := api.Meta{Metadata: s.Metadata, Description: s.Description, Harness: s.Provider, HarnessVersion: s.HarnessVersion, Provider: s.Provider, Readers: s.Readers, Format: "visible-json"}
 	var data []byte
-	if !validMode(s.Mode, s.Native) {
-		return nil, m, fmt.Errorf("invalid session mode or conflicting native setting")
+	if err := validateMode(s.Mode, s.Native); err != nil {
+		return nil, m, err
 	}
 	if s.Mode == "evidence" {
 		m.Format = "evidence-json"

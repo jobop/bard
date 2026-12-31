@@ -518,7 +518,7 @@ Merge this fragment into the publishing daemon's configuration with Store authen
 ```
 
 - Changes to configured sources trigger automatic publication. Use absolute paths to directories for dsh and Pi and to a SQLite file for OpenCode. The default exports visible text. With `native: true`, snapshots can include prompts, tool results and secrets.
-- The top-level Server field `maxSessionUploadBytes` defaults to 1048576 bytes (1 MiB) and accepts 1 to 67108864 bytes. The daemon checks the prepared upload body and rejects oversized uploads without truncating the original. This setting controls neither the model window nor a storage quota.
+- The registry's `maxSessionUploadBytes` defaults to 1048576 bytes (1 MiB) and accepts 1 to 67108864 bytes. It applies to the selected serialized body on both SDK transports. The HTTP Store has a fixed 64 MiB ceiling, including for independent writes. The [live SDK plugins](../sdk/typescript/README.md#effective-context-default) default to sharing effective context when publishing is enabled. File-only sources cannot guarantee that view. A rejected native file is retried automatically after its content or the registry limit changes.
 - `syncSeconds` controls directory refresh. Local mode uses one second. The `--server` shortcut defaults to two seconds. Omitting the JSON field or setting it to zero selects 15 seconds. Check `stale` and `max_session_upload_bytes` in `bard topology`. Stale policy blocks uploads.
 
 ## Reading and publishing

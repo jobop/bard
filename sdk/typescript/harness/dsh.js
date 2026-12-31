@@ -9,6 +9,15 @@ function* messages(events) {
   }
 }
 
+function* effective(view) {
+  for (const { role, source, content } of view) {
+    if (role === 'user' && source?.kind === 'compact-checkpoint')
+      yield { role, content, summary: true }
+    else if (role === 'assistant' || (role === 'user' && (!source || source.kind === 'user')))
+      yield { role, content }
+  }
+}
+
 export const inject = ['shellEnv']
 export function apply(ctx) {
   const b = setup('dsh', ['read', 'write', 'edit', 'grep', 'glob', 'apply_patch', 'read_image'])
@@ -28,6 +37,12 @@ export function apply(ctx) {
     if (!s.header?.parentSession) b.open(s.id)
     if (e.type === 'subagent/catalog' && d.childId) b.child(s.id, d.childId, d.childId)
     if (e.type === 'assistant/message' && !b.onlyLocal(d.message?.content, 'tool-call')) {
+      // DSH derives the current surface only. Capture it before tools or later turns append.
+      if (b.effective) {
+        const through = Number.isSafeInteger(e.seq) && e.seq >= 0 ? String(e.seq) : undefined
+        void b.capture(s.id, () => effective(s.deriveMessages()), through)
+        return
+      }
       const end = e.seq + 1
       void b.snapshot(s.id, async () => messages(await s.readEvents(0, end)))
     }

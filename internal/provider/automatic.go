@@ -11,8 +11,8 @@ import (
 // Source paths are operator-controlled. A span can only select a native ID.
 func ValidateSources(c api.Config) error {
 	for _, s := range c.Sessions {
-		if !validMode(s.Mode, s.Native) {
-			return fmt.Errorf("invalid session mode or conflicting native setting")
+		if err := validateMode(s.Mode, s.Native); err != nil {
+			return err
 		}
 		if !api.ValidDescription(s.Description) {
 			return fmt.Errorf("invalid session description")
@@ -22,7 +22,10 @@ func ValidateSources(c api.Config) error {
 		return fmt.Errorf("too many configured sessions")
 	}
 	for h, p := range c.AutoPublish {
-		if !validMode(p.Mode, p.Native) || !api.ValidDescription(p.Description) || (c.OTLPListen == "" && p.JSONL == nil) || !filepath.IsAbs(p.Path) || len(p.Readers) > 512 {
+		if err := validateMode(p.Mode, p.Native); err != nil {
+			return fmt.Errorf("autoPublish %s: %w", h, err)
+		}
+		if !api.ValidDescription(p.Description) || (c.OTLPListen == "" && p.JSONL == nil) || !filepath.IsAbs(p.Path) || len(p.Readers) > 512 {
 			return fmt.Errorf("invalid autoPublish policy for %s", h)
 		}
 		if _, ok := p.Adapter(h); !ok {

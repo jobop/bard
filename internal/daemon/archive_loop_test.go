@@ -41,7 +41,7 @@ func TestArchiveKeepsStoreRevision(t *testing.T) {
 		_, err := d.upload(id)
 		t.Fatal("child survived registration attempt", err)
 	}
-	for _, scenario := range []string{"evidence", "retry", "unchanged", "restart", "superseded"} {
+	for _, scenario := range []string{"evidence", "retry", "unchanged", "restart", "superseded", "registry-limit", "store-limit"} {
 		t.Run(scenario, func(t *testing.T) {
 			store, err := archive.Open(api.Storage{Type: "memory"})
 			if err != nil {
@@ -51,7 +51,11 @@ func TestArchiveKeepsStoreRevision(t *testing.T) {
 			var writes atomic.Int32
 			files := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.Method == http.MethodPut {
-					writes.Add(1)
+					if writes.Add(1) == 2 && scenario == "store-limit" {
+						w.Header().Set("Bard-Max-Bytes", "80")
+						http.Error(w, "too large", 413)
+						return
+					}
 				}
 				service.ServeHTTP(w, r)
 			}))
@@ -138,7 +142,27 @@ func TestArchiveKeepsStoreRevision(t *testing.T) {
 			if first.Revision != 100e6 {
 				t.Fatal(first)
 			}
-			if scenario == "evidence" {
+			if scenario == "registry-limit" || scenario == "store-limit" {
+				if scenario == "registry-limit" {
+					d.graph.MaxSessionUploadBytes = first.Size
+				}
+				old := appendLine(200, `{"type":"user/message","data":{"content":"second"}}`)
+				attempts := writes.Load()
+				d.archivePass(states)
+				if old.Version != first.Version || !states[id].retry.IsZero() || writes.Load() != attempts {
+					t.Fatal("oversized update displaced the last snapshot or retried unchanged bytes")
+				}
+				if _, err := service.Read(context.Background(), "app", id, first.Version, false); err != nil {
+					t.Fatal(err)
+				}
+				if scenario == "registry-limit" {
+					d.graph.MaxSessionUploadBytes = 1 << 20
+					d.archivePass(states)
+					if last.Load().Meta.Revision != 200e6 {
+						t.Fatal("larger budget did not unblock the same version")
+					}
+				}
+			} else if scenario == "evidence" {
 				deadline := time.Now().Unix() + 10
 				d.graph.Calls = map[string]api.Invocation{"late": {Callee: "worker/task", Sources: []string{id}, ExpiresAt: deadline}}
 				before := last.Load()

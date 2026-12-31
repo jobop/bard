@@ -88,7 +88,13 @@ func (s Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var m api.Meta
-		if json.Unmarshal([]byte(r.Header.Get("Bard-Meta")), &m) != nil || !m.Valid() || m.Size == 0 || m.Format == "" {
+		err := json.Unmarshal([]byte(r.Header.Get("Bard-Meta")), &m)
+		if size := max(int64(m.Size), r.ContentLength); size > api.MaxFile {
+			w.Header().Set("Bard-Max-Bytes", strconv.Itoa(api.MaxFile))
+			http.Error(w, fmt.Sprintf("snapshot declares %d bytes, exceeding the Store limit of %d bytes", size, api.MaxFile), 413)
+			return
+		}
+		if err != nil || !m.Valid() || m.Size == 0 || m.Format == "" {
 			http.Error(w, "invalid metadata", 400)
 			return
 		}

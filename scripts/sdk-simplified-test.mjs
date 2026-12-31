@@ -37,6 +37,35 @@ assert.deepEqual(writes[1].value.messages, [{role:'user',text:'current'}])
 assert.notEqual(writes[0].alias, writes[1].alias)
 await host.close()
 assert.equal(finished.length, 2)
+
+// A queued update must retain its own cutoff. Count UTF-8 and JSON escapes
+// exactly and keep the last successful view after a one-byte overflow.
+const checkpoint = { role:'user', content:'约束😀\n"\\', summary:true }
+const body = { view:'effective', through:'3', messages:[
+  {role:'user', text:checkpoint.content, summary:true}, {role:'user', text:'prior'},
+] }
+const limit = Buffer.byteLength(JSON.stringify(body))
+const captured = []
+const effective = sessions({
+  open: async () => ({max_session_upload_bytes:limit}),
+  publishSnapshot: async (_, view, {metadata}) => captured.push({view, metadata}),
+  finish: async () => {}, close() {},
+}, {}, true, 'dsh', 'effective')
+const prompt = {role:'user',content:'prior'}
+await effective.open('session', first).ready
+effective.capture('session', () => old, '2')
+await effective.capture('session', () => [checkpoint, prompt], '3')
+assert.deepEqual(captured, [{view:body, metadata:{view:'effective', through:'3'}}])
+await effective.capture('session', () => [{...checkpoint, content:checkpoint.content + '!'}, prompt], '4')
+assert.equal(captured.length, 1)
+await effective.open('session', second).ready
+await effective.capture('session', () => [prompt], '5')
+await effective.capture('session', () => [checkpoint], '6')
+assert.equal(captured.length, 1)
+await effective.capture('session', () => [checkpoint, {role:'user',content:'new'}], '7')
+assert.deepEqual(captured[1].view.messages, [{role:'user',text:'new'}])
+await effective.close()
+
 const b = new Bard({server:'http://localhost'})
 b.open = async () => ({})
 b.finish = async () => { throw Error('cleanup') }

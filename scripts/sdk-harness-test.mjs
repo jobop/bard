@@ -14,7 +14,7 @@ const env = process.env
 const carrier = config.transport === 'daemon' ? 'BARD_SDK_TRACEPARENT' : 'BARD_TRACEPARENT'
 for (const key of ['BARD_SDK_TRACEPARENT', 'BARD_TRACEPARENT', 'BARD_BAGGAGE', 'BARD_SDK_ACTIVE', 'DSH_BARD_SDK_ACTIVE']) delete env[key]
 env.BARD_SDK_CONFIG = join(home, 'config.json')
-writeFileSync(env.BARD_SDK_CONFIG, JSON.stringify(config))
+writeFileSync(env.BARD_SDK_CONFIG, JSON.stringify({ ...config, archiveView: 'visible' }))
 env.DSH_HOME = join(home, 'dsh')
 env.PI_CODING_AGENT_DIR = join(home, 'pi')
 env.XDG_CONFIG_HOME = home
@@ -234,8 +234,68 @@ try {
   assert.deepEqual(queries, ['oc', 'oc', 'oc'])
   await oc.event({ event: { type: 'session.deleted', properties: { info: { id: 'oc' } } } })
   assert.ok(await api.receive('host', 'other'))
+
+  // Drive the installed plugins with host events, then read the actual
+  // Store bodies through a downstream activation using the same transport.
+  writeFileSync(env.BARD_SDK_CONFIG, JSON.stringify(config))
+  const checkpoint = '禁止重复扣款'
+  const latest = { role: 'assistant', content: 'done', timestamp: 42 }
+  const oversized = 'x'.repeat(3 << 20)
+  env[carrier] = (await api.dispatch('host', 'dsh-view')).headers.traceparent
+  dsh.apply({ on: (name, fn) => hooks[name] = fn, shellEnv: { register() {} } })
+  const turn = async (seq, content) => {
+    const message = { ...latest, content }
+    const session = { id: 'long', deriveMessages: () => [
+      { role: 'user', source: { kind: 'compact-checkpoint' }, content: checkpoint }, message,
+    ] }
+    hooks['session/event'](session, { type: 'assistant/message', seq, data: { message } })
+    await hooks['tools/pre-execute']({ agent: { session } }, () => {})
+  }
+  await turn(42, latest.content)
+  await turn(43, oversized)
+  await hooks.dispose()
+  assert.ok(await api.receive('host', 'dsh-view'))
+
+  env[carrier] = (await api.dispatch('host', 'pi-view')).headers.traceparent
+  pi.default({ on: (name, fn) => hooks[name] = fn })
+  ctx.sessionManager.buildSessionContext = () => ({ messages: [{ role: 'compactionSummary', summary: checkpoint }] })
+  hooks.session_start({}, ctx)
+  await hooks.message_end({ message: latest }, ctx)
+  await hooks.session_shutdown()
+  assert.ok(await api.receive('host', 'pi-view'))
+
+  env[carrier] = (await api.dispatch('host', 'oc-view')).headers.traceparent
+  const info = { id: '42', sessionID: 'long', role: 'assistant', time: { completed: 42 } }
+  const compacted = await (await load('opencode/plugins/bard.js')).Bard({
+    client: { session: { messages: async () => ({ data: [
+      { info: { id: 'old', role: 'user' }, parts: [{ type: 'text', text: oversized }] },
+      { info: { id: 'mark', role: 'user' }, parts: [{ type: 'compaction' }] },
+      { info: { id: 'summary', parentID: 'mark', role: 'assistant', summary: true, finish: 'stop' },
+        parts: [{ type: 'text', text: checkpoint }] },
+      { info, parts: [{ type: 'text', text: latest.content }] },
+    ] }) } },
+  })
+  await compacted.event({ event: { type: 'message.updated', properties: { info } } })
+  await compacted.event({ event: { type: 'session.deleted', properties: { info: { id: 'long' } } } })
+  assert.ok(await api.receive('host', 'oc-view'))
+  delete env[carrier]
+  const review = await client.open('review', (await api.dispatch('host', 'review')).headers)
+  const graph = await client.upstream(review)
+  const views = Object.entries(graph.sessions).filter(([, m]) => m.metadata?.view === 'effective')
+  assert.deepEqual(views.map(([, m]) => m.harness).sort(), ['dsh', 'opencode', 'pi'])
+  for (const [id, m] of views) {
+    assert.equal(m.metadata.through, '42')
+    const file = await client.fetch(review, id)
+    assert.deepEqual(JSON.parse(readFileSync(file.path)), {
+      view: 'effective', through: '42', messages: [
+        { role: 'user', text: checkpoint, summary: true }, { role: 'assistant', text: latest.content },
+      ],
+    })
+  }
+  await client.finish('review', review)
+  console.log('Effective snapshot round trips and previous successful cutoff passed:', config.transport ?? 'direct')
   await api.close()
-  writeFileSync(env.BARD_SDK_CONFIG, JSON.stringify({ ...config, skipLocalTools: false }))
+  writeFileSync(env.BARD_SDK_CONFIG, JSON.stringify({ ...config, archiveView: 'visible', skipLocalTools: false }))
   delete env[carrier]
   pi.default({ on: (name, fn) => hooks[name] = fn })
   hooks.session_start({}, ctx)

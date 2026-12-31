@@ -13,6 +13,7 @@ go test -race -shuffle=on -count=2 ./...
 (cd plugins && npm test && npm run test:package)
 node --test samples/*.test.mjs
 node --experimental-strip-types scripts/sdk-simplified-test.mjs
+node --experimental-strip-types --test scripts/sdk-*-view-test.mjs
 python3 -B scripts/sdk-scope-test.py
 (
   sdk_lab=$(mktemp -d)

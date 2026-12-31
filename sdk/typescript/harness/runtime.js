@@ -31,8 +31,11 @@ function suffix(text, budget) {
 
 const envelope = Buffer.byteLength(JSON.stringify({ messages: [] }))
 const marker = Buffer.byteLength(',"truncated":true')
+function uploadLimit(limit) {
+  return Number.isSafeInteger(limit) && limit > 0 ? Math.min(limit, 64 << 20) : 1 << 20
+}
 function fit(messages, limit, truncated = false) {
-  const cap = Number.isSafeInteger(limit) && limit > 0 ? Math.min(limit, 64 << 20) : 1 << 20
+  const cap = uploadLimit(limit)
   let budget = cap - envelope - (truncated ? marker : 0)
   let i = messages.length
   let lastBudget
@@ -58,7 +61,8 @@ function fit(messages, limit, truncated = false) {
 }
 
 // Serialize writes per activation. A sibling never inherits another child's carrier.
-export function sessions(client, incoming = {}, publish = false, harness) {
+export function sessions(client, incoming = {}, publish = false, harness, archiveView = 'visible') {
+  const effective = publish && archiveView === 'effective'
   const live = new Map()
   const calls = new Map()
   function connect(s) {
@@ -85,47 +89,73 @@ export function sessions(client, incoming = {}, publish = false, harness) {
     live.set(id, state)
     return state
   }
-  // Hold at most one pending reader, never a queue of materialized histories.
-  // The host owns the log. A restored session includes its pre-plugin history.
-  function snapshot(id, read) {
+  // Some hosts can only supply the current view. Pin it at the event,
+  // before awaiting open or a previous upload. Never throw into the host.
+  function capture(id, read, through) {
+    if (!effective || !live.has(id)) return
+    try {
+      const messages = read()
+      return snapshot(id, () => messages, through)
+    } catch {
+      console.warn('Bard effective snapshot unavailable. Continuing without this update.')
+    }
+  }
+  // Coalesce the reader and its cutoff together, keeping one pending view.
+  function snapshot(id, read, through) {
     const s = live.get(id)
     if (!publish || !s) return
-    if (s.reader) {
-      s.reader = read
-      return s.tail
-    }
-    s.reader = read
+    const queued = s.reader
+    s.reader = { read, through }
+    if (queued) return s.tail
     s.tail = s.tail.then(async () => {
       const source = s.reader
       s.reader = undefined
       if (s.failed) await connect(s)
       if (!s.active) return
+      const result = await source.read()
       const messages = []
-      for (const { role, content } of await source()) {
+      const rows = effective ? result.messages ?? result : result
+      for (const { role, content, summary } of rows) {
         if (role !== 'user' && role !== 'assistant') continue
         const text = visible(content)
-        if (text) messages.push({ role, text })
+        if (effective && summary === true && !text.trim()) throw Error('unavailable checkpoint')
+        if (text) messages.push(effective && summary === true ? { role, text, summary: true } : { role, text })
       }
       // Keep a bounded marker, never the previous transcript. After a carrier
       // change wait for a new user turn, then keep later turns from that point.
-      const user = messages.findLastIndex(m => m.role === 'user')
-      const marker = i => i + ':' + createHash('sha256').update(messages[i].text).digest('hex')
+      // Compaction can move the previous prompt. A checkpoint is never a new request.
+      const user = messages.findLastIndex(m => m.role === 'user' && !m.summary)
+      const marker = i => (effective ? '' : i + ':') + createHash('sha256').update(messages[i].text).digest('hex')
       if (user >= 0) s.lastUser = marker(user)
       if (s.fresh) {
         if (user < 0 || s.lastUser === s.previousUser) return
-        if (messages[s.start]?.role !== 'user' || marker(s.start) !== s.anchor) {
+        if (messages[s.start]?.role !== 'user' || messages[s.start].summary || marker(s.start) !== s.anchor) {
           s.start = user
           s.anchor = s.lastUser
         }
         messages.splice(0, s.start)
       }
-      return client.publishSnapshot(s.alias, fit(messages, s.active.max_session_upload_bytes)).then(() => undefined)
+      const limit = uploadLimit(s.active.max_session_upload_bytes)
+      if (!effective) return client.publishSnapshot(s.alias, fit(messages, limit)).then(() => undefined)
+      const cutoff = result.through ?? source.through
+      if (!messages.length || typeof cutoff !== 'string' || !cutoff || Buffer.byteLength(cutoff) > 256 || /\p{Cc}/u.test(cutoff))
+        throw Error('missing effective messages or cutoff')
+      const metadata = { view: 'effective', through: cutoff }
+      const body = { ...metadata, messages }
+      // Trimming this view again can silently discard the checkpoint.
+      const size = Buffer.byteLength(JSON.stringify(body))
+      if (size > limit) {
+        console.warn(`Bard effective snapshot rejected: ${size} bytes exceeds limit of ${limit} bytes.`)
+        return
+      }
+      await client.publishSnapshot(s.alias, body, { metadata })
     }).catch(error => {
       // Never log server bodies, credentials or messages in a model-facing process.
       const oversized = error?.status === 413 || /oversized SDK request|server upload limit/.test(error?.message)
+      const name = effective ? 'effective snapshot' : 'snapshot'
       console.warn(oversized
-        ? 'Bard snapshot rejected. Check maxSessionUploadBytes.'
-        : 'Bard snapshot unavailable. Continuing without this update.')
+        ? `Bard ${name} rejected. Check maxSessionUploadBytes.`
+        : `Bard ${name} unavailable. Continuing without this update.`)
     })
     return s.tail
   }
@@ -218,7 +248,7 @@ export function sessions(client, incoming = {}, publish = false, harness) {
     client.close()
   }
   const settled = id => publish ? live.get(id)?.tail : undefined
-  return { open, snapshot, settled, message, archive, dispatch, child, receive, environment, finish, close }
+  return { open, effective, capture, snapshot, settled, message, archive, dispatch, child, receive, environment, finish, close }
 }
 
 export function install(host, client) {
